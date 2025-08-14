@@ -73,11 +73,11 @@ namespace rrc
 			return versions_;
 		}
 
-		template <IsRepresentation R>
-		void touch()
-		{
-			versions_[typeid(R)]++;
-		}
+		//template <IsRepresentation R>
+		//void touch()
+		//{
+		//	versions_[typeid(R)]++;
+		//}
 
 		template <IsRepresentation R>
 		void stamp(uint32_t version)

@@ -10,7 +10,7 @@
 namespace rrc
 {
 	template <typename N, typename E>
-	class DAG
+	class DG
 	{
 	public:
 		struct Edge

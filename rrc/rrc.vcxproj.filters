@@ -21,7 +21,7 @@
     <ClInclude Include="pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rrc\DAG.hpp">
+    <ClInclude Include="include\rrc\DG.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rrc\Registry.hpp">
@@ -33,7 +33,7 @@
     <ClInclude Include="include\rrc\Representation.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rrc\test.hpp">
+    <ClInclude Include="src\old.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

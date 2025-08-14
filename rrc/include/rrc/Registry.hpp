@@ -7,7 +7,7 @@
 
 #include "rrc/Representation.hpp"
 #include "rrc/Resource.hpp"
-#include "rrc/DAG.hpp"
+#include "rrc/DG.hpp"
 
 namespace rrc
 {
@@ -21,7 +21,7 @@ namespace rrc
 	public:
 		Registry() = default;
 		~Registry() = default;
-		
+
 		// Resources
 		Resource& create()
 		{
@@ -36,6 +36,22 @@ namespace rrc
 			return resource.add<R>(std::forward<Args>(args)...);
 		}
 
+		template <IsRepresentation R, typename... Args>
+		R& seed(Resource& resource, Args&&... args)
+		{
+			R& representation = resource.add<R>(std::forward<Args>(args)...);
+
+			touch<R>(resource);
+
+			return representation;
+		}
+
+		template <IsRepresentation R>
+		void remove(Resource& resource)
+		{
+			resource.remove<R>();
+		}
+
 		template <IsRepresentation R>
 		R& get(Resource& resource)
 		{
@@ -48,40 +64,46 @@ namespace rrc
 			// TODO: isLatest and convert both call latest()
 			if (!isLatest<R>(resource))
 			{
-				convert(resource, typeid(R));
+				bool couldConvert = convert(resource, typeid(R));
+
+				if (!couldConvert)
+				{
+					std::cout << "couldnt read to " << typeid(R).name() << std::endl;
+					throw std::runtime_error("No conversion path found.");
+				}
 			}
 
 			return resource.get<R>();
 		}
 
-		void convert(Resource& resource, std::type_index to)
+		bool convert(Resource& resource, std::type_index toType)
 		{
 			std::vector<std::type_index> fromTypes = latest(resource);
 
 			for (std::type_index from : fromTypes)
 			{
-				auto pathOpt = conversion_.findPath(from, to); // optional
+				auto pathOpt = conversion_.findPath(from, toType); // optional
 
 				if (!pathOpt.has_value())
 				{
 					continue; // no path
 				}
 
-				std::vector<std::type_index> path = pathOpt.value(); 
+				std::vector<std::type_index> path = pathOpt.value();
 
 				for (size_t i = 0; i < path.size() - 1; i++)
 				{
-					std::type_index fromType = path[i];
-					std::type_index toType = path[i + 1];
+					std::type_index currentType = path[i];
+					std::type_index nextType = path[i + 1];
 
-					Representation& from = resource.get(fromType);
-					Representation& to = resource.get(toType);
+					Representation& current = resource.get(currentType);
+					Representation& next = resource.get(nextType);
 
-					const auto& edges = conversion_.adjacency().at(fromType);
+					const auto& edges = conversion_.adjacency().at(currentType);
 					auto it = std::find_if(edges.begin(), edges.end(),
 						[&](const auto& e)
 						{
-							return e.to == toType;
+							return e.to == nextType;
 						}
 					);
 
@@ -90,22 +112,30 @@ namespace rrc
 						throw std::runtime_error("Invalid converter along path.");
 					}
 
-					it->value(from, to);
+					it->value(current, next);
 
-					uint32_t fromVersion = resource.version(fromType);
-					resource.stamp(toType, fromVersion);
+					uint32_t currentVersion = resource.version(currentType);
+					resource.stamp(nextType, currentVersion);
+
+					if (nextType == toType)
+					{
+						return true; // successfull
+					}
 				}
 			}
+
+			return false;
 		}
 
 		template <IsRepresentation R>
-		void touch(Resource& resource)
+		void touch(Resource & resource)
 		{
-			resource.touch<R>();
+			uint32_t nextVersion = latestVersion(resource) + 1;
 
+			resource.stamp<R>(nextVersion);
 		}
 
-		std::vector<std::type_index> latest(Resource& resource)
+		std::vector<std::type_index> latest(Resource & resource)
 		{
 			std::vector<std::type_index> result;
 			uint32_t latestVersion = 0;
@@ -127,18 +157,24 @@ namespace rrc
 			return result;
 		}
 
+		uint32_t latestVersion(Resource & resource)
+		{
+			uint32_t result = 0;
+
+			for (const auto& [type, version] : resource.versions())
+			{
+				result = std::max(result, version);
+			}
+
+			return result;
+		}
+
 		template <IsRepresentation R>
-		bool isLatest(Resource& resource)
+		bool isLatest(Resource & resource)
 		{
 			std::vector<std::type_index> latestTypes = latest(resource);
 
 			return std::find(latestTypes.begin(), latestTypes.end(), typeid(R)) != latestTypes.end();
-		}
-
-		template <IsRepresentation R>
-		void remove(Resource& resource)
-		{
-			resource.remove<R>();
 		}
 
 		// Converters
@@ -156,6 +192,6 @@ namespace rrc
 
 	private:
 		std::vector<std::unique_ptr<Resource>> resources_;
-		rrc::DAG<std::type_index, Converter> conversion_;
+		rrc::DG<std::type_index, Converter> conversion_;
 	};
 }

@@ -113,7 +113,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;D:/Libraries/dawn/v7113/install/release/include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;D:/Libraries/dawn/v7113/install/release/include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -132,7 +132,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;D:/Libraries/dawn/v7113/install/release/include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;D:/Libraries/dawn/v7113/install/release/include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -144,11 +144,16 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
-    <ClInclude Include="include\renderer\DeviceContext.hpp" />
-    <ClInclude Include="include\renderer\GraphBuilder.hpp" />
-    <ClInclude Include="include\renderer\GraphNode.hpp" />
+    <ClInclude Include="include\renderer\GpuBuffer.hpp" />
+    <ClInclude Include="include\renderer\GpuDevice.hpp" />
+    <ClInclude Include="include\renderer\Renderer.hpp" />
+    <ClInclude Include="include\renderer\RGBuilder.hpp" />
+    <ClInclude Include="include\renderer\RGNode.hpp" />
     <ClInclude Include="include\renderer\RenderGraph.hpp" />
-    <ClInclude Include="include\renderer\WGPUContext.hpp" />
+    <ClInclude Include="include\renderer\GpuAllocator.hpp" />
+    <ClInclude Include="include\renderer\RenderTarget.hpp" />
+    <ClInclude Include="include\renderer\SwapchainTarget.hpp" />
+    <ClInclude Include="include\renderer\WgpuContext.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -159,8 +164,9 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="renderer.cpp" />
-    <ClCompile Include="src\DeviceContext.cpp" />
-    <ClCompile Include="src\WGPUContext.cpp" />
+    <ClCompile Include="src\GpuAllocator.cpp" />
+    <ClCompile Include="src\GpuDevice.cpp" />
+    <ClCompile Include="src\WgpuContext.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

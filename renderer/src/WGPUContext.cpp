@@ -1,4 +1,4 @@
-#include "renderer/WGPUContext.hpp"
+#include "renderer/WgpuContext.hpp"
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -7,7 +7,7 @@
 
 namespace renderer
 {
-	void WGPUContext::initialize()
+	WgpuContext::WgpuContext()
 	{
 		wgpu::InstanceDescriptor instanceDesc{};
 
@@ -18,25 +18,5 @@ namespace renderer
 		}
 
 		std::cout << "Created WebGPU instance (" << instance_.Get() << ")" << std::endl;
-	}
-
-	void WGPUContext::createSurface(void* nativeWindowHandle, void* nativeDisplayHandle)
-	{
-		wgpu::SurfaceSourceWindowsHWND hwndDesc{};
-
-		hwndDesc.hwnd = nativeWindowHandle;
-		hwndDesc.hinstance = nativeDisplayHandle;
-
-		wgpu::SurfaceDescriptor surfaceDesc{};
-		surfaceDesc.nextInChain = reinterpret_cast<wgpu::ChainedStruct*>(&hwndDesc);
-
-		surface_ = instance_.CreateSurface(&surfaceDesc);
-
-		if (!surface_)
-		{
-			throw std::runtime_error("Failed to create WebGPU surface");
-		}
-
-		std::cout << "Created WebGPU surface (" << surface_.Get() << ") for HWND: " << nativeWindowHandle << std::endl;
 	}
 }

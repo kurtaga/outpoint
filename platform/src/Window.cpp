@@ -160,12 +160,12 @@ namespace platform
         inputState_ = inputState;
     }
 
-    void* Window::nativeWindowHandle()
+    void* Window::hwnd()
     {
         return glfwGetWin32Window(glfwWindow_);
 	}
 
-    void* Window::nativeDisplayHandle()
+    void* Window::hinstance()
     {
         return GetModuleHandle(nullptr);
 	}

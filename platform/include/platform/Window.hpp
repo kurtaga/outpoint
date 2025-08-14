@@ -41,8 +41,8 @@ namespace platform
         void bindInputState(core::InputState* inputState);
 
         // Native handle access
-        void* nativeWindowHandle();
-        void* nativeDisplayHandle();
+        void* hwnd();
+        void* hinstance();
 
         // Getters
         uint32_t getWidth() const { return properties_.width; }
