@@ -67,10 +67,11 @@ namespace renderer
 				throw std::runtime_error("Failed to acquire surface texture");
 			}
 
-			return TargetViews
-			{
-				.color = surfaceTexture.texture.CreateView()
-			};
+			TargetViews views{};
+			views.colors.push_back(surfaceTexture.texture.CreateView());
+			views.depth = nullptr;
+
+			return views;
 		};
 
 		void present() const override
@@ -81,7 +82,12 @@ namespace renderer
 		uint32_t width() const override { return width_; }
 		uint32_t height() const override { return height_; }
 
+		std::vector<wgpu::TextureFormat> colorFormats() const override { return { surfaceConfig_.format }; }
+		std::optional<wgpu::TextureFormat> depthFormat() const override { return std::nullopt; } // Swapchain has no built-in depth buffer
+
 		wgpu::Surface& surface() { return surface_; }
+
+
 
 	private:
 		wgpu::Surface surface_;

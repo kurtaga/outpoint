@@ -11,10 +11,10 @@ namespace rrc
 	public:
 		virtual ~Representation() = default;
 
-		virtual void materialze()
-		{
-
-		}
+		// We don't want materialize in representation because we are breaking pure data and we are introducing dependencies
+		//virtual void materialze()
+		//{
+		//}
 
 
 		//  char* instead of std::string to avoid heap allocations

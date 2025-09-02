@@ -12,12 +12,17 @@
 #include "core/InputState.hpp"
 #include "core/LasReader.hpp"
 #include "core/LasWriter.hpp"
+#include "core/Point.hpp"
 #include "rrc/Registry.hpp"
 #include "renderer/WgpuContext.hpp"
 #include "renderer/GpuDevice.hpp"
+#include "renderer/GpuBuffer.hpp"
 #include "renderer/GpuAllocator.hpp";
 #include "renderer/Renderer.hpp";
-#include "renderer/SwapchainTarget.hpp";
+#include "renderer/SwapchainTarget.hpp"
+#include "resources/representations/PointCloudCpu.hpp"
+#include "resources/converters/PointCloudCpuToPointCloudGpu.hpp"
+#include "resources/representations/PointCloudGpu.hpp"
 
 template <typename T>
 void printVector(const std::vector<T>& vec, const std::string& label = "")
@@ -83,11 +88,22 @@ void App::run()
 	renderer::Renderer renderer{ device, allocator };
 	renderer.initialize();
 
-	std::vector<renderer::Renderer::Point> points = { { 0.0f, 0.0f, 0.0f, 0xFFFFFFFF } };
+	rrc::Registry registry{};
+	registry.registerConverter<resources::PointCloudCpu, resources::PointCloudGpu>(resources::PointCloudCpuToPointCloudGpu{ allocator });
+	rrc::Resource& pc = registry.create();
+
+	std::vector<core::Point> points = { { 0.0f, 0.0f, 0.0f, 0x3FF103FF }, { 0.5f, 0.3f, 0.1f, 0x3FF1030F }, { -0.75f, -0.45f, -0.6f, 0xFF10339F } };
+
+	registry.seed<resources::PointCloudCpu>(pc, points);
+	registry.add<resources::PointCloudGpu>(pc);
 
 	while (!window.shouldClose())
 	{
-		renderer.render(points, swapchainTarget);
+
+		// ecs 
+		// point cloud - handle na resource
+		// 
+		renderer.render(registry, { &pc }, swapchainTarget);
 
 		window.pollEvents();
 	}

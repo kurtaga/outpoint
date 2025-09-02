@@ -61,7 +61,7 @@ namespace rrc
 		template <IsRepresentation R>
 		R& read(Resource& resource)
 		{
-			// TODO: isLatest and convert both call latest()
+			// TODO: isLatest() and convert() both call latest()
 			if (!isLatest<R>(resource))
 			{
 				bool couldConvert = convert(resource, typeid(R));

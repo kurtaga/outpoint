@@ -9,44 +9,38 @@
 namespace resources
 {
 
-    struct PointGpu{
-        
-    };
     struct PointCloudCpuToPointCloudGpu
     {
         renderer::GpuAllocator& allocator;
 
         void operator()(PointCloudCpu& from, PointCloudGpu& to) const
         {
+            std::cout << "converting from cpu to gpu" << std::endl;
+            to.count = from.points.size();
 
-            const size_t n = from.positions.size() + from.colors.size();
+            uint64_t sizeInBytes = from.points.size() * sizeof(core::Point);
 
-            to.size = n;
-
-            std::vector<float> vertices;
-            vertices.resize(n);
-
-            for (size_t i = 0; i < n; i++)
+            if (!to.buffer)
             {
-                vertices.push_back(i);
+                to.buffer = allocator.createBuffer(sizeInBytes, wgpu::BufferUsage::CopyDst 
+                    | wgpu::BufferUsage::Vertex | wgpu::BufferUsage::Storage);
             }
 
-            allocator.createBuffer(to.size, to.usage);
-            allocator.writeBuffer(to.vertexBuffer, vertices.data(), vertices.size());
+            allocator.writeBuffer(to.buffer, from.points.data(), sizeInBytes);
         }
     };
 
-    struct PointCloudGpuToPointCloudCpu
-    {
-        renderer::GpuAllocator& allocator;
+    //struct PointCloudGpuToPointCloudCpu
+    //{
+    //    renderer::GpuAllocator& allocator;
 
-        void operator()(PointCloudGpu& from, PointCloudCpu& to) const
-        {
+    //    void operator()(PointCloudGpu& from, PointCloudCpu& to) const
+    //    {
 
-            std::vector<uint8_t> rb = allocator.readBuffer(from.vertexBuffer);
+    //        std::vector<uint8_t> rb = allocator.readBuffer(from.vertexBuffer);
 
-            to.positions[1] = rb[1];
-        }
-    };
+    //        to.positions[1] = rb[1];
+    //    }
+    //};
 
 }

@@ -23,14 +23,12 @@ namespace renderer
 		GpuBuffer createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label = nullptr);
 
 		void writeBuffer(GpuBuffer dst, const void* data, uint64_t size);
-
 		void copyBuffer(GpuBuffer src, GpuBuffer dst);
-
-		std::vector<uint8_t> readMappedBuffer(GpuBuffer mappedReadBuffer);
-
 		std::vector<uint8_t> readBuffer(GpuBuffer src);
 
 	private:
+		std::vector<uint8_t> readMappedBuffer(GpuBuffer mappedReadBuffer);
+
 		wgpu::Instance& instance_;
 		wgpu::Device& device_;
 		wgpu::Queue& queue_;

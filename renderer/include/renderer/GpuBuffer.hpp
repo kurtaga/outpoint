@@ -19,8 +19,10 @@ namespace renderer
 
 		explicit operator bool() const { return static_cast<bool>(handle_); }
 
-		bool canUpload()  const { return (usage_ & wgpu::BufferUsage::CopyDst) != 0; }
-		bool canDownload() const { return (usage_ & wgpu::BufferUsage::MapRead) != 0; }
+		bool canCopyTo()  const { return (usage_ & wgpu::BufferUsage::CopyDst) != 0; }
+		bool canCopyFrom()  const { return (usage_ & wgpu::BufferUsage::CopySrc) != 0; }
+		bool canWrite() const { return (usage_ & wgpu::BufferUsage::MapWrite) != 0; }
+		bool canRead() const { return (usage_ & wgpu::BufferUsage::MapRead) != 0; }
 
 		// Getters
 		wgpu::Buffer& handle() { return handle_; }
