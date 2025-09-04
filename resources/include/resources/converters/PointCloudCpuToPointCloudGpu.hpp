@@ -4,14 +4,14 @@
 
 #include "resources/representations/PointCloudGpu.hpp"
 #include "resources/representations/PointCloudCpu.hpp"
-#include "renderer/GpuAllocator.hpp"
+#include "renderer/Allocator.hpp"
 
 namespace resources
 {
 
     struct PointCloudCpuToPointCloudGpu
     {
-        renderer::GpuAllocator& allocator;
+        renderer::Allocator& allocator;
 
         void operator()(PointCloudCpu& from, PointCloudGpu& to) const
         {

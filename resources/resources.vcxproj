@@ -148,6 +148,7 @@
     <ClInclude Include="include\resources\representations\LasFile.hpp" />
     <ClInclude Include="include\resources\representations\PointCloudCpu.hpp" />
     <ClInclude Include="include\resources\representations\PointCloudGpu.hpp" />
+    <ClInclude Include="include\resources\representations\Framebuffer.hpp" />
     <ClInclude Include="include\resources\representations\VectorCPU.hpp" />
     <ClInclude Include="include\resources\representations\BufferGPU.hpp" />
     <ClInclude Include="pch.h" />

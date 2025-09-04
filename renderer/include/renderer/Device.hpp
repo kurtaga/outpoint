@@ -9,10 +9,10 @@
 
 namespace renderer
 {
-	class GpuDevice
+	class Device
 	{
 	public:
-		GpuDevice(WgpuContext& wgpu, const wgpu::Surface* surface);
+		Device(WgpuContext& wgpu, const wgpu::Surface* surface);
 
 		// Getters
 		wgpu::Adapter& adapter() { return adapter_; }

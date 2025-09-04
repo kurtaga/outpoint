@@ -21,13 +21,10 @@
     <ClInclude Include="pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\GpuDevice.hpp">
+    <ClInclude Include="include\renderer\Device.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\WgpuContext.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\RGBuilder.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\Pass.hpp">
@@ -36,7 +33,7 @@
     <ClInclude Include="include\renderer\RenderGraph.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\GpuAllocator.hpp">
+    <ClInclude Include="include\renderer\Allocator.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\RenderTarget.hpp">
@@ -48,7 +45,7 @@
     <ClInclude Include="include\renderer\SwapchainTarget.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\GpuBuffer.hpp">
+    <ClInclude Include="include\renderer\Buffer.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\Shader.hpp">
@@ -71,13 +68,13 @@
     <ClCompile Include="pch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\GpuDevice.cpp">
+    <ClCompile Include="src\Device.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\WgpuContext.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\GpuAllocator.cpp">
+    <ClCompile Include="src\Allocator.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\Shader.cpp">

@@ -1,3 +1,4 @@
+#include "renderer/Device.hpp"
 #include "renderer/Shader.hpp"
 
 #include <string>
@@ -6,7 +7,7 @@
 
 namespace renderer
 {
-	Shader::Shader(GpuDevice device, Stage stage, const std::filesystem::path path, const std::string& entry)
+	Shader::Shader(Device& device, Stage stage, const std::filesystem::path path, const std::string& entry)
 		: device_(device), stage_(stage), path_(path), entry_(entry)
 	{
 		std::string source = readSource(path);

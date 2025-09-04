@@ -8,9 +8,10 @@
 #include "core/Point.hpp"
 #include "rrc/Registry.hpp"
 #include "resources/representations/PointCloudGpu.hpp"
-#include "renderer/GpuDevice.hpp"
-#include "renderer/GpuAllocator.hpp"
-#include "renderer/GpuBuffer.hpp"
+#include "resources/representations/Framebuffer.hpp"
+#include "renderer/Device.hpp"
+#include "renderer/Allocator.hpp"
+#include "renderer/Buffer.hpp"
 #include "renderer/RenderTarget.hpp"
 #include "renderer/Shader.hpp"
 #include "renderer/Pass.hpp"
@@ -23,8 +24,8 @@ namespace renderer
     {
     public:
 
-        Renderer(GpuDevice& gpuDevice, GpuAllocator& allocator)
-            : gpuDevice_(gpuDevice), allocator_(allocator)
+        Renderer(Device& device)
+            : device_(device)
         {
         }
 
@@ -35,41 +36,45 @@ namespace renderer
 
         void createRenderGraph()
         {     
-			RenderGraphResource r1 = renderGraph_.addResource<resources::PointCloudGpu>("PointCloudGpu");
-			RenderGraphResource r2 = renderGraph_.addResource<resources::PointCloudGpu>("PointCloudGpuMoved");
-            RenderGraphResource target = renderGraph_.addResource<RenderTarget>("RenderTarget");
-
-            renderGraph_.markInput(r1);
-            renderGraph_.markOutput(target);
+            renderGraph_.input<resources::PointCloudGpu>("pointcloud");
 
             renderGraph_.addPass("preprocess",
                 [&](ComputePassBuilder& builder)
                 {
-                    builder.pipeline(gpuDevice_, {
+                    builder.pipeline(device_, {
                         .computeShader = {
                             .path = "D:/Projects/outpoint/renderer/shaders/compute.wgsl",
                             .entry = "cs_main",
-                            .stage = wgpu::ShaderStage::Compute
                         },
                     });
-                    builder.read(r1);
-                    builder.write(r2);
+
+                    builder.callback(
+                        [&](wgpu::ComputePassEncoder& passEncoder, rrc::Registry& registry)
+                        {
+                            auto& pointcloud = registry.read<resources::PointCloudGpu>("pointcloud");
+                            passEncoder.DispatchWorkgroups(pointcloud.count, 1, 1); // todo: correct workgroups
+                        }
+                    );
+
+                    builder.autoBind(true);
+                    builder.bind<resources::PointCloudGpu>(0, "pointcloud");
+
+                    builder.read<resources::PointCloudGpu>("pointcloud");
+                    builder.write<resources::PointCloudGpu>("pointcloud");
                 }
             );
 
             renderGraph_.addPass("render",
                 [&](RenderPassBuilder& builder)
                 {
-                    builder.pipeline(gpuDevice_, {
+                    builder.pipeline(device_, {
                         .vertexShader = {
                             .path = "D:/Projects/outpoint/renderer/shaders/point.wgsl",
                             .entry = "vs_main",
-                            .stage = wgpu::ShaderStage::Vertex
                         },
                         .fragmentShader = {
                             .path = "D:/Projects/outpoint/renderer/shaders/point.wgsl",
                             .entry = "fs_main",
-                            .stage = wgpu::ShaderStage::Fragment
                         },
                         .vertexLayouts = {
                             {
@@ -92,44 +97,67 @@ namespace renderer
                         .colorTargetStates = {
                             {
                                 .format = wgpu::TextureFormat::BGRA8Unorm,
-                                .writeMask = wgpu::ColorWriteMask::All
                             }
                         },
                         .depthTargetState = std::nullopt,
                     });
-                    builder.read(r2);
-                    builder.write(target);
+
+                    // Operations for attachments, must match number of attachments in framebuffer
+                    // and target states in the pipeline
+                    builder.attachmentOps(0, {
+                        wgpu::LoadOp::Clear,
+                        wgpu::StoreOp::Store,
+                        {0.2f, 0.2f, 0.2f, 1.0f}
+                    });
+
+                    builder.callback(
+                        [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry)
+                        {
+                            auto& pointcloud = registry.read<resources::PointCloudGpu>("pointcloud");
+
+                            passEncoder.SetVertexBuffer(0, pointcloud.buffer.handle());
+                            passEncoder.Draw(6, pointcloud.count, 0, 0);
+                        }
+					);
+
+                    builder.autoBind(true);
+
+                    builder.read<resources::PointCloudGpu>("pointcloud");
+                    builder.write<resources::Framebuffer>("framebuffer");
                 }
             );
+
+            renderGraph_.output<resources::Framebuffer>("framebuffer");
 
             renderGraph_.compile();
         }
 
-        void render(rrc::Registry& registry, std::vector<rrc::Resource*> resources, RenderTarget& renderTarget)
+        void render(RenderTarget& renderTarget, rrc::Registry& registry)
         {
-            wgpu::CommandEncoder encoder = gpuDevice_.handle().CreateCommandEncoder();
+            // Acquire render target texture views
+            RenderTargetViews targetViews = renderTarget.acquire();
 
-            //renderGraph.bindResource("PointCloudGpu", resources[0]);
-            renderGraph_.execute(
-                { encoder, gpuDevice_, registry, resources, {1,1,1} },
-                { encoder, gpuDevice_, registry, resources, renderTarget,
-                    { { .loadOp = wgpu::LoadOp::Clear, .storeOp = wgpu::StoreOp::Store, .clearColor = {0.1, 0.1, 0.1, 1.0} } },
-                    std::nullopt }
-		    );
+            // Update framebuffer with the acquired views
+            registry.modify<resources::Framebuffer>("framebuffer",
+                [&](auto& representation)
+                {
+                    representation.colorAttachments = targetViews.colors;
+                    representation.depthAttachment = targetViews.depth;
+                }
+            );
+
+            wgpu::CommandEncoder encoder = device_.handle().CreateCommandEncoder();
+
+            renderGraph_.execute(device_, encoder, registry);
 
             wgpu::CommandBuffer cmd = encoder.Finish();
-            gpuDevice_.queue().Submit(1, &cmd);
+            device_.queue().Submit(1, &cmd);
 
             renderTarget.present();
         }
 
     private:
-        GpuDevice& gpuDevice_;
-        GpuAllocator& allocator_;
-        RenderGraph renderGraph_;
-             
-        std::unique_ptr<Pass> renderPass_;
-        std::unique_ptr<Pass> computePass_;
-
+        Device& device_;
+        RenderGraph renderGraph_;    
     };
 }

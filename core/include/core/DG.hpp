@@ -19,6 +19,30 @@ namespace core
 			E value;
 		};
 
+		void printGraph(
+			std::function<std::string(const N&)> nodeToString,
+			std::function<std::string(const E&)> edgeToString = [](const E&) { return ""; }
+		) const
+		{
+			std::cout << "=== Graph ===\n";
+			for (const auto& [node, edges] : adjacency_)
+			{
+				std::cout << "Node " << nodeToString(node) << " -> { ";
+				for (const auto& edge : edges)
+				{
+					std::cout << nodeToString(edge.to);
+					std::string ev = edgeToString(edge.value);
+					if (!ev.empty())
+					{
+						std::cout << " [" << ev << "]";
+					}
+					std::cout << " ";
+				}
+				std::cout << "}\n";
+			}
+			std::cout << "=============\n";
+		}
+
 		void addNode(const N& node)
 		{
 			adjacency_.try_emplace(node); // no-op if already exists

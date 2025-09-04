@@ -15,14 +15,15 @@
 #include "core/Point.hpp"
 #include "rrc/Registry.hpp"
 #include "renderer/WgpuContext.hpp"
-#include "renderer/GpuDevice.hpp"
-#include "renderer/GpuBuffer.hpp"
-#include "renderer/GpuAllocator.hpp";
+#include "renderer/Device.hpp"
+#include "renderer/Buffer.hpp"
+#include "renderer/Allocator.hpp";
 #include "renderer/Renderer.hpp";
 #include "renderer/SwapchainTarget.hpp"
 #include "resources/representations/PointCloudCpu.hpp"
 #include "resources/converters/PointCloudCpuToPointCloudGpu.hpp"
 #include "resources/representations/PointCloudGpu.hpp"
+#include "resources/representations/Framebuffer.hpp"
 
 template <typename T>
 void printVector(const std::vector<T>& vec, const std::string& label = "")
@@ -79,31 +80,29 @@ void App::run()
 
 	renderer::SwapchainTarget swapchainTarget{ wgpu, window.hwnd(), window.hinstance() };
 
-	renderer::GpuDevice device{ wgpu, &swapchainTarget.surface() };
+	renderer::Device device{ wgpu, &swapchainTarget.surface() };
 
 	swapchainTarget.configureSurface(device.handle(), settings_.width, settings_.height);
 
-	renderer::GpuAllocator allocator{ wgpu, device.handle(), device.queue()};
+	renderer::Allocator allocator{ wgpu, device.handle(), device.queue()};
 
-	renderer::Renderer renderer{ device, allocator };
+	renderer::Renderer renderer{ device };
 	renderer.initialize();
 
 	rrc::Registry registry{};
-	registry.registerConverter<resources::PointCloudCpu, resources::PointCloudGpu>(resources::PointCloudCpuToPointCloudGpu{ allocator });
-	rrc::Resource& pc = registry.create();
-
+	registry.addConverter<resources::PointCloudCpu, resources::PointCloudGpu>(resources::PointCloudCpuToPointCloudGpu{ allocator });
+	
+	rrc::Resource& pc = registry.create("pointcloud");
 	std::vector<core::Point> points = { { 0.0f, 0.0f, 0.0f, 0x3FF103FF }, { 0.5f, 0.3f, 0.1f, 0x3FF1030F }, { -0.75f, -0.45f, -0.6f, 0xFF10339F } };
+	registry.seed<resources::PointCloudCpu>("pointcloud", points);
+	registry.add<resources::PointCloudGpu>("pointcloud");
 
-	registry.seed<resources::PointCloudCpu>(pc, points);
-	registry.add<resources::PointCloudGpu>(pc);
+	rrc::Resource& target = registry.create("framebuffer");
+	registry.add<resources::Framebuffer>("framebuffer");
 
 	while (!window.shouldClose())
 	{
-
-		// ecs 
-		// point cloud - handle na resource
-		// 
-		renderer.render(registry, { &pc }, swapchainTarget);
+		renderer.render(swapchainTarget, registry);
 
 		window.pollEvents();
 	}
@@ -117,9 +116,6 @@ void App::init()
 
 void App::mainLoop()
 {
-
-
-
 	//rrc::Registry registry;
 	//rrc::Resource& resource = registry.create();
 

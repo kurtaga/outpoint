@@ -5,7 +5,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "renderer/GpuDevice.hpp"
+#include "renderer/Device.hpp"
 
 namespace renderer
 {
@@ -14,7 +14,7 @@ namespace renderer
 	public:
 		using Stage = wgpu::ShaderStage;
 
-		Shader(GpuDevice device, Stage stage, const std::filesystem::path path, const std::string& entry);
+		Shader(Device& device, Stage stage, const std::filesystem::path path, const std::string& entry);
 		~Shader() = default;
 
 		std::string readSource(const std::filesystem::path& path);
@@ -26,7 +26,7 @@ namespace renderer
 		wgpu::ShaderModule& module() { return module_; }
 
 	private:
-		GpuDevice device_;
+		Device& device_;
 		Stage stage_;
 		wgpu::ShaderModule module_;
 		std::filesystem::path path_;

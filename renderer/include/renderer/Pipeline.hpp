@@ -4,7 +4,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include <renderer/GpuDevice.hpp>
+#include <renderer/Device.hpp>
 #include <renderer/Shader.hpp>
 
 namespace renderer
@@ -32,7 +32,6 @@ namespace renderer
 	{
 		std::filesystem::path path;
 		std::string entry;
-		wgpu::ShaderStage stage;
 	};
 
 	struct RenderPipelineDescriptor
@@ -69,7 +68,9 @@ namespace renderer
 	public:
 		virtual ~Pipeline() = default;
 
-		virtual void build(GpuDevice& device) = 0;
+		virtual void build(Device& device) = 0;
+
+		virtual wgpu::BindGroupLayout bindGroupLayout(uint32_t index) const = 0;
 
 	};
 
@@ -83,13 +84,13 @@ namespace renderer
 		{
 		}
 
-		RenderPipeline(const RenderPipelineDescriptor& descriptor, GpuDevice& device)
+		RenderPipeline(const RenderPipelineDescriptor& descriptor, Device& device)
 			: descriptor_(descriptor)
 		{
 			build(device);
 		}
 
-		void build(GpuDevice& device) override
+		void build(Device& device) override
 		{
 			// Compile shaders
 			Shader vertexShader{ device, Shader::Stage::Vertex,
@@ -153,6 +154,11 @@ namespace renderer
 
 		wgpu::RenderPipeline& handle() { return handle_; }
 
+		wgpu::BindGroupLayout bindGroupLayout(uint32_t index) const override
+		{
+			return handle_.GetBindGroupLayout(index);
+		}
+
 	private:
 		RenderPipelineDescriptor descriptor_;
 		wgpu::RenderPipeline handle_;
@@ -168,13 +174,13 @@ namespace renderer
 		{
 		}
 
-		ComputePipeline(const ComputePipelineDescriptor& descriptor, GpuDevice& device)
+		ComputePipeline(const ComputePipelineDescriptor& descriptor, Device& device)
 			: descriptor_(descriptor)
 		{
 			build(device);
 		}
 
-		void build(GpuDevice& device)
+		void build(Device& device)
 		{
 			// Compile compute shader
 			Shader computeShader{ device, Shader::Stage::Compute,
@@ -190,6 +196,10 @@ namespace renderer
 		}
 		wgpu::ComputePipeline& handle() { return handle_; }
 
+		wgpu::BindGroupLayout bindGroupLayout(uint32_t index) const override
+		{
+			return handle_.GetBindGroupLayout(index);
+		}
 
 	private:
 		ComputePipelineDescriptor descriptor_;

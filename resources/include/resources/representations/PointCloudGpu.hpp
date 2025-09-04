@@ -3,16 +3,21 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "rrc/Representation.hpp"
-#include "renderer/GpuBuffer.hpp"
+#include "renderer/Buffer.hpp"
 
 namespace resources
 {
-
-	struct PointCloudGpu : rrc::Representation
+	struct BufferGpu : rrc::Representation
 	{
-		renderer::GpuBuffer buffer;
+		renderer::Buffer buffer;
+
+		const char* name() const override { return "BufferGpu"; }
+	};
+
+	struct PointCloudGpu : public BufferGpu
+	{
 		size_t count = 0;
-			
+
 		const char* name() const override { return "PointCloudGpu"; }
 	};
 }

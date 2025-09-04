@@ -8,11 +8,11 @@
 
 namespace renderer
 {
-	class GpuBuffer
+	class Buffer
 	{
 	public:
-		GpuBuffer() = default;
-		GpuBuffer(wgpu::Buffer handle, uint64_t size, wgpu::BufferUsage usage, std::string label = {})
+		Buffer() = default;
+		Buffer(wgpu::Buffer handle, uint64_t size, wgpu::BufferUsage usage, std::string label = {})
 			: handle_(handle), size_(size), usage_(usage), label_(std::move(label))
 		{
 		}
@@ -26,9 +26,13 @@ namespace renderer
 
 		// Getters
 		wgpu::Buffer& handle() { return handle_; }
-		uint64_t size() { return size_; }
-		wgpu::BufferUsage usage() { return usage_; }
+		const wgpu::Buffer& handle() const { return handle_; }
+
+		uint64_t size() const { return size_; }
+		wgpu::BufferUsage usage() const { return usage_; }
+
 		std::string& label() { return label_; }
+		const std::string& label() const { return label_; }
 		
 	private:
 		wgpu::Buffer handle_{};

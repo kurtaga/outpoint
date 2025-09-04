@@ -11,7 +11,7 @@
 
 namespace renderer
 {
-	class SwapchainTarget : public RenderTarget
+	class SwapchainTarget : public RenderTarget, public rrc::Representation
 	{
 	public:
 
@@ -56,7 +56,7 @@ namespace renderer
 			surface_.Configure(&surfaceConfig_);
 		}
 
-		TargetViews acquire() override
+		RenderTargetViews acquire() override
 		{
 			wgpu::SurfaceTexture surfaceTexture;
 			surface_.GetCurrentTexture(&surfaceTexture);
@@ -67,11 +67,11 @@ namespace renderer
 				throw std::runtime_error("Failed to acquire surface texture");
 			}
 
-			TargetViews views{};
-			views.colors.push_back(surfaceTexture.texture.CreateView());
-			views.depth = nullptr;
+			RenderTargetViews framebuffer{};
+			framebuffer.colors.push_back(surfaceTexture.texture.CreateView());
+			framebuffer.depth = nullptr;
 
-			return views;
+			return framebuffer;
 		};
 
 		void present() const override

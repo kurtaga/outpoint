@@ -51,6 +51,9 @@
     <ClInclude Include="include\resources\converters\PointCloudCpuToPointCloudGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\resources\representations\Framebuffer.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="resources.cpp">

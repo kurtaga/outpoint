@@ -26,5 +26,51 @@ namespace core
 
             Base::addEdge(from, to, value);
         }
+
+        // Kahn's algorithm
+        std::vector<N> topologicalSort() const
+        {
+            std::unordered_map<N, int> indegree;
+            std::queue<N> q;
+            std::vector<N> result;
+
+            // 1. Initialize indegrees for all nodes
+            for (auto& [node, edges] : this->adjacency()) {
+                indegree.try_emplace(node, 0);
+                for (auto& edge : edges) {
+                    indegree.try_emplace(edge.to, 0);
+                    indegree[edge.to]++;
+                }
+            }
+
+            // 2. Push all nodes with indegree 0
+            for (auto& [node, deg] : indegree) {
+                if (deg == 0) {
+                    q.push(node);
+                }
+            }
+
+            // 3. Process queue
+            while (!q.empty()) {
+                N n = q.front();
+                q.pop();
+                result.push_back(n);
+
+                for (auto& edge : this->adjacency().at(n)) {
+                    N succ = edge.to;
+                    if (--indegree[succ] == 0) {
+                        q.push(succ);
+                    }
+                }
+            }
+
+            // Sanity check: cycle?
+            if (result.size() != indegree.size()) {
+                throw std::runtime_error("Topological sort failed: graph has a cycle");
+            }
+
+            return result;
+        }
+
     };
 }

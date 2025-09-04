@@ -1,4 +1,4 @@
-#include "renderer/GpuAllocator.hpp"
+#include "renderer/Allocator.hpp"
 
 #include <stdexcept>
 #include <future>
@@ -7,16 +7,16 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/WgpuContext.hpp"
-#include "renderer/GpuBuffer.hpp"
+#include "renderer/Buffer.hpp"
 
 namespace renderer
 {
-	GpuAllocator::GpuAllocator(WgpuContext& wgpu, wgpu::Device& device, wgpu::Queue& queue)
+	Allocator::Allocator(WgpuContext& wgpu, wgpu::Device& device, wgpu::Queue& queue)
 		: instance_(wgpu.instance()), device_(device), queue_(queue)
 	{
 	}
 
-	GpuBuffer GpuAllocator::createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label)
+	Buffer Allocator::createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label)
 	{
 		wgpu::BufferDescriptor desc{};
 		desc.size = size;
@@ -30,16 +30,16 @@ namespace renderer
 			throw std::runtime_error("WGPUDriver buffer creation failed!");
 		}
 
-		return GpuBuffer{ handle, size, usage, label ? std::string(label) : std::string{} };
+		return Buffer{ handle, size, usage, label ? std::string(label) : std::string{} };
 	}
 	
-	void GpuAllocator::writeBuffer(GpuBuffer dst, const void* data, uint64_t size)
+	void Allocator::writeBuffer(Buffer dst, const void* data, uint64_t size)
 	{
 		// Goes through the staging RAM buffer first, then copied to VRAM device buffer under the hood or if a target buffer is already on RAM then it just writes there, basically takes care of everything under the hood
 		queue_.WriteBuffer(dst.handle(), 0, data, size); // size in bytes
 	}
 
-	void GpuAllocator::copyBuffer(GpuBuffer src, GpuBuffer dst)
+	void Allocator::copyBuffer(Buffer src, Buffer dst)
 	{
 		// Create a command encoder
 		wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();  
@@ -54,7 +54,7 @@ namespace renderer
 		device_.GetQueue().Submit(1, &commands);
 	}
 		
-	std::vector<uint8_t> GpuAllocator::readMappedBuffer(GpuBuffer src)
+	std::vector<uint8_t> Allocator::readMappedBuffer(Buffer src)
 	{
 		if (!src.canRead())
 		{
@@ -84,7 +84,7 @@ namespace renderer
 		return out;
 	}
 
-	std::vector<uint8_t> GpuAllocator::readBuffer(GpuBuffer src)
+	std::vector<uint8_t> Allocator::readBuffer(Buffer src)
 	{
 		// If already mappable, skip staging and copy directly
 		if (src.canRead())
@@ -93,7 +93,7 @@ namespace renderer
 		}
 
 		// Create a staging readback buffer on RAM
-		GpuBuffer staging = createBuffer(src.size(), wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead, "Staging");
+		Buffer staging = createBuffer(src.size(), wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead, "Staging");
 
 		// Encode command to copy from VRAM to RAM
 		copyBuffer(src, staging);

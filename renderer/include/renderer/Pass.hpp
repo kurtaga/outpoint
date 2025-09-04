@@ -10,70 +10,40 @@
 #include "rrc/Registry.hpp"
 #include "rrc/Resource.hpp"
 #include "resources/representations/PointCloudGpu.hpp"
+#include "resources/representations/Framebuffer.hpp"
 #include "renderer/Pipeline.hpp"
 #include "renderer/RenderTarget.hpp"
 
 namespace renderer
 {
-	struct DispatchSize
-	{
-		uint32_t x = 1;
-		uint32_t y = 1;
-		uint32_t z = 1;
-	};
-
-	struct AttachmentOps
+	struct ColorAttachmentOps
 	{
 		wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
 		wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
 		wgpu::Color clearColor = { 0, 0, 0, 1 };
-		float clearDepth = 1.0f; // TODO: separete in two structs?
 	};
 
-	struct ExecuteContext
+	struct DepthAttachmentOps
 	{
-		ExecuteContext(wgpu::CommandEncoder& enc, GpuDevice& dev,
-			rrc::Registry& reg, std::vector<rrc::Resource*> res)
-			: encoder(enc), device(dev), registry(reg), resources(std::move(res))
-		{
-		}
-
-		virtual ~ExecuteContext() = default;
-		wgpu::CommandEncoder& encoder;
-		GpuDevice& device;
-		rrc::Registry& registry;
-		std::vector<rrc::Resource*> resources;
+		wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
+		wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
+		float clearDepth = 1.0f;
 	};
 
-	struct RenderExecuteContext : ExecuteContext
+	struct Binding
 	{
-		RenderExecuteContext(wgpu::CommandEncoder& enc, GpuDevice& dev,
-			rrc::Registry& reg, std::vector<rrc::Resource*> res, RenderTarget& target,
-			std::vector<AttachmentOps> colorOps, std::optional<AttachmentOps> depthOps)
-			: ExecuteContext(enc, dev, reg, std::move(res)), renderTarget(target),
-			colorOps(std::move(colorOps)), depthOps(std::move(depthOps))
-		{
-		}
-		RenderTarget& renderTarget;
-		std::vector<AttachmentOps> colorOps;
-		std::optional<AttachmentOps> depthOps;
-	};
-
-	struct ComputeExecuteContext : ExecuteContext
-	{
-
-		ComputeExecuteContext(wgpu::CommandEncoder& enc, GpuDevice& dev,
-			rrc::Registry& reg, std::vector<rrc::Resource*> res, DispatchSize dis)
-			: ExecuteContext(enc, dev, reg, std::move(res)), dispatchSize(dis)
-		{
-		}
-
-		DispatchSize dispatchSize;
+		uint32_t binding;
+		std::string name; // resource name
+		std::type_index type; // resource type
 	};
 
 	class Pass
 	{
 	public:
+		friend class PassBuilder;
+		//friend class ComputePassBuilder;
+		//friend class RenderPassBuilder;
+
 		Pass(std::string name)
 			: name_(std::move(name))
 		{
@@ -81,7 +51,36 @@ namespace renderer
 
 		virtual ~Pass() = default;
 
-		virtual void execute(const ExecuteContext& context) = 0;
+		virtual void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) = 0;
+
+		wgpu::BindGroup createBindGroup(Device& device, rrc::Registry& registry)
+		{
+			std::vector<wgpu::BindGroupEntry> entries;
+			for (auto& binding : bindings_)
+			{
+				auto& base = registry.read(binding.name, binding.type);
+				auto* bindable = dynamic_cast<resources::BufferGpu*>(&base);
+				if (!bindable)
+				{
+					throw std::runtime_error("Unsupported type for automatic binding: "
+						+ std::string(binding.type.name()));
+				}
+				entries.push_back({
+					.binding = binding.binding,
+					.buffer = bindable->buffer.handle(),
+					.size = bindable->buffer.size()
+					});
+			}
+			wgpu::BindGroupDescriptor bgDesc{};
+			bgDesc.layout = pipeline().bindGroupLayout(0);
+			bgDesc.entryCount = entries.size();
+			bgDesc.entries = entries.data();
+
+			return device.handle().CreateBindGroup(&bgDesc);
+		}
+
+		// Setters
+		virtual void pipeline(const Pipeline& pipeline) = 0;
 
 		// Getters
 		virtual const char* name() const { return name_.c_str(); }
@@ -89,13 +88,19 @@ namespace renderer
 
 
 	protected:
-		friend class ComputePassBuilder;
 		std::string name_;
+
+		bool autoBind_ = true;
+		std::vector<Binding> bindings_;
 	};
 
 	class ComputePass : public Pass
 	{
 	public:
+		friend class ComputePassBuilder;
+
+		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&)>;
+
 		ComputePass(std::string name, const ComputePipeline& pipeline)
 			: Pass(std::move(name)), pipeline_(pipeline)
 		{
@@ -106,53 +111,44 @@ namespace renderer
 		{
 		}
 
-		void execute(const ExecuteContext& ctx) override
+		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) override
 		{
-			auto& context = static_cast<const ComputeExecuteContext&>(ctx);
-
 			// Begin compute pass
-			wgpu::ComputePassDescriptor computeDesc{};
-			wgpu::ComputePassEncoder pass = context.encoder.BeginComputePass(&computeDesc);
+			wgpu::ComputePassDescriptor passDesc{};
+			wgpu::ComputePassEncoder passEncoder = encoder.BeginComputePass(&passDesc);
 
-			pass.SetPipeline(pipeline_.handle());
+			passEncoder.SetPipeline(pipeline_.handle());
 
-			auto& pcGpu = context.registry.read<resources::PointCloudGpu>(*context.resources[0]);
-			wgpu::BindGroupEntry entry{};
-			entry.binding = 0;
-			entry.buffer = pcGpu.buffer.handle();
-			entry.offset = 0;
-			entry.size = pcGpu.buffer.size();
+			// Automatic binding of resources
+			if (autoBind_)
+			{
+				wgpu::BindGroup bindGroup = createBindGroup(device, registry);
+				passEncoder.SetBindGroup(0, bindGroup);
+			}
+			
+			callback_(passEncoder, registry);
 
-			wgpu::BindGroupDescriptor bgDesc{};
-			bgDesc.layout = pipeline_.handle().GetBindGroupLayout(0);
-			bgDesc.entryCount = 1;
-			bgDesc.entries = &entry;
-
-			wgpu::BindGroup bindGroup = context.device.handle().CreateBindGroup(&bgDesc);
-
-			pass.SetBindGroup(0, bindGroup);
-
-			// Dispatch based on descriptor
-			pass.DispatchWorkgroups(
-				context.dispatchSize.x,
-				context.dispatchSize.y,
-				context.dispatchSize.z
-			);
-
-			pass.End();
+			passEncoder.End();
 		}
 
+		void pipeline(const Pipeline& pipeline) override
+		{
+			pipeline_ = static_cast<const ComputePipeline&>(pipeline);
+		}
 		const ComputePipeline& pipeline() override { return pipeline_; }
 
 	private:
-		friend class ComputePassBuilder;
-
 		ComputePipeline pipeline_;
+		Callback callback_;
 	};
 
 	class RenderPass : public Pass
 	{
 	public:
+		friend class RenderPassBuilder;
+
+		using Callback = std::function<void(wgpu::RenderPassEncoder&, rrc::Registry&)>;
+
 		RenderPass(std::string name, const RenderPipeline& pipeline)
 			: Pass(std::move(name)), pipeline_(pipeline)
 		{
@@ -163,60 +159,89 @@ namespace renderer
 		{
 		}
 
-		void execute(const ExecuteContext& ctx) override
+		std::vector<wgpu::RenderPassColorAttachment>
+		createColorAttachments(const resources::Framebuffer& framebuffer)
 		{
-			auto& context = static_cast<const RenderExecuteContext&>(ctx);
-
-			RenderTarget::TargetViews views = context.renderTarget.acquire();
-
-			// Build color attachments
-			std::vector<wgpu::RenderPassColorAttachment> colorAttachments;
-			for (size_t i = 0; i < views.colors.size(); i++)
+			std::vector<wgpu::RenderPassColorAttachment> result;
+			for (size_t i = 0; i < framebuffer.colorAttachments.size(); i++)
 			{
-				auto& ops = context.colorOps[i];
+				if (i >= colorOps_.size())
+				{
+					throw std::runtime_error("Not enough color attachment operations specified for the framebuffer");
+				}
+
+				auto& ops = colorOps_[i];
 
 				wgpu::RenderPassColorAttachment colorAttachment{};
-				colorAttachment.view = views.colors[i];
+				colorAttachment.view = framebuffer.colorAttachments[i];
 				colorAttachment.loadOp = ops.loadOp;
 				colorAttachment.storeOp = ops.storeOp;
 				colorAttachment.clearValue = ops.clearColor;
-				colorAttachments.push_back(colorAttachment);
-			}
 
-			// Depth attachment
-			wgpu::RenderPassDepthStencilAttachment depthAttachment{};
-			if (context.depthOps && views.depth)
+				result.push_back(colorAttachment);
+			}
+			
+			return result;
+		}
+
+		std::optional<wgpu::RenderPassDepthStencilAttachment>
+		createDepthAttachment(const resources::Framebuffer& framebuffer)
+		{
+			if (!depthOps_ || !framebuffer.depthAttachment)
 			{
-				auto& ops = context.depthOps;
-
-				depthAttachment.view = views.depth;
-				depthAttachment.depthLoadOp = ops->loadOp;
-				depthAttachment.depthStoreOp = ops->storeOp;
-				depthAttachment.depthClearValue = ops->clearDepth;
+				return std::nullopt;
 			}
+
+			wgpu::RenderPassDepthStencilAttachment depthAttachment{};
+			depthAttachment.view = framebuffer.depthAttachment.value();
+			depthAttachment.depthLoadOp = depthOps_->loadOp;
+			depthAttachment.depthStoreOp = depthOps_->storeOp;
+			depthAttachment.depthClearValue = depthOps_->clearDepth;
+
+			return depthAttachment;
+		}
+
+		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) override
+		{
+			auto framebuffer = registry.read<resources::Framebuffer>("framebuffer");
+
+			auto colorAttachments = createColorAttachments(framebuffer);
+			auto depthAttachment = createDepthAttachment(framebuffer);
 
 			// Render pass descriptor
 			wgpu::RenderPassDescriptor passDesc{};
 			passDesc.colorAttachmentCount = static_cast<uint32_t>(colorAttachments.size());
 			passDesc.colorAttachments = colorAttachments.data();
-			passDesc.depthStencilAttachment = (context.depthOps && views.depth) ? &depthAttachment : nullptr;
+			passDesc.depthStencilAttachment = depthAttachment ? &*depthAttachment : nullptr;
 
-			wgpu::RenderPassEncoder pass = context.encoder.BeginRenderPass(&passDesc);
-			pass.SetPipeline(pipeline_.handle());
+			wgpu::RenderPassEncoder passEncoder = encoder.BeginRenderPass(&passDesc);
 
-			// Example: consume GPU resource
-			auto& pcGpu = context.registry.read<resources::PointCloudGpu>(*context.resources[0]);
-			pass.SetVertexBuffer(0, pcGpu.buffer.handle());
-			pass.Draw(6, pcGpu.count, 0, 0);
+			passEncoder.SetPipeline(pipeline_.handle());
 
-			pass.End();
+			// Automatic binding of resources
+			if (autoBind_)
+			{
+				wgpu::BindGroup bindGroup = createBindGroup(device, registry);
+				passEncoder.SetBindGroup(0, bindGroup);
+			}
+
+			callback_(passEncoder, registry);
+
+			passEncoder.End();
 		}
 
+		void pipeline(const Pipeline& pipeline) override
+		{
+			pipeline_ = static_cast<const RenderPipeline&>(pipeline);
+		}
 		const Pipeline& pipeline() override { return pipeline_; }
 
 	private:
-		friend class RenderPassBuilder;
-
 		RenderPipeline pipeline_;
+		Callback callback_;
+
+		std::vector<ColorAttachmentOps> colorOps_;
+		std::optional<DepthAttachmentOps> depthOps_ = std::nullopt;
+
 	};
 }

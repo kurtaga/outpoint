@@ -2,7 +2,7 @@
 
 #include <memory>
 
-#include "renderer/GpuDevice.hpp"
+#include "renderer/Device.hpp"
 #include "renderer/Shader.hpp"
 #include "renderer/Pass.hpp"
 #include "renderer/RenderTarget.hpp"
@@ -13,8 +13,20 @@
 namespace renderer
 {
 
+    PassBuilder& PassBuilder::read(std::string name, std::type_index type)
+    {
+        renderGraph_.logicalGraph().addEdge(ResourceHandle{ name, type }, pass_, ResourceAccess::Read);
+        return *this;
+    }
+
+    PassBuilder& PassBuilder::write(std::string name, std::type_index type)
+    {
+        renderGraph_.logicalGraph().addEdge(pass_, ResourceHandle{ name, type }, ResourceAccess::Write);
+        return *this;
+    }
+
     ComputePassBuilder::ComputePassBuilder(RenderGraph& renderGraph, std::string name)
-        : renderGraph_(renderGraph)
+        : PassBuilder(renderGraph)
     {
         auto pass = std::make_unique<ComputePass>(name);
 
@@ -22,59 +34,30 @@ namespace renderer
 
         pass_ = static_cast<ComputePass*>(renderGraph_.passes().back().get()); // store pointer to the pass
 
-        renderGraph_.graph().addNode(pass_); // add pass node to the DAG
+        renderGraph_.logicalGraph().addNode(pass_); // add pass node to the DAG
     }
 
-    ComputePassBuilder& ComputePassBuilder::read(RenderGraphResource& resource)
+    ComputePassBuilder& ComputePassBuilder::pipeline(Device& device, const ComputePipelineDescriptor& descriptor)
     {
-        renderGraph_.graph().addEdge(&resource, pass_, ResourceGraphResourceAccess::Read);
-
-        return *this;
-    }
-
-    ComputePassBuilder& ComputePassBuilder::write(RenderGraphResource& resource)
-    {
-        renderGraph_.graph().addEdge(pass_, &resource, ResourceGraphResourceAccess::Write);
-
-        return *this;
-    }
-
-    ComputePassBuilder& ComputePassBuilder::pipeline(GpuDevice& device, const ComputePipelineDescriptor& descriptor)
-    {
-        ComputePipeline pipeline(descriptor, device);
-
-        pass_->pipeline_ = pipeline;
-
+        pass_->pipeline(ComputePipeline{descriptor, device});
         return *this;
     }
 
     RenderPassBuilder::RenderPassBuilder(RenderGraph& renderGraph, std::string name)
-        : renderGraph_(renderGraph)
+        : PassBuilder(renderGraph)
     {
         auto pass = std::make_unique<RenderPass>(name);
 
         renderGraph_.passes().push_back(std::move(pass)); // RenderGraph owns it
         pass_ = static_cast<RenderPass*>(renderGraph_.passes().back().get());
 
-        renderGraph_.graph().addNode(pass_);
+        renderGraph_.logicalGraph().addNode(pass_);
     }
 
-    RenderPassBuilder& RenderPassBuilder::read(RenderGraphResource& resource)
+    RenderPassBuilder& RenderPassBuilder::pipeline(Device& device, const RenderPipelineDescriptor& descriptor)
     {
-        renderGraph_.graph().addEdge(&resource, pass_, ResourceGraphResourceAccess::Read);
-        return *this;
-    }
 
-    RenderPassBuilder& RenderPassBuilder::write(RenderGraphResource& resource)
-    {
-        renderGraph_.graph().addEdge(pass_, &resource, ResourceGraphResourceAccess::Write);
-        return *this;
-    }
-
-    RenderPassBuilder& RenderPassBuilder::pipeline(GpuDevice& device, const RenderPipelineDescriptor& descriptor)
-    {
-        RenderPipeline pipeline(descriptor, device);
-        pass_->pipeline_ = pipeline;
+        pass_->pipeline(RenderPipeline{descriptor, device});
         return *this;
     }
 }

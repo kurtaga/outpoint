@@ -1,4 +1,4 @@
-#include "renderer/GpuDevice.hpp"
+#include "renderer/Device.hpp"
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -7,14 +7,14 @@
 namespace renderer
 {
 
-    GpuDevice::GpuDevice(WgpuContext& wgpu, const wgpu::Surface* surface = nullptr)
+    Device::Device(WgpuContext& wgpu, const wgpu::Surface* surface = nullptr)
         : wgpu_(wgpu)
     {
         requestAdapter(surface);
         requestDevice();
     }
 
-	void GpuDevice::requestAdapter(const wgpu::Surface* surface)
+	void Device::requestAdapter(const wgpu::Surface* surface)
 	{
         wgpu::RequestAdapterOptions options = {};
         options.compatibleSurface = surface ? *surface : nullptr;
@@ -34,7 +34,7 @@ namespace renderer
         std::cout << "Got adapter." << std::endl;
 	}
 
-    void GpuDevice::requestDevice()
+    void Device::requestDevice()
     {
         wgpu::Limits supported{};
         adapter_.GetLimits(&supported);

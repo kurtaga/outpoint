@@ -5,9 +5,9 @@
 #include <iostream>
 #include <functional>
 
+#include "core/DG.hpp"
 #include "rrc/Representation.hpp"
 #include "rrc/Resource.hpp"
-#include "rrc/DG.hpp"
 
 namespace rrc
 {
@@ -22,7 +22,34 @@ namespace rrc
 		Registry() = default;
 		~Registry() = default;
 
+		// Converters
+		template <IsRepresentation From, IsRepresentation To>
+		void addConverter(TypedConverter<From, To> converter)
+		{
+			Converter erased =
+				[converter](Representation& from, Representation& to)
+				{
+					converter(static_cast<From&>(from), static_cast<To&>(to));
+				};
+
+			conversion_.addEdge(typeid(From), typeid(To), erased);
+		}
+
 		// Resources
+		// Named resource
+		Resource& create(std::string name)
+		{
+			auto resource = std::make_unique<Resource>();
+			Resource& ref = *resource;
+			
+			resources_.push_back(std::move(resource));
+			
+			nameToResource_[std::move(name)] = &ref;
+
+			return ref;
+		}
+
+		// Anonymous (temporary) resource
 		Resource& create()
 		{
 			resources_.emplace_back(std::make_unique<Resource>());
@@ -30,6 +57,13 @@ namespace rrc
 		}
 
 		// Representations
+
+		template <IsRepresentation R, typename... Args>
+		R& add(const std::string& name, Args&&... args)
+		{
+			return add<R>(resource(name), std::forward<Args>(args)...);
+		}
+
 		template <IsRepresentation R, typename... Args>
 		R& add(Resource& resource, Args&&... args)
 		{
@@ -37,19 +71,90 @@ namespace rrc
 		}
 
 		template <IsRepresentation R, typename... Args>
+		R& seed(const std::string& name, Args&&... args)
+		{
+			return seed<R>(resource(name), std::forward<Args>(args)...);
+		}
+
+		template <IsRepresentation R, typename... Args>
 		R& seed(Resource& resource, Args&&... args)
 		{
-			R& representation = resource.add<R>(std::forward<Args>(args)...);
-
-			touch<R>(resource);
+			R& representation = add<R>(resource, std::forward<Args>(args)...);
+			commit<R>(resource);
 
 			return representation;
+		}
+
+		template <IsRepresentation R>
+		void remove(std::string name)
+		{
+			return remove<R>(resource(name));
 		}
 
 		template <IsRepresentation R>
 		void remove(Resource& resource)
 		{
 			resource.remove<R>();
+		}
+		
+		template <IsRepresentation R>
+		const R& read(std::string name)
+		{
+			return read<R>(resource(name));
+		}
+
+		template <IsRepresentation R>
+		const R& read(Resource& resource)
+		{
+			return static_cast<const R&>(readAny(resource, typeid(R)));
+		}
+
+		// Runtime type access
+		Representation& read(std::string name, std::type_index type)
+		{
+			return readAny(resource(name), type);
+		}
+
+		Representation& read(Resource& resource, std::type_index type)
+		{
+			return readAny(resource, type);
+		}
+
+		template <IsRepresentation R>
+		void modify(std::string name, std::function<void(R&)> fn)
+		{
+			modify<R>(resource(name), fn);
+		}
+
+		template <IsRepresentation R>
+		void modify(Resource& resource, std::function<void(R&)> fn)
+		{
+			R& representation = static_cast<R&>(readAny(resource, typeid(R)));
+
+			fn(representation);
+
+			commit<R>(resource);
+		}
+
+	private:
+		Representation& readAny(Resource& resource, std::type_index type)
+		{
+			if (!isLatest(resource, type))
+			{
+				bool couldConvert = convert(resource, type);
+				if (!couldConvert)
+				{
+					throw std::runtime_error("No conversion path found.");
+				}
+			}
+
+			return resource.get(type);
+		}
+
+		template <IsRepresentation R>
+		R& get(std::string name)
+		{
+			return get<R>(resource(name));
 		}
 
 		template <IsRepresentation R>
@@ -59,21 +164,17 @@ namespace rrc
 		}
 
 		template <IsRepresentation R>
-		R& read(Resource& resource)
+		void commit(std::string name)
 		{
-			// TODO: isLatest() and convert() both call latest()
-			if (!isLatest<R>(resource))
-			{
-				bool couldConvert = convert(resource, typeid(R));
+			commit<R>(resource(name));
+		}
 
-				if (!couldConvert)
-				{
-					std::cout << "couldnt read to " << typeid(R).name() << std::endl;
-					throw std::runtime_error("No conversion path found.");
-				}
-			}
+		template <IsRepresentation R>
+		void commit(Resource& resource)
+		{
+			uint32_t nextVersion = latestVersion(resource) + 1;
 
-			return resource.get<R>();
+			resource.stamp<R>(nextVersion);
 		}
 
 		bool convert(Resource& resource, std::type_index toType)
@@ -127,15 +228,7 @@ namespace rrc
 			return false;
 		}
 
-		template <IsRepresentation R>
-		void touch(Resource & resource)
-		{
-			uint32_t nextVersion = latestVersion(resource) + 1;
-
-			resource.stamp<R>(nextVersion);
-		}
-
-		std::vector<std::type_index> latest(Resource & resource)
+		std::vector<std::type_index> latest(Resource& resource)
 		{
 			std::vector<std::type_index> result;
 			uint32_t latestVersion = 0;
@@ -170,28 +263,32 @@ namespace rrc
 		}
 
 		template <IsRepresentation R>
-		bool isLatest(Resource & resource)
+		bool isLatest(Resource& resource)
+		{
+			return isLatest(resource, typeid(R));
+		}
+
+		bool isLatest(Resource& resource, std::type_index type)
 		{
 			std::vector<std::type_index> latestTypes = latest(resource);
 
-			return std::find(latestTypes.begin(), latestTypes.end(), typeid(R)) != latestTypes.end();
+			return std::find(latestTypes.begin(), latestTypes.end(), type) != latestTypes.end();
 		}
 
-		// Converters
-		template <IsRepresentation From, IsRepresentation To>
-		void registerConverter(TypedConverter<From, To> converter)
+		Resource& resource(std::string name)
 		{
-			Converter erased =
-				[converter](Representation& from, Representation& to)
-				{
-					converter(static_cast<From&>(from), static_cast<To&>(to));
-				};
+			auto it = nameToResource_.find(name);
+			if (it == nameToResource_.end())
+			{
+				throw std::runtime_error("Resource with that name does not exist: " + name);
+			}
 
-			conversion_.addEdge(typeid(From), typeid(To), erased);
+			return *it->second;
 		}
 
-	private:
 		std::vector<std::unique_ptr<Resource>> resources_;
-		rrc::DG<std::type_index, Converter> conversion_;
+		std::unordered_map<std::string, Resource*> nameToResource_;
+
+		core::DG<std::type_index, Converter> conversion_;
 	};
 }

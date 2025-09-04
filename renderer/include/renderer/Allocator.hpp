@@ -2,7 +2,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "renderer/GpuBuffer.hpp"
+#include "renderer/Buffer.hpp"
 
 
 // TODO: queue.WriteBuffer goes through implementation-managed staging path under the hood
@@ -13,21 +13,21 @@ namespace renderer
 {
 	class WgpuContext;
 
-	class GpuAllocator
+	class Allocator
 	{
 	public:
-		GpuAllocator(WgpuContext& wgpu, wgpu::Device& device, wgpu::Queue& queue);
-		~GpuAllocator() = default;
+		Allocator(WgpuContext& wgpu, wgpu::Device& device, wgpu::Queue& queue);
+		~Allocator() = default;
 
 
-		GpuBuffer createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label = nullptr);
+		Buffer createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label = nullptr);
 
-		void writeBuffer(GpuBuffer dst, const void* data, uint64_t size);
-		void copyBuffer(GpuBuffer src, GpuBuffer dst);
-		std::vector<uint8_t> readBuffer(GpuBuffer src);
+		void writeBuffer(Buffer dst, const void* data, uint64_t size);
+		void copyBuffer(Buffer src, Buffer dst);
+		std::vector<uint8_t> readBuffer(Buffer src);
 
 	private:
-		std::vector<uint8_t> readMappedBuffer(GpuBuffer mappedReadBuffer);
+		std::vector<uint8_t> readMappedBuffer(Buffer mappedReadBuffer);
 
 		wgpu::Instance& instance_;
 		wgpu::Device& device_;

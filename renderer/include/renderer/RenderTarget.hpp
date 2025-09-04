@@ -8,18 +8,19 @@
 
 namespace renderer
 {
+
+    struct RenderTargetViews
+    {
+        std::vector<wgpu::TextureView> colors;
+		std::optional<wgpu::TextureView> depth; // nullopt if not used
+    };
+
     class RenderTarget
     {
     public:
-        struct TargetViews
-        {
-            std::vector<wgpu::TextureView> colors;
-            wgpu::TextureView depth;  // nullptr if not used
-        };
-
         virtual ~RenderTarget() = default;
 
-        virtual TargetViews acquire() = 0;
+        virtual RenderTargetViews acquire() = 0;
         virtual void present() const = 0;
 
         virtual uint32_t width() const = 0;

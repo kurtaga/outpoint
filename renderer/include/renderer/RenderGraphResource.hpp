@@ -5,33 +5,34 @@
 
 namespace renderer
 {
-
-	enum class ResourceGraphResourceAccess
-	{
-		Read,
-		Write
-	};
-
-	struct RenderGraphResource
+	struct ResourceHandle
 	{
 		std::string name;
 		std::type_index type;
 
-		bool operator==(const RenderGraphResource& other) const noexcept
+		bool operator==(const ResourceHandle& other) const noexcept
 		{
 			return name == other.name && type == other.type;
 		}
 	};
+
+	enum class ResourceAccess
+	{
+		Read,
+		Write
+	};
 }
 
-namespace std {
-	template<>
-	struct hash<renderer::RenderGraphResource> {
-		size_t operator()(const renderer::RenderGraphResource& h) const noexcept {
-			size_t seed = 0;
-			seed ^= std::hash<std::string>{}(h.name) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
-			seed ^= h.type.hash_code() + 0x9e3779b9 + (seed << 6) + (seed >> 2);
-			return seed;
+namespace std
+{
+	template <>
+	struct hash<renderer::ResourceHandle>
+	{
+		size_t operator()(const renderer::ResourceHandle& r) const noexcept {
+			size_t h1 = std::hash<std::string>{}(r.name);
+			size_t h2 = r.type.hash_code();
+			// Combine hashes (simple but effective)
+			return h1 ^ (h2 + 0x9e3779b9 + (h1 << 6) + (h1 >> 2));
 		}
 	};
 }
