@@ -145,6 +145,7 @@
     <ClInclude Include="include\resources\converters\GPUToGPU.hpp" />
     <ClInclude Include="include\resources\converters\LasFileToPointCloudCpu.hpp" />
     <ClInclude Include="include\resources\converters\PointCloudCpuToPointCloudGpu.hpp" />
+    <ClInclude Include="include\resources\representations\CameraGpu.hpp" />
     <ClInclude Include="include\resources\representations\LasFile.hpp" />
     <ClInclude Include="include\resources\representations\PointCloudCpu.hpp" />
     <ClInclude Include="include\resources\representations\PointCloudGpu.hpp" />

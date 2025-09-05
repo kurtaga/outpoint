@@ -30,6 +30,24 @@ namespace resources
         }
     };
 
+    struct CameraCpuToBufferGpu
+    {
+        renderer::Allocator& allocator;
+
+        void operator()(CameraCpu& from, BufferGpu& to) const
+        {
+            std::cout << "converting from cameracpu to buffergpu" << std::endl;
+
+            if (!to.buffer)
+            {
+                to.buffer = allocator.createBuffer(sizeof(CameraCpu), wgpu::BufferUsage::CopyDst
+                    | wgpu::BufferUsage::Uniform| wgpu::BufferUsage::Storage );
+            }
+
+            allocator.writeBuffer(to.buffer, &from.data, sizeof(CameraData));
+        }
+    };
+
     //struct PointCloudGpuToPointCloudCpu
     //{
     //    renderer::GpuAllocator& allocator;

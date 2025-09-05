@@ -113,7 +113,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)resources/include;D:/Libraries/dawn/v7113/install/release/include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)resources/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -132,7 +132,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)resources/include;D:/Libraries/dawn/v7113/install/release/include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)resources/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -177,6 +177,7 @@
   <ItemGroup>
     <None Include="shaders\compute.wgsl" />
     <None Include="shaders\point.wgsl" />
+    <None Include="shaders\render.wgsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -13,6 +13,7 @@
 #include "core/LasReader.hpp"
 #include "core/LasWriter.hpp"
 #include "core/Point.hpp"
+#include "core/Camera.hpp"
 #include "rrc/Registry.hpp"
 #include "renderer/WgpuContext.hpp"
 #include "renderer/Device.hpp"
@@ -21,9 +22,11 @@
 #include "renderer/Renderer.hpp";
 #include "renderer/SwapchainTarget.hpp"
 #include "resources/representations/PointCloudCpu.hpp"
-#include "resources/converters/PointCloudCpuToPointCloudGpu.hpp"
 #include "resources/representations/PointCloudGpu.hpp"
+#include "resources/representations/LasFile.hpp"
 #include "resources/representations/Framebuffer.hpp"
+#include "resources/converters/LasFileToPointCloudCpu.hpp"
+#include "resources/converters/PointCloudCpuToPointCloudGpu.hpp"
 
 template <typename T>
 void printVector(const std::vector<T>& vec, const std::string& label = "")
@@ -89,13 +92,55 @@ void App::run()
 	renderer::Renderer renderer{ device };
 	renderer.initialize();
 
+	core::Camera camera{ settings_.width, settings_.height, 45.0f,
+		0.1f, 1000.0f, glm::vec3{0, 0, 0}, 155.0f, 0.0f, 0.0f };
+
+	//std::cout << "camera position: " 
+	//	<< camera.getPosition()[0]
+	//	<< " "
+	//	<< camera.getPosition()[1]
+	//	<< " "
+	//	<< camera.getPosition()[2];
+
 	rrc::Registry registry{};
+	registry.addConverter<resources::LasFile, resources::PointCloudCpu>(resources::LasFileToPointCloudCpu{ true });
 	registry.addConverter<resources::PointCloudCpu, resources::PointCloudGpu>(resources::PointCloudCpuToPointCloudGpu{ allocator });
+	registry.addConverter<resources::CameraCpu, resources::BufferGpu>(resources::CameraCpuToBufferGpu{ allocator });
 	
 	rrc::Resource& pc = registry.create("pointcloud");
-	std::vector<core::Point> points = { { 0.0f, 0.0f, 0.0f, 0x3FF103FF }, { 0.5f, 0.3f, 0.1f, 0x3FF1030F }, { -0.75f, -0.45f, -0.6f, 0xFF10339F } };
-	registry.seed<resources::PointCloudCpu>("pointcloud", points);
+	std::vector<core::Point> points = { 
+		{ 0.0, 0.0, 0.0, 0x000000FF }, 
+		//{ 0.05f, -0.5f, 0.00f, 0x00FF00FF }, 
+		//{ 0.5f, 0.5f, 0.0f, 0xFF0000FF } 
+	};
+	registry.seed<resources::LasFile>("pointcloud", "D:/Projects/outpoint/data/ljubljana.las");
+	registry.add<resources::PointCloudCpu>("pointcloud");
 	registry.add<resources::PointCloudGpu>("pointcloud");
+	
+	rrc::Resource& cam = registry.create("camera");
+
+	//glm::mat4 proj = glm::perspective(glm::radians(45.0f),
+	//	float(settings_.width) / float(settings_.height),
+	//	0.1f, 100.0f);
+
+	//glm::mat4 view = glm::lookAt(
+	//	glm::vec3(0, 0, 5), // eye
+	//	glm::vec3(0, 0, 0), // target
+	//	glm::vec3(0, 1, 0)  // up
+	//);
+
+	//glm::mat4 viewProj = proj * view;
+	
+	registry.seed<resources::CameraCpu>(
+		"camera",
+		camera.getViewMatrix(),
+		camera.getProjectionMatrix(),
+		camera.getViewProjectionMatrix(),
+		glm::vec2(camera.getFocal().first, camera.getFocal().second),
+		glm::vec2(camera.getWidth(), camera.getHeight()),
+		camera.getPosition()
+	);
+	registry.add<resources::BufferGpu>("camera");
 
 	rrc::Resource& targetColor = registry.create("targetColor");
 	registry.add<resources::TextureGpu>("targetColor");

@@ -67,9 +67,39 @@ namespace renderer
 			executionGraph().printGraph(nodePrinter, edgePrinter);
 		}
 
+		void printLogical() {
+			auto nodePrinter = [](const LogicalGraphNode& node) -> std::string { 
+				if (std::holds_alternative<renderer::Pass*>(node)) 
+				{ // static cast to Pass* 
+					Pass* pass = std::get<renderer::Pass*>(node);
+					return std::string("Pass ") + pass->name();
+				} 
+				else if (std::holds_alternative<renderer::ResourceHandle>(node))
+				{ 
+					ResourceHandle res = std::get<renderer::ResourceHandle>(node);
+					return std::string("Resource ") + res.name; 
+				} 
+				return "";
+			};
+
+			auto edgePrinter = [](const LogicalGraphEdge& e) -> std::string { 
+				switch (e)
+				{ 
+					case ResourceAccess::Read:
+						return "Read";
+					case ResourceAccess::Write:
+						return "Write";
+					default: 
+						return "";
+				} 
+			}; 
+			logicalGraph().printGraph(nodePrinter, edgePrinter); 
+		}
+
 		// todo: redo
 		void compile()
 		{
+			printLogical();
 			// Step 1: mark reachable logical nodes
 			std::unordered_set<LogicalGraphNode> reachable;
 			{
@@ -94,6 +124,8 @@ namespace renderer
 				if (!reachable.count(node)) continue;
 
 				if (auto* pass = std::get_if<Pass*>(&node)) {
+					executionGraph_.addNode(*pass);
+
 					for (auto& edge : edges) {
 						if (!reachable.count(edge.to)) continue;
 

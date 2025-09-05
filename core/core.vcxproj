@@ -145,6 +145,7 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\core\AABB.hpp" />
+    <ClInclude Include="include\core\Camera.hpp" />
     <ClInclude Include="include\core\DAG.hpp" />
     <ClInclude Include="include\core\DG.hpp" />
     <ClInclude Include="include\core\InputState.hpp" />
@@ -165,6 +166,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="src\AABB.cpp" />
+    <ClCompile Include="src\Camera.cpp" />
     <ClCompile Include="src\InputState.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
     <ClCompile Include="src\LasWriter.cpp" />

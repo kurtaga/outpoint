@@ -26,11 +26,11 @@ namespace core
 		LasReader(Options options);
 		~LasReader();
 
-		static void read(const std::filesystem::path& path, std::vector<float>& positions, std::vector<uint32_t>& colors, Options options);
+		static void read(const std::filesystem::path& path, size_t& count, std::vector<float>& positions, std::vector<uint32_t>& colors, Options options);
 
 		void openFile(const std::filesystem::path& path);
 		void closeFile();
-		void readFile(std::vector<float>& positions, std::vector<uint32_t>& colors);
+		void readFile(size_t& count, std::vector<float>& positions, std::vector<uint32_t>& colors);
 
 		size_t pointCount() const;
 		AABB bounds() const;

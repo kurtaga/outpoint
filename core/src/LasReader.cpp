@@ -23,12 +23,12 @@ namespace core
 		closeFile();
 	}
 
-	void LasReader::read(const std::filesystem::path& path, std::vector<float>& positions,
+	void LasReader::read(const std::filesystem::path& path, size_t& count, std::vector<float>& positions,
 		std::vector<uint32_t>& colors, LasReader::Options options)
 	{
 		LasReader reader{ options };
 		reader.openFile(path);
-		reader.readFile(positions, colors);
+		reader.readFile(count, positions, colors);
 	}
 
 	void LasReader::openFile(const std::filesystem::path& path)
@@ -66,14 +66,17 @@ namespace core
 		header_ = nullptr;
 	}
 
-	void LasReader::readFile(std::vector<float>& positions, std::vector<uint32_t>& colors)
+	void LasReader::readFile(size_t& count, std::vector<float>& positions, std::vector<uint32_t>& colors)
 	{
 		positions.clear();
 		colors.clear();
 
 		const size_t n = pointCount();
+
 		positions.reserve(3 * n);
 		colors.reserve(n);
+
+		count = n;
 
 		float centerX = 0, centerY = 0, centerZ = 0;
 		if (options_.centerOnZero)

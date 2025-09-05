@@ -7,6 +7,7 @@ namespace core
     struct Point
     {
         float x, y, z;
+        //float padding_;
         uint32_t rgba;
 
         Point() = default;

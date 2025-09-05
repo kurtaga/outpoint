@@ -90,5 +90,6 @@
   <ItemGroup>
     <None Include="shaders\point.wgsl" />
     <None Include="shaders\compute.wgsl" />
+    <None Include="shaders\render.wgsl" />
   </ItemGroup>
 </Project>

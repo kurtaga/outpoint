@@ -14,6 +14,8 @@ namespace resources
 
 		std::vector<core::Point> points;
 
+		PointCloudCpu() = default;
+
 		PointCloudCpu(std::vector<core::Point> points)
 			: points(points)
 		{

@@ -68,7 +68,7 @@ namespace renderer
 			std::vector<wgpu::BindGroupEntry> entries;
 			for (auto& binding : bindings_)
 			{
-				if (binding.kind != Bind::BindGroup)
+				if (binding.kind != Bind::Group)
 				{
 					continue;
 				}
@@ -173,7 +173,7 @@ namespace renderer
 
 			for (auto& binding : bindings_)
 			{
-				if (binding.kind != Bind::Attachment)
+				if (binding.kind != Bind::Color)
 				{
 					continue;
 				}
@@ -207,7 +207,7 @@ namespace renderer
 
 			for (auto& binding : bindings_)
 			{
-				if (binding.kind != Bind::DepthAttachment)
+				if (binding.kind != Bind::Depth)
 				{
 					continue;
 				}
@@ -256,7 +256,7 @@ namespace renderer
 				passEncoder.SetBindGroup(0, bindGroup);
 
 				for (auto& vb : bindings_) {
-					if (vb.kind != Bind::VertexBuffer)
+					if (vb.kind != Bind::Vertex)
 					{
 						continue;
 					}
