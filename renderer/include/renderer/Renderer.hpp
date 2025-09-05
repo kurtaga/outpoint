@@ -41,12 +41,7 @@ namespace renderer
             renderGraph_.addPass("preprocess",
                 [&](ComputePassBuilder& builder)
                 {
-                    builder.pipeline(device_, {
-                        .computeShader = {
-                            .path = "D:/Projects/outpoint/renderer/shaders/compute.wgsl",
-                            .entry = "cs_main",
-                        },
-                    });
+                    builder.shader("D:/Projects/outpoint/renderer/shaders/compute.wgsl", "cs_main");
 
                     builder.callback(
                         [&](wgpu::ComputePassEncoder& passEncoder, rrc::Registry& registry)
@@ -56,58 +51,38 @@ namespace renderer
                         }
                     );
 
-                    builder.autoBind(true);
-                    builder.bind<resources::PointCloudGpu>(0, "pointcloud");
-
                     builder.read<resources::PointCloudGpu>("pointcloud");
                     builder.write<resources::PointCloudGpu>("pointcloud");
+
+                    builder.bind<resources::PointCloudGpu>(Bind::Group, 0, "pointcloud");
+                    
+					builder.build(device_);
                 }
             );
 
             renderGraph_.addPass("render",
                 [&](RenderPassBuilder& builder)
                 {
-                    builder.pipeline(device_, {
-                        .vertexShader = {
-                            .path = "D:/Projects/outpoint/renderer/shaders/point.wgsl",
-                            .entry = "vs_main",
-                        },
-                        .fragmentShader = {
-                            .path = "D:/Projects/outpoint/renderer/shaders/point.wgsl",
-                            .entry = "fs_main",
-                        },
-                        .vertexLayouts = {
-                            {
-                                .attributes = {
-                                    {
-                                        .format = wgpu::VertexFormat::Float32x3,
-                                        .offset = 0,
-                                        .shaderLocation = 0
-                                    },
-                                    {
-                                        .format = wgpu::VertexFormat::Uint32,
-                                        .offset = 3 * sizeof(float),
-                                        .shaderLocation = 1
-                                    }
-                                },
-                                .stride = sizeof(core::Point),
-                                .stepMode = wgpu::VertexStepMode::Instance
-                            }
-                        },
-                        .colorTargetStates = {
-                            {
-                                .format = wgpu::TextureFormat::BGRA8Unorm,
-                            }
-                        },
-                        .depthTargetState = std::nullopt,
+                    builder.vertexShader("D:/Projects/outpoint/renderer/shaders/point.wgsl", "vs_main");
+                    builder.fragmentShader("D:/Projects/outpoint/renderer/shaders/point.wgsl", "fs_main");
+                    
+                    builder.vertexLayout(0, wgpu::VertexStepMode::Instance, {
+                        wgpu::VertexFormat::Float32x3,
+                        wgpu::VertexFormat::Uint32
+                    });
+    
+                    builder.attachment(0, {
+                        .format = wgpu::TextureFormat::BGRA8Unorm,
+                        .loadOp = wgpu::LoadOp::Clear,
+                        .storeOp = wgpu::StoreOp::Store,
+                        .clearColor = {0.1f, 0.1f, 0.1f, 1.0f}
                     });
 
-                    // Operations for attachments, must match number of attachments in framebuffer
-                    // and target states in the pipeline
-                    builder.attachmentOps(0, {
-                        wgpu::LoadOp::Clear,
-                        wgpu::StoreOp::Store,
-                        {0.2f, 0.2f, 0.2f, 1.0f}
+                    builder.attachment({
+                       .format = wgpu::TextureFormat::Depth24Plus,
+                       .loadOp = wgpu::LoadOp::Clear,
+                       .storeOp = wgpu::StoreOp::Store,
+                       .clearDepth = 1.0f
                     });
 
                     builder.callback(
@@ -115,19 +90,23 @@ namespace renderer
                         {
                             auto& pointcloud = registry.read<resources::PointCloudGpu>("pointcloud");
 
-                            passEncoder.SetVertexBuffer(0, pointcloud.buffer.handle());
                             passEncoder.Draw(6, pointcloud.count, 0, 0);
                         }
 					);
 
-                    builder.autoBind(true);
-
                     builder.read<resources::PointCloudGpu>("pointcloud");
-                    builder.write<resources::Framebuffer>("framebuffer");
+                    builder.write<resources::TextureGpu>("targetColor");
+                    builder.write<resources::TextureGpu>("targetDepth");
+
+                    builder.bind<resources::PointCloudGpu>(Bind::Vertex, 0, "pointcloud");
+                    builder.bind<resources::TextureGpu>(Bind::Color, 0, "targetColor");
+                    builder.bind<resources::TextureGpu>(Bind::Depth, 0, "targetDepth");
+
+                    builder.build(device_);
                 }
             );
-
-            renderGraph_.output<resources::Framebuffer>("framebuffer");
+            
+            renderGraph_.output<resources::TextureGpu>("targetColor");
 
             renderGraph_.compile();
         }
@@ -135,14 +114,20 @@ namespace renderer
         void render(RenderTarget& renderTarget, rrc::Registry& registry)
         {
             // Acquire render target texture views
-            RenderTargetViews targetViews = renderTarget.acquire();
+            RenderTargetTextures textures = renderTarget.acquire();
 
             // Update framebuffer with the acquired views
-            registry.modify<resources::Framebuffer>("framebuffer",
+            registry.modify<resources::TextureGpu>("targetColor",
                 [&](auto& representation)
                 {
-                    representation.colorAttachments = targetViews.colors;
-                    representation.depthAttachment = targetViews.depth;
+                    representation.view = textures.colors[0].view();
+                }
+            );
+
+            registry.modify<resources::TextureGpu>("targetDepth",
+                [&](auto& representation)
+                {
+                    representation.view = textures.depth.value().view();
                 }
             );
 

@@ -16,6 +16,8 @@ namespace rrc
 	template <IsRepresentation From, IsRepresentation To>
 	using TypedConverter = std::function<void(From&, To&)>;
 
+	// todo: no need for add and seed maybe? just on create and then its converting only 
+	// - if doesnt exist, convert adds representation if possible
 	class Registry
 	{
 	public:

@@ -100,4 +100,25 @@ namespace renderer
 
 		return readMappedBuffer(staging);
 	}
+
+	Texture Allocator::createTexture(uint32_t width, uint32_t height, wgpu::TextureFormat format,
+		wgpu::TextureUsage usage, const char* label)
+	{
+		wgpu::TextureDescriptor desc{};
+		desc.size = { width, height, 1 };
+		desc.format = format;
+		desc.usage = usage;
+		desc.mipLevelCount = 1;
+		desc.sampleCount = 1;
+		desc.dimension = wgpu::TextureDimension::e2D;
+		desc.label = label;
+
+		wgpu::Texture handle = device_.CreateTexture(&desc);
+		if (!handle)
+		{
+			throw std::runtime_error("WGPUDriver texture creation failed!");
+		}
+
+		return Texture{ handle, format, width, height, usage, std::string(label) };
+	}
 }

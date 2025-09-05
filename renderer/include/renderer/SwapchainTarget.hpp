@@ -6,6 +6,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "renderer/WgpuContext.hpp"
 #include "renderer/RenderTarget.hpp"
 #include "renderer/WgpuContext.hpp"
 
@@ -18,6 +19,7 @@ namespace renderer
 		SwapchainTarget(WgpuContext& wgpu, void* hwnd, void* hinstance)
 		{
 			createSurface(wgpu.instance(), hwnd, hinstance);
+			//createDepthTexture(allocator);
 		}
 
 		void createSurface(const wgpu::Instance& wgpuInstance, void* hwnd, void* hinstance)
@@ -54,9 +56,11 @@ namespace renderer
 			surfaceConfig_.alphaMode = wgpu::CompositeAlphaMode::Auto;
 
 			surface_.Configure(&surfaceConfig_);
+
+			createDepthTexture(device);
 		}
 
-		RenderTargetViews acquire() override
+		RenderTargetTextures acquire() override
 		{
 			wgpu::SurfaceTexture surfaceTexture;
 			surface_.GetCurrentTexture(&surfaceTexture);
@@ -67,11 +71,22 @@ namespace renderer
 				throw std::runtime_error("Failed to acquire surface texture");
 			}
 
-			RenderTargetViews framebuffer{};
-			framebuffer.colors.push_back(surfaceTexture.texture.CreateView());
-			framebuffer.depth = nullptr;
+			// Build the color target
+			Texture color{
+				surfaceTexture.texture,
+				surfaceConfig_.format,
+				surfaceConfig_.width,
+				surfaceConfig_.height,
+				surfaceConfig_.usage,
+				"SwapchainColor"
+			};
 
-			return framebuffer;
+			RenderTargetTextures textures{
+				.colors = { color },
+				.depth = depthTexture_
+			};
+
+			return textures;
 		};
 
 		void present() const override
@@ -83,17 +98,42 @@ namespace renderer
 		uint32_t height() const override { return height_; }
 
 		std::vector<wgpu::TextureFormat> colorFormats() const override { return { surfaceConfig_.format }; }
-		std::optional<wgpu::TextureFormat> depthFormat() const override { return std::nullopt; } // Swapchain has no built-in depth buffer
+		std::optional<wgpu::TextureFormat> depthFormat() const override { return wgpu::TextureFormat::Depth24Plus; } // Swapchain has no built-in depth buffer
 
 		wgpu::Surface& surface() { return surface_; }
 
 
 
 	private:
+		void createDepthTexture(const wgpu::Device& device)
+		{
+			wgpu::TextureDescriptor desc{};
+			desc.size.width = surfaceConfig_.width;
+			desc.size.height = surfaceConfig_.height;
+			desc.size.depthOrArrayLayers = 1;
+			desc.format = wgpu::TextureFormat::Depth24Plus;
+			desc.usage = wgpu::TextureUsage::RenderAttachment;
+			desc.mipLevelCount = 1;
+			desc.sampleCount = 1;
+			desc.dimension = wgpu::TextureDimension::e2D;
+			desc.label = "SwapchainDepth";
+
+			depthTexture_ = Texture(device.CreateTexture(&desc),
+				desc.format,
+				surfaceConfig_.width,
+				surfaceConfig_.height,
+				desc.usage,
+				"SwapchainDepth");
+		}
+
+		Texture depthTexture_;
+
 		wgpu::Surface surface_;
 		wgpu::SurfaceConfiguration surfaceConfig_;
 
+
 		uint32_t width_;
 		uint32_t height_;
+
 	};
 }

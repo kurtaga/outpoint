@@ -37,12 +37,6 @@ namespace renderer
         renderGraph_.logicalGraph().addNode(pass_); // add pass node to the DAG
     }
 
-    ComputePassBuilder& ComputePassBuilder::pipeline(Device& device, const ComputePipelineDescriptor& descriptor)
-    {
-        pass_->pipeline(ComputePipeline{descriptor, device});
-        return *this;
-    }
-
     RenderPassBuilder::RenderPassBuilder(RenderGraph& renderGraph, std::string name)
         : PassBuilder(renderGraph)
     {
@@ -52,12 +46,5 @@ namespace renderer
         pass_ = static_cast<RenderPass*>(renderGraph_.passes().back().get());
 
         renderGraph_.logicalGraph().addNode(pass_);
-    }
-
-    RenderPassBuilder& RenderPassBuilder::pipeline(Device& device, const RenderPipelineDescriptor& descriptor)
-    {
-
-        pass_->pipeline(RenderPipeline{descriptor, device});
-        return *this;
     }
 }

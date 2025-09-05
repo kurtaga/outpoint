@@ -13,4 +13,11 @@ namespace resources
 		std::vector<wgpu::TextureView> colorAttachments;
 		std::optional<wgpu::TextureView> depthAttachment;
 	};
+
+	struct TextureGpu : public rrc::Representation {
+		wgpu::TextureView view;
+		wgpu::TextureFormat format;
+		uint32_t width, height;
+		//uint32_t mipLevels;
+	};
 }

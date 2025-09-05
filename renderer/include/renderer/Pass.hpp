@@ -30,9 +30,19 @@ namespace renderer
 		float clearDepth = 1.0f;
 	};
 
+	// Binding kind
+	enum class Bind
+	{
+		Group,   // goes into wgpu::BindGroup
+		Vertex, // goes into SetVertexBuffer
+		Color,
+		Depth
+	};
+
 	struct Binding
 	{
-		uint32_t binding;
+		Bind kind;
+		uint32_t slot;
 		std::string name; // resource name
 		std::type_index type; // resource type
 	};
@@ -58,6 +68,10 @@ namespace renderer
 			std::vector<wgpu::BindGroupEntry> entries;
 			for (auto& binding : bindings_)
 			{
+				if (binding.kind != Bind::BindGroup)
+				{
+					continue;
+				}
 				auto& base = registry.read(binding.name, binding.type);
 				auto* bindable = dynamic_cast<resources::BufferGpu*>(&base);
 				if (!bindable)
@@ -66,7 +80,7 @@ namespace renderer
 						+ std::string(binding.type.name()));
 				}
 				entries.push_back({
-					.binding = binding.binding,
+					.binding = binding.slot,
 					.buffer = bindable->buffer.handle(),
 					.size = bindable->buffer.size()
 					});
@@ -78,9 +92,6 @@ namespace renderer
 
 			return device.handle().CreateBindGroup(&bgDesc);
 		}
-
-		// Setters
-		virtual void pipeline(const Pipeline& pipeline) = 0;
 
 		// Getters
 		virtual const char* name() const { return name_.c_str(); }
@@ -125,16 +136,12 @@ namespace renderer
 				wgpu::BindGroup bindGroup = createBindGroup(device, registry);
 				passEncoder.SetBindGroup(0, bindGroup);
 			}
-			
+
 			callback_(passEncoder, registry);
 
 			passEncoder.End();
 		}
 
-		void pipeline(const Pipeline& pipeline) override
-		{
-			pipeline_ = static_cast<const ComputePipeline&>(pipeline);
-		}
 		const ComputePipeline& pipeline() override { return pipeline_; }
 
 	private:
@@ -160,69 +167,107 @@ namespace renderer
 		}
 
 		std::vector<wgpu::RenderPassColorAttachment>
-		createColorAttachments(const resources::Framebuffer& framebuffer)
+			createColorAttachments(rrc::Registry& registry)
 		{
 			std::vector<wgpu::RenderPassColorAttachment> result;
-			for (size_t i = 0; i < framebuffer.colorAttachments.size(); i++)
+
+			for (auto& binding : bindings_)
 			{
-				if (i >= colorOps_.size())
+				if (binding.kind != Bind::Attachment)
 				{
-					throw std::runtime_error("Not enough color attachment operations specified for the framebuffer");
+					continue;
+				}
+				auto& base = registry.read(binding.name, binding.type);
+				auto* bindable = dynamic_cast<resources::TextureGpu*>(&base);
+				if (!bindable)
+				{
+					throw std::runtime_error("Unsupported type for automatic binding: "
+						+ std::string(binding.type.name()));
 				}
 
-				auto& ops = colorOps_[i];
+				auto& ops = colorOps_[binding.slot];
 
 				wgpu::RenderPassColorAttachment colorAttachment{};
-				colorAttachment.view = framebuffer.colorAttachments[i];
+				colorAttachment.view = bindable->view;
 				colorAttachment.loadOp = ops.loadOp;
 				colorAttachment.storeOp = ops.storeOp;
 				colorAttachment.clearValue = ops.clearColor;
 
 				result.push_back(colorAttachment);
 			}
-			
+
 			return result;
 		}
 
 		std::optional<wgpu::RenderPassDepthStencilAttachment>
-		createDepthAttachment(const resources::Framebuffer& framebuffer)
+			createDepthAttachment(rrc::Registry& registry)
 		{
-			if (!depthOps_ || !framebuffer.depthAttachment)
+
+			std::optional<wgpu::RenderPassDepthStencilAttachment> result = std::nullopt;
+
+			for (auto& binding : bindings_)
 			{
-				return std::nullopt;
+				if (binding.kind != Bind::DepthAttachment)
+				{
+					continue;
+				}
+				auto& base = registry.read(binding.name, binding.type);
+				auto* bindable = dynamic_cast<resources::TextureGpu*>(&base);
+				if (!bindable)
+				{
+					throw std::runtime_error("Unsupported type for automatic binding: "
+						+ std::string(binding.type.name()));
+				}
+
+				if (depthOps_.has_value())
+				{
+					wgpu::RenderPassDepthStencilAttachment depthAttachment{};
+					depthAttachment.view = bindable->view;
+					depthAttachment.depthLoadOp = depthOps_->loadOp;
+					depthAttachment.depthStoreOp = depthOps_->storeOp;
+					depthAttachment.depthClearValue = depthOps_->clearDepth;
+				}
 			}
 
-			wgpu::RenderPassDepthStencilAttachment depthAttachment{};
-			depthAttachment.view = framebuffer.depthAttachment.value();
-			depthAttachment.depthLoadOp = depthOps_->loadOp;
-			depthAttachment.depthStoreOp = depthOps_->storeOp;
-			depthAttachment.depthClearValue = depthOps_->clearDepth;
-
-			return depthAttachment;
+			return result;
 		}
 
 		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) override
 		{
-			auto framebuffer = registry.read<resources::Framebuffer>("framebuffer");
+			//auto framebuffer = registry.read<resources::Framebuffer>("framebuffer");
 
-			auto colorAttachments = createColorAttachments(framebuffer);
-			auto depthAttachment = createDepthAttachment(framebuffer);
+			auto colorAttachments = createColorAttachments(registry);
+			auto depthAttachment = createDepthAttachment(registry);
 
 			// Render pass descriptor
 			wgpu::RenderPassDescriptor passDesc{};
 			passDesc.colorAttachmentCount = static_cast<uint32_t>(colorAttachments.size());
 			passDesc.colorAttachments = colorAttachments.data();
-			passDesc.depthStencilAttachment = depthAttachment ? &*depthAttachment : nullptr;
+			passDesc.depthStencilAttachment = nullptr;
+			//passDesc.depthStencilAttachment = depthAttachment ? &*depthAttachment : nullptr;
 
 			wgpu::RenderPassEncoder passEncoder = encoder.BeginRenderPass(&passDesc);
 
 			passEncoder.SetPipeline(pipeline_.handle());
 
 			// Automatic binding of resources
-			if (autoBind_)
 			{
 				wgpu::BindGroup bindGroup = createBindGroup(device, registry);
 				passEncoder.SetBindGroup(0, bindGroup);
+
+				for (auto& vb : bindings_) {
+					if (vb.kind != Bind::VertexBuffer)
+					{
+						continue;
+					}
+					auto& base = registry.read(vb.name, vb.type);
+					auto* vbuffer = dynamic_cast<resources::BufferGpu*>(&base);
+					if (!vbuffer) {
+						throw std::runtime_error("Unsupported type for vertex binding: "
+							+ std::string(vb.type.name()));
+					}
+					passEncoder.SetVertexBuffer(vb.slot, vbuffer->buffer.handle());
+				}
 			}
 
 			callback_(passEncoder, registry);
@@ -230,10 +275,6 @@ namespace renderer
 			passEncoder.End();
 		}
 
-		void pipeline(const Pipeline& pipeline) override
-		{
-			pipeline_ = static_cast<const RenderPipeline&>(pipeline);
-		}
 		const Pipeline& pipeline() override { return pipeline_; }
 
 	private:
@@ -242,6 +283,5 @@ namespace renderer
 
 		std::vector<ColorAttachmentOps> colorOps_;
 		std::optional<DepthAttachmentOps> depthOps_ = std::nullopt;
-
 	};
 }

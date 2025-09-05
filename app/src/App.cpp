@@ -97,8 +97,11 @@ void App::run()
 	registry.seed<resources::PointCloudCpu>("pointcloud", points);
 	registry.add<resources::PointCloudGpu>("pointcloud");
 
-	rrc::Resource& target = registry.create("framebuffer");
-	registry.add<resources::Framebuffer>("framebuffer");
+	rrc::Resource& targetColor = registry.create("targetColor");
+	registry.add<resources::TextureGpu>("targetColor");
+
+	rrc::Resource& targetDepth = registry.create("targetDepth");
+	registry.add<resources::TextureGpu>("targetDepth");
 
 	while (!window.shouldClose())
 	{

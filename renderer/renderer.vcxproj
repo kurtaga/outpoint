@@ -155,6 +155,7 @@
     <ClInclude Include="include\renderer\RenderTarget.hpp" />
     <ClInclude Include="include\renderer\Shader.hpp" />
     <ClInclude Include="include\renderer\SwapchainTarget.hpp" />
+    <ClInclude Include="include\renderer\Texture.hpp" />
     <ClInclude Include="include\renderer\WgpuContext.hpp" />
     <ClInclude Include="include\renderer\RenderGraphResource.hpp" />
     <ClInclude Include="pch.h" />

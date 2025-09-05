@@ -74,6 +74,7 @@ namespace renderer
 
 	};
 
+	// Todo: pipeline cache
 	class RenderPipeline : public Pipeline
 	{
 	public:

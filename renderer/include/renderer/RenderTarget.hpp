@@ -6,13 +6,15 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "renderer/Texture.hpp"
+
 namespace renderer
 {
 
-    struct RenderTargetViews
+    struct RenderTargetTextures
     {
-        std::vector<wgpu::TextureView> colors;
-		std::optional<wgpu::TextureView> depth; // nullopt if not used
+        std::vector<Texture> colors;
+		std::optional<Texture> depth; // nullopt if not used
     };
 
     class RenderTarget
@@ -20,7 +22,7 @@ namespace renderer
     public:
         virtual ~RenderTarget() = default;
 
-        virtual RenderTargetViews acquire() = 0;
+        virtual RenderTargetTextures acquire() = 0;
         virtual void present() const = 0;
 
         virtual uint32_t width() const = 0;

@@ -3,6 +3,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/Buffer.hpp"
+#include "renderer/Texture.hpp"
 
 
 // TODO: queue.WriteBuffer goes through implementation-managed staging path under the hood
@@ -21,10 +22,12 @@ namespace renderer
 
 
 		Buffer createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label = nullptr);
-
 		void writeBuffer(Buffer dst, const void* data, uint64_t size);
 		void copyBuffer(Buffer src, Buffer dst);
 		std::vector<uint8_t> readBuffer(Buffer src);
+
+		Texture createTexture(uint32_t width, uint32_t height, wgpu::TextureFormat format,
+			wgpu::TextureUsage usage, const char* label = "");
 
 	private:
 		std::vector<uint8_t> readMappedBuffer(Buffer mappedReadBuffer);
