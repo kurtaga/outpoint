@@ -13,7 +13,18 @@
 
 namespace core
 {
-	LasReader::LasReader(Options options)
+	void LasReader::read(const std::filesystem::path& path, LasReaderOptions options,
+		size_t& count, std::vector<float>& positions, std::vector<uint16_t>& r,
+		std::vector<uint16_t>& g, std::vector<uint16_t>& b, std::vector<uint16_t>& a)
+	{
+		LasReader reader{ options };
+
+		reader.openFile(path);
+		reader.readFile(count, positions, r, g, b, a);
+		reader.closeFile();
+	}
+
+	LasReader::LasReader(LasReaderOptions options)
 		: options_(options)
 	{
 	}
@@ -21,14 +32,6 @@ namespace core
 	LasReader::~LasReader()
 	{
 		closeFile();
-	}
-
-	void LasReader::read(const std::filesystem::path& path, size_t& count, std::vector<float>& positions,
-		std::vector<uint32_t>& colors, LasReader::Options options)
-	{
-		LasReader reader{ options };
-		reader.openFile(path);
-		reader.readFile(count, positions, colors);
 	}
 
 	void LasReader::openFile(const std::filesystem::path& path)
@@ -66,15 +69,23 @@ namespace core
 		header_ = nullptr;
 	}
 
-	void LasReader::readFile(size_t& count, std::vector<float>& positions, std::vector<uint32_t>& colors)
+	void LasReader::readFile(size_t& count, std::vector<float>& positions,
+		std::vector<uint16_t>& r, std::vector<uint16_t>& g, std::vector<uint16_t>& b,
+		std::vector<uint16_t>& a)
 	{
 		positions.clear();
-		colors.clear();
+		r.clear();
+		g.clear();
+		b.clear();
+		a.clear();
 
 		const size_t n = pointCount();
 
 		positions.reserve(3 * n);
-		colors.reserve(n);
+		r.reserve(n);
+		g.reserve(n);
+		b.reserve(n);
+		a.reserve(n);
 
 		count = n;
 
@@ -95,13 +106,10 @@ namespace core
 			positions.push_back(point.get_y() - centerY);
 			positions.push_back(point.get_z() - centerZ);
 
-			uint32_t packedRgba = utils::pack_rgba8(
-				utils::u16_to_u8(point.get_R()),
-				utils::u16_to_u8(point.get_G()),
-				utils::u16_to_u8(point.get_B())
-			);
-
-			colors.push_back(packedRgba);
+			r.push_back(point.get_R());
+			g.push_back(point.get_G());
+			b.push_back(point.get_B());
+			a.push_back(point.get_intensity());
 		}
 
 	}

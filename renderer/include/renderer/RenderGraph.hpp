@@ -64,7 +64,7 @@ namespace renderer
 			auto edgePrinter = [](const ExecutionGraphEdge&) -> std::string {
 				return "";
 			};
-			executionGraph().printGraph(nodePrinter, edgePrinter);
+			executionGraph().print(nodePrinter, edgePrinter);
 		}
 
 		void printLogical() {
@@ -93,7 +93,7 @@ namespace renderer
 						return "";
 				} 
 			}; 
-			logicalGraph().printGraph(nodePrinter, edgePrinter); 
+			logicalGraph().print(nodePrinter, edgePrinter); 
 		}
 
 		// todo: redo

@@ -2,15 +2,15 @@
 
 #include <utility>
 
-#include "core/Codes.hpp"
+#include "core/InputCodes.hpp"
 
 namespace platform
 {
     class InputMapper
     {
     public:
-        static core::codes::Key mapKey(int glfwKey);
-        static core::codes::MouseButton mapMouseButton(int glfwMouseButton);
-        static core::codes::Action mapAction(int glfwAction);
+        static core::Key mapKey(int glfwKey);
+        static core::MouseButton mapMouseButton(int glfwMouseButton);
+        static core::Action mapAction(int glfwAction);
     };
 }

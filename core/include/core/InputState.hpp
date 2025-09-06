@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "core/Codes.hpp"
+#include "core/InputCodes.hpp"
 
 namespace core
 {
@@ -10,10 +10,10 @@ namespace core
     {
     public:   
         // Events
-        void onKeyEvent(codes::Key key, codes::Action action);
+        void onKeyEvent(Key key, Action action);
 
         // Getters
-        bool isKeyPressed(codes::Key key) const;
+        bool isKeyPressed(Key key) const;
 
     private:
         static constexpr uint16_t kMaxKeys = 512;
@@ -25,13 +25,13 @@ namespace core
     {
     public:
         // Events
-        void onButtonEvent(codes::MouseButton mouseButton, codes::Action action);
+        void onButtonEvent(MouseButton mouseButton, Action action);
         void onMoveEvent(double x, double y);
         void onScrollEvent(double dx, double dy);
 
         // Getters
-        bool isButtonPressed(codes::MouseButton mouseButton) const;
-        std::pair<double, double> getPosition() const { return { x_, y_ }; }
+        bool isButtonPressed(MouseButton mouseButton) const;
+        std::pair<double, double> position() const { return { x_, y_ }; }
 
     private:
         static constexpr uint8_t kMaxButtons = 8;
@@ -48,15 +48,15 @@ namespace core
         ~InputState() = default;
 
         // Events
-        void onKeyEvent(codes::Key key, codes::Action action) { keyboardState_.onKeyEvent(key, action); }
-        void onPointerButtonEvent(codes::MouseButton mouseButton, codes::Action action) { pointerState_.onButtonEvent(mouseButton, action); }
-        void onPointerMoveEvent(double x, double y) { pointerState_.onMoveEvent(x, y); }
-        void onScrollEvent(double dx, double dy) { pointerState_.onScrollEvent(dx, dy); }
+        void onKeyEvent(Key key, Action action);
+        void onPointerButtonEvent(MouseButton mouseButton, Action action);
+        void onPointerMoveEvent(double x, double y);
+        void onScrollEvent(double dx, double dy);
 
-        // Getters
-        bool isKeyPressed(codes::Key key) const { return keyboardState_.isKeyPressed(key); }
-        bool isPointerButtonPressed(codes::MouseButton mouseButton) const { return pointerState_.isButtonPressed(mouseButton); }
-        std::pair<double, double> getPointerPosition() const { return pointerState_.getPosition(); }
+        // Queries
+        bool isKeyPressed(Key key) const;
+        bool isPointerButtonPressed(MouseButton mouseButton) const;
+        std::pair<double, double> pointerPosition() const;
 
     private:
         KeyboardState keyboardState_;

@@ -1,16 +1,18 @@
 #pragma once
 
-#include <unordered_map>
+#include <iostream>
+#include <string>
 #include <vector>
 #include <queue>
+#include <unordered_map>
 #include <unordered_set>
 #include <optional>
 #include <algorithm>
-#include <string>
-#include <iostream>
+#include <functional>
 
 namespace core
 {
+	// Directed graph
 	template <typename N, typename E>
 	class DG
 	{
@@ -21,37 +23,13 @@ namespace core
 			E value;
 		};
 
-		// Struct for findPath() return value
+		// findPath() return struct
 		struct PathStep
 		{
 			N from;
 			N to;
 			E value;
 		};
-
-		void printGraph(
-			std::function<std::string(const N&)> nodeToString,
-			std::function<std::string(const E&)> edgeToString = [](const E&) { return ""; }
-		) const
-		{
-			std::cout << "=== Graph ===\n";
-			for (const auto& [node, edges] : adjacency_)
-			{
-				std::cout << "Node " << nodeToString(node) << " -> { ";
-				for (const auto& edge : edges)
-				{
-					std::cout << nodeToString(edge.to);
-					std::string ev = edgeToString(edge.value);
-					if (!ev.empty())
-					{
-						std::cout << " [" << ev << "]";
-					}
-					std::cout << " ";
-				}
-				std::cout << "}\n";
-			}
-			std::cout << "=============\n";
-		}
 
 		void addNode(const N& node)
 		{
@@ -105,11 +83,6 @@ namespace core
 					}
 				),
 				edges.end());
-		}
-
-		const std::unordered_map<N, std::vector<Edge>>& adjacency() const
-		{
-			return adjacency_;
 		}
 
 		const std::vector<E>& successors(const N& node) const
@@ -189,6 +162,32 @@ namespace core
 
 			return std::nullopt;
 		}
+
+
+		void print(std::function<std::string(const N&)> nodeToString,
+			std::function<std::string(const E&)> edgeToString = [](const E&) { return ""; }) const
+		{
+			std::cout << "=== Graph ===\n";
+			for (const auto& [node, edges] : adjacency_)
+			{
+				std::cout << "Node " << nodeToString(node) << " -> { ";
+				for (const auto& edge : edges)
+				{
+					std::cout << nodeToString(edge.to);
+					std::string ev = edgeToString(edge.value);
+					if (!ev.empty())
+					{
+						std::cout << " [" << ev << "]";
+					}
+					std::cout << " ";
+				}
+				std::cout << "}\n";
+			}
+			std::cout << "=============\n";
+		}
+
+		// Getters
+		const std::unordered_map<N, std::vector<Edge>>& adjacency() const { return adjacency_; }
 
 	private:
 		std::unordered_map<N, std::vector<Edge>> adjacency_;

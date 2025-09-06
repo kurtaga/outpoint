@@ -11,7 +11,7 @@
 
 #include <GLFW/glfw3native.h>
 
-#include "core/Codes.hpp"
+#include "core/InputCodes.hpp"
 #include "core/InputState.hpp"
 #include "platform/InputMapper.hpp"
 
@@ -76,8 +76,8 @@ namespace platform
                     return;
                 }
 
-				core::codes::Key key = InputMapper::mapKey(glfwKey);
-				core::codes::Action action = InputMapper::mapAction(glfwAction);
+				core::Key key = InputMapper::mapKey(glfwKey);
+				core::Action action = InputMapper::mapAction(glfwAction);
                 
                 window->inputState_->onKeyEvent(key, action);
             }
@@ -93,8 +93,8 @@ namespace platform
                     return;
                 }
 
-                core::codes::MouseButton mouseButton = platform::InputMapper::mapMouseButton(glfwMouseButton);
-                core::codes::Action action = InputMapper::mapAction(glfwAction);
+                core::MouseButton mouseButton = platform::InputMapper::mapMouseButton(glfwMouseButton);
+                core::Action action = InputMapper::mapAction(glfwAction);
                 
                 window->inputState_->onPointerButtonEvent(mouseButton, action);
             }

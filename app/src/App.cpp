@@ -11,7 +11,6 @@
 #include "core/Timer.hpp"
 #include "core/InputState.hpp"
 #include "core/LasReader.hpp"
-#include "core/LasWriter.hpp"
 #include "core/Point.hpp"
 #include "core/Camera.hpp"
 #include "rrc/Registry.hpp"
@@ -101,7 +100,7 @@ void App::run()
 	registry.addConverter<resources::PointCloudCpu, resources::PointCloudGpu>(resources::PointCloudCpuToPointCloudGpu{ allocator });
 	registry.addConverter<resources::CameraCpu, resources::BufferGpu>(resources::CameraCpuToBufferGpu{ allocator });
 	
-	registry.create<resources::LasFile>("pointcloud", "D:/Projects/outpoint/data/house.las");
+	registry.create<resources::LasFile>("pointcloud", "D:/Projects/outpoint/data/ljubljana.las");
 	
 	registry.create<resources::CameraCpu>("camera",
 		camera.getViewMatrix(),

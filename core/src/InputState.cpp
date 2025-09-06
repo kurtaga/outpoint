@@ -5,7 +5,7 @@
 
 namespace core
 {
-    void KeyboardState::onKeyEvent(codes::Key key, codes::Action action)
+    void KeyboardState::onKeyEvent(Key key, Action action)
     {
         uint16_t keyIndex = static_cast<uint16_t>(key);
         if (keyIndex >= kMaxKeys) 
@@ -15,12 +15,10 @@ namespace core
 
         switch (action)
         {
-        case codes::Action::Press:
-			//std::cout << "Key Pressed: " << static_cast<int>(key) << std::endl;
+        case Action::Press:
             keyStates_[keyIndex] = true;
             break;
-        case codes::Action::Release:
-            //std::cout << "Key Released: " << static_cast<int>(key) << std::endl;
+        case Action::Release:
             keyStates_[keyIndex] = false;
             break;
         default:
@@ -28,9 +26,10 @@ namespace core
         }
     }
 
-    bool KeyboardState::isKeyPressed(codes::Key key) const
+    bool KeyboardState::isKeyPressed(Key key) const
     {
         uint16_t keyIndex = static_cast<uint16_t>(key);
+
         if (keyIndex >= kMaxKeys)
         {
             return false;
@@ -39,21 +38,20 @@ namespace core
         return keyStates_[keyIndex];
     }
 
-    void PointerState::onButtonEvent(codes::MouseButton mouseButton, codes::Action action)
+    void PointerState::onButtonEvent(MouseButton mouseButton, Action action)
     {
         uint8_t buttonIndex = static_cast<uint8_t>(mouseButton);
+
         if (buttonIndex >= kMaxButtons)
         {
             return;
         }
 
         switch (action) {
-        case codes::Action::Press:
-			//std::cout << "Mouse Button Pressed: " << static_cast<int>(mouseButton) << std::endl;
+        case Action::Press:
             buttonStates_[buttonIndex] = true;
             break;
-        case codes::Action::Release:
-			//std::cout << "Mouse Button Released: " << static_cast<int>(mouseButton) << std::endl;
+        case Action::Release:
             buttonStates_[buttonIndex] = false;
             break;
         default:
@@ -65,24 +63,57 @@ namespace core
     {
         x_ = x;
         y_ = y;
-		//std::cout << "Mouse Position: (" << x_ << ", " << y_ << ")" << std::endl;
     }
 
     void PointerState::onScrollEvent(double dx, double dy)
     {
-        // For now, you can extend this to store scroll offsets if needed
-        // e.g., scrollX_ += dx; scrollY_ += dy;
-		//std::cout << "Scroll Event: (" << dx << ", " << dy << ")" << std::endl;
+        // Todo
     }
 
-    bool PointerState::isButtonPressed(codes::MouseButton mouseButton) const
+    bool PointerState::isButtonPressed(MouseButton mouseButton) const
     {
         uint8_t buttonIndex = static_cast<uint8_t>(mouseButton);
+
         if (buttonIndex >= kMaxButtons)
         {
             return false;
         }
 
         return buttonStates_[buttonIndex];
+    }
+
+    void InputState::onKeyEvent(Key key, Action action)
+    {
+        keyboardState_.onKeyEvent(key, action);
+    }
+
+    void InputState::onPointerButtonEvent(MouseButton mouseButton, Action action)
+    {
+        pointerState_.onButtonEvent(mouseButton, action);
+    }
+
+    void InputState::onPointerMoveEvent(double x, double y)
+    {
+        pointerState_.onMoveEvent(x, y);
+    }
+
+    void InputState::onScrollEvent(double dx, double dy)
+    {
+        pointerState_.onScrollEvent(dx, dy);
+    }
+
+    bool InputState::isKeyPressed(Key key) const
+    {
+        return keyboardState_.isKeyPressed(key);
+    }
+
+    bool InputState::isPointerButtonPressed(MouseButton mouseButton) const
+    {
+        return pointerState_.isButtonPressed(mouseButton);
+    }
+
+    std::pair<double, double> InputState::pointerPosition() const
+    {
+        return pointerState_.position();
     }
 }

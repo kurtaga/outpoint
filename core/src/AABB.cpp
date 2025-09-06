@@ -1,8 +1,5 @@
 #include "core/AABB.hpp"
 
-#include <limits>
-#include <iostream>
-
 #include <glm/glm.hpp>
 
 namespace core
@@ -18,7 +15,7 @@ namespace core
     {
     }
 
-    void AABB::expand(const glm::vec3& point)
+    void AABB::include(const glm::vec3& point)
     {
         min = glm::min(min, point);
         max = glm::max(max, point);
@@ -37,8 +34,7 @@ namespace core
         return (min + max) * 0.5f;
     }
 
-    // Returns diagonal vector
-    glm::vec3 AABB::extent() const
+    glm::vec3 AABB::size() const
     {
         return max - min;
     }

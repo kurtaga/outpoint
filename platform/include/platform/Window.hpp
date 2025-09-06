@@ -45,9 +45,9 @@ namespace platform
         void* hinstance();
 
         // Getters
-        uint32_t getWidth() const { return properties_.width; }
-        uint32_t getHeight() const { return properties_.height; }
-        const std::string& getTitle() const { return properties_.title; }
+        uint32_t width() const { return properties_.width; }
+        uint32_t height() const { return properties_.height; }
+        const std::string& title() const { return properties_.title; }
 
     private:
         GLFWwindow* glfwWindow_ = nullptr;

@@ -7,25 +7,11 @@ namespace core
     class Timer
     {
     public:
-        Timer()
-        {
-            init();
-        }
+        Timer();
 
-        ~Timer() = default;
-
-        void init() {
-            lastTime_ = std::chrono::high_resolution_clock::now();
-        }
-
-        float elapsed() {
-            auto now = std::chrono::high_resolution_clock::now();
-            std::chrono::duration<float> dt = now - lastTime_;
-            lastTime_ = now;
-            return dt.count();
-        }
+        float elapsed();
 
     private:
-        std::chrono::high_resolution_clock::time_point lastTime_;
+        std::chrono::high_resolution_clock::time_point last_;
     };
 }

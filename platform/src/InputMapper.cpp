@@ -1,58 +1,58 @@
 #include "platform/InputMapper.hpp"
 
-#include "core/Codes.hpp"
+#include "core/InputCodes.hpp"
 #include "GLFW/glfw3.h"
 
 namespace platform
 {
-	core::codes::Key InputMapper::mapKey(int glfwKey)
+	core::Key InputMapper::mapKey(int glfwKey)
 	{
 		switch (glfwKey)
 		{
 		case GLFW_KEY_W:
-			return core::codes::Key::W;
+			return core::Key::W;
 		case GLFW_KEY_A:
-			return core::codes::Key::A;
+			return core::Key::A;
 		case GLFW_KEY_S:
-			return core::codes::Key::S;
+			return core::Key::S;
 		case GLFW_KEY_D:
-			return core::codes::Key::D;
+			return core::Key::D;
 		case GLFW_KEY_SPACE:
-			return core::codes::Key::Space;
+			return core::Key::Space;
 		case GLFW_KEY_ESCAPE:
-			return core::codes::Key::Escape;
+			return core::Key::Escape;
 		default:
-			return core::codes::Key::Unknown;
+			return core::Key::Unknown;
 		}
 	}
 
-	core::codes::MouseButton InputMapper::mapMouseButton(int glfwMouseButton)
+	core::MouseButton InputMapper::mapMouseButton(int glfwMouseButton)
 	{
 		switch (glfwMouseButton)
 		{
 		case GLFW_MOUSE_BUTTON_LEFT:
-			return core::codes::MouseButton::Left;
+			return core::MouseButton::Left;
 		case GLFW_MOUSE_BUTTON_RIGHT:
-			return core::codes::MouseButton::Right;
+			return core::MouseButton::Right;
 		case GLFW_MOUSE_BUTTON_MIDDLE:
-			return core::codes::MouseButton::Middle;
+			return core::MouseButton::Middle;
 		default:
-			return core::codes::MouseButton::Unknown;
+			return core::MouseButton::Unknown;
 		}
 	}
 
-	core::codes::Action InputMapper::mapAction(int glfwAction)
+	core::Action InputMapper::mapAction(int glfwAction)
 	{
 		switch (glfwAction)
 		{
 		case GLFW_RELEASE:
-			return core::codes::Action::Release;
+			return core::Action::Release;
 		case GLFW_PRESS:
-			return core::codes::Action::Press;
+			return core::Action::Press;
 		case GLFW_REPEAT:
-			return core::codes::Action::Repeat;
+			return core::Action::Repeat;
 		default:
-			return core::codes::Action::Release; // default to release if unknown
+			return core::Action::Release; // default to release if unknown
 		}
 	}
 }

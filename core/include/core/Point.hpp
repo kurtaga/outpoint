@@ -6,12 +6,12 @@ namespace core
 {
     struct Point
     {
-        float x, y, z;
-        //float padding_;
+        glm::vec3 position;
         uint32_t rgba;
 
-        Point() = default;
-        Point(float X, float Y, float Z, uint32_t RGBA) : x(X), y(Y), z(Z), rgba(RGBA) {}
+        Point(float x, float y, float z, uint32_t color)
+            : position(x, y, z), rgba(color)
+        {
+        }
     };
-
 }

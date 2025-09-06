@@ -149,9 +149,8 @@
     <ClInclude Include="include\core\DAG.hpp" />
     <ClInclude Include="include\core\DG.hpp" />
     <ClInclude Include="include\core\InputState.hpp" />
-    <ClInclude Include="include\core\Codes.hpp" />
+    <ClInclude Include="include\core\InputCodes.hpp" />
     <ClInclude Include="include\core\LasReader.hpp" />
-    <ClInclude Include="include\core\LasWriter.hpp" />
     <ClInclude Include="include\core\Point.hpp" />
     <ClInclude Include="include\core\Timer.hpp" />
     <ClInclude Include="include\core\Utils.hpp" />
@@ -169,7 +168,8 @@
     <ClCompile Include="src\Camera.cpp" />
     <ClCompile Include="src\InputState.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
-    <ClCompile Include="src\LasWriter.cpp" />
+    <ClCompile Include="src\Timer.cpp" />
+    <ClCompile Include="src\Utils.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

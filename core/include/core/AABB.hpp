@@ -16,14 +16,15 @@ namespace core
 		AABB();
 		AABB(const glm::vec3& min, const glm::vec3& max);
 
-		void expand(const glm::vec3& point);
+		
+		void include(const glm::vec3& point); // grow the box so it includes a point
+
 		bool contains(const glm::vec3& point) const;
 
 		glm::vec3 center() const;
-		glm::vec3 extent() const;
+
+		glm::vec3 size() const; // basically returns a diagonal vector
 
 		void print() const;
-
 	};
-
 }

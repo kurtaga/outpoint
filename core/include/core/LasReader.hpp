@@ -13,35 +13,38 @@ struct LASheader;
 
 namespace core
 {
+	struct LasReaderOptions
+	{
+		bool centerOnZero = true;
+	};
+
 	class LasReader
 	{
 	public:
-
-
-		struct Options
-		{
-			bool centerOnZero = true;
-		};
-
-		LasReader(Options options);
+		// Static read with in-place parameters
+		static void read(const std::filesystem::path& path, LasReaderOptions options,
+			size_t& count, std::vector<float>& positions, std::vector<uint16_t>& r,
+			std::vector<uint16_t>& g, std::vector<uint16_t>& b, std::vector<uint16_t>& a);
+	
+	private:
+		LasReader(LasReaderOptions options);
 		~LasReader();
-
-		static void read(const std::filesystem::path& path, size_t& count, std::vector<float>& positions, std::vector<uint32_t>& colors, Options options);
 
 		void openFile(const std::filesystem::path& path);
 		void closeFile();
-		void readFile(size_t& count, std::vector<float>& positions, std::vector<uint32_t>& colors);
+		void readFile(size_t& count, std::vector<float>& positions,
+			std::vector<uint16_t>& r, std::vector<uint16_t>& g, std::vector<uint16_t>& b,
+			std::vector<uint16_t>& a);
 
 		size_t pointCount() const;
 		AABB bounds() const;
 		bool hasNext() const;
 
-	private:
 		std::filesystem::path path_;
-		Options options_;
+		LasReaderOptions options_;
 
-		LASreadOpener* opener_;
+		LASreadOpener* opener_ = nullptr;
 		LASreader* reader_ = nullptr;
-		const LASheader* header_ = nullptr; // const before type means you can not modify the object through p
+		const LASheader* header_ = nullptr; // const before pointer type means you can not modify the object through pointer
 	};
 }

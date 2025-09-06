@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace core::codes
+namespace core
 {
 	enum class Key : uint16_t
 	{
