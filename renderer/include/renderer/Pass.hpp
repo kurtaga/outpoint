@@ -72,7 +72,7 @@ namespace renderer
 				{
 					continue;
 				}
-				auto& base = registry.read(binding.name, binding.type);
+				auto& base = registry.get(binding.name, binding.type);
 				auto* bindable = dynamic_cast<resources::BufferGpu*>(&base);
 				if (!bindable)
 				{
@@ -177,7 +177,7 @@ namespace renderer
 				{
 					continue;
 				}
-				auto& base = registry.read(binding.name, binding.type);
+				auto& base = registry.get(binding.name, binding.type);
 				auto* bindable = dynamic_cast<resources::TextureGpu*>(&base);
 				if (!bindable)
 				{
@@ -211,7 +211,7 @@ namespace renderer
 				{
 					continue;
 				}
-				auto& base = registry.read(binding.name, binding.type);
+				auto& base = registry.get(binding.name, binding.type);
 				auto* bindable = dynamic_cast<resources::TextureGpu*>(&base);
 				if (!bindable)
 				{
@@ -260,7 +260,7 @@ namespace renderer
 					{
 						continue;
 					}
-					auto& base = registry.read(vb.name, vb.type);
+					auto& base = registry.get(vb.name, vb.type);
 					auto* vbuffer = dynamic_cast<resources::BufferGpu*>(&base);
 					if (!vbuffer) {
 						throw std::runtime_error("Unsupported type for vertex binding: "

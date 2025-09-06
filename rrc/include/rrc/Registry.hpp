@@ -1,9 +1,12 @@
 #pragma once
 
-#include <vector>
 #include <memory>
-#include <iostream>
+#include <unordered_map>
+#include <vector>
+#include <utility>
 #include <functional>
+#include <typeindex>
+#include <cstdint>
 
 #include "core/DG.hpp"
 #include "rrc/Representation.hpp"
@@ -16,75 +19,61 @@ namespace rrc
 	template <IsRepresentation From, IsRepresentation To>
 	using TypedConverter = std::function<void(From&, To&)>;
 
-	// todo: no need for add and seed maybe? just on create and then its converting only 
-	// - if doesnt exist, convert adds representation if possible
 	class Registry
 	{
 	public:
 		Registry() = default;
 		~Registry() = default;
 
-		// Converters
 		template <IsRepresentation From, IsRepresentation To>
 		void addConverter(TypedConverter<From, To> converter)
 		{
-			Converter erased =
+			// Make TypedConverter a type-erased function
+			Converter typeErased =
 				[converter](Representation& from, Representation& to)
 				{
 					converter(static_cast<From&>(from), static_cast<To&>(to));
 				};
 
-			conversion_.addEdge(typeid(From), typeid(To), erased);
+			// Add the converter into the directed graph of converters
+			conversionGraph_.addEdge(typeid(From), typeid(To), typeErased);
+
+			// Ensure we have a factory for the "To" type, which lets the registry
+			// create an instance of "To", if one does not already exist
+			// Todo: is this really the right solution to this problem?
+			if (!factories_.contains(typeid(To)))
+			{
+				factories_[typeid(To)] = []() -> std::unique_ptr<Representation> 
+					{
+						//std::cout << "Lazly added " << typeid(To).name() << " representation" << std::endl;
+						return std::make_unique<To>();
+					};
+			}
 		}
 
-		// Resources
-		// Named resource
-		Resource& create(std::string name)
+		// Create named resource
+		template <IsRepresentation R, typename... Args>
+		Resource& create(std::string name, Args&&... args)
+		{
+			Resource& resource = createAnonymous<R>(std::forward<Args>(args)...);
+			
+			nameToResource_[std::move(name)] = &resource;
+
+			return resource;
+		}
+
+		// Create anonymous resource
+		template <IsRepresentation R, typename... Args>
+		Resource& createAnonymous(Args&&... args)
 		{
 			auto resource = std::make_unique<Resource>();
-			Resource& ref = *resource;
-			
+			Resource& reference = *resource;
+
 			resources_.push_back(std::move(resource));
-			
-			nameToResource_[std::move(name)] = &ref;
 
-			return ref;
-		}
+			reference.add<R>(std::forward<Args>(args)...);
 
-		// Anonymous (temporary) resource
-		Resource& create()
-		{
-			resources_.emplace_back(std::make_unique<Resource>());
-			return *resources_.back().get();
-		}
-
-		// Representations
-
-		template <IsRepresentation R, typename... Args>
-		R& add(const std::string& name, Args&&... args)
-		{
-			return add<R>(resource(name), std::forward<Args>(args)...);
-		}
-
-		template <IsRepresentation R, typename... Args>
-		R& add(Resource& resource, Args&&... args)
-		{
-			return resource.add<R>(std::forward<Args>(args)...);
-		}
-
-		template <IsRepresentation R, typename... Args>
-		R& seed(const std::string& name, Args&&... args)
-		{
-			return seed<R>(resource(name), std::forward<Args>(args)...);
-		}
-
-		template <IsRepresentation R, typename... Args>
-		R& seed(Resource& resource, Args&&... args)
-		{
-			R& representation = add<R>(resource, std::forward<Args>(args)...);
-			commit<R>(resource);
-
-			return representation;
+			return reference;
 		}
 
 		template <IsRepresentation R>
@@ -100,71 +89,41 @@ namespace rrc
 		}
 		
 		template <IsRepresentation R>
-		const R& read(std::string name)
+		const R& get(std::string name)
 		{
-			return read<R>(resource(name));
+			return static_cast<const R&>(getOrConvert(resource(name), typeid(R)));
 		}
 
 		template <IsRepresentation R>
-		const R& read(Resource& resource)
+		const R& get(Resource& resource)
 		{
-			return static_cast<const R&>(readAny(resource, typeid(R)));
+			return static_cast<const R&>(getOrConvert(resource, typeid(R)));
 		}
 
-		// Runtime type access
-		Representation& read(std::string name, std::type_index type)
-		{
-			return readAny(resource(name), type);
-		}
+		// Runtime type get access
+		Representation& get(std::string name, std::type_index type);
 
-		Representation& read(Resource& resource, std::type_index type)
+		Representation& get(Resource& resource, std::type_index type);
+
+		template <IsRepresentation R>
+		R& update(std::string name, std::function<void(R&)> fn)
 		{
-			return readAny(resource, type);
+			return update<R>(resource(name), fn);
 		}
 
 		template <IsRepresentation R>
-		void modify(std::string name, std::function<void(R&)> fn)
+		R& update(Resource& resource, std::function<void(R&)> fn)
 		{
-			modify<R>(resource(name), fn);
-		}
-
-		template <IsRepresentation R>
-		void modify(Resource& resource, std::function<void(R&)> fn)
-		{
-			R& representation = static_cast<R&>(readAny(resource, typeid(R)));
+			R& representation = static_cast<R&>(getOrConvert(resource, typeid(R)));
 
 			fn(representation);
 
 			commit<R>(resource);
-		}
 
-	private:
-		Representation& readAny(Resource& resource, std::type_index type)
-		{
-			if (!isLatest(resource, type))
-			{
-				bool couldConvert = convert(resource, type);
-				if (!couldConvert)
-				{
-					throw std::runtime_error("No conversion path found.");
-				}
-			}
-
-			return resource.get(type);
-		}
-
-		template <IsRepresentation R>
-		R& get(std::string name)
-		{
-			return get<R>(resource(name));
-		}
-
-		template <IsRepresentation R>
-		R& get(Resource& resource)
-		{
 			return resource.get<R>();
 		}
 
+	private:
 		template <IsRepresentation R>
 		void commit(std::string name)
 		{
@@ -174,94 +133,11 @@ namespace rrc
 		template <IsRepresentation R>
 		void commit(Resource& resource)
 		{
-			uint32_t nextVersion = latestVersion(resource) + 1;
+			auto [latestVersion, _] = latest(resource);
+
+			uint32_t nextVersion = latestVersion + 1;
 
 			resource.stamp<R>(nextVersion);
-		}
-
-		bool convert(Resource& resource, std::type_index toType)
-		{
-			std::vector<std::type_index> fromTypes = latest(resource);
-
-			for (std::type_index from : fromTypes)
-			{
-				auto pathOpt = conversion_.findPath(from, toType); // optional
-
-				if (!pathOpt.has_value())
-				{
-					continue; // no path
-				}
-
-				std::vector<std::type_index> path = pathOpt.value();
-
-				for (size_t i = 0; i < path.size() - 1; i++)
-				{
-					std::type_index currentType = path[i];
-					std::type_index nextType = path[i + 1];
-
-					Representation& current = resource.get(currentType);
-					Representation& next = resource.get(nextType);
-
-					const auto& edges = conversion_.adjacency().at(currentType);
-					auto it = std::find_if(edges.begin(), edges.end(),
-						[&](const auto& e)
-						{
-							return e.to == nextType;
-						}
-					);
-
-					if (it == edges.end())
-					{
-						throw std::runtime_error("Invalid converter along path.");
-					}
-
-					it->value(current, next);
-
-					uint32_t currentVersion = resource.version(currentType);
-					resource.stamp(nextType, currentVersion);
-
-					if (nextType == toType)
-					{
-						return true; // successfull
-					}
-				}
-			}
-
-			return false;
-		}
-
-		std::vector<std::type_index> latest(Resource& resource)
-		{
-			std::vector<std::type_index> result;
-			uint32_t latestVersion = 0;
-
-			for (const auto& [type, version] : resource.versions())
-			{
-				if (version > latestVersion)
-				{
-					latestVersion = version;
-					result.clear();
-					result.push_back(type);
-				}
-				else if (version == latestVersion)
-				{
-					result.push_back(type);
-				}
-			}
-
-			return result;
-		}
-
-		uint32_t latestVersion(Resource & resource)
-		{
-			uint32_t result = 0;
-
-			for (const auto& [type, version] : resource.versions())
-			{
-				result = std::max(result, version);
-			}
-
-			return result;
 		}
 
 		template <IsRepresentation R>
@@ -270,27 +146,22 @@ namespace rrc
 			return isLatest(resource, typeid(R));
 		}
 
-		bool isLatest(Resource& resource, std::type_index type)
-		{
-			std::vector<std::type_index> latestTypes = latest(resource);
+		// Get all representations that are latest version, used in convert()
+		std::pair<uint32_t, std::vector<std::type_index>> latest(Resource& resource);
 
-			return std::find(latestTypes.begin(), latestTypes.end(), type) != latestTypes.end();
-		}
+		bool isLatest(Resource& resource, std::type_index type);
 
-		Resource& resource(std::string name)
-		{
-			auto it = nameToResource_.find(name);
-			if (it == nameToResource_.end())
-			{
-				throw std::runtime_error("Resource with that name does not exist: " + name);
-			}
+		Representation& getOrConvert(Resource& resource, std::type_index type);
 
-			return *it->second;
-		}
+		bool convert(Resource& resource, std::type_index toType);
+
+		// Name to resource
+		Resource& resource(std::string name);
 
 		std::vector<std::unique_ptr<Resource>> resources_;
 		std::unordered_map<std::string, Resource*> nameToResource_;
 
-		core::DG<std::type_index, Converter> conversion_;
+		core::DG<std::type_index, Converter> conversionGraph_;
+		std::unordered_map<std::type_index, std::function<std::unique_ptr<Representation>()>> factories_;
 	};
 }

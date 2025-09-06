@@ -46,8 +46,8 @@ namespace renderer
                     builder.write<resources::TextureGpu>("targetColor");
                     builder.write<resources::TextureGpu>("targetDepth");
 
-                    builder.bind<resources::PointCloudGpu>(Bind::Vertex, 0, "pointcloud");
-                    builder.bind<resources::BufferGpu>(Bind::Group, 0, "camera"); // uniforms
+                    builder.bind<resources::PointCloudGpu>(Bind::Vertex, 0, "pointcloud");   
+                    builder.bind<resources::BufferGpu>(Bind::Group, 0, "camera");
                     builder.bind<resources::TextureGpu>(Bind::Color, 0, "targetColor"); 
                     builder.bind<resources::TextureGpu>(Bind::Depth, 0, "targetDepth");
 
@@ -76,7 +76,7 @@ namespace renderer
                     builder.callback(
                         [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry)
                         {
-                            auto& pointcloud = registry.read<resources::PointCloudGpu>("pointcloud");
+                            auto& pointcloud = registry.get<resources::PointCloudGpu>("pointcloud");
                             passEncoder.Draw(6, pointcloud.count, 0, 0); // 6 verts per point (the quad)
                         }
                     );
@@ -97,14 +97,14 @@ namespace renderer
             RenderTargetTextures textures = renderTarget.acquire();
 
             // Update framebuffer with the acquired views
-            registry.modify<resources::TextureGpu>("targetColor",
+            registry.update<resources::TextureGpu>("targetColor",
                 [&](auto& representation)
                 {
                     representation.view = textures.colors[0].view();
                 }
             );
 
-            registry.modify<resources::TextureGpu>("targetDepth",
+            registry.update<resources::TextureGpu>("targetDepth",
                 [&](auto& representation)
                 {
                     representation.view = textures.depth.value().view();

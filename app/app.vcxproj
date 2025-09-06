@@ -151,6 +151,9 @@
     <ProjectReference Include="..\renderer\renderer.vcxproj">
       <Project>{ae595743-71a7-45e5-a180-fd306947abeb}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\rrc\rrc.vcxproj">
+      <Project>{52e529b7-f6dd-47d5-92f6-1c9f9b254d18}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

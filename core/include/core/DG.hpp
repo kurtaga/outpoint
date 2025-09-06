@@ -6,6 +6,8 @@
 #include <unordered_set>
 #include <optional>
 #include <algorithm>
+#include <string>
+#include <iostream>
 
 namespace core
 {
@@ -15,6 +17,14 @@ namespace core
 	public:
 		struct Edge
 		{
+			N to;
+			E value;
+		};
+
+		// Struct for findPath() return value
+		struct PathStep
+		{
+			N from;
 			N to;
 			E value;
 		};
@@ -126,24 +136,25 @@ namespace core
 		}
 
 		// BFS to find the shortest path
-		std::optional<std::vector<N>> findPath(const N& from, const N& to)
+		std::optional<std::vector<PathStep>> findPath(const N& from, const N& to)
 		{
 			if (adjacency_.find(from) == adjacency_.end() || adjacency_.find(to) == adjacency_.end())
 			{
 				return std::nullopt; // nodes aren't added
 			}
 
-			std::queue<std::vector<N>> queue; // each element is a full path to explore
+			std::queue<std::vector<PathStep>> queue; // each element is a full path to explore
 			std::unordered_set<N> visited; // to avoid revisiting the same node
 
-			queue.push({ from });
+			queue.push(std::vector<PathStep>{});
 
 			while (!queue.empty())
 			{
-				std::vector<N> currentPath = queue.front(); // take the front-most element (FIFO)
+				std::vector<PathStep> currentPath = queue.front(); // take the front-most element (FIFO)
 				queue.pop(); // remove the front-most element
 
-				N& currentNode = currentPath.back(); // current node is the last node in the current path
+				// Current node is the last node in the current path
+				const N& currentNode = currentPath.empty() ? from : currentPath.back().to;
 
 				if (currentNode == to)
 				{
@@ -169,8 +180,8 @@ namespace core
 						}
 
 						// Extend the current path with new neigbour
-						std::vector<N> newPath = currentPath;
-						newPath.push_back(edge.to);
+						std::vector<PathStep> newPath = currentPath;
+						newPath.push_back(PathStep{ currentNode, edge.to, edge.value });
 						queue.push(std::move(newPath));
 					}
 				}
