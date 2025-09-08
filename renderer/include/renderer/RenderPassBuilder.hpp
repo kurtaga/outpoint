@@ -15,24 +15,6 @@ namespace renderer
 {
     class RenderGraph;
 
-    struct ColorAttachment
-    {
-        wgpu::TextureFormat format = wgpu::TextureFormat::RGBA8Unorm;
-        wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
-        wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
-        wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
-        wgpu::Color clearColor = { 0, 0, 0, 1 };
-    };
-
-    struct DepthAttachment
-    {
-        wgpu::TextureFormat format = wgpu::TextureFormat::Depth24Plus;
-        wgpu::CompareFunction compare = wgpu::CompareFunction::Less;
-        wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
-        wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
-        float clearDepth = 1.0f;
-    };
-
     class RenderPassBuilder : public PassBuilder
     {
     public:
@@ -44,14 +26,14 @@ namespace renderer
         {
             auto* renderPass = static_cast<RenderPass*>(pass_);
 
-            PassBinding binding{ index, ResourceId{ name, typeid(T) } };
+            VertexBinding binding{ index, ResourceId{ name, typeid(T) } };
 
-            if (index >= renderPass->bindings_.vertexBuffers.size())
+            if (index >= renderPass->vertexBuffers_.size())
             {
-                renderPass->bindings_.vertexBuffers.resize(index + 1);
+                renderPass->vertexBuffers_.resize(index + 1);
             }
 
-            renderPass->bindings_.vertexBuffers[index] = binding;
+            renderPass->vertexBuffers_[index] = binding;
 
             return *this;
         }
@@ -62,27 +44,21 @@ namespace renderer
         {
             auto* renderPass = static_cast<RenderPass*>(pass_);
 
-            PassBinding binding{ index, ResourceId{ name, typeid(T) } };
+           ColorAttachment attachment{ index, ResourceId{ name, typeid(T) } };
 
-            if (index >= renderPass->bindings_.colorAttachments.size())
-            {
-                renderPass->bindings_.colorAttachments.resize(index + 1);
-            }
-
-            renderPass->bindings_.colorAttachments[index] = binding;
+            renderPass->colorAttachments_.push_back(attachment);
 
             return *this;
         }
 
         // Bind depth attachment
         template <typename T>
-        RenderPassBuilder& attach(const std::string& name)
-        {
+        RenderPassBuilder& attach(const std::string& name) {
             auto* renderPass = static_cast<RenderPass*>(pass_);
 
-            PassBinding binding{ 0, ResourceId{ name, typeid(T )} };
-
-            renderPass->bindings_.depthAttachment = binding;
+            DepthAttachment attachment{ ResourceId{name, typeid(T)} };
+            
+            renderPass->depthAttachment_ = attachment;
 
             return *this;
         }
@@ -91,24 +67,16 @@ namespace renderer
 
         RenderPassBuilder& fragmentShader(const std::filesystem::path& path, const std::string& entry);
 
-        RenderPassBuilder& vertexLayout(uint32_t slot, wgpu::VertexStepMode stepMode,
+        RenderPassBuilder& vertexLayout(uint32_t index, wgpu::VertexStepMode stepMode,
             const std::vector<wgpu::VertexFormat>& formats);
 
-        // Depth attachment
-        RenderPassBuilder& attachment(uint32_t slot, const ColorAttachment& attachment);
-
         // Color attachment
-        RenderPassBuilder& attachment(const DepthAttachment& attachment);
+        RenderPassBuilder& attachment(uint32_t index, wgpu::TextureFormat format,
+            wgpu::Color clear = { 0, 0, 0, 1 }, wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All);
+
+        // Depth attachment
+        RenderPassBuilder& attachment(wgpu::TextureFormat format, wgpu::CompareFunction compare = wgpu::CompareFunction::Less, float clear = 1.0f);
 
         RenderPassBuilder& callback(RenderPass::Callback callback);
-
-        RenderPassBuilder& build(Device& device) override;
-
-        // Getters
-        PipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
-
-
-    private:
-        RenderPipelineDesc pipelineDescriptor_;
     };
 }

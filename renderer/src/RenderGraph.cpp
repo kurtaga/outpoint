@@ -3,6 +3,7 @@
 #include <string>
 #include <functional>
 
+#include <renderer/Device.hpp>
 #include <renderer/ResourceId.hpp>
 #include <renderer/RenderPassBuilder.hpp>
 #include <renderer/ComputePassBuilder.hpp>
@@ -23,7 +24,7 @@ namespace renderer
 		setup(builder);
 	}
 
-	void RenderGraph::compile()
+	void RenderGraph::compile(Device& device)
 	{
 		// Get reachable nodes from the outputs
 		std::unordered_set<LogicalGraphNode> reachable;
@@ -80,13 +81,107 @@ namespace renderer
 			}
 		}
 
-		executionOrder_.clear();
 
+		
+		executionOrder_.clear();
 		auto sortedPasses = executionGraph_.topologicalSort();
-		for (auto& pass : sortedPasses)
+
+		std::unordered_map<ResourceId, Pass*> firstWriter;
+		std::unordered_map<ResourceId, Pass*> lastWriter;
+
+		// Scan once to fill firstWriter and lastWriter
+		for (auto* pass : sortedPasses)
 		{
+			for (auto edge : logicalGraph().successors(pass))
+			{
+				if (std::holds_alternative<ResourceId>(edge.to) && edge.value == ResourceAccess::Write)
+				{
+					const auto& res = std::get<ResourceId>(edge.to);
+
+					if (!firstWriter.contains(res))
+					{
+						firstWriter[res] = pass;
+					}
+
+					lastWriter[res] = pass;
+				}
+			}
+		}
+
+		// Assign ops and build passes
+		for (auto* pass : sortedPasses)
+		{
+			if (auto* renderPass = dynamic_cast<RenderPass*>(pass))
+			{
+				for (auto& attachment : renderPass->colorAttachments_)
+				{
+					if (firstWriter[attachment.resourceId] == pass)
+					{
+						renderPass->colorOps_[attachment.index].loadOp = wgpu::LoadOp::Clear;
+					}
+					else
+					{
+						renderPass->colorOps_[attachment.index].loadOp = wgpu::LoadOp::Load;
+					}
+
+					if (lastWriter[attachment.resourceId] == pass)
+					{
+						if (outputs_.contains(attachment.resourceId))
+						{
+							renderPass->colorOps_[attachment.index].storeOp = wgpu::StoreOp::Store;
+
+						}
+						else
+						{
+							renderPass->colorOps_[attachment.index].storeOp = wgpu::StoreOp::Discard;
+						}
+					}
+					else
+					{
+						renderPass->colorOps_[attachment.index].storeOp = wgpu::StoreOp::Store;
+					}
+				}
+
+				if (renderPass->depthAttachment_)
+				{
+
+					auto& attachment = renderPass->depthAttachment_.value();
+
+					if (firstWriter[attachment.resourceId] == pass)
+					{
+						renderPass->depthOps_->loadOp = wgpu::LoadOp::Clear;
+					}
+					else
+					{
+						renderPass->depthOps_->loadOp = wgpu::LoadOp::Load;
+					}
+
+					if (lastWriter[attachment.resourceId] == pass)
+					{
+						if (outputs_.contains(attachment.resourceId))
+						{
+							renderPass->depthOps_->storeOp = wgpu::StoreOp::Store;
+
+						}
+						else
+						{
+							renderPass->depthOps_->storeOp = wgpu::StoreOp::Discard;
+						}
+					}
+					else
+					{
+						renderPass->depthOps_->storeOp = wgpu::StoreOp::Store;
+					}
+				}
+			}
+
+			// Finalize the pass
+			pass->build(device);
+
+			// Add the pass to the execution order
 			executionOrder_.push_back(pass);
 		}
+
 
 		// Debugging
 		printLogical();

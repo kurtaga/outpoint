@@ -46,7 +46,7 @@ namespace renderer
 
 		void addPass(std::string name, std::function<void(RenderPassBuilder&)> setup);
 
-		void compile();
+		void compile(Device& device);
 
 		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry);
 

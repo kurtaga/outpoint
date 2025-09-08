@@ -26,23 +26,23 @@ namespace renderer
 	{
 		std::vector<wgpu::RenderPassColorAttachment> colorAttachments;
 
-		for (auto& binding : bindings_.colorAttachments)
+		for (auto& attachment : colorAttachments_)
 		{
-			auto& base = registry.get(binding.resourceId.name, binding.resourceId.type);
+			auto& base = registry.get(attachment.resourceId.name, attachment.resourceId.type);
 			auto* bindable = dynamic_cast<rc::TextureGpu*>(&base);
 			if (!bindable)
 			{
 				throw std::runtime_error("Unsupported type for automatic binding: "
-					+ std::string(binding.resourceId.type.name()));
+					+ std::string(attachment.resourceId.type.name()));
 			}
 
-			auto& ops = colorOps_[binding.index];
+			auto& ops = colorOps_[attachment.index];
 
 			wgpu::RenderPassColorAttachment colorAttachment{};
 			colorAttachment.view = bindable->texture.view();
 			colorAttachment.loadOp = ops.loadOp;
 			colorAttachment.storeOp = ops.storeOp;
-			colorAttachment.clearValue = ops.clearColor;
+			colorAttachment.clearValue = ops.clear;
 
 			colorAttachments.push_back(colorAttachment);
 		}
@@ -54,30 +54,28 @@ namespace renderer
 		RenderPass::createDepthAttachment(rrc::Registry& registry)
 	{
 
-		if (!bindings_.depthAttachment.has_value())
+		if (!depthAttachment_.has_value())
 		{
 			return std::nullopt;
 		}
 
-		auto& binding = bindings_.depthAttachment.value();
+		auto& attachment = depthAttachment_.value();
 
 		wgpu::RenderPassDepthStencilAttachment depthAttachment{};
 
-		auto& base = registry.get(binding.resourceId.name, binding.resourceId.type);
+		auto& base = registry.get(attachment.resourceId.name, attachment.resourceId.type);
 		auto* bindable = dynamic_cast<rc::TextureGpu*>(&base);
 		if (!bindable)
 		{
 			throw std::runtime_error("Unsupported type for automatic binding: "
-				+ std::string(binding.resourceId.type.name()));
+				+ std::string(attachment.resourceId.type.name()));
 		}
 
-		if (depthOps_.has_value())
-		{
-			depthAttachment.view = bindable->texture.view();
-			depthAttachment.depthLoadOp = depthOps_->loadOp;
-			depthAttachment.depthStoreOp = depthOps_->storeOp;
-			depthAttachment.depthClearValue = depthOps_->clearDepth;
-		}
+		depthAttachment.view = bindable->texture.view();
+		depthAttachment.depthLoadOp = depthOps_->loadOp;
+		depthAttachment.depthStoreOp = depthOps_->storeOp;
+		depthAttachment.depthClearValue = depthOps_->clear;
+		
 
 		return depthAttachment;
 	}
@@ -110,7 +108,7 @@ namespace renderer
 			}
 
 			// Vertex buffers
-			for (auto& vertexBuffer : bindings_.vertexBuffers)
+			for (auto& vertexBuffer : vertexBuffers_)
 			{
 				auto& base = registry.get(vertexBuffer.resourceId.name, vertexBuffer.resourceId.type);
 				auto* bindable = dynamic_cast<rc::BufferGpu*>(&base);
@@ -128,5 +126,10 @@ namespace renderer
 		callback_(passEncoder, registry);
 
 		passEncoder.End();
+	}
+
+	void RenderPass::build(Device& device)
+	{
+		pipeline_ = RenderPipeline(pipelineDescriptor_, device);
 	}
 }

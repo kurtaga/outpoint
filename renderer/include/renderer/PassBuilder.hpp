@@ -35,23 +35,19 @@ namespace renderer
         template <typename T>
         PassBuilder& bind(uint32_t group, uint32_t index, const std::string& name)
         {
-            PassBinding binding{ index, ResourceId{name, typeid(T)}};
+            Binding binding{ index, ResourceId{name, typeid(T)}};
 
-            if (group >= pass_->bindings().bindGroups.size())
+            if (group >= pass_->bindGroups_.size())
             {
-                pass_->bindings().bindGroups.resize(group + 1);
+                pass_->bindGroups_.resize(group + 1);
             }
-            pass_->bindings().bindGroups[group].push_back(binding);
+            pass_->bindGroups_[group].push_back(binding);
 
             return *this;
         }
 
         PassBuilder& bindLayout(uint32_t group, uint32_t index,
             wgpu::ShaderStage visibility, wgpu::BufferBindingType type);
-
-        virtual PassBuilder& build(Device& device) = 0;
-
-        virtual PipelineDesc& pipelineDescriptor() = 0;
 
     protected:
         PassBuilder(RenderGraph& renderGraph);

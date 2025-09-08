@@ -15,37 +15,16 @@ namespace renderer
 {
 	class Device;
 
-	struct ColorAttachmentOps
-	{
-		wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
-		wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
-		wgpu::Color clearColor = { 0, 0, 0, 1 };
-	};
-
-	struct DepthAttachmentOps
-	{
-		wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
-		wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
-		float clearDepth = 1.0f;
-	};
-
-	struct PassBinding
+	struct Binding
 	{
 		uint32_t index;
 		ResourceId resourceId;
-	};
-
-	struct PassBindings
-	{
-		std::vector<std::vector<PassBinding>> bindGroups;
 	};
 
 	class Pass
 	{
 	public:
 		friend class PassBuilder;
-		friend class RenderPassBuilder;
-		friend class ComputePassBuilder;
 
 		Pass(std::string name);
 
@@ -55,12 +34,15 @@ namespace renderer
 
 		std::vector<wgpu::BindGroup> createBindGroups(Device& device, rrc::Registry& registry);
 
+		virtual void build(Device& device) = 0;
+
 		// Getters
+		virtual PipelineDesc& pipelineDescriptor() = 0;
 		virtual const Pipeline& pipeline() = 0;
-		virtual PassBindings& bindings() = 0;
 		virtual const char* name() const { return name_.c_str(); }
 
 	protected:
+		std::vector<std::vector<Binding>> bindGroups_;
 		std::string name_;
 	};
 }

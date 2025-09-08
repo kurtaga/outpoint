@@ -8,14 +8,11 @@
 
 namespace renderer
 {
-	struct ComputePassBindings : public PassBindings
-	{
-	};
-
 	class ComputePass : public Pass
 	{
 	public:
 		friend class ComputePassBuilder;
+		friend class RenderGraph;
 
 		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&)>;
 
@@ -25,13 +22,16 @@ namespace renderer
 
 		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) override;
 
+		void build(Device& device) override;
+
 		// Getters
+		PipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
 		const ComputePipeline& pipeline() override { return pipeline_; }
-		PassBindings& bindings() override { return bindings_; }
 
 	private:
+		ComputePipelineDesc pipelineDescriptor_;
 		ComputePipeline pipeline_;
+
 		Callback callback_;
-		ComputePassBindings bindings_;
 	};
 }

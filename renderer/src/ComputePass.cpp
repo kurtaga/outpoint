@@ -42,4 +42,9 @@ namespace renderer
 
 		passEncoder.End();
 	}
+
+	void ComputePass::build(Device& device)
+	{
+		pipeline_ = ComputePipeline(pipelineDescriptor_, device);
+	}
 }

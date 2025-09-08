@@ -24,10 +24,10 @@ namespace renderer
     {
         std::vector<wgpu::BindGroup> groups;
 
-        size_t groupSize = bindings().bindGroups.size();
+        size_t groupSize = bindGroups_.size();
         for (size_t groupIndex = 0; groupIndex < groupSize; groupIndex++)
         {
-            auto& groupBindings = bindings().bindGroups[groupIndex];
+            auto& groupBindings = bindGroups_[groupIndex];
             if (groupBindings.empty())
             {
                 continue;

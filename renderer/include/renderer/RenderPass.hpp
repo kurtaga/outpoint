@@ -13,18 +13,34 @@
 
 namespace renderer
 {
+	using VertexBinding = Binding;
 
-	struct RenderPassBindings : public PassBindings
+	using ColorAttachment = Binding;
+
+	struct DepthAttachment
 	{
-		std::vector<PassBinding> vertexBuffers;
-		std::vector<PassBinding> colorAttachments;
-		std::optional<PassBinding> depthAttachment;
+		ResourceId resourceId;
+	};
+
+	struct ColorAttachmentOps
+	{
+		wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
+		wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
+		wgpu::Color clear = { 0.0f, 0.0f, 0.0f, 1.0f };
+	};
+
+	struct DepthAttachmentOps
+	{
+		wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
+		wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
+		float clear = 1.0f;
 	};
 
 	class RenderPass : public Pass
 	{
 	public:
 		friend class RenderPassBuilder;
+		friend class RenderGraph;
 
 		using Callback = std::function<void(wgpu::RenderPassEncoder&, rrc::Registry&)>;
 
@@ -40,17 +56,22 @@ namespace renderer
 
 		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) override;
 
+		void build(Device& device) override;
+
 		// Getters
+		PipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
 		const Pipeline& pipeline() override { return pipeline_; }
-		PassBindings& bindings() override { return bindings_; }
 
 	private:
+		RenderPipelineDesc pipelineDescriptor_;
 		RenderPipeline pipeline_;
+
 		Callback callback_;
 
+		std::vector<Binding> vertexBuffers_;
+		std::vector<ColorAttachment> colorAttachments_;
+		std::optional<DepthAttachment> depthAttachment_;
 		std::vector<ColorAttachmentOps> colorOps_;
-		std::optional<DepthAttachmentOps> depthOps_ = std::nullopt;
-
-		RenderPassBindings bindings_;
+		std::optional<DepthAttachmentOps> depthOps_;
 	};
 }

@@ -32,13 +32,13 @@ namespace renderer
         wgpu::ShaderStage visibility, wgpu::BufferBindingType type)
     {
         // Ensure enough bind group layouts exist
-        if (group >= pipelineDescriptor().bindGroupLayouts.size())
+        if (group >= pass_->pipelineDescriptor().bindGroupLayouts.size())
         {
-            pipelineDescriptor().bindGroupLayouts.resize(group + 1);
+            pass_->pipelineDescriptor().bindGroupLayouts.resize(group + 1);
         }
 
         // Add the binding to the appropriate group
-        pipelineDescriptor().bindGroupLayouts[group].bindings.push_back(
+        pass_->pipelineDescriptor().bindGroupLayouts[group].bindings.push_back(
             {
                 index,
                 visibility,

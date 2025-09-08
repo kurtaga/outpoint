@@ -22,17 +22,21 @@ namespace renderer
 
     RenderPassBuilder& RenderPassBuilder::vertexShader(const std::filesystem::path& path, const std::string& entry)
     {
-        pipelineDescriptor_.vertexShader = { path, entry };
+        auto& renderPipelineDesc = static_cast<RenderPipelineDesc&>(pass_->pipelineDescriptor());
+
+        renderPipelineDesc.vertexShader = { path, entry };
         return *this;
     }
 
     RenderPassBuilder& RenderPassBuilder::fragmentShader(const std::filesystem::path& path, const std::string& entry)
     {
-        pipelineDescriptor_.fragmentShader = { path, entry };
+        auto& renderPipelineDesc = static_cast<RenderPipelineDesc&>(pass_->pipelineDescriptor());
+
+        renderPipelineDesc.fragmentShader = { path, entry };
         return *this;
     }
 
-    RenderPassBuilder& RenderPassBuilder::vertexLayout(uint32_t slot, wgpu::VertexStepMode stepMode,
+    RenderPassBuilder& RenderPassBuilder::vertexLayout(uint32_t index, wgpu::VertexStepMode stepMode,
         const std::vector<wgpu::VertexFormat>& formats)
     {
         VertexLayoutDesc layout{};
@@ -40,62 +44,71 @@ namespace renderer
 
         uint64_t offset = 0;
         uint32_t location = 0;
-
-        for (auto fmt : formats)
+        for (auto format : formats)
         {
-            wgpu::VertexAttribute attr{};
-            attr.format = fmt;
-            attr.offset = offset;
-            attr.shaderLocation = location++;
+            wgpu::VertexAttribute attribute{};
+            attribute.format = format;
+            attribute.offset = offset;
+            attribute.shaderLocation = location++;
 
-            layout.attributes.push_back(attr);
-            offset += vertex_format_size(fmt);
+            layout.attributes.push_back(attribute);
+            offset += vertex_format_size(format);
         }
-
         layout.stride = offset;
 
-        if (slot >= pipelineDescriptor_.vertexLayouts.size())
+        auto& renderPipelineDesc = static_cast<RenderPipelineDesc&>(pass_->pipelineDescriptor());
+
+        if (index >= renderPipelineDesc.vertexLayouts.size())
         {
-            pipelineDescriptor_.vertexLayouts.resize(slot + 1);
+            renderPipelineDesc.vertexLayouts.resize(index + 1);
         }
-        pipelineDescriptor_.vertexLayouts[slot] = layout;
+        renderPipelineDesc.vertexLayouts[index] = layout;
 
         return *this;
     }
 
-    RenderPassBuilder& RenderPassBuilder::attachment(uint32_t slot, const ColorAttachment& attachment)
+    RenderPassBuilder& RenderPassBuilder::attachment(uint32_t index, wgpu::TextureFormat format,
+        wgpu::Color clear, wgpu::ColorWriteMask writeMask)
     {
-        if (slot >= pipelineDescriptor_.colorTargets.size())
+        auto* renderPass = static_cast<RenderPass*>(pass_);
+
+        if (index >= renderPass->pipelineDescriptor_.colorTargets.size())
         {
-            pipelineDescriptor_.colorTargets.resize(slot + 1);
+            renderPass->pipelineDescriptor_.colorTargets.resize(index + 1);
         }
-        pipelineDescriptor_.colorTargets[slot] = {
-            .format = attachment.format,
-            .writeMask = attachment.writeMask
+        renderPass->pipelineDescriptor_.colorTargets[index] = {
+            .format = format,
+            .writeMask = writeMask
         };
 
-        static_cast<RenderPass*>(pass_)->colorOps_.push_back(
-            ColorAttachmentOps{
-                .loadOp = attachment.loadOp,
-                .storeOp = attachment.storeOp,
-                .clearColor = attachment.clearColor
-            }
-        );
+        if (index >= renderPass->colorOps_.size())
+        {
+            renderPass->colorOps_.resize(index + 1);
+        }
+
+        renderPass->colorOps_[index] = {
+            .loadOp = wgpu::LoadOp::Undefined,
+            .storeOp = wgpu::StoreOp::Undefined,
+            .clear = clear,
+        };
 
         return *this;
     }
 
-    RenderPassBuilder& RenderPassBuilder::attachment(const DepthAttachment& attachment)
+    RenderPassBuilder& RenderPassBuilder::attachment(wgpu::TextureFormat format,
+        wgpu::CompareFunction compare, float clear)
     {
-        pipelineDescriptor_.depthTarget = {
-            .format = attachment.format,
-            .compare = attachment.compare
+        auto* renderPass = static_cast<RenderPass*>(pass_);
+
+        renderPass->pipelineDescriptor_.depthTarget = {
+            .format = format,
+            .compare = compare
         };
 
-        static_cast<RenderPass*>(pass_)->depthOps_ = DepthAttachmentOps{
-            .loadOp = attachment.loadOp,
-            .storeOp = attachment.storeOp,
-            .clearDepth = attachment.clearDepth
+        renderPass->depthOps_ = {
+            .loadOp = wgpu::LoadOp::Undefined,
+            .storeOp = wgpu::StoreOp::Undefined,
+            .clear = clear,
         };
 
         return *this;
@@ -104,12 +117,6 @@ namespace renderer
     RenderPassBuilder& RenderPassBuilder::callback(RenderPass::Callback callback)
     {
         static_cast<RenderPass*>(pass_)->callback_ = std::move(callback);
-        return *this;
-    }
-
-    RenderPassBuilder& RenderPassBuilder::build(Device& device)
-    {
-        static_cast<RenderPass*>(pass_)->pipeline_ = RenderPipeline(pipelineDescriptor_, device);
         return *this;
     }
 }

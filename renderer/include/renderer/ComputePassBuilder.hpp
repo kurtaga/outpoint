@@ -18,14 +18,5 @@ namespace renderer
         ComputePassBuilder& shader(const std::filesystem::path& path, const std::string& entry);
 
         ComputePassBuilder& callback(ComputePass::Callback callback);
-
-        ComputePassBuilder& build(Device& device) override;
-
-        // Getters
-        PipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
-
-    private:
-        ComputePipelineDesc pipelineDescriptor_;
     };
-
 }

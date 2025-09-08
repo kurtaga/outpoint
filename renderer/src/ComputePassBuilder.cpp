@@ -24,19 +24,16 @@ namespace renderer
 
     ComputePassBuilder& ComputePassBuilder::shader(const std::filesystem::path& path, const std::string& entry)
     {
-        pipelineDescriptor_.computeShader = { path, entry };
+        auto computePipelineDesc = static_cast<ComputePipelineDesc&>(pass_->pipelineDescriptor());
+        computePipelineDesc.computeShader = { path, entry };
+       
         return *this;
     }
 
     ComputePassBuilder& ComputePassBuilder::callback(ComputePass::Callback callback)
     {
         static_cast<ComputePass*>(pass_)->callback_ = std::move(callback);
-        return *this;
-    }
 
-    ComputePassBuilder& ComputePassBuilder::build(Device& device)
-    {
-        static_cast<ComputePass*>(pass_)->pipeline_ = ComputePipeline(pipelineDescriptor_, device);
         return *this;
     }
 }

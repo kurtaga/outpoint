@@ -31,7 +31,7 @@ namespace renderer
 
         // TODO: add gaussian splatting sorting compute pass
 
-        renderGraph_.addPass("renderGaussianSplat",
+        renderGraph_.addPass("render_gaussian_splat",
             [&](RenderPassBuilder& builder)
             {
                 builder.read<rc::GaussianSplatGpu>("gaussian_splat");
@@ -59,21 +59,9 @@ namespace renderer
                     wgpu::VertexFormat::Float32, // opacity
                     });
 
-                // TODO: first writer to a resource must clear,
-                // subsequent writes must load (do it automatically)
-                builder.attachment(0, {
-                    .format = wgpu::TextureFormat::BGRA8Unorm,
-                    .loadOp = wgpu::LoadOp::Clear,
-                    .storeOp = wgpu::StoreOp::Store,
-                    .clearColor = {0.3f, 0.3f, 0.3f, 1.0f}
-                    });
+                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, {0.3f, 0.3f, 0.3f, 1.0f});
 
-                builder.attachment({
-                    .format = wgpu::TextureFormat::Depth24Plus,
-                    .loadOp = wgpu::LoadOp::Clear,
-                    .storeOp = wgpu::StoreOp::Store,
-                    .clearDepth = 1.0f
-                    });
+                builder.attachment(wgpu::TextureFormat::Depth24Plus);
 
                 builder.callback(
                     [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry)
@@ -83,12 +71,10 @@ namespace renderer
                         passEncoder.Draw(6, gaussiansplat.count, 0, 0);
                     }
                 );
-
-                builder.build(device_);
             }
         );
 
-        renderGraph_.addPass("renderPointCloud",
+        renderGraph_.addPass("render_point_cloud",
             [&](RenderPassBuilder& builder)
             {
                 builder.read<rc::PointCloudGpu>("point_cloud");
@@ -113,21 +99,9 @@ namespace renderer
                     wgpu::VertexFormat::Uint32, // color
                     });
 
-                // TODO: first writer to a resource must clear,
-                // subsequent writes must load (do it automatically)
-                builder.attachment(0, {
-                    .format = wgpu::TextureFormat::BGRA8Unorm,
-                    .loadOp = wgpu::LoadOp::Load,
-                    .storeOp = wgpu::StoreOp::Store,
-                    .clearColor = {0.3f, 0.3f, 0.3f, 1.0f}
-                    });
+                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, { 0.3f, 0.3f, 0.3f, 1.0f });
 
-                builder.attachment({
-                    .format = wgpu::TextureFormat::Depth24Plus,
-                    .loadOp = wgpu::LoadOp::Load,
-                    .storeOp = wgpu::StoreOp::Store,
-                    .clearDepth = 1.0f
-                    });
+                builder.attachment(wgpu::TextureFormat::Depth24Plus);
 
                 builder.callback(
                     [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry)
@@ -137,15 +111,13 @@ namespace renderer
                         passEncoder.Draw(6, pointcloud.count, 0, 0);
                     }
                 );
-
-                builder.build(device_);
             }
         );
 
         renderGraph_.output<rc::TextureGpu>("target_color");
         renderGraph_.output<rc::TextureGpu>("target_depth");
 
-        renderGraph_.compile();
+        renderGraph_.compile(device_);
     }
 
     void Renderer::render(RenderTarget& renderTarget, rrc::Registry& registry)
