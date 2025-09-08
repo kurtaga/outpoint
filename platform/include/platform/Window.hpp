@@ -31,14 +31,13 @@ namespace platform
         Window(const Properties& props);
         ~Window();
 
-        void initialize();
+        void init();
         void shutdown();
 
         void pollEvents();
         bool shouldClose() const;
 
-        void bindCallbacks(const Callbacks& callbacks);
-        void bindInputState(core::InputState* inputState);
+        void bind(core::InputState* inputState);
 
         // Native handle access
         void* hwnd();

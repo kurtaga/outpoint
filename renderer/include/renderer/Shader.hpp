@@ -15,10 +15,8 @@ namespace renderer
 		using Stage = wgpu::ShaderStage;
 
 		Shader(Device& device, Stage stage, const std::filesystem::path path, const std::string& entry);
+		
 		~Shader() = default;
-
-		std::string readSource(const std::filesystem::path& path);
-		void compile(const std::string& source);
 
 		// Getters
 		Stage stage() { return stage_; }
@@ -26,6 +24,10 @@ namespace renderer
 		wgpu::ShaderModule& module() { return module_; }
 
 	private:
+		std::string readSource(const std::filesystem::path& path);
+
+		void compile(const std::string& source);
+
 		Device& device_;
 		Stage stage_;
 		wgpu::ShaderModule module_;

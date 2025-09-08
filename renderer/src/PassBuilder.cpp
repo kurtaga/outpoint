@@ -6,45 +6,46 @@
 #include "renderer/Shader.hpp"
 #include "renderer/Pass.hpp"
 #include "renderer/RenderTarget.hpp"
-#include <renderer/RenderGraphResource.hpp>
 #include "renderer/RenderGraph.hpp"
-#include "resources/representations/PointCloudGpu.hpp"
+#include "renderer/ResourceId.hpp"
 
 namespace renderer
 {
-
     PassBuilder& PassBuilder::read(std::string name, std::type_index type)
     {
-        renderGraph_.logicalGraph().addEdge(ResourceHandle{ name, type }, pass_, ResourceAccess::Read);
+        renderGraph_.logicalGraph().addEdge(ResourceId{ name, type }, pass_, ResourceAccess::Read);
         return *this;
     }
 
     PassBuilder& PassBuilder::write(std::string name, std::type_index type)
     {
-        renderGraph_.logicalGraph().addEdge(pass_, ResourceHandle{ name, type }, ResourceAccess::Write);
+        renderGraph_.logicalGraph().addEdge(pass_, ResourceId{ name, type }, ResourceAccess::Write);
         return *this;
     }
 
-    ComputePassBuilder::ComputePassBuilder(RenderGraph& renderGraph, std::string name)
-        : PassBuilder(renderGraph)
+    PassBuilder::PassBuilder(RenderGraph& renderGraph)
+        : renderGraph_(renderGraph)
     {
-        auto pass = std::make_unique<ComputePass>(name);
-
-        renderGraph_.passes().push_back(std::move(pass)); // RenderGraph owns the pass
-
-        pass_ = static_cast<ComputePass*>(renderGraph_.passes().back().get()); // store pointer to the pass
-
-        renderGraph_.logicalGraph().addNode(pass_); // add pass node to the DAG
     }
 
-    RenderPassBuilder::RenderPassBuilder(RenderGraph& renderGraph, std::string name)
-        : PassBuilder(renderGraph)
+    PassBuilder& PassBuilder::bindLayout(uint32_t group, uint32_t index,
+        wgpu::ShaderStage visibility, wgpu::BufferBindingType type)
     {
-        auto pass = std::make_unique<RenderPass>(name);
+        // Ensure enough bind group layouts exist
+        if (group >= pipelineDescriptor().bindGroupLayouts.size())
+        {
+            pipelineDescriptor().bindGroupLayouts.resize(group + 1);
+        }
 
-        renderGraph_.passes().push_back(std::move(pass)); // RenderGraph owns it
-        pass_ = static_cast<RenderPass*>(renderGraph_.passes().back().get());
+        // Add the binding to the appropriate group
+        pipelineDescriptor().bindGroupLayouts[group].bindings.push_back(
+            {
+                index,
+                visibility,
+                type
+            }
+        );
 
-        renderGraph_.logicalGraph().addNode(pass_);
+        return *this;
     }
 }

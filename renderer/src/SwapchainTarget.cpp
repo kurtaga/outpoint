@@ -1,0 +1,65 @@
+#include "renderer/SwapchainTarget.hpp"
+
+#include <cstdint>
+#include <stdexcept>
+#include <iostream>
+
+#include <webgpu/webgpu_cpp.h>
+
+#include "renderer/Device.hpp"
+#include "renderer/Surface.hpp"
+#include "renderer/RenderTarget.hpp"
+
+namespace renderer
+{
+	SwapchainTarget::SwapchainTarget(Surface& surface)
+		: surface_(surface)
+	{
+	}
+
+	void SwapchainTarget::configure(const Device& device, uint32_t width,
+		uint32_t height, wgpu::TextureFormat format)
+	{
+		width_ = width;
+		height_ = height;
+
+		surfaceConfig_.device = device.handle();
+		surfaceConfig_.format = format;
+		surfaceConfig_.width = width_;
+		surfaceConfig_.height = height_;
+		surfaceConfig_.usage = wgpu::TextureUsage::RenderAttachment;
+		surfaceConfig_.presentMode = wgpu::PresentMode::Fifo;
+		surfaceConfig_.alphaMode = wgpu::CompositeAlphaMode::Auto;
+
+		surface_.handle().Configure(&surfaceConfig_);
+	}
+
+	std::vector<Texture> SwapchainTarget::acquire()
+	{
+		wgpu::SurfaceTexture surfaceTexture;
+		surface_.handle().GetCurrentTexture(&surfaceTexture);
+
+		if (surfaceTexture.status != wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal)
+		{
+			surface_.handle().Configure(&surfaceConfig_); // try to reconfigure
+			throw std::runtime_error("Failed to acquire surface texture");
+		}
+
+		// Build the color target
+		return std::vector<Texture>{
+			{
+				surfaceTexture.texture,
+					surfaceConfig_.format,
+					surfaceConfig_.width,
+					surfaceConfig_.height,
+					surfaceConfig_.usage,
+					"SwapchainColor"
+			}
+		};
+	};
+
+	void SwapchainTarget::present() const
+	{
+		surface_.handle().Present();
+	}
+}

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DG.hpp"
+#include "core/DG.hpp"
 
 namespace core
 {

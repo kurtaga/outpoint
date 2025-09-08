@@ -111,7 +111,6 @@ namespace core
 			b.push_back(point.get_B());
 			a.push_back(point.get_intensity());
 		}
-
 	}
 
 	size_t LasReader::pointCount() const
@@ -138,5 +137,4 @@ namespace core
 	{
 		return reader_ && reader_->p_count < reader_->npoints;
 	}
-
 }

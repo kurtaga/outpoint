@@ -19,14 +19,15 @@ namespace platform
 {
 	Window::Window(const Properties& props)
 		: properties_(props)
-	{}
+	{
+    }
 
 	Window::~Window()
 	{
 		shutdown();
 	}
 
-	void Window::initialize()
+	void Window::init()
 	{
 		if (!glfwInit())
 		{
@@ -150,12 +151,7 @@ namespace platform
         return glfwWindowShouldClose(glfwWindow_);
     }
 
-	void Window::bindCallbacks(const Callbacks& callbacks)
-	{
-		callbacks_ = callbacks;
-	}
-
-    void Window::bindInputState(core::InputState* inputState)
+    void Window::bind(core::InputState* inputState)
     {
         inputState_ = inputState;
     }

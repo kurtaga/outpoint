@@ -19,6 +19,7 @@ namespace renderer
 		std::ifstream file(path);
 		if (!file.is_open())
 		{
+			std::cout << path.string() << std::endl;
 			throw std::runtime_error("Failed to open shader file: " + path.string());
 		}
 		return { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };

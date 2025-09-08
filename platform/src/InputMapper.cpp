@@ -1,7 +1,8 @@
 #include "platform/InputMapper.hpp"
 
+#include <GLFW/glfw3.h>
+
 #include "core/InputCodes.hpp"
-#include "GLFW/glfw3.h"
 
 namespace platform
 {

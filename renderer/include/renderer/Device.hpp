@@ -9,18 +9,21 @@
 
 namespace renderer
 {
+	class Surface;
+
 	class Device
 	{
 	public:
-		Device(WgpuContext& wgpu, const wgpu::Surface* surface);
+		// Device does not have to be tied to a window (surface = nullptr)
+		Device(WgpuContext& wgpu, const Surface* surface = nullptr);
 
 		// Getters
-		wgpu::Adapter& adapter() { return adapter_; }
 		wgpu::Device& handle() { return handle_; }
+		const wgpu::Device& handle() const { return handle_; }
 		wgpu::Queue& queue() { return queue_; }
 
 	private:
-		void requestAdapter(const wgpu::Surface* surface);
+		void requestAdapter(const Surface* surface);
 		void requestDevice();
 
 		wgpu::Adapter adapter_;

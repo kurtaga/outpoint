@@ -1,9 +1,23 @@
 #include "core/Utils.hpp"
 
 #include <cstdint>
+#include <filesystem>
 
 namespace core
 {
+	// TODO: works in debug
+	std::filesystem::path asset_root()
+	{
+		// current_path() = working directory
+		return std::filesystem::current_path()
+			.parent_path() / "assets";
+	}
+
+	std::filesystem::path asset(const std::string& relative)
+	{
+		return asset_root() / relative;
+	}
+
 	uint32_t pack_rgba8(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
 	{
 		return uint32_t(r)

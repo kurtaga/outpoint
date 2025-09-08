@@ -27,10 +27,8 @@ namespace renderer
 		// Getters
 		wgpu::Buffer& handle() { return handle_; }
 		const wgpu::Buffer& handle() const { return handle_; }
-
 		uint64_t size() const { return size_; }
 		wgpu::BufferUsage usage() const { return usage_; }
-
 		std::string& label() { return label_; }
 		const std::string& label() const { return label_; }
 		

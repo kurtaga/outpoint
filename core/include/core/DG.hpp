@@ -85,7 +85,7 @@ namespace core
 				edges.end());
 		}
 
-		const std::vector<E>& successors(const N& node) const
+		const std::vector<Edge>& successors(const N& node) const
 		{
 			const std::vector<Edge> empty{};
 			auto it = adjacency_.find(node);
@@ -163,11 +163,10 @@ namespace core
 			return std::nullopt;
 		}
 
-
 		void print(std::function<std::string(const N&)> nodeToString,
 			std::function<std::string(const E&)> edgeToString = [](const E&) { return ""; }) const
 		{
-			std::cout << "=== Graph ===\n";
+			std::cout << "============= Graph =============" << std::endl;
 			for (const auto& [node, edges] : adjacency_)
 			{
 				std::cout << "Node " << nodeToString(node) << " -> { ";
@@ -183,7 +182,7 @@ namespace core
 				}
 				std::cout << "}\n";
 			}
-			std::cout << "=============\n";
+			std::cout << "=================================" << std::endl;
 		}
 
 		// Getters

@@ -7,12 +7,13 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/WgpuContext.hpp"
+#include "renderer/WgpuUtils.hpp"
 #include "renderer/Buffer.hpp"
 
 namespace renderer
 {
-	Allocator::Allocator(WgpuContext& wgpu, wgpu::Device& device, wgpu::Queue& queue)
-		: instance_(wgpu.instance()), device_(device), queue_(queue)
+	Allocator::Allocator(WgpuContext& wgpu, Device& device)
+		: instance_(wgpu.instance()), device_(device)
 	{
 	}
 
@@ -24,7 +25,7 @@ namespace renderer
 		desc.mappedAtCreation = false; // false implies buffer is created in GPU-only memory (VRAM)
 		desc.label = label;
 
-		wgpu::Buffer handle = device_.CreateBuffer(&desc);
+		wgpu::Buffer handle = device_.handle().CreateBuffer(&desc);
 		if (!handle)
 		{
 			throw std::runtime_error("WGPUDriver buffer creation failed!");
@@ -36,13 +37,13 @@ namespace renderer
 	void Allocator::writeBuffer(Buffer dst, const void* data, uint64_t size)
 	{
 		// Goes through the staging RAM buffer first, then copied to VRAM device buffer under the hood or if a target buffer is already on RAM then it just writes there, basically takes care of everything under the hood
-		queue_.WriteBuffer(dst.handle(), 0, data, size); // size in bytes
+		device_.queue().WriteBuffer(dst.handle(), 0, data, size); // size in bytes
 	}
 
 	void Allocator::copyBuffer(Buffer src, Buffer dst)
 	{
 		// Create a command encoder
-		wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();  
+		wgpu::CommandEncoder encoder = device_.handle().CreateCommandEncoder();  
 
 		// Encode the copy command
 		encoder.CopyBufferToBuffer(src.handle(), 0, dst.handle(), 0, src.size());
@@ -51,7 +52,7 @@ namespace renderer
 		wgpu::CommandBuffer commands = encoder.Finish();
 
 		// Submit to the queue for execution
-		device_.GetQueue().Submit(1, &commands);
+		device_.queue().Submit(1, &commands);
 	}
 		
 	std::vector<uint8_t> Allocator::readMappedBuffer(Buffer src)
@@ -62,7 +63,7 @@ namespace renderer
 		}
 		
 		// Waits for the buffer to be ready, in case it is still being written to
-		WgpuContext::waitForAsync<wgpu::MapAsyncStatus>(
+		wgpu_await<wgpu::MapAsyncStatus>(
 			instance_,
 			[&](auto callback, void* state)
 			{
@@ -113,7 +114,7 @@ namespace renderer
 		desc.dimension = wgpu::TextureDimension::e2D;
 		desc.label = label;
 
-		wgpu::Texture handle = device_.CreateTexture(&desc);
+		wgpu::Texture handle = device_.handle().CreateTexture(&desc);
 		if (!handle)
 		{
 			throw std::runtime_error("WGPUDriver texture creation failed!");

@@ -10,11 +10,11 @@
 #include "platform/InputMapper.hpp"
 #include "core/Timer.hpp"
 #include "core/InputState.hpp"
-#include "core/LasReader.hpp"
-#include "core/Point.hpp"
 #include "core/Camera.hpp"
+#include "core/Utils.hpp"
 #include "rrc/Registry.hpp"
 #include "renderer/WgpuContext.hpp"
+#include "renderer/Surface.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
 #include "renderer/Allocator.hpp";
@@ -27,38 +27,14 @@
 #include "resources/converters/LasFileToPointCloudCpu.hpp"
 #include "resources/converters/PointCloudCpuToPointCloudGpu.hpp"
 
-template <typename T>
-void printVector(const std::vector<T>& vec, const std::string& label = "")
-{
-	if (!label.empty()) {
-		std::cout << label << ": ";
-	}
-	std::cout << "[";
-	for (size_t i = 0; i < vec.size(); ++i) {
-		std::cout << vec[i];
-		if (i + 1 < vec.size()) {
-			std::cout << ", ";
-		}
-	}
-	std::cout << "]\n";
-}
-
-template <>
-void printVector<uint8_t>(const std::vector<uint8_t>& v, const std::string& label) {
-	if (!label.empty()) std::cout << label << ": ";
-	std::cout << "[";
-	for (size_t i = 0; i < v.size(); ++i) {
-		std::cout << static_cast<int>(v[i]);
-		if (i + 1 < v.size()) std::cout << ", ";
-	}
-	std::cout << "]\n";
-}
 App::App(Settings settings)
 	: settings_(settings)
-{}
+{
+}
 
 App::~App()
-{}
+{
+}
 
 void App::run()
 {
@@ -75,32 +51,34 @@ void App::run()
 		.title = settings_.title
 		});
 
-	window.bindInputState(&inputState);
-	window.initialize();
+	window.bind(&inputState);
+	window.init();
 
 	renderer::WgpuContext wgpu{};
 
-	renderer::SwapchainTarget swapchainTarget{ wgpu, window.hwnd(), window.hinstance() };
+	renderer::Surface surface(wgpu.instance(), window.hwnd(), window.hinstance());
 
-	renderer::Device device{ wgpu, &swapchainTarget.surface() };
+	renderer::Device device{ wgpu, &surface };
 
-	swapchainTarget.configureSurface(device.handle(), settings_.width, settings_.height);
+	renderer::SwapchainTarget swapchainTarget{ surface };
+	swapchainTarget.configure(device, settings_.width, settings_.height);
 
-	renderer::Allocator allocator{ wgpu, device.handle(), device.queue()};
+	renderer::Allocator allocator{ wgpu, device };
 
 	renderer::Renderer renderer{ device };
-	renderer.initialize();
 
 	core::Camera camera{ settings_.width, settings_.height, 45.0f,
 		0.1f, 1000.0f, glm::vec3{0, 0, 0}, 155.0f, 0.0f, 0.0f };
 
-
 	rrc::Registry registry{};
-	registry.addConverter<resources::LasFile, resources::PointCloudCpu>(resources::LasFileToPointCloudCpu{ true });
-	registry.addConverter<resources::PointCloudCpu, resources::PointCloudGpu>(resources::PointCloudCpuToPointCloudGpu{ allocator });
-	registry.addConverter<resources::CameraCpu, resources::BufferGpu>(resources::CameraCpuToBufferGpu{ allocator });
+	registry.addConverter<resources::LasFile, resources::PointCloudCpu>
+		(resources::LasFileToPointCloudCpu{ true });
+	registry.addConverter<resources::PointCloudCpu, resources::PointCloudGpu>
+		(resources::PointCloudCpuToPointCloudGpu{ allocator });
+	registry.addConverter<resources::CameraCpu, resources::BufferGpu>
+		(resources::CameraCpuToBufferGpu{ allocator });
 	
-	registry.create<resources::LasFile>("pointcloud", "D:/Projects/outpoint/data/ljubljana.las");
+	registry.create<resources::LasFile>("pointcloud", core::asset("pointclouds/house.las"));
 	
 	registry.create<resources::CameraCpu>("camera",
 		camera.getViewMatrix(),
@@ -113,8 +91,11 @@ void App::run()
 
 	registry.create<resources::TextureGpu>("targetColor");
 
-	registry.create<resources::TextureGpu>("targetDepth");
+	// TODO: separate depth buffer class or maybe framebuffer (color and depth target)
+	renderer::Texture depthTexture = allocator.createTexture(settings_.width,
+		settings_.height, wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
 
+	registry.create<resources::TextureGpu>("targetDepth", depthTexture);
 
 	while (!window.shouldClose())
 	{

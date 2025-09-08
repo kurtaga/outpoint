@@ -3,23 +3,24 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/WgpuContext.hpp"
+#include "renderer/WgpuUtils.hpp"
+#include "renderer/Surface.hpp"
 
 namespace renderer
 {
-
-    Device::Device(WgpuContext& wgpu, const wgpu::Surface* surface = nullptr)
+    Device::Device(WgpuContext& wgpu, const Surface* surface)
         : wgpu_(wgpu)
     {
         requestAdapter(surface);
         requestDevice();
     }
 
-	void Device::requestAdapter(const wgpu::Surface* surface)
+	void Device::requestAdapter(const Surface* surface)
 	{
         wgpu::RequestAdapterOptions options = {};
-        options.compatibleSurface = surface ? *surface : nullptr;
+        options.compatibleSurface = surface ? surface->handle() : nullptr;
 
-        adapter_ = WgpuContext::waitForAsync<wgpu::Adapter, wgpu::RequestAdapterStatus>(
+        adapter_ = wgpu_await<wgpu::Adapter, wgpu::RequestAdapterStatus>(
             wgpu_.instance(),
             [&](auto callback, void* state)
             {
@@ -31,7 +32,7 @@ namespace renderer
                 );
             });
 
-        std::cout << "Got adapter." << std::endl;
+        std::cout << "Got adapter" << std::endl;
 	}
 
     void Device::requestDevice()
@@ -39,18 +40,22 @@ namespace renderer
         wgpu::Limits supported{};
         adapter_.GetLimits(&supported);
 
-        wgpu::Limits requested = supported; // max out everything adapter allows
+        // TODO: currently max out everything adapter allows
+        wgpu::Limits requested = supported;
 
         wgpu::DeviceDescriptor descriptor = {};
         descriptor.requiredLimits = &requested;
-        descriptor.SetUncapturedErrorCallback([](
-            const wgpu::Device& device, wgpu::ErrorType type, wgpu::StringView message)
+        descriptor.SetUncapturedErrorCallback(
+            [](const wgpu::Device& device, wgpu::ErrorType type, wgpu::StringView message)
             {
-                std::cerr << "WebGPU Error (" << static_cast<int>(type) << ") in device: " << &device
-                    << " : " << (message.data ? message.data : "(No message provided)") << std::endl;
+                std::cerr << "WebGPU Error (" << static_cast<int>(type) << "): " 
+                    << (message.data ? message.data : "(No message)") 
+                    << std::endl;
+
+                std::abort();
             });
 
-        handle_ = WgpuContext::waitForAsync<wgpu::Device, wgpu::RequestDeviceStatus>(
+        handle_ = wgpu_await<wgpu::Device, wgpu::RequestDeviceStatus>(
             wgpu_.instance(),
             [&](auto callback, void* state)
             {
@@ -64,6 +69,6 @@ namespace renderer
 
         queue_ = handle_.GetQueue();
 
-        std::cout << "Got device." << std::endl;
+        std::cout << "Got device" << std::endl;
     }
 }

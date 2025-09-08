@@ -40,7 +40,7 @@ namespace rrc
 
 			// Ensure we have a factory for the "To" type, which lets the registry
 			// create an instance of "To", if one does not already exist
-			// Todo: is this really the right solution to this problem?
+			// TODO: is this really the right solution to this problem?
 			if (!factories_.contains(typeid(To)))
 			{
 				factories_[typeid(To)] = []() -> std::unique_ptr<Representation> 
@@ -118,28 +118,38 @@ namespace rrc
 
 			fn(representation);
 
-			commit<R>(resource);
+			commit(resource, typeid(R));
 
 			return resource.get<R>();
 		}
 
-	private:
 		template <IsRepresentation R>
 		void commit(std::string name)
 		{
-			commit<R>(resource(name));
+			commit(resource(name), typeid(R));
 		}
 
 		template <IsRepresentation R>
 		void commit(Resource& resource)
 		{
+			commit(resource, typeid(R));
+		}
+
+		void commit(std::string name, std::type_index type)
+		{
+			commit(resource(name), type);
+		}
+
+		void commit(Resource& resource, std::type_index type)
+		{
 			auto [latestVersion, _] = latest(resource);
 
 			uint32_t nextVersion = latestVersion + 1;
 
-			resource.stamp<R>(nextVersion);
+			resource.stamp(type, nextVersion);
 		}
 
+	private:
 		template <IsRepresentation R>
 		bool isLatest(Resource& resource)
 		{
