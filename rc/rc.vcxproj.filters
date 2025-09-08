@@ -36,13 +36,13 @@
     <ClInclude Include="include\rc\converters\GPUToGPU.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\r\LasFile.hpp">
+    <ClInclude Include="include\rc\r\File.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rc\r\CameraCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\c\LasFileToPointCloudCpu.hpp">
+    <ClInclude Include="include\rc\c\FileToPointCloudCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rc\c\PointCloudCpuToPointCloudGpu.hpp">
@@ -79,6 +79,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rc\c\CameraCpuToBufferGpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\c\FileToGaussianSplatCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

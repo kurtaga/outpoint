@@ -13,7 +13,7 @@
 
 namespace core
 {
-	void LasReader::read(const std::filesystem::path& path, LasReaderOptions options,
+	void LasReader::read(const std::filesystem::path& path, const LasReaderOptions& options,
 		size_t& count, std::vector<float>& positions, std::vector<uint16_t>& r,
 		std::vector<uint16_t>& g, std::vector<uint16_t>& b, std::vector<uint16_t>& a)
 	{

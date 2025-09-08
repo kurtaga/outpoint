@@ -12,7 +12,7 @@ namespace rc
 
         void operator()(CameraCpu& from, BufferGpu& to) const
         {
-            std::cout << "converting from cameracpu to buffergpu" << std::endl;
+            std::cout << "CameraCpu to BufferGpu" << std::endl;
 
             if (!to.buffer)
             {

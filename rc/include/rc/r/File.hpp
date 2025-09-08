@@ -6,17 +6,17 @@
 
 namespace rc
 {
-	struct LasFile : rrc::Representation
+	struct File : rrc::Representation
 	{
 		std::filesystem::path path;
 
-		LasFile() = default;
+		File() = default;
 
-		LasFile(std::filesystem::path p)
+		File(std::filesystem::path p)
 			: path(std::move(p))
 		{
 		}
 
-		const char* name() const override { return "LasFile"; }
+		const char* name() const override { return "File"; }
 	};
 }

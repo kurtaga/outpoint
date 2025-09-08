@@ -4,6 +4,7 @@
 
 #include "rrc/Representation.hpp"
 #include "core/Point.hpp"
+#include "core/Gaussian.hpp"
 
 namespace rc
 {
@@ -24,4 +25,5 @@ namespace rc
 	};
 
 	using PointCloudCpu = VectorCpu<core::Point>;
+	using GaussianSplatCpu = VectorCpu<core::Gaussian>;
 }

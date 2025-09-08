@@ -20,4 +20,11 @@ namespace rc
 
 		const char* name() const override { return "PointCloudGpu"; }
 	};
+
+	struct GaussianSplatGpu : public BufferGpu
+	{
+		size_t count = 0;
+
+		const char* name() const override { return "GaussianSplatGpu"; }
+	};
 }

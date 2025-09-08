@@ -42,7 +42,6 @@ namespace renderer
 			outputs_.insert({ name, typeid(T) });
 		}
 
-
 		void addPass(std::string name, std::function<void(ComputePassBuilder&)> setup);
 
 		void addPass(std::string name, std::function<void(RenderPassBuilder&)> setup);

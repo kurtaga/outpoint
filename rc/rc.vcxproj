@@ -145,11 +145,12 @@
     <ClInclude Include="include\rc\converters\GPUToCPU.hpp" />
     <ClInclude Include="include\rc\converters\GPUToGPU.hpp" />
     <ClInclude Include="include\rc\c\CameraCpuToBufferGpu.hpp" />
-    <ClInclude Include="include\rc\c\LasFileToPointCloudCpu.hpp" />
+    <ClInclude Include="include\rc\c\FileToGaussianSplatCpu.hpp" />
+    <ClInclude Include="include\rc\c\FileToPointCloudCpu.hpp" />
     <ClInclude Include="include\rc\c\PointCloudCpuToPointCloudGpu.hpp" />
     <ClInclude Include="include\rc\representations\CameraGpu.hpp" />
     <ClInclude Include="include\rc\r\BufferGpu.hpp" />
-    <ClInclude Include="include\rc\r\LasFile.hpp" />
+    <ClInclude Include="include\rc\r\File.hpp" />
     <ClInclude Include="include\rc\r\CameraCpu.hpp" />
     <ClInclude Include="include\rc\r\TextureGpu.hpp" />
     <ClInclude Include="include\rc\r\VectorCpu.hpp" />

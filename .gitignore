@@ -5,6 +5,7 @@
 
 data/
 assets/pointclouds
+assets/splats
 
 # User-specific files
 *.rsuser

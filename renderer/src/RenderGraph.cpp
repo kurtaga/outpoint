@@ -114,7 +114,7 @@ namespace renderer
 
 	void RenderGraph::printExecution()
 	{
-		std::cout << "Logical graph: " << std::endl;
+		std::cout << "Execution graph: " << std::endl;
 
 		auto nodePrinter = [](const ExecutionGraphNode& node) -> std::string
 			{

@@ -4,18 +4,18 @@
 
 #include "core/LasReader.hpp"
 #include "core/Utils.hpp"
-#include "rc/r/LasFile.hpp"
+#include "rc/r/File.hpp"
 #include "rc/r/VectorCpu.hpp"
 
 namespace rc
 {
-    struct LasFileToPointCloudCpu
+    struct FileToPointCloudCpu
     {
         core::LasReaderOptions options{};
 
-        void operator()(LasFile& from, PointCloudCpu& to) const
+        void operator()(File& from, PointCloudCpu& to) const
         {
-            std::cout << "LasFile to PointCloudCpu" << std::endl;
+            std::cout << "File to PointCloudCpu" << std::endl;
             
             std::vector<float> positions;
             std::vector<uint16_t> r;
