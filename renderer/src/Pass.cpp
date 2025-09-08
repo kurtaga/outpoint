@@ -8,10 +8,9 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "rrc/Registry.hpp"
+#include "rc/r/BufferGpu.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Pipeline.hpp"
-#include "resources/representations/PointCloudGpu.hpp"
-#include "resources/representations/Framebuffer.hpp"
 
 namespace renderer
 {
@@ -39,7 +38,7 @@ namespace renderer
             for (auto& binding : groupBindings)
             {
                 auto& base = registry.get(binding.resourceId.name, binding.resourceId.type);
-                auto* bindable = dynamic_cast<resources::BufferGpu*>(&base);
+                auto* bindable = dynamic_cast<rc::BufferGpu*>(&base);
 
                 if (!bindable)
                 {

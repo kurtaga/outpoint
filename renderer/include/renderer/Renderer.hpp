@@ -7,8 +7,6 @@
 
 #include "core/Point.hpp"
 #include "rrc/Registry.hpp"
-#include "resources/representations/PointCloudGpu.hpp"
-#include "resources/representations/Framebuffer.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Allocator.hpp"
 #include "renderer/Buffer.hpp"

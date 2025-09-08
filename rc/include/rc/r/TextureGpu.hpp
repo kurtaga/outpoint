@@ -5,7 +5,7 @@
 #include "rrc/Representation.hpp"
 #include "renderer/Texture.hpp"
 
-namespace resources
+namespace rc
 {
 
 	struct TextureGpu : rrc::Representation

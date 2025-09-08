@@ -22,8 +22,9 @@
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{0e0a6e77-724b-400e-a396-89a0cc2cffaf}</ProjectGuid>
-    <RootNamespace>resources</RootNamespace>
+    <RootNamespace>rc</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>rc</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
@@ -140,18 +141,26 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
-    <ClInclude Include="include\resources\converters\CPUToGPU.hpp" />
-    <ClInclude Include="include\resources\converters\GPUToCPU.hpp" />
-    <ClInclude Include="include\resources\converters\GPUToGPU.hpp" />
-    <ClInclude Include="include\resources\converters\LasFileToPointCloudCpu.hpp" />
-    <ClInclude Include="include\resources\converters\PointCloudCpuToPointCloudGpu.hpp" />
-    <ClInclude Include="include\resources\representations\CameraGpu.hpp" />
-    <ClInclude Include="include\resources\representations\LasFile.hpp" />
-    <ClInclude Include="include\resources\representations\PointCloudCpu.hpp" />
-    <ClInclude Include="include\resources\representations\PointCloudGpu.hpp" />
-    <ClInclude Include="include\resources\representations\Framebuffer.hpp" />
-    <ClInclude Include="include\resources\representations\VectorCPU.hpp" />
-    <ClInclude Include="include\resources\representations\BufferGPU.hpp" />
+    <ClInclude Include="include\rc\converters\CPUToGPU.hpp" />
+    <ClInclude Include="include\rc\converters\GPUToCPU.hpp" />
+    <ClInclude Include="include\rc\converters\GPUToGPU.hpp" />
+    <ClInclude Include="include\rc\c\CameraCpuToBufferGpu.hpp" />
+    <ClInclude Include="include\rc\c\LasFileToPointCloudCpu.hpp" />
+    <ClInclude Include="include\rc\c\PointCloudCpuToPointCloudGpu.hpp" />
+    <ClInclude Include="include\rc\representations\CameraGpu.hpp" />
+    <ClInclude Include="include\rc\r\BufferGpu.hpp" />
+    <ClInclude Include="include\rc\r\LasFile.hpp" />
+    <ClInclude Include="include\rc\r\CameraCpu.hpp" />
+    <ClInclude Include="include\rc\r\TextureGpu.hpp" />
+    <ClInclude Include="include\rc\r\VectorCpu.hpp" />
+    <ClInclude Include="include\rc\representations\BufferGPU.hpp" />
+    <ClInclude Include="include\rc\converters\LasFileToPointCloudCpu.hpp" />
+    <ClInclude Include="include\rc\converters\PointCloudCpuToPointCloudGpu.hpp" />
+    <ClInclude Include="include\rc\representations\Framebuffer.hpp" />
+    <ClInclude Include="include\rc\representations\LasFile.hpp" />
+    <ClInclude Include="include\rc\representations\PointCloudCpu.hpp" />
+    <ClInclude Include="include\rc\representations\PointCloudGpu.hpp" />
+    <ClInclude Include="include\rc\representations\VectorCPU.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -161,7 +170,12 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="resources.cpp" />
+    <ClCompile Include="rc.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\rrc\rrc.vcxproj">
+      <Project>{52e529b7-f6dd-47d5-92f6-1c9f9b254d18}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

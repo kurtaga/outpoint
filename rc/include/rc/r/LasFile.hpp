@@ -4,16 +4,18 @@
 
 #include "rrc/Representation.hpp"
 
-namespace resources
+namespace rc
 {
 	struct LasFile : rrc::Representation
 	{
+		std::filesystem::path path;
+
+		LasFile() = default;
+
 		LasFile(std::filesystem::path p)
 			: path(std::move(p))
 		{
 		}
-
-		std::filesystem::path path;
 
 		const char* name() const override { return "LasFile"; }
 	};

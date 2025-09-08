@@ -10,6 +10,33 @@
 
 namespace core
 {
+
+	struct CameraState {
+		glm::mat4 view;           // 64B
+		glm::mat4 proj;           // 64B
+		glm::mat4 viewProjection; // 64B
+		glm::vec2 focal;          // 8B
+		glm::vec2 viewport;       // 8B
+		alignas(16) glm::vec3 position;
+
+		CameraState(
+			const glm::mat4& v,
+			const glm::mat4& p,
+			const glm::mat4& vp,
+			const glm::vec2& viewport_,
+			const glm::vec2& focal_,
+			const glm::vec3& pos)
+			:
+			view(v),
+			proj(p),
+			viewProjection(vp),
+			viewport(viewport_),
+			focal(focal_),
+			position(pos)
+		{
+		}
+	};
+
 	class Camera
 	{
 	public:

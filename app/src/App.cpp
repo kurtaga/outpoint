@@ -13,6 +13,14 @@
 #include "core/Camera.hpp"
 #include "core/Utils.hpp"
 #include "rrc/Registry.hpp"
+#include "rc/r/LasFile.hpp"
+#include "rc/r/VectorCpu.hpp"
+#include "rc/r/BufferGpu.hpp"
+#include "rc/r/TextureGpu.hpp"
+#include "rc/r/CameraCpu.hpp"
+#include "rc/c/LasFileToPointCloudCpu.hpp"
+#include "rc/c/PointCloudCpuToPointCloudGpu.hpp"
+#include "rc/c/CameraCpuToBufferGpu.hpp"
 #include "renderer/WgpuContext.hpp"
 #include "renderer/Surface.hpp"
 #include "renderer/Device.hpp"
@@ -20,19 +28,9 @@
 #include "renderer/Allocator.hpp";
 #include "renderer/Renderer.hpp";
 #include "renderer/SwapchainTarget.hpp"
-#include "resources/representations/PointCloudCpu.hpp"
-#include "resources/representations/PointCloudGpu.hpp"
-#include "resources/representations/LasFile.hpp"
-#include "resources/representations/Framebuffer.hpp"
-#include "resources/converters/LasFileToPointCloudCpu.hpp"
-#include "resources/converters/PointCloudCpuToPointCloudGpu.hpp"
 
 App::App(Settings settings)
 	: settings_(settings)
-{
-}
-
-App::~App()
 {
 }
 
@@ -71,16 +69,13 @@ void App::run()
 		0.1f, 1000.0f, glm::vec3{0, 0, 0}, 155.0f, 0.0f, 0.0f };
 
 	rrc::Registry registry{};
-	registry.addConverter<resources::LasFile, resources::PointCloudCpu>
-		(resources::LasFileToPointCloudCpu{ true });
-	registry.addConverter<resources::PointCloudCpu, resources::PointCloudGpu>
-		(resources::PointCloudCpuToPointCloudGpu{ allocator });
-	registry.addConverter<resources::CameraCpu, resources::BufferGpu>
-		(resources::CameraCpuToBufferGpu{ allocator });
+	registry.addConverter<rc::LasFile, rc::PointCloudCpu>(rc::LasFileToPointCloudCpu{ true });
+	registry.addConverter<rc::PointCloudCpu, rc::PointCloudGpu>(rc::PointCloudCpuToPointCloudGpu{ allocator });
+	registry.addConverter<rc::CameraCpu, rc::BufferGpu>(rc::CameraCpuToBufferGpu{ allocator });
 	
-	registry.create<resources::LasFile>("pointcloud", core::asset("pointclouds/house.las"));
+	registry.create<rc::LasFile>("pointcloud", core::asset("pointclouds/house.las"));
 	
-	registry.create<resources::CameraCpu>("camera",
+	registry.create<rc::CameraCpu>("camera",
 		camera.getViewMatrix(),
 		camera.getProjectionMatrix(),
 		camera.getViewProjectionMatrix(),
@@ -89,13 +84,13 @@ void App::run()
 		camera.getPosition()
 	);
 
-	registry.create<resources::TextureGpu>("targetColor");
+	registry.create<rc::TextureGpu>("targetColor");
 
 	// TODO: separate depth buffer class or maybe framebuffer (color and depth target)
 	renderer::Texture depthTexture = allocator.createTexture(settings_.width,
 		settings_.height, wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
 
-	registry.create<resources::TextureGpu>("targetDepth", depthTexture);
+	registry.create<rc::TextureGpu>("targetDepth", depthTexture);
 
 	while (!window.shouldClose())
 	{

@@ -4,7 +4,10 @@
 
 #include <string>
 
+#include "rc/r/BufferGpu.hpp"
+#include "rc/r/TextureGpu.hpp"
 #include "renderer/RenderPipeline.hpp"
+
 
 namespace renderer
 {
@@ -26,7 +29,7 @@ namespace renderer
 		for (auto& binding : bindings_.colorAttachments)
 		{
 			auto& base = registry.get(binding.resourceId.name, binding.resourceId.type);
-			auto* bindable = dynamic_cast<resources::TextureGpu*>(&base);
+			auto* bindable = dynamic_cast<rc::TextureGpu*>(&base);
 			if (!bindable)
 			{
 				throw std::runtime_error("Unsupported type for automatic binding: "
@@ -61,7 +64,7 @@ namespace renderer
 		wgpu::RenderPassDepthStencilAttachment depthAttachment{};
 
 		auto& base = registry.get(binding.resourceId.name, binding.resourceId.type);
-		auto* bindable = dynamic_cast<resources::TextureGpu*>(&base);
+		auto* bindable = dynamic_cast<rc::TextureGpu*>(&base);
 		if (!bindable)
 		{
 			throw std::runtime_error("Unsupported type for automatic binding: "
@@ -110,7 +113,7 @@ namespace renderer
 			for (auto& vertexBuffer : bindings_.vertexBuffers)
 			{
 				auto& base = registry.get(vertexBuffer.resourceId.name, vertexBuffer.resourceId.type);
-				auto* bindable = dynamic_cast<resources::BufferGpu*>(&base);
+				auto* bindable = dynamic_cast<rc::BufferGpu*>(&base);
 
 				if (!bindable)
 				{

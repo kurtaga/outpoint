@@ -66,7 +66,8 @@ namespace rrc
 		template <IsRepresentation R, typename... Args>
 		Resource& createAnonymous(Args&&... args)
 		{
-			auto resource = std::make_unique<Resource>();
+			// Can not use make_unique as resource ctor is private
+			auto resource = std::unique_ptr<Resource>(new Resource());
 			Resource& reference = *resource;
 
 			resources_.push_back(std::move(resource));

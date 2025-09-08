@@ -9,11 +9,17 @@
 
 namespace rrc
 {
+	class Registry;
+
 	class Resource
 	{
 	public:
-		Resource() = default;
+		friend class Registry;
+
 		~Resource() = default;
+
+	private:
+		Resource() = default;
 
 		template <IsRepresentation R, typename... Args>
 		R& add(Args&&... args)
@@ -69,7 +75,6 @@ namespace rrc
 		uint32_t version(std::type_index type) const;
 		std::unordered_map<std::type_index, uint32_t>& versions() { return versions_; }
 
-	private:
 		std::unordered_map<std::type_index, std::unique_ptr<Representation>> representations_;
 		std::unordered_map<std::type_index, uint32_t> versions_; // uint32_t to match graphics API
 	};

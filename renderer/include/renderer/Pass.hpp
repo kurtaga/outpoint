@@ -10,8 +10,6 @@
 #include "rrc/Registry.hpp"
 #include "renderer/Pipeline.hpp"
 #include "renderer/ResourceId.hpp"
-#include "resources/representations/PointCloudGpu.hpp"
-#include "resources/representations/Framebuffer.hpp"
 
 namespace renderer
 {

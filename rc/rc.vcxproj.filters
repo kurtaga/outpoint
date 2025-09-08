@@ -21,45 +21,69 @@
     <ClInclude Include="pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\representations\VectorCPU.hpp">
+    <ClInclude Include="include\rc\r\VectorCPU.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\representations\BufferGPU.hpp">
+    <ClInclude Include="include\rc\representations\BufferGPU.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\converters\CPUToGPU.hpp">
+    <ClInclude Include="include\rc\converters\CPUToGPU.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\converters\GPUToCPU.hpp">
+    <ClInclude Include="include\rc\converters\GPUToCPU.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\converters\GPUToGPU.hpp">
+    <ClInclude Include="include\rc\converters\GPUToGPU.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\representations\LasFile.hpp">
+    <ClInclude Include="include\rc\r\LasFile.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\representations\PointCloudCpu.hpp">
+    <ClInclude Include="include\rc\r\CameraCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\representations\PointCloudGpu.hpp">
+    <ClInclude Include="include\rc\c\LasFileToPointCloudCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\converters\LasFileToPointCloudCpu.hpp">
+    <ClInclude Include="include\rc\c\PointCloudCpuToPointCloudGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\converters\PointCloudCpuToPointCloudGpu.hpp">
+    <ClInclude Include="include\rc\r\TextureGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\representations\Framebuffer.hpp">
+    <ClInclude Include="include\rc\representations\CameraGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\resources\representations\CameraGpu.hpp">
+    <ClInclude Include="include\rc\converters\LasFileToPointCloudCpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\converters\PointCloudCpuToPointCloudGpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\representations\Framebuffer.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\representations\LasFile.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\representations\PointCloudCpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\representations\VectorCPU.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\representations\PointCloudGpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\r\BufferGpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\c\CameraCpuToBufferGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="resources.cpp">
+    <ClCompile Include="rc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">

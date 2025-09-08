@@ -6,6 +6,8 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "rrc/Registry.hpp"
+#include "rc/r/BufferGpu.hpp"
+#include "rc/r/TextureGpu.hpp"
 #include "core/Utils.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/RenderTarget.hpp"
@@ -13,8 +15,7 @@
 #include "renderer/PassBuilder.hpp"
 #include "renderer/RenderPassBuilder.hpp"
 #include "renderer/ComputePassBuilder.hpp"
-#include "resources/representations/PointCloudGpu.hpp"
-#include "resources/representations/Framebuffer.hpp"
+
 
 namespace renderer
 {
@@ -26,20 +27,20 @@ namespace renderer
 
     void Renderer::init()
     {
-        renderGraph_.input<resources::PointCloudGpu>("pointcloud");
+        renderGraph_.input<rc::PointCloudGpu>("pointcloud");
 
-        renderGraph_.addPass("render",
+        renderGraph_.addPass("renderPointCloud",
             [&](RenderPassBuilder& builder)
             {
-                builder.read<resources::PointCloudGpu>("pointcloud");
-                builder.read<resources::BufferGpu>("camera");
-                builder.write<resources::TextureGpu>("targetColor");
-                builder.write<resources::TextureGpu>("targetDepth");
+                builder.read<rc::PointCloudGpu>("pointcloud");
+                builder.read<rc::BufferGpu>("camera");
+                builder.write<rc::TextureGpu>("targetColor");
+                builder.write<rc::TextureGpu>("targetDepth");
 
-                builder.bind<resources::BufferGpu>(0, 0, "camera");
-                builder.vertex<resources::PointCloudGpu>(0, "pointcloud");
-                builder.attach<resources::TextureGpu>(0, "targetColor");
-                builder.attach<resources::TextureGpu>("targetDepth");
+                builder.bind<rc::BufferGpu>(0, 0, "camera");
+                builder.vertex<rc::PointCloudGpu>(0, "pointcloud");
+                builder.attach<rc::TextureGpu>(0, "targetColor");
+                builder.attach<rc::TextureGpu>("targetDepth");
 
                 builder.vertexShader(core::asset("shaders/render.wgsl"), "vs_main");
                 builder.fragmentShader(core::asset("shaders/render.wgsl"), "fs_main");
@@ -70,7 +71,7 @@ namespace renderer
                 builder.callback(
                     [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry)
                     {
-                        auto& pointcloud = registry.get<resources::PointCloudGpu>("pointcloud");
+                        auto& pointcloud = registry.get<rc::PointCloudGpu>("pointcloud");
                         passEncoder.Draw(6, pointcloud.count, 0, 0);
                     }
                 );
@@ -79,8 +80,8 @@ namespace renderer
             }
         );
 
-        renderGraph_.output<resources::TextureGpu>("targetColor");
-        renderGraph_.output<resources::TextureGpu>("targetDepth");
+        renderGraph_.output<rc::TextureGpu>("targetColor");
+        renderGraph_.output<rc::TextureGpu>("targetDepth");
 
         renderGraph_.compile();
     }
@@ -91,7 +92,7 @@ namespace renderer
         std::vector<Texture> colorTextures = renderTarget.acquire();
 
         // Update framebuffer with the acquired views
-        registry.update<resources::TextureGpu>("targetColor",
+        registry.update<rc::TextureGpu>("targetColor",
             [&](auto& representation)
             {
                 representation.texture = colorTextures[0];

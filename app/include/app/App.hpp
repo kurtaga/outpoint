@@ -6,7 +6,8 @@ class App
 {
 public:
 	App(Settings settings);
-	~App();
+
+	~App() = default;
 
 	void run();
 

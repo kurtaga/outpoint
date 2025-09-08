@@ -4,10 +4,10 @@
 
 #include "core/LasReader.hpp"
 #include "core/Utils.hpp"
-#include "resources/representations/LasFile.hpp"
-#include "resources/representations/PointCloudCpu.hpp"
+#include "rc/r/LasFile.hpp"
+#include "rc/r/VectorCpu.hpp"
 
-namespace resources
+namespace rc
 {
     struct LasFileToPointCloudCpu
     {
@@ -27,7 +27,7 @@ namespace resources
             // In-place read
             core::LasReader::read(from.path, options, count, positions, r, g, b, a);
 
-            to.points.reserve(count);
+            to.data.reserve(count);
 
             for (int i = 0; i < count; i++)
             {
@@ -38,7 +38,7 @@ namespace resources
                     core::u16_to_u8(a[i])
                 );
 
-                to.points.push_back({
+                to.data.push_back({
                     positions[3 * i + 0],
                     positions[3 * i + 1],
                     positions[3 * i + 2],
