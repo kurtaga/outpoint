@@ -21,6 +21,7 @@ namespace renderer
 		uint32_t index;
 		wgpu::ShaderStage visibility;
 		wgpu::BufferBindingType type;
+		bool dynamic;
 	};
 
 	struct BindGroupLayoutDesc

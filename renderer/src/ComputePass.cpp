@@ -38,7 +38,7 @@ namespace renderer
 			}
 		}
 
-		callback_(passEncoder, registry);
+		callback_(passEncoder, registry, *this);
 
 		passEncoder.End();
 	}

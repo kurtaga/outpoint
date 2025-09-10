@@ -74,12 +74,25 @@ namespace renderer
 		}
 
 		// Color targets
+		std::vector<wgpu::BlendState> blendStates;
 		std::vector<wgpu::ColorTargetState> colorStates;
 		for (auto& colorTargetState : descriptor_.colorTargets)
 		{
 			wgpu::ColorTargetState colorState{};
 			colorState.format = colorTargetState.format;
 			colorState.writeMask = colorTargetState.writeMask;
+
+			blendStates.emplace_back();
+			blendStates.back().color.srcFactor = wgpu::BlendFactor::SrcAlpha;
+			blendStates.back().color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+			blendStates.back().color.operation = wgpu::BlendOperation::Add;
+
+			blendStates.back().alpha.srcFactor = wgpu::BlendFactor::One;
+			blendStates.back().alpha.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+			blendStates.back().alpha.operation = wgpu::BlendOperation::Add;
+
+			colorState.blend = &blendStates.back();
+
 			colorStates.push_back(colorState);
 		}
 
@@ -101,7 +114,7 @@ namespace renderer
 
 		// Pipeline descriptor
 		wgpu::RenderPipelineDescriptor pipelineDesc{};
-		pipelineDesc.layout = pipelineLayout;
+		pipelineDesc.layout = descriptor_.bindGroupLayouts.empty() ? nullptr : pipelineLayout;
 		pipelineDesc.vertex.module = vertexShader.module();
 		pipelineDesc.vertex.entryPoint = vertexShader.entry().c_str();
 		pipelineDesc.vertex.bufferCount = static_cast<uint32_t>(vertexBufferLayouts.size());

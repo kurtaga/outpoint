@@ -42,19 +42,58 @@ namespace renderer
         VertexLayoutDesc layout{};
         layout.stepMode = stepMode;
 
-        uint64_t offset = 0;
-        uint32_t location = 0;
-        for (auto format : formats)
+        uint64_t runningOffset = 0;
+        uint32_t runningLocation = 0;
+        for (const auto& format : formats)
         {
-            wgpu::VertexAttribute attribute{};
-            attribute.format = format;
-            attribute.offset = offset;
-            attribute.shaderLocation = location++;
+            uint64_t size = vertex_format_size(format);
 
-            layout.attributes.push_back(attribute);
-            offset += vertex_format_size(format);
+            wgpu::VertexAttribute vertexAttribute{};
+            vertexAttribute.format = format;
+            vertexAttribute.offset = runningOffset;
+            runningOffset += size;
+            vertexAttribute.shaderLocation = runningLocation++;
+
+            layout.attributes.push_back(vertexAttribute);
         }
-        layout.stride = offset;
+
+        layout.stride = runningOffset;
+
+        auto& renderPipelineDesc = static_cast<RenderPipelineDesc&>(pass_->pipelineDescriptor());
+
+        if (index >= renderPipelineDesc.vertexLayouts.size())
+        {
+            renderPipelineDesc.vertexLayouts.resize(index + 1);
+        }
+        renderPipelineDesc.vertexLayouts[index] = layout;
+
+        return *this;
+    }
+
+    RenderPassBuilder& RenderPassBuilder::vertexLayout(uint32_t index, wgpu::VertexStepMode stepMode,
+        uint32_t stride, const std::vector<VertexAttribute>& attributes)
+    {
+        VertexLayoutDesc layout{};
+        layout.stepMode = stepMode;
+
+        uint64_t runningOffset = 0;
+        uint32_t runningLocation = 0;
+        for (const auto& attribute : attributes)
+        {
+            uint64_t size = vertex_format_size(attribute.format);
+
+            runningOffset = attribute.offset ? attribute.offset.value() : runningOffset;
+
+            wgpu::VertexAttribute vertexAttribute{};
+            vertexAttribute.format = attribute.format;
+            vertexAttribute.offset = runningOffset;
+            runningOffset += size;
+            vertexAttribute.shaderLocation = runningLocation++;
+
+            layout.attributes.push_back(vertexAttribute);
+
+        }
+        layout.stride = stride;
 
         auto& renderPipelineDesc = static_cast<RenderPipelineDesc&>(pass_->pipelineDescriptor());
 
@@ -81,16 +120,12 @@ namespace renderer
             .writeMask = writeMask
         };
 
-        if (index >= renderPass->colorOps_.size())
+        if (index >= renderPass->colorAttachments_.size())
         {
-            renderPass->colorOps_.resize(index + 1);
+            renderPass->colorAttachments_.resize(index + 1);
         }
 
-        renderPass->colorOps_[index] = {
-            .loadOp = wgpu::LoadOp::Undefined,
-            .storeOp = wgpu::StoreOp::Undefined,
-            .clear = clear,
-        };
+        renderPass->colorAttachments_[index].ops.clear = clear;
 
         return *this;
     }
@@ -105,11 +140,12 @@ namespace renderer
             .compare = compare
         };
 
-        renderPass->depthOps_ = {
-            .loadOp = wgpu::LoadOp::Undefined,
-            .storeOp = wgpu::StoreOp::Undefined,
-            .clear = clear,
-        };
+        if (!renderPass->depthAttachment_)
+        {
+            renderPass->depthAttachment_.emplace();
+        }
+
+        renderPass->depthAttachment_.value().ops.clear = clear;
 
         return *this;
     }

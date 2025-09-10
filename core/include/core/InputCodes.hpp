@@ -12,6 +12,7 @@ namespace core
 		S, // 3
 		D,
 		Space,
+		Shift,
 		Escape
 	};
 

@@ -29,7 +29,7 @@ namespace renderer
     }
 
     PassBuilder& PassBuilder::bindLayout(uint32_t group, uint32_t index,
-        wgpu::ShaderStage visibility, wgpu::BufferBindingType type)
+        wgpu::ShaderStage visibility, wgpu::BufferBindingType type, bool dynamic)
     {
         // Ensure enough bind group layouts exist
         if (group >= pass_->pipelineDescriptor().bindGroupLayouts.size())
@@ -42,7 +42,8 @@ namespace renderer
             {
                 index,
                 visibility,
-                type
+                type,
+                dynamic
             }
         );
 

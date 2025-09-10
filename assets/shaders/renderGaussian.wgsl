@@ -187,7 +187,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
 
     let r = dot(position, position);
 
-    if (r > 2000.0)
+    if (r > 4000.0)
     {                          // outside Gaussian support radius
         discard;                             // throw away fragment
     }

@@ -9,7 +9,6 @@
 
 namespace renderer
 {
-
     class ComputePassBuilder : public PassBuilder
     {
     public:

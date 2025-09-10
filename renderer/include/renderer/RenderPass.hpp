@@ -15,12 +15,7 @@ namespace renderer
 {
 	using VertexBinding = Binding;
 
-	using ColorAttachment = Binding;
-
-	struct DepthAttachment
-	{
-		ResourceId resourceId;
-	};
+	using ColorBinding = Binding;
 
 	struct ColorAttachmentOps
 	{
@@ -34,6 +29,18 @@ namespace renderer
 		wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
 		wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
 		float clear = 1.0f;
+	};
+
+	struct ColorAttachment
+	{
+		ColorBinding binding;
+		ColorAttachmentOps ops;
+	};
+
+	struct DepthAttachment
+	{
+		ResourceId resourceId;
+		DepthAttachmentOps ops;
 	};
 
 	class RenderPass : public Pass
@@ -71,7 +78,5 @@ namespace renderer
 		std::vector<Binding> vertexBuffers_;
 		std::vector<ColorAttachment> colorAttachments_;
 		std::optional<DepthAttachment> depthAttachment_;
-		std::vector<ColorAttachmentOps> colorOps_;
-		std::optional<DepthAttachmentOps> depthOps_;
 	};
 }

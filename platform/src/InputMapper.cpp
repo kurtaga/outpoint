@@ -22,6 +22,8 @@ namespace platform
 			return core::Key::Space;
 		case GLFW_KEY_ESCAPE:
 			return core::Key::Escape;
+		case GLFW_KEY_LEFT_SHIFT:
+			return core::Key::Shift;
 		default:
 			return core::Key::Unknown;
 		}

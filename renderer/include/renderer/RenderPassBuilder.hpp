@@ -14,6 +14,13 @@
 namespace renderer
 {
     class RenderGraph;
+    
+    struct VertexAttribute
+    {
+        wgpu::VertexFormat format;
+        std::optional<uint64_t> offset;        // leave empty = auto
+        //std::optional<uint32_t> location;      // leave empty = auto
+    };
 
     class RenderPassBuilder : public PassBuilder
     {
@@ -44,9 +51,14 @@ namespace renderer
         {
             auto* renderPass = static_cast<RenderPass*>(pass_);
 
-           ColorAttachment attachment{ index, ResourceId{ name, typeid(T) } };
+           ColorBinding binding{ index, ResourceId{ name, typeid(T) } };
 
-            renderPass->colorAttachments_.push_back(attachment);
+           if (index >= renderPass->colorAttachments_.size())
+           {
+               renderPass->colorAttachments_.resize(index + 1);
+           }
+
+           renderPass->colorAttachments_[index].binding = binding;
 
             return *this;
         }
@@ -56,9 +68,14 @@ namespace renderer
         RenderPassBuilder& attach(const std::string& name) {
             auto* renderPass = static_cast<RenderPass*>(pass_);
 
-            DepthAttachment attachment{ ResourceId{name, typeid(T)} };
+            ResourceId resourceId{ name, typeid(T) };
             
-            renderPass->depthAttachment_ = attachment;
+            if (!renderPass->depthAttachment_)
+            {
+                renderPass->depthAttachment_.emplace();
+            }
+
+            renderPass->depthAttachment_.value().resourceId = resourceId;
 
             return *this;
         }
@@ -67,8 +84,13 @@ namespace renderer
 
         RenderPassBuilder& fragmentShader(const std::filesystem::path& path, const std::string& entry);
 
+        // Automatic offsets and stride
         RenderPassBuilder& vertexLayout(uint32_t index, wgpu::VertexStepMode stepMode,
             const std::vector<wgpu::VertexFormat>& formats);
+
+        // Manual offsets and stride
+        RenderPassBuilder& vertexLayout(uint32_t index, wgpu::VertexStepMode stepMode,
+            uint32_t stride, const std::vector<VertexAttribute>& attributes);
 
         // Color attachment
         RenderPassBuilder& attachment(uint32_t index, wgpu::TextureFormat format,

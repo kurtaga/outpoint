@@ -24,7 +24,7 @@ namespace renderer
 
     ComputePassBuilder& ComputePassBuilder::shader(const std::filesystem::path& path, const std::string& entry)
     {
-        auto computePipelineDesc = static_cast<ComputePipelineDesc&>(pass_->pipelineDescriptor());
+        auto& computePipelineDesc = static_cast<ComputePipelineDesc&>(pass_->pipelineDescriptor());
         computePipelineDesc.computeShader = { path, entry };
        
         return *this;

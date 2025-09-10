@@ -19,6 +19,8 @@ namespace core
 		glm::vec2 viewport;       // 8B
 		alignas(16) glm::vec3 position;
 
+		CameraState() = default;
+
 		CameraState(
 			const glm::mat4& v,
 			const glm::mat4& p,
@@ -41,7 +43,8 @@ namespace core
 	{
 	public:
 		Camera(uint32_t width, uint32_t height, float fov, float nearPlane, float farPlane,
-			glm::vec3 target, float targetDistance, float yaw, float pitch);
+			glm::vec3 position, glm::quat orientation);
+
 		~Camera() = default;
 
 		void resize(uint32_t width, uint32_t height);
@@ -49,49 +52,41 @@ namespace core
 		void update();
 
 		// Seterrs
-		void setQuaternion(const glm::quat& q) { m_quaternion = q; }
-		void setQuaternionFromEuler(float yaw, float pitch);
-		void setTargetDistance(float targetDistance);
-		void setPosition(const glm::vec3& position) { m_position = position; }
+		void position(const glm::vec3& position) { position_ = position; }
+		void orientation(const glm::quat& orientation) { orientation_ = orientation; }
+
+		// Accessors
+		glm::mat4 viewMatrix() const;
+		glm::mat4 inverseViewMatrix() const;
+		glm::mat4 projectionViewMatrix() const { return projectionMatrix_ * viewMatrix(); }
+		std::pair<float, float> focal() const;
 
 		// Getters
-		uint32_t getWidth() const { return m_width; }
-		uint32_t getHeight() const { return m_height; }
-		float getAspectRatio() const { return m_aspectRatio; }
-		float getFov() const { return m_fov; }
-		std::pair<float, float> getFocal() const;
-		float getNearPlane() const { return m_nearPlane; }
-		glm::vec3 getPosition() const { return m_position; }
-		glm::mat4 getViewMatrix() const;
-		glm::mat4 getInverseViewMatrix() const;
-		glm::mat4 getProjectionMatrix() const { return m_projectionMatrix; }
-		glm::mat4 getViewProjectionMatrix() const { return m_projectionMatrix * getViewMatrix(); }
-		glm::quat getQuaternion() const { return m_quaternion; }
-		float getTargetDistance() const { return m_targetDistance; }
-		glm::vec3 getTarget() const { return m_target; }
-		glm::vec3 getUp() const { return m_up; }
-		glm::vec3 getRight() const { return m_right; }
-		glm::vec3 getWorldUp() const { return m_worldUp; }
-		glm::vec3 getWorldRight() const { return m_worldRight; }
+		uint32_t width() const { return width_; }
+		uint32_t height() const { return height_; }
+		glm::vec3 position() const { return position_; }
+		glm::quat orientation() const { return orientation_; }
+		glm::vec3 forward() const { return forward_; }
+		glm::vec3 right() const { return right_; }
+		glm::vec3 up() const { return up_; }
 
 	private:
-		uint32_t m_width;
-		uint32_t m_height;
+		uint32_t width_;
+		uint32_t height_;
 
-		float m_aspectRatio;
-		float m_fov; // Vertical field of view
-		float m_nearPlane, m_farPlane;
+		float aspectRatio_;
+		float fov_; // Vertical field of view
+		float nearPlane_;
+		float farPlane_;
 
-		glm::quat m_quaternion; // For rotation
+		glm::vec3 position_;
+		glm::quat orientation_;
 
-		float m_targetDistance;
+		glm::mat4 projectionMatrix_;
 
-		glm::vec3 m_position;
-		glm::vec3 m_target;
-		glm::vec3 m_up, m_right, m_forward;
-
-		glm::vec3 m_worldUp, m_worldRight;
-
-		glm::mat4 m_projectionMatrix;
+		// Derived
+		glm::vec3 forward_;
+		glm::vec3 up_;
+		glm::vec3 right_;
 	};
 }

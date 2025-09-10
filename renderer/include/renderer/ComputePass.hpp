@@ -14,7 +14,7 @@ namespace renderer
 		friend class ComputePassBuilder;
 		friend class RenderGraph;
 
-		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&)>;
+		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&, ComputePass& pass)>;
 
 		ComputePass(std::string name, const ComputePipeline& pipeline);
 

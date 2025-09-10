@@ -23,7 +23,7 @@ namespace renderer
     {
     public:
 
-        Renderer(Device& device);
+        Renderer(Device& device, Allocator& allocator);
 
         void init();
 
@@ -31,6 +31,7 @@ namespace renderer
 
     private:
         Device& device_;
+        Allocator& allocator_;
         RenderGraph renderGraph_;    
     };
 }

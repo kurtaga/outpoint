@@ -28,15 +28,15 @@ namespace renderer
 
 		for (auto& attachment : colorAttachments_)
 		{
-			auto& base = registry.get(attachment.resourceId.name, attachment.resourceId.type);
+			auto& base = registry.get(attachment.binding.resourceId.name, attachment.binding.resourceId.type);
 			auto* bindable = dynamic_cast<rc::TextureGpu*>(&base);
 			if (!bindable)
 			{
 				throw std::runtime_error("Unsupported type for automatic binding: "
-					+ std::string(attachment.resourceId.type.name()));
+					+ std::string(attachment.binding.resourceId.type.name()));
 			}
 
-			auto& ops = colorOps_[attachment.index];
+			auto& ops = attachment.ops;
 
 			wgpu::RenderPassColorAttachment colorAttachment{};
 			colorAttachment.view = bindable->texture.view();
@@ -71,10 +71,12 @@ namespace renderer
 				+ std::string(attachment.resourceId.type.name()));
 		}
 
+		auto& ops = attachment.ops;
+
 		depthAttachment.view = bindable->texture.view();
-		depthAttachment.depthLoadOp = depthOps_->loadOp;
-		depthAttachment.depthStoreOp = depthOps_->storeOp;
-		depthAttachment.depthClearValue = depthOps_->clear;
+		depthAttachment.depthLoadOp = ops.loadOp;
+		depthAttachment.depthStoreOp = ops.storeOp;
+		depthAttachment.depthClearValue = ops.clear;
 		
 
 		return depthAttachment;

@@ -12,6 +12,9 @@ namespace renderer
 	class RenderGraph;
     class Device;
 
+    // TODO: pass builder currently is tied to render graph, it would be very useful
+    // if there was some more general builder and then there would be a specific 
+    // thing to build specifically passes for render graph?
     class PassBuilder
     {
     public:
@@ -47,7 +50,7 @@ namespace renderer
         }
 
         PassBuilder& bindLayout(uint32_t group, uint32_t index,
-            wgpu::ShaderStage visibility, wgpu::BufferBindingType type);
+            wgpu::ShaderStage visibility, wgpu::BufferBindingType type, bool dynamic = false);
 
     protected:
         PassBuilder(RenderGraph& renderGraph);

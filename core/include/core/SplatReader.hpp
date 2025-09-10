@@ -74,7 +74,7 @@ namespace core
                 file.read(reinterpret_cast<char*>(rot), sizeof(rot));
 
                 Gaussian g;
-                g.position = (glm::make_vec3(pos) - offset) * 20.0f;
+                g.position = (glm::make_vec3(pos) - offset);
                 g.scale = glm::make_vec3(scale);
                 g.sh_dc = decodeColor(color);
                 g.opacity = color[3] / 255.0f;

@@ -53,18 +53,7 @@ namespace rrc
 
 		// Create named resource
 		template <IsRepresentation R, typename... Args>
-		Resource& create(std::string name, Args&&... args)
-		{
-			Resource& resource = createAnonymous<R>(std::forward<Args>(args)...);
-			
-			nameToResource_[std::move(name)] = &resource;
-
-			return resource;
-		}
-
-		// Create anonymous resource
-		template <IsRepresentation R, typename... Args>
-		Resource& createAnonymous(Args&&... args)
+		R& create(std::string name, Args&&... args)
 		{
 			// Can not use make_unique as resource ctor is private
 			auto resource = std::unique_ptr<Resource>(new Resource());
@@ -74,7 +63,24 @@ namespace rrc
 
 			reference.add<R>(std::forward<Args>(args)...);
 
-			return reference;
+			nameToResource_[std::move(name)] = &reference;
+
+			return reference.get<R>();;
+		}
+
+		// Create anonymous resource
+		template <IsRepresentation R, typename... Args>
+		R& createAnonymous(Args&&... args)
+		{
+			// Can not use make_unique as resource ctor is private
+			auto resource = std::unique_ptr<Resource>(new Resource());
+			Resource& reference = *resource;
+
+			resources_.push_back(std::move(resource));
+
+			reference.add<R>(std::forward<Args>(args)...);
+
+			return reference.get<R>();;
 		}
 
 		template <IsRepresentation R>
@@ -150,6 +156,14 @@ namespace rrc
 			resource.stamp(type, nextVersion);
 		}
 
+		std::pair<uint32_t, std::vector<std::type_index>> latest(std::string name)
+		{
+			return latest(resource(name));
+		}
+
+		// Get all representations that are latest version, used in convert
+		std::pair<uint32_t, std::vector<std::type_index>> latest(Resource& resource);
+
 	private:
 		template <IsRepresentation R>
 		bool isLatest(Resource& resource)
@@ -157,8 +171,7 @@ namespace rrc
 			return isLatest(resource, typeid(R));
 		}
 
-		// Get all representations that are latest version, used in convert()
-		std::pair<uint32_t, std::vector<std::type_index>> latest(Resource& resource);
+
 
 		bool isLatest(Resource& resource, std::type_index type);
 

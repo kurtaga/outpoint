@@ -11,11 +11,9 @@ namespace renderer
 	class Buffer
 	{
 	public:
+		friend class Allocator;
+
 		Buffer() = default;
-		Buffer(wgpu::Buffer handle, uint64_t size, wgpu::BufferUsage usage, std::string label = {})
-			: handle_(handle), size_(size), usage_(usage), label_(std::move(label))
-		{
-		}
 
 		explicit operator bool() const { return static_cast<bool>(handle_); }
 
@@ -33,6 +31,11 @@ namespace renderer
 		const std::string& label() const { return label_; }
 		
 	private:
+		Buffer(wgpu::Buffer handle, uint64_t size, wgpu::BufferUsage usage, std::string label = {})
+			: handle_(handle), size_(size), usage_(usage), label_(std::move(label))
+		{
+		}
+
 		wgpu::Buffer handle_{};
 		uint64_t size_ = 0; // bytes, also Dawn uses uint64_t for all GPU buffer sizes and offsets (not size_t)
 		wgpu::BufferUsage usage_ = wgpu::BufferUsage::None;

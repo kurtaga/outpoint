@@ -2,6 +2,7 @@
 
 #include "rrc/Representation.hpp"
 #include "renderer/Buffer.hpp"
+#include "renderer/Allocator.hpp"
 
 namespace rc
 {
@@ -10,6 +11,12 @@ namespace rc
 		renderer::Buffer buffer;
 
 		BufferGpu() = default;
+
+		BufferGpu(renderer::Allocator& allocator, uint64_t size)
+		{
+			buffer = allocator.createBuffer(size, wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc
+				| wgpu::BufferUsage::Vertex | wgpu::BufferUsage::Storage | wgpu::BufferUsage::Uniform);
+		}
 
 		const char* name() const override { return "BufferGpu"; }
 	};
@@ -24,6 +31,13 @@ namespace rc
 	struct GaussianSplatGpu : public BufferGpu
 	{
 		size_t count = 0;
+
+		GaussianSplatGpu() = default;
+
+		GaussianSplatGpu(renderer::Allocator& allocator, uint64_t size, size_t c)
+			: BufferGpu(allocator, size), count(c)
+		{
+		}
 
 		const char* name() const override { return "GaussianSplatGpu"; }
 	};

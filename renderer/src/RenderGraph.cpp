@@ -81,8 +81,6 @@ namespace renderer
 			}
 		}
 
-
-		
 		executionOrder_.clear();
 		auto sortedPasses = executionGraph_.topologicalSort();
 
@@ -115,62 +113,59 @@ namespace renderer
 			{
 				for (auto& attachment : renderPass->colorAttachments_)
 				{
-					if (firstWriter[attachment.resourceId] == pass)
+					if (firstWriter[attachment.binding.resourceId] == pass)
 					{
-						renderPass->colorOps_[attachment.index].loadOp = wgpu::LoadOp::Clear;
+						renderPass->colorAttachments_[attachment.binding.index].ops.loadOp = wgpu::LoadOp::Clear;
 					}
 					else
 					{
-						renderPass->colorOps_[attachment.index].loadOp = wgpu::LoadOp::Load;
+						renderPass->colorAttachments_[attachment.binding.index].ops.loadOp = wgpu::LoadOp::Load;
 					}
 
-					if (lastWriter[attachment.resourceId] == pass)
+					if (lastWriter[attachment.binding.resourceId] == pass)
 					{
-						if (outputs_.contains(attachment.resourceId))
+						if (outputs_.contains(attachment.binding.resourceId))
 						{
-							renderPass->colorOps_[attachment.index].storeOp = wgpu::StoreOp::Store;
-
+							renderPass->colorAttachments_[attachment.binding.index].ops.storeOp = wgpu::StoreOp::Store;
 						}
 						else
 						{
-							renderPass->colorOps_[attachment.index].storeOp = wgpu::StoreOp::Discard;
+							renderPass->colorAttachments_[attachment.binding.index].ops.storeOp = wgpu::StoreOp::Discard;
 						}
 					}
 					else
 					{
-						renderPass->colorOps_[attachment.index].storeOp = wgpu::StoreOp::Store;
+						renderPass->colorAttachments_[attachment.binding.index].ops.storeOp = wgpu::StoreOp::Store;
 					}
 				}
 
 				if (renderPass->depthAttachment_)
 				{
-
 					auto& attachment = renderPass->depthAttachment_.value();
 
 					if (firstWriter[attachment.resourceId] == pass)
 					{
-						renderPass->depthOps_->loadOp = wgpu::LoadOp::Clear;
+						renderPass->depthAttachment_->ops.loadOp = wgpu::LoadOp::Clear;
 					}
 					else
 					{
-						renderPass->depthOps_->loadOp = wgpu::LoadOp::Load;
+						renderPass->depthAttachment_->ops.loadOp = wgpu::LoadOp::Load;
 					}
 
 					if (lastWriter[attachment.resourceId] == pass)
 					{
 						if (outputs_.contains(attachment.resourceId))
 						{
-							renderPass->depthOps_->storeOp = wgpu::StoreOp::Store;
-
+							renderPass->depthAttachment_->ops.storeOp = wgpu::StoreOp::Store;
 						}
 						else
 						{
-							renderPass->depthOps_->storeOp = wgpu::StoreOp::Discard;
+							renderPass->depthAttachment_->ops.storeOp = wgpu::StoreOp::Discard;
 						}
 					}
 					else
 					{
-						renderPass->depthOps_->storeOp = wgpu::StoreOp::Store;
+						renderPass->depthAttachment_->ops.storeOp = wgpu::StoreOp::Store;
 					}
 				}
 			}

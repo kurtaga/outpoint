@@ -40,7 +40,7 @@ namespace renderer
 				entry.binding = groupBinding.index;
 				entry.visibility = groupBinding.visibility;
 				entry.buffer.type = groupBinding.type;
-				entry.buffer.hasDynamicOffset = false;
+				entry.buffer.hasDynamicOffset = groupBinding.dynamic;
 				entry.buffer.minBindingSize = 0; // can refine if needed
 				entries.push_back(entry);
 			}
@@ -61,7 +61,7 @@ namespace renderer
 
 		// Pipeline descriptor
 		wgpu::ComputePipelineDescriptor pipelineDesc{};
-		pipelineDesc.layout = pipelineLayout;
+		pipelineDesc.layout = descriptor_.bindGroupLayouts.empty() ? nullptr : pipelineLayout;
 		pipelineDesc.compute.module = computeShader.module();
 		pipelineDesc.compute.entryPoint = computeShader.entry().c_str();
 
