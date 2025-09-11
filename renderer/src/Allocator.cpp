@@ -85,22 +85,22 @@ namespace renderer
 		return out;
 	}
 
-	std::vector<uint8_t> Allocator::readBuffer(Buffer src)
-	{
-		// If already mappable, skip staging and copy directly
-		if (src.canRead())
-		{
-			return readMappedBuffer(src);
-		}
+	//std::vector<uint8_t> Allocator::readBuffer(Buffer src)
+	//{
+	//	// If already mappable, skip staging and copy directly
+	//	if (src.canRead())
+	//	{
+	//		return readMappedBuffer(src);
+	//	}
 
-		// Create a staging readback buffer on RAM
-		Buffer staging = createBuffer(src.size(), wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead, "Staging");
+	//	// Create a staging readback buffer on RAM
+	//	Buffer staging = createBuffer(src.size(), wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead, "Staging");
 
-		// Encode command to copy from VRAM to RAM
-		copyBuffer(src, staging);
+	//	// Encode command to copy from VRAM to RAM
+	//	copyBuffer(src, staging);
 
-		return readMappedBuffer(staging);
-	}
+	//	return readMappedBuffer(staging);
+	//}
 
 	Texture Allocator::createTexture(uint32_t width, uint32_t height, wgpu::TextureFormat format,
 		wgpu::TextureUsage usage, const char* label)

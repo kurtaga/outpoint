@@ -7,7 +7,7 @@
 
 #include "rrc/Registry.hpp"
 #include "rc/r/VectorCpu.hpp"
-#include "rc/r/BufferGpu.hpp"
+#include "rc/r/ArrayBufferGpu.hpp"
 #include "rc/r/TextureGpu.hpp"
 #include "rc/r/CameraCpu.hpp"
 #include "rc/r/BitonicParamsCpu.hpp"
@@ -41,11 +41,11 @@ namespace renderer
             [&](ComputePassBuilder& builder)
             {
                 builder.read<rc::GaussianSplatGpu>("gaussian_splat");
-                builder.write<rc::BufferGpu>("depths");
+                builder.write<rc::ArrayBufferGpu<float>>("depths");
 
                 builder.bind<rc::BufferGpu>(0, 0, "camera");
                 builder.bind<rc::GaussianSplatGpu>(0, 1, "gaussian_splat");
-                builder.bind<rc::BufferGpu>(0, 2, "depths");
+                builder.bind<rc::ArrayBufferGpu<float>>(0, 2, "depths");
 
                 builder.shader(core::asset("shaders/preprocess.wgsl"), "cs_main");
 
@@ -72,13 +72,12 @@ namespace renderer
         renderGraph_.addPass("bitonicSort",
             [&](ComputePassBuilder& builder)
             {
-                builder.read<rc::BufferGpu>("depths");
-                builder.read<rc::BufferGpu>("indices");
-                builder.write<rc::BufferGpu>("indices");
+                builder.read<rc::ArrayBufferGpu<float>>("depths");
+                builder.read<rc::ArrayBufferGpu<uint32_t>>("indices");
+                builder.write<rc::ArrayBufferGpu<uint32_t>>("indices");
 
-                builder.bind<rc::BufferGpu>(0, 0, "depths");
-                builder.bind<rc::BufferGpu>(0, 1, "indices");
-                //builder.bind<rc::BufferGpu>(1, 0, "bitonicParams");
+                builder.bind<rc::ArrayBufferGpu<float>>(0, 0, "depths");
+                builder.bind<rc::ArrayBufferGpu<uint32_t>>(0, 1, "indices");
 
                 builder.shader(core::asset("shaders/bitonicSort.wgsl"), "cs_main");
 
@@ -94,6 +93,8 @@ namespace renderer
                         const uint32_t n = (uint32_t)values.data.size();
                         const uint32_t p2 = nextPow2(n);
                         const uint32_t groups = (p2 + 256 - 1) / 256;
+
+                        values.data.resize(p2, 0.0f);
 
                         // Build and upload param table once
                         struct Params { uint32_t n, k, j, dir; };
@@ -162,11 +163,11 @@ namespace renderer
         renderGraph_.addPass("reorder",
             [&](ComputePassBuilder& builder)
             {
-                builder.read<rc::BufferGpu>("indices");
+                builder.read<rc::ArrayBufferGpu<uint32_t>>("indices");
                 builder.read<rc::GaussianSplatGpu>("gaussian_splat");
                 builder.write<rc::GaussianSplatGpu>("reordered_gaussian_splat");
       
-                builder.bind<rc::BufferGpu>(0, 0, "indices");
+                builder.bind<rc::ArrayBufferGpu<uint32_t>>(0, 0, "indices");
                 builder.bind<rc::GaussianSplatGpu>(0, 1, "gaussian_splat");
                 builder.bind<rc::GaussianSplatGpu>(0, 2, "reordered_gaussian_splat");
 
@@ -194,10 +195,10 @@ namespace renderer
             [&](RenderPassBuilder& builder)
             {
                 builder.read<rc::BufferGpu>("camera");
-                builder.read<rc::BufferGpu>("indices");
+                builder.read<rc::ArrayBufferGpu<uint32_t>>("indices");
                 builder.read<rc::GaussianSplatGpu>("reordered_gaussian_splat");
+                builder.read<rc::TextureGpu>("target_depth");
                 builder.write<rc::TextureGpu>("target_color");
-                builder.write<rc::TextureGpu>("target_depth");
 
                 builder.bind<rc::BufferGpu>(0, 0, "camera");
                 builder.vertex<rc::GaussianSplatGpu>(0, "reordered_gaussian_splat");
@@ -217,9 +218,9 @@ namespace renderer
                     { wgpu::VertexFormat::Float32, 52}, // opacity
                 });
 
-                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, {0.3f, 0.3f, 0.3f, 1.0f});
+                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, BlendMode::Blend);
 
-                builder.attachment(wgpu::TextureFormat::Depth24Plus);
+                builder.attachment(wgpu::TextureFormat::Depth24Plus, wgpu::CompareFunction::Less, false);
 
                 builder.callback(
                     [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry)
@@ -257,9 +258,9 @@ namespace renderer
                     wgpu::VertexFormat::Uint32 , // color
                     });
 
-                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, { 0.3f, 0.3f, 0.3f, 1.0f });
+                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, BlendMode::None, { 1.0f, 1.0f, 1.0f, 1.0f });
 
-                builder.attachment(wgpu::TextureFormat::Depth24Plus, wgpu::CompareFunction::Less); // pointclouds are opaque
+                builder.attachment(wgpu::TextureFormat::Depth24Plus, wgpu::CompareFunction::Less, true);
 
                 builder.callback(
                     [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry)

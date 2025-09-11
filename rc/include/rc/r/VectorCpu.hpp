@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "rrc/Representation.hpp"
+
 #include "core/Point.hpp"
 #include "core/Gaussian.hpp"
 

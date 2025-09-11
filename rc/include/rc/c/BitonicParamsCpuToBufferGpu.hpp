@@ -16,7 +16,7 @@ namespace rc
             if (!to.buffer)
             {
                 to.buffer = allocator.createBuffer(sizeof(BitonicParams), wgpu::BufferUsage::CopyDst
-                    | wgpu::BufferUsage::Uniform | wgpu::BufferUsage::Storage);
+                    | wgpu::BufferUsage::Uniform);
             }
 
             allocator.writeBuffer(to.buffer, &from.params, sizeof(BitonicParams));

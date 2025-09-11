@@ -107,7 +107,7 @@ namespace renderer
     }
 
     RenderPassBuilder& RenderPassBuilder::attachment(uint32_t index, wgpu::TextureFormat format,
-        wgpu::Color clear, wgpu::ColorWriteMask writeMask)
+        BlendMode blendMode, wgpu::Color clear, wgpu::ColorWriteMask writeMask)
     {
         auto* renderPass = static_cast<RenderPass*>(pass_);
 
@@ -117,7 +117,8 @@ namespace renderer
         }
         renderPass->pipelineDescriptor_.colorTargets[index] = {
             .format = format,
-            .writeMask = writeMask
+            .writeMask = writeMask,
+            .blendMode = blendMode
         };
 
         if (index >= renderPass->colorAttachments_.size())
@@ -131,7 +132,7 @@ namespace renderer
     }
 
     RenderPassBuilder& RenderPassBuilder::attachment(wgpu::TextureFormat format,
-        wgpu::CompareFunction compare, float clear)
+        wgpu::CompareFunction compare, bool write, float clear)
     {
         auto* renderPass = static_cast<RenderPass*>(pass_);
 

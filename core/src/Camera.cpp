@@ -24,7 +24,7 @@ namespace core
 
         aspectRatio_ = (height > 0) ? float(width) / float(height) : 1.0f;
 
-        projectionMatrix_ = glm::perspective(glm::radians(fov_), aspectRatio_, nearPlane_, farPlane_);
+        projectionMatrix_ = glm::perspectiveRH_ZO(glm::radians(fov_), aspectRatio_, nearPlane_, farPlane_);
     }
 
     void Camera::update()
@@ -35,12 +35,20 @@ namespace core
         right_ = glm::normalize(glm::cross(forward_, up_)); // ensure orthogonal
     }
 
+    // Places the camera at the origin (0, 0, 0). Transforms world point into camera space.
+    // It is the inverse of origin to camera matrix, so it is camera to origin
+    // Basically camera's inverse transform
     glm::mat4 Camera::viewMatrix() const
     {
         // Standard FPS/free-fly style view matrix
         return glm::lookAt(position_, position_ + forward_, up_);
+        //glm::mat4 rot = glm::mat4_cast(glm::conjugate(orientation_));
+        //glm::mat4 trans = glm::translate(glm::mat4(1.0f), -position_);
+        //return rot * trans;
     }
 
+    // Places the camera at its world posiition
+    // Camera's transform
     glm::mat4 Camera::inverseViewMatrix() const
     {
         glm::mat4 camToWorld{ 1.0f };

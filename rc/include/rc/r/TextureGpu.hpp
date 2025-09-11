@@ -14,8 +14,8 @@ namespace rc
 
 		TextureGpu() = default;
 
-		TextureGpu(renderer::Texture tex)
-			: texture(tex)
+		TextureGpu(renderer::Texture texture_)
+			: texture(texture_)
 		{
 		}
 

@@ -58,6 +58,7 @@ namespace core
 		// Accessors
 		glm::mat4 viewMatrix() const;
 		glm::mat4 inverseViewMatrix() const;
+		glm::mat4 projectionMatrix() const { return projectionMatrix_; }
 		glm::mat4 projectionViewMatrix() const { return projectionMatrix_ * viewMatrix(); }
 		std::pair<float, float> focal() const;
 

@@ -74,24 +74,46 @@ namespace renderer
 		}
 
 		// Color targets
-		std::vector<wgpu::BlendState> blendStates;
 		std::vector<wgpu::ColorTargetState> colorStates;
+		std::vector<wgpu::BlendState > blendStates;
 		for (auto& colorTargetState : descriptor_.colorTargets)
 		{
 			wgpu::ColorTargetState colorState{};
 			colorState.format = colorTargetState.format;
 			colorState.writeMask = colorTargetState.writeMask;
 
-			blendStates.emplace_back();
-			blendStates.back().color.srcFactor = wgpu::BlendFactor::SrcAlpha;
-			blendStates.back().color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-			blendStates.back().color.operation = wgpu::BlendOperation::Add;
 
-			blendStates.back().alpha.srcFactor = wgpu::BlendFactor::One;
-			blendStates.back().alpha.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
-			blendStates.back().alpha.operation = wgpu::BlendOperation::Add;
+			switch (colorTargetState.blendMode)
+			{
+			case BlendMode::None:
+				colorState.blend = nullptr;
+				break;
+			case BlendMode::Blend:
+			{
+				blendStates.emplace_back();
+				auto& blendState = blendStates.back();
+				blendState.color.srcFactor = wgpu::BlendFactor::SrcAlpha;
+				blendState.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+				blendState.color.operation = wgpu::BlendOperation::Add;
 
-			colorState.blend = &blendStates.back();
+				colorState.blend = &blendState;
+				break;
+			}
+			case BlendMode::Premultiplied:
+			{
+				blendStates.emplace_back();
+				auto& blendState = blendStates.back();
+				blendState.color.srcFactor = wgpu::BlendFactor::One;
+				blendState.color.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha;
+				blendState.color.operation = wgpu::BlendOperation::Add;
+
+				colorState.blend = &blendState;
+				break;
+			}
+			default:
+				colorState.blend = nullptr;
+				break;
+			}
 
 			colorStates.push_back(colorState);
 		}
@@ -102,7 +124,7 @@ namespace renderer
 		{
 			depthState.format = descriptor_.depthTarget->format;
 			depthState.depthCompare = descriptor_.depthTarget->compare;
-			depthState.depthWriteEnabled = true;
+			depthState.depthWriteEnabled = descriptor_.depthTarget->write;
 		}
 
 		// Fragment

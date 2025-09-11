@@ -17,7 +17,7 @@ namespace rc
             if (!to.buffer)
             {
                 to.buffer = allocator.createBuffer(sizeof(CameraCpu), wgpu::BufferUsage::CopyDst
-                    | wgpu::BufferUsage::Uniform | wgpu::BufferUsage::Storage);
+                    | wgpu::BufferUsage::Uniform);
             }
 
             allocator.writeBuffer(to.buffer, &from.state, sizeof(core::CameraState));

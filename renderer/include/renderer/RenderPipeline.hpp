@@ -12,16 +12,25 @@ namespace renderer
 {
 	class Device;
 
+	enum class BlendMode
+	{
+		None, // Doesn't multiple RGB with alpha (opaque)
+		Blend, // Multiplies RGB with alpha
+		Premultiplied, // RGB is multiplied with alpha in the shader
+	};
+
 	struct ColorTargetDesc
 	{
 		wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
 		wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
+		BlendMode blendMode = BlendMode::None;	
 	};
 
 	struct DepthTargetDesc
 	{
 		wgpu::TextureFormat format = wgpu::TextureFormat::Depth24Plus;
 		wgpu::CompareFunction compare = wgpu::CompareFunction::Less;
+		bool write = true;
 	};
 
 	struct VertexLayoutDesc

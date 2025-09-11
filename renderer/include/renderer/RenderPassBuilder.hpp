@@ -93,11 +93,12 @@ namespace renderer
             uint32_t stride, const std::vector<VertexAttribute>& attributes);
 
         // Color attachment
-        RenderPassBuilder& attachment(uint32_t index, wgpu::TextureFormat format,
+        RenderPassBuilder& attachment(uint32_t index, wgpu::TextureFormat format, BlendMode blendMode = BlendMode::None,
             wgpu::Color clear = { 0, 0, 0, 1 }, wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All);
 
         // Depth attachment
-        RenderPassBuilder& attachment(wgpu::TextureFormat format, wgpu::CompareFunction compare = wgpu::CompareFunction::Less, float clear = 1.0f);
+        RenderPassBuilder& attachment(wgpu::TextureFormat format,
+            wgpu::CompareFunction compare = wgpu::CompareFunction::Less, bool write = true, float clear = 1.0f);
 
         RenderPassBuilder& callback(RenderPass::Callback callback);
     };

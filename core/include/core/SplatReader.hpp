@@ -74,10 +74,11 @@ namespace core
                 file.read(reinterpret_cast<char*>(rot), sizeof(rot));
 
                 Gaussian g;
+                //g.position = (glm::vec3(pos) - offset);
                 g.position = (glm::make_vec3(pos) - offset);
                 g.scale = glm::make_vec3(scale);
                 g.sh_dc = decodeColor(color);
-                g.opacity = color[3] / 255.0f;
+                //g.opacity = color[3] / 255.0f;
                 g.rotation = decodeQuaternion(rot);
 
                 gaussians.push_back(g);
@@ -97,7 +98,9 @@ namespace core
 
         static uint32_t decodeColor(const uint8_t* color)
         {
-            return pack_rgba8(color[0], color[1], color[2]);
+            return pack_rgba8(color[0], color[1], color[2], color[3]);
+            //return pack_rgba8(255, 0, 0, color[3]);
+
         }
 
         static std::vector<std::string> generateSHFieldNames()

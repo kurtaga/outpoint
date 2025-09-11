@@ -7,9 +7,6 @@ struct CameraUniform {
     position: vec3f,
 }
 
-@group(0) @binding(0) var<uniform> camera : CameraUniform;
-
-
 struct VertexInput
 {
     @location(0) position: vec3f,
@@ -20,12 +17,13 @@ struct VertexInput
     @builtin(vertex_index) vertexIndex: u32,
 };
 
-struct VertexOutput
-{
-    @builtin(position) position: vec4f,
-    @location(0) offset: vec2f, // interpolated
-    @location(1) color: vec4f,
-};
+
+struct VertexOutput {
+    @builtin(position) clipPosition: vec4f,
+    @location(0) @interpolate(flat) color: vec4f,
+    @location(1) @interpolate(linear) offset: vec2f,
+    @location(2) @interpolate(flat) scale: f32,
+}
 
 fn unpackColor(c: u32) -> vec4f
 {
@@ -36,19 +34,7 @@ fn unpackColor(c: u32) -> vec4f
     return vec4f(r, g, b, a);
 }
 
-const quadCorners = array<vec2f, 6>(
-    vec2f(-1.00, -1.00), // Bottom-left
-    vec2f(1.00, -1.00), // Bottom-right
-    vec2f(-1.00, 1.00), // Top-left
-
-    vec2f(1.00, -1.00), // Bottom-right
-    vec2f(1.00, 1.00), // Top-right
-    vec2f(-1.00, 1.00)  // Top-left
-);
-
-
-fn createScaleMatrix(scale: vec3f) -> mat4x4f
-{
+fn createScaleMatrix(scale: vec3f) -> mat4x4f {
     let scaleMatrix = mat4x4f(
         scale.x, 0, 0, 0,
         0, scale.y, 0, 0,
@@ -58,8 +44,7 @@ fn createScaleMatrix(scale: vec3f) -> mat4x4f
     return scaleMatrix;
 }
 
-fn createRotationMatrix(rotation: vec4f) -> mat4x4f
-{
+fn createRotationMatrix(rotation: vec4f) -> mat4x4f {
     let q_x = rotation.y;
     let q_y = rotation.z;
     let q_z = rotation.w;
@@ -84,8 +69,7 @@ fn createRotationMatrix(rotation: vec4f) -> mat4x4f
     return transpose(rotationMatrix);
 }
 
-fn calculateEigenValues(covarianceMatrix: mat2x2f) -> vec2f
-{
+fn calculateEigenValues(covarianceMatrix: mat2x2f) -> vec2f {
     let a = covarianceMatrix[0][0];
     let b = covarianceMatrix[0][1];
     let d = covarianceMatrix[1][1];
@@ -99,8 +83,7 @@ fn calculateEigenValues(covarianceMatrix: mat2x2f) -> vec2f
     return vec2f(lmbd1, lmbd2);
 }
 
-fn calculateEigenVectors(covarianceMatrix: mat2x2f) -> mat2x2f
-{
+fn calculateEigenVectors(covarianceMatrix: mat2x2f) -> mat2x2f {
     let a = covarianceMatrix[0][0];
     let b = covarianceMatrix[0][1];
     let d = covarianceMatrix[1][1];
@@ -117,8 +100,7 @@ fn calculateEigenVectors(covarianceMatrix: mat2x2f) -> mat2x2f
     return eigenvectors;
 }
 
-fn createJacobianMatrix(position: vec3f) -> mat4x4f
-{
+fn createJacobianMatrix(position: vec3f) -> mat4x4f {
     let u_1 = position.x;
     let u_2 = position.y;
     let u_3 = position.z;
@@ -138,24 +120,38 @@ fn createJacobianMatrix(position: vec3f) -> mat4x4f
     return jacobianMatrix;
 }
 
+const quadCorners = array<vec2f, 6>(
+    vec2f(-1, -1),  // Bottom-left
+    vec2f( 1, -1),  // Bottom-right
+    vec2f(-1,  1),  // Top-left
+    vec2f( 1, -1),  // Bottom-right
+    vec2f( 1,  1),  // Top-right
+    vec2f(-1,  1)   // Top-left
+);
+
+@group(0) @binding(0) var<uniform> camera : CameraUniform;
+
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput
-{
-    var viewPosition = camera.view * vec4f(in.position, 1.0f);
+fn vs_main(in: VertexInput) -> VertexOutput {
+    let particleIndex = in.vertexIndex / 6;
+    let vertexInQuad = in.vertexIndex % 6;
+
+    var viewPosition = camera.view * vec4f(in.position, 1);
     var clipCenter = camera.proj * viewPosition;
     clipCenter /= clipCenter.w;
-    
-    let size = 10.0f * 1.5f;
 
-    let rotationMatrix = createRotationMatrix(in.rotation);
-    let scaleMatrix = createScaleMatrix(in.scale);
+    let size = 15.0 * 1.5;
 
-    let jacobianMatrix = createJacobianMatrix(viewPosition.xyz);
+    let R = createRotationMatrix(normalize(in.rotation));
+    let S = createScaleMatrix(in.scale);
+    let V = camera.view;
+    let J = createJacobianMatrix(viewPosition.xyz);
 
-    let covMatrix = jacobianMatrix * camera.view * rotationMatrix * scaleMatrix * transpose(scaleMatrix) * transpose(rotationMatrix) * transpose(camera.view) * transpose(jacobianMatrix);
+    let covMatrix = J * V * R * S * transpose(S) * transpose(R) * transpose(V) * transpose(J);
     let cov2DMatrix = mat2x2f(
         covMatrix[0][0], covMatrix[1][0], covMatrix[0][1], covMatrix[1][1]
     );
+
 
     let eigenvalues = calculateEigenValues(cov2DMatrix);
     let eigenvectors = calculateEigenVectors(cov2DMatrix);
@@ -163,39 +159,30 @@ fn vs_main(in: VertexInput) -> VertexOutput
     let basisVector1 = eigenvectors[0];
     let basisVector2 = eigenvectors[1];
 
-    let offset = (quadCorners[in.vertexIndex].x * basisVector1 + quadCorners[in.vertexIndex].y * basisVector2);
+    let offset = (quadCorners[vertexInQuad].x * basisVector1 + quadCorners[vertexInQuad].y * basisVector2);
 
     let clipPosition = clipCenter + vec4f(offset * size, 0.0, 0.0);
 
-    var out : VertexOutput;
-    out.position = clipPosition;
-    out.offset = quadCorners[in.vertexIndex] * size;
-    out.color = unpackColor(in.sh_dc);
-    out.color.a *= in.opacity; // override or modulate alpha
-    return out;
-}
-
-fn gammaEncode(color: vec3f) -> vec3f
-{
-    return pow(color, vec3f(1.0 / 2.2));
+    var output: VertexOutput;
+    output.clipPosition = clipPosition;
+    output.color = unpackColor(in.sh_dc);
+    output.offset = quadCorners[vertexInQuad] * size;
+    output.scale = size;
+    return output;
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4f
-{
-    let position = in.offset;
+fn fs_main(input: VertexOutput) -> @location(0) vec4f {
+
+    // return vec4f(input.color.rgb * 1., 1.);
+
+    let position = input.offset;
 
     let r = dot(position, position);
-
-    if (r > 4000.0)
-    {                          // outside Gaussian support radius
-        discard;                             // throw away fragment
-    }
     var e = -0.5 * r;
     let g = exp(e);
-	
-    let alpha = in.color.a * g;
-	
-    return vec4f(in.color.rgb, alpha);
-    // return vec4f(in.color.rgb, alpha);
+
+    let alpha = input.color.a * g;
+
+    return vec4f(input.color.rgb, alpha);
 }
