@@ -87,6 +87,9 @@
     <ClInclude Include="include\renderer\ComputePass.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\renderer\PipelineCache.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="renderer.cpp">

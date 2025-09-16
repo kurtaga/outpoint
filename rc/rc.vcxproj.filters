@@ -45,7 +45,7 @@
     <ClInclude Include="include\rc\c\FileToPointCloudCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\c\VectorCpuToArrayBufferGpu.hpp">
+    <ClInclude Include="include\rc\c\VectorCpuToArrayGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rc\r\TextureGpu.hpp">
@@ -90,10 +90,16 @@
     <ClInclude Include="include\rc\c\BitonicParamsCpuToBufferGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\c\ArrayBufferGpuToVectorCpu.hpp">
+    <ClInclude Include="include\rc\c\ArrayGpuToVectorCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\r\ArrayBufferGpu.hpp">
+    <ClInclude Include="include\rc\r\ArrayGpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\r\GaussianSplatGpu.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\rc\r\GaussianSplatsGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

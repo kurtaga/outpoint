@@ -7,16 +7,13 @@ struct CameraUniform {
     position: vec3f,
 }
 
-struct VertexInput
-{
-    @location(0) position: vec3f,
-    @location(1) scale: vec3f,
-    @location(2) rotation: vec4f,
-    @location(3) sh_dc: u32,
-    @location(4) opacity: f32,
-    @builtin(vertex_index) vertexIndex: u32,
+struct Gaussian {
+    position: vec3f,
+    scale: vec3f,
+    rotation: vec4f,
+    sh_dc: u32,
+    opacity: f32,
 };
-
 
 struct VertexOutput {
     @builtin(position) clipPosition: vec4f,
@@ -130,20 +127,24 @@ const quadCorners = array<vec2f, 6>(
 );
 
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
+@group(1) @binding(0) var<storage, read>  gaussians  : array<Gaussian>;
+@group(1) @binding(1) var<storage, read> indices   : array<u32>;
 
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
-    let particleIndex = in.vertexIndex / 6;
-    let vertexInQuad = in.vertexIndex % 6;
+fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
+    let logicalIndex  = index / 6;
+    let vertexInQuad  = index % 6;
+    let sortedIndex   = indices[logicalIndex];   // indirection
+    let gaussian      = &gaussians[sortedIndex];
 
-    var viewPosition = camera.view * vec4f(in.position, 1);
+    var viewPosition = camera.view * vec4f((*gaussian).position, 1);
     var clipCenter = camera.proj * viewPosition;
     clipCenter /= clipCenter.w;
 
     let size = 15.0 * 1.5;
 
-    let R = createRotationMatrix(normalize(in.rotation));
-    let S = createScaleMatrix(in.scale);
+    let R = createRotationMatrix(normalize((*gaussian).rotation));
+    let S = createScaleMatrix((*gaussian).scale);
     let V = camera.view;
     let J = createJacobianMatrix(viewPosition.xyz);
 
@@ -165,7 +166,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
     var output: VertexOutput;
     output.clipPosition = clipPosition;
-    output.color = unpackColor(in.sh_dc);
+    output.color = unpackColor((*gaussian).sh_dc);
     output.offset = quadCorners[vertexInQuad] * size;
     output.scale = size;
     return output;

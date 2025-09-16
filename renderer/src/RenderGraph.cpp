@@ -30,7 +30,7 @@ namespace renderer
 		std::unordered_set<LogicalGraphNode> reachable;
 		{
 			std::queue<LogicalGraphNode> work;
-			
+
 			// Start with outputs
 			for (const ResourceId& output : outputs_)
 			{
@@ -113,29 +113,29 @@ namespace renderer
 			{
 				for (auto& attachment : renderPass->colorAttachments_)
 				{
-					if (firstWriter[attachment.binding.resourceId] == pass)
+					if (firstWriter[attachment.resourceId] == pass)
 					{
-						renderPass->colorAttachments_[attachment.binding.index].ops.loadOp = wgpu::LoadOp::Clear;
+						renderPass->colorAttachments_[attachment.index].ops.loadOp = wgpu::LoadOp::Clear;
 					}
 					else
 					{
-						renderPass->colorAttachments_[attachment.binding.index].ops.loadOp = wgpu::LoadOp::Load;
+						renderPass->colorAttachments_[attachment.index].ops.loadOp = wgpu::LoadOp::Load;
 					}
 
-					if (lastWriter[attachment.binding.resourceId] == pass)
+					if (lastWriter[attachment.resourceId] == pass)
 					{
-						if (outputs_.contains(attachment.binding.resourceId))
+						if (outputs_.contains(attachment.resourceId))
 						{
-							renderPass->colorAttachments_[attachment.binding.index].ops.storeOp = wgpu::StoreOp::Store;
+							renderPass->colorAttachments_[attachment.index].ops.storeOp = wgpu::StoreOp::Store;
 						}
 						else
 						{
-							renderPass->colorAttachments_[attachment.binding.index].ops.storeOp = wgpu::StoreOp::Discard;
+							renderPass->colorAttachments_[attachment.index].ops.storeOp = wgpu::StoreOp::Discard;
 						}
 					}
 					else
 					{
-						renderPass->colorAttachments_[attachment.binding.index].ops.storeOp = wgpu::StoreOp::Store;
+						renderPass->colorAttachments_[attachment.index].ops.storeOp = wgpu::StoreOp::Store;
 					}
 				}
 
@@ -170,9 +170,6 @@ namespace renderer
 				}
 			}
 
-			// Finalize the pass
-			pass->build(device);
-
 			// Add the pass to the execution order
 			executionOrder_.push_back(pass);
 		}
@@ -183,14 +180,14 @@ namespace renderer
 		printExecution();
 	}
 
-	void RenderGraph::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry)
+	void RenderGraph::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible)
 	{
 		for (Pass* pass : executionOrder_)
 		{
-			pass->execute(device, encoder, registry);
+			pass->execute(device, encoder, registry, visible);
 
 			// After pass execution, commit all resources this pass wrote
-			for (auto edge : logicalGraph().successors(pass))
+			/*for (auto edge : logicalGraph().successors(pass))
 			{
 				if (std::holds_alternative<ResourceId>(edge.to))
 				{
@@ -198,7 +195,7 @@ namespace renderer
 
 					registry.commit(resourceId.name, resourceId.type);
 				}
-			}
+			}*/
 		}
 	}
 

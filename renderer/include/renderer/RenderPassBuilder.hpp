@@ -7,6 +7,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "renderer/Texture.hpp"
 #include "renderer/PassBuilder.hpp"
 #include "renderer/RenderPipeline.hpp"
 #include "renderer/RenderPass.hpp"
@@ -18,8 +19,7 @@ namespace renderer
     struct VertexAttribute
     {
         wgpu::VertexFormat format;
-        std::optional<uint64_t> offset;        // leave empty = auto
-        //std::optional<uint32_t> location;      // leave empty = auto
+        std::optional<uint64_t> offset; // leave empty = auto
     };
 
     class RenderPassBuilder : public PassBuilder
@@ -27,38 +27,19 @@ namespace renderer
     public:
         RenderPassBuilder(RenderGraph& renderGraph, std::string name);
 
-        // Bind vertex buffers
-        template <typename T>
-        RenderPassBuilder& vertex(uint32_t index, const std::string& name)
-        {
-            auto* renderPass = static_cast<RenderPass*>(pass_);
-
-            VertexBinding binding{ index, ResourceId{ name, typeid(T) } };
-
-            if (index >= renderPass->vertexBuffers_.size())
-            {
-                renderPass->vertexBuffers_.resize(index + 1);
-            }
-
-            renderPass->vertexBuffers_[index] = binding;
-
-            return *this;
-        }
-
         // Bind color attachments
         template <typename T>
         RenderPassBuilder& attach(uint32_t index, const std::string& name)
         {
             auto* renderPass = static_cast<RenderPass*>(pass_);
 
-           ColorBinding binding{ index, ResourceId{ name, typeid(T) } };
+            if (index >= renderPass->colorAttachments_.size())
+            {
+                renderPass->colorAttachments_.resize(index + 1);
+            }
 
-           if (index >= renderPass->colorAttachments_.size())
-           {
-               renderPass->colorAttachments_.resize(index + 1);
-           }
-
-           renderPass->colorAttachments_[index].binding = binding;
+            renderPass->colorAttachments_[index].index = index;
+            renderPass->colorAttachments_[index].resourceId = ResourceId{ name, typeid(T) };
 
             return *this;
         }
@@ -68,14 +49,12 @@ namespace renderer
         RenderPassBuilder& attach(const std::string& name) {
             auto* renderPass = static_cast<RenderPass*>(pass_);
 
-            ResourceId resourceId{ name, typeid(T) };
-            
             if (!renderPass->depthAttachment_)
             {
                 renderPass->depthAttachment_.emplace();
             }
 
-            renderPass->depthAttachment_.value().resourceId = resourceId;
+            renderPass->depthAttachment_.value().resourceId = ResourceId{ name, typeid(T) };
 
             return *this;
         }

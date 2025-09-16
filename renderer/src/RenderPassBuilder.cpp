@@ -110,12 +110,13 @@ namespace renderer
         BlendMode blendMode, wgpu::Color clear, wgpu::ColorWriteMask writeMask)
     {
         auto* renderPass = static_cast<RenderPass*>(pass_);
+        auto& renderPipelineDesc = static_cast<RenderPipelineDesc&>(pass_->pipelineDescriptor());
 
-        if (index >= renderPass->pipelineDescriptor_.colorTargets.size())
+        if (index >= renderPipelineDesc.colorTargets.size())
         {
-            renderPass->pipelineDescriptor_.colorTargets.resize(index + 1);
+            renderPipelineDesc.colorTargets.resize(index + 1);
         }
-        renderPass->pipelineDescriptor_.colorTargets[index] = {
+        renderPipelineDesc.colorTargets[index] = {
             .format = format,
             .writeMask = writeMask,
             .blendMode = blendMode
@@ -135,8 +136,9 @@ namespace renderer
         wgpu::CompareFunction compare, bool write, float clear)
     {
         auto* renderPass = static_cast<RenderPass*>(pass_);
+        auto& renderPipelineDesc = static_cast<RenderPipelineDesc&>(pass_->pipelineDescriptor());
 
-        renderPass->pipelineDescriptor_.depthTarget = {
+        renderPipelineDesc.depthTarget = {
             .format = format,
             .compare = compare
         };

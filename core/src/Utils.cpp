@@ -48,4 +48,9 @@ namespace core
 			? uint8_t(value >> 8)       // faster if file used ×256
 			: uint8_t((value + 128u) / 257); // rounded general case x257
 	}
+
+	uint32_t ceil_divide(uint32_t num, uint32_t denom)
+	{
+		return (num + denom - 1) / denom;
+	}
 }

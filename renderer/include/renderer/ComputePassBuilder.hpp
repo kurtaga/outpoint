@@ -17,5 +17,7 @@ namespace renderer
         ComputePassBuilder& shader(const std::filesystem::path& path, const std::string& entry);
 
         ComputePassBuilder& callback(ComputePass::Callback callback);
+
+        ComputePassBuilder& workgroup(uint32_t x, uint32_t y, uint32_t z);
     };
 }

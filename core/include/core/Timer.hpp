@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <deque>
 
 namespace core
 {
@@ -9,9 +10,16 @@ namespace core
     public:
         Timer();
 
-        float elapsed();
+        float tick();
+
+        float fps(float duration = 1.0f) const;
 
     private:
         std::chrono::high_resolution_clock::time_point last_;
+
+        std::deque<float> frameTimes_;  // history of frame times
+        float duration_ = 0.0f;    // sum of deltas
+
+        static constexpr float maxDuration_ = 2.5;
     };
 }

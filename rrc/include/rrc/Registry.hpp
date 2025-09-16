@@ -53,7 +53,7 @@ namespace rrc
 
 		// Create named resource
 		template <IsRepresentation R, typename... Args>
-		R& create(std::string name, Args&&... args)
+		Resource& create(std::string name, Args&&... args)
 		{
 			// Can not use make_unique as resource ctor is private
 			auto resource = std::unique_ptr<Resource>(new Resource());
@@ -65,12 +65,12 @@ namespace rrc
 
 			nameToResource_[std::move(name)] = &reference;
 
-			return reference.get<R>();;
+			return reference;
 		}
 
 		// Create anonymous resource
 		template <IsRepresentation R, typename... Args>
-		R& createAnonymous(Args&&... args)
+		Resource& createAnonymous(Args&&... args)
 		{
 			// Can not use make_unique as resource ctor is private
 			auto resource = std::unique_ptr<Resource>(new Resource());
@@ -80,7 +80,7 @@ namespace rrc
 
 			reference.add<R>(std::forward<Args>(args)...);
 
-			return reference.get<R>();;
+			return reference;
 		}
 
 		template <IsRepresentation R>

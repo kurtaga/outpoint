@@ -45,7 +45,8 @@ namespace renderer
 			}
 			
 			// Sanity check
-			if (raw.size() % sizeof(T) != 0) {
+			if (raw.size() % sizeof(T) != 0)
+			{
 				throw std::runtime_error("Buffer size is not divisible by element size");
 			}
 

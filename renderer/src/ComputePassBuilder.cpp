@@ -36,4 +36,11 @@ namespace renderer
 
         return *this;
     }
+
+    ComputePassBuilder& ComputePassBuilder::workgroup(uint32_t x, uint32_t y, uint32_t z)
+    {
+        static_cast<ComputePass*>(pass_)->workgroupSize_ = { x, y, z };
+
+        return *this;
+    }
 }

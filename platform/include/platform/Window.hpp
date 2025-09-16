@@ -43,6 +43,9 @@ namespace platform
         void* hwnd();
         void* hinstance();
 
+        // Setters
+        void title(const std::string& title);
+
         // Getters
         uint32_t width() const { return properties_.width; }
         uint32_t height() const { return properties_.height; }

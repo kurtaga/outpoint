@@ -23,15 +23,16 @@ namespace renderer
     {
     public:
 
-        Renderer(Device& device, Allocator& allocator);
+        Renderer(Device& device, Allocator& allocator, rrc::Registry& registry);
 
         void init();
 
-        void render(RenderTarget& renderTarget, rrc::Registry& registry);
+        void render(RenderTarget& renderTarget, rrc::Registry& registry, std::vector<rrc::Resource*> visible);
 
     private:
         Device& device_;
         Allocator& allocator_;
+        rrc::Registry& registry_;
         RenderGraph renderGraph_;    
     };
 }

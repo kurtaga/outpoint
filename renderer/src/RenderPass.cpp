@@ -8,14 +8,8 @@
 #include "rc/r/TextureGpu.hpp"
 #include "renderer/RenderPipeline.hpp"
 
-
 namespace renderer
 {
-	RenderPass::RenderPass(std::string name, const RenderPipeline& pipeline)
-		: Pass(std::move(name)), pipeline_(pipeline)
-	{
-	}
-
 	RenderPass::RenderPass(std::string name)
 		: Pass(std::move(name))
 	{
@@ -28,18 +22,18 @@ namespace renderer
 
 		for (auto& attachment : colorAttachments_)
 		{
-			auto& base = registry.get(attachment.binding.resourceId.name, attachment.binding.resourceId.type);
-			auto* bindable = dynamic_cast<rc::TextureGpu*>(&base);
-			if (!bindable)
+			auto& base = registry.get(attachment.resourceId.name, attachment.resourceId.type);
+			auto* casted = dynamic_cast<rc::TextureGpu*>(&base);
+			if (!casted)
 			{
 				throw std::runtime_error("Unsupported type for automatic binding: "
-					+ std::string(attachment.binding.resourceId.type.name()));
+					+ std::string(attachment.resourceId.type.name()));
 			}
 
 			auto& ops = attachment.ops;
 
 			wgpu::RenderPassColorAttachment colorAttachment{};
-			colorAttachment.view = bindable->texture.view();
+			colorAttachment.view = casted->texture.view();
 			colorAttachment.loadOp = ops.loadOp;
 			colorAttachment.storeOp = ops.storeOp;
 			colorAttachment.clearValue = ops.clear;
@@ -61,19 +55,18 @@ namespace renderer
 
 		auto& attachment = depthAttachment_.value();
 
-		wgpu::RenderPassDepthStencilAttachment depthAttachment{};
-
 		auto& base = registry.get(attachment.resourceId.name, attachment.resourceId.type);
-		auto* bindable = dynamic_cast<rc::TextureGpu*>(&base);
-		if (!bindable)
+		auto* casted = dynamic_cast<rc::TextureGpu*>(&base);
+		if (!casted)
 		{
-			throw std::runtime_error("Unsupported type for automatic binding: "
+			throw std::runtime_error("Unsupported type for attachment: "
 				+ std::string(attachment.resourceId.type.name()));
 		}
 
 		auto& ops = attachment.ops;
 
-		depthAttachment.view = bindable->texture.view();
+		wgpu::RenderPassDepthStencilAttachment depthAttachment{};
+		depthAttachment.view = casted->texture.view();
 		depthAttachment.depthLoadOp = ops.loadOp;
 		depthAttachment.depthStoreOp = ops.storeOp;
 		depthAttachment.depthClearValue = ops.clear;
@@ -82,7 +75,59 @@ namespace renderer
 		return depthAttachment;
 	}
 
-	void RenderPass::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry)
+	void RenderPass::prepare(wgpu::RenderPassEncoder passEncoder, Device& device)
+	{
+		auto& pipeline = device.pipelineCache().acquire(pipelineDescriptor());
+
+		// Bind groups
+		// TODO: currently duplicate code as in ComputePass prepare()
+		size_t groupSize = bindings_.size();
+		for (size_t groupIndex = 0; groupIndex < groupSize; groupIndex++)
+		{
+			auto& group = bindings_[groupIndex];
+			if (group.empty())
+			{
+				continue;
+			}
+
+			std::vector<wgpu::BindGroupEntry> entries;
+			std::vector<uint32_t> dynamicOffsets;
+			for (auto& entry : group)
+			{
+				entries.push_back({
+					.binding = entry.index,
+					.buffer = entry.buffer.handle(),
+					.offset = 0,
+					.size = entry.dynamic ? entry.stride : entry.buffer.size()
+					});
+
+				if (entry.dynamic)
+				{
+					dynamicOffsets.push_back(entry.offset);
+				}
+			}
+
+			wgpu::BindGroupDescriptor desc{};
+			desc.layout = pipeline.bindGroupLayout(groupIndex);
+			desc.entryCount = static_cast<uint32_t>(entries.size());
+			desc.entries = entries.data();
+
+			wgpu::BindGroup bindGroup = device.handle().CreateBindGroup(&desc);
+
+			// Confusing, but each dynamic element has its own offset, we get them by index then
+			// If there is no dynamic offsets then size() is 0 and data is empty,
+			// essentially the same as calling: SetBindGroup(groupIndex, bindGroup)
+			passEncoder.SetBindGroup(groupIndex, bindGroup, dynamicOffsets.size(), dynamicOffsets.data());
+		}
+
+		// Vertex buffers
+		for (auto& vertexBuffer : vertexBuffers_)
+		{
+			passEncoder.SetVertexBuffer(vertexBuffer.index, vertexBuffer.buffer.handle());
+		}
+	}
+
+	void RenderPass::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible)
 	{
 		auto colorAttachments = createColorAttachments(registry);
 		auto depthAttachment = createDepthAttachment(registry);
@@ -94,44 +139,13 @@ namespace renderer
 		passDesc.depthStencilAttachment = depthAttachment ? &*depthAttachment : nullptr;
 
 		wgpu::RenderPassEncoder passEncoder = encoder.BeginRenderPass(&passDesc);
+		passEncoder.SetLabel(name_.c_str());
 
-		passEncoder.SetPipeline(pipeline_.handle());
+		RenderPipeline& pipeline = device.pipelineCache().acquire(pipelineDescriptor_);
+		passEncoder.SetPipeline(pipeline.handle());
 
-		// Automatic binding of resources
-		{
-			// Bind groups
-			std::vector<wgpu::BindGroup> bindGroups = createBindGroups(device, registry);
-			for (uint32_t groupIndex = 0; groupIndex < bindGroups.size(); groupIndex++)
-			{
-				if (bindGroups[groupIndex]) // skip empty
-				{
-					passEncoder.SetBindGroup(groupIndex, bindGroups[groupIndex]);
-				}
-			}
-
-			// Vertex buffers
-			for (auto& vertexBuffer : vertexBuffers_)
-			{
-				auto& base = registry.get(vertexBuffer.resourceId.name, vertexBuffer.resourceId.type);
-				auto* bindable = dynamic_cast<rc::BufferGpu*>(&base);
-
-				if (!bindable)
-				{
-					throw std::runtime_error("Unsupported type for vertex binding: "
-						+ std::string(vertexBuffer.resourceId.type.name()));
-				}
-
-				passEncoder.SetVertexBuffer(vertexBuffer.index, bindable->buffer.handle());
-			}
-		}
-
-		callback_(passEncoder, registry);
+		callback_(passEncoder, registry, *this, visible);
 
 		passEncoder.End();
-	}
-
-	void RenderPass::build(Device& device)
-	{
-		pipeline_ = RenderPipeline(pipelineDescriptor_, device);
 	}
 }

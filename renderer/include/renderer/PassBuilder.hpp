@@ -34,21 +34,6 @@ namespace renderer
 
         PassBuilder& write(std::string name, std::type_index type);
 
-        // Bind bind groups
-        template <typename T>
-        PassBuilder& bind(uint32_t group, uint32_t index, const std::string& name)
-        {
-            Binding binding{ index, ResourceId{name, typeid(T)}};
-
-            if (group >= pass_->bindGroups_.size())
-            {
-                pass_->bindGroups_.resize(group + 1);
-            }
-            pass_->bindGroups_[group].push_back(binding);
-
-            return *this;
-        }
-
         PassBuilder& bindLayout(uint32_t group, uint32_t index,
             wgpu::ShaderStage visibility, wgpu::BufferBindingType type, bool dynamic = false);
 

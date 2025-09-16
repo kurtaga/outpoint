@@ -6,6 +6,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/WgpuContext.hpp"
+#include "renderer/PipelineCache.hpp"
 
 namespace renderer
 {
@@ -21,6 +22,7 @@ namespace renderer
 		wgpu::Device& handle() { return handle_; }
 		const wgpu::Device& handle() const { return handle_; }
 		wgpu::Queue& queue() { return queue_; }
+		PipelineCache& pipelineCache() { return pipelineCache_; }
 
 	private:
 		void requestAdapter(const Surface* surface);
@@ -29,6 +31,8 @@ namespace renderer
 		wgpu::Adapter adapter_;
 		wgpu::Device handle_;
 		wgpu::Queue queue_;
+
+		PipelineCache pipelineCache_;
 
 		WgpuContext& wgpu_;
 	};

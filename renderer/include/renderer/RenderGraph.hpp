@@ -27,7 +27,7 @@ namespace renderer
 		using ExecutionGraphEdge = std::monostate; // trivial empty struct
 
 		RenderGraph() = default;
-		  
+
 		~RenderGraph() = default;
 
 		template<typename T>
@@ -48,7 +48,8 @@ namespace renderer
 
 		void compile(Device& device);
 
-		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry);
+		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
+			std::vector<rrc::Resource*> visible);
 
 		void printExecution();
 
@@ -58,7 +59,7 @@ namespace renderer
 		std::vector<std::unique_ptr<Pass>>& passes() { return passes_; }
 		core::DG<LogicalGraphNode, LogicalGraphEdge>& logicalGraph() { return logicalGraph_; }
 		core::DAG<ExecutionGraphNode, ExecutionGraphEdge>& executionGraph() { return executionGraph_; }
-	
+
 	private:
 		std::vector<std::unique_ptr<Pass>> passes_; // passes need to be on the heap due to polymorphism
 
@@ -67,7 +68,7 @@ namespace renderer
 
 		core::DG<LogicalGraphNode, LogicalGraphEdge> logicalGraph_;
 		core::DAG<ExecutionGraphNode, ExecutionGraphEdge> executionGraph_;
-		
+
 		std::vector<Pass*> executionOrder_;
 	};
 }

@@ -156,6 +156,12 @@ namespace platform
         inputState_ = inputState;
     }
 
+    void Window::title(const std::string& title)
+    {
+        properties_.title = title;
+        glfwSetWindowTitle(glfwWindow_, title.c_str());
+    }
+
     void* Window::hwnd()
     {
         return glfwGetWin32Window(glfwWindow_);

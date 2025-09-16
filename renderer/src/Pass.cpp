@@ -19,54 +19,38 @@ namespace renderer
 	{
 	}
 
-    std::vector<wgpu::BindGroup> Pass::createBindGroups(Device& device, 
-        rrc::Registry& registry)
+    /*void Pass::prepare(Device& device, wgpu::ComputePassEncoder passEncoder)
     {
-        std::vector<wgpu::BindGroup> groups;
-
-        size_t groupSize = bindGroups_.size();
+        size_t groupSize = bindings_.size();
         for (size_t groupIndex = 0; groupIndex < groupSize; groupIndex++)
         {
-            auto& groupBindings = bindGroups_[groupIndex];
-            if (groupBindings.empty())
+            auto& group = bindings_[groupIndex];
+            if (group.empty())
             {
                 continue;
             }
 
             std::vector<wgpu::BindGroupEntry> entries;
-
-            for (auto& binding : groupBindings)
+            for (auto& entry : group)
             {
-                auto& base = registry.get(binding.resourceId.name, binding.resourceId.type);
-                auto* bindable = dynamic_cast<rc::BufferGpu*>(&base);
-
-                if (!bindable)
-                {
-                    throw std::runtime_error("Unsupported type for automatic binding: "
-                        + std::string(binding.resourceId.type.name()));
-                }
-
                 entries.push_back({
-                    .binding = binding.index,
-                    .buffer = bindable->buffer.handle(),
+                    .binding = entry.index,
+                    .buffer = entry.buffer.handle(),
                     .offset = 0,
-                    .size = bindable->buffer.size()
-                });
+                    .size = entry.buffer.size()
+                    });
             }
 
+            auto& pipeline = device.pipelineCache().acquirePolymorphic(pipelineDescriptor());
+
             wgpu::BindGroupDescriptor desc{};
-            desc.layout = pipeline().bindGroupLayout(groupIndex);
+            desc.layout = pipeline.bindGroupLayout(groupIndex);
             desc.entryCount = static_cast<uint32_t>(entries.size());
             desc.entries = entries.data();
 
-            if (groupIndex >= groups.size())
-            {
-                groups.resize(groupIndex + 1);
-            }
-
-            groups[groupIndex] = device.handle().CreateBindGroup(&desc);
+            wgpu::BindGroup bindGroup = device.handle().CreateBindGroup(&desc);
+            
+            passEncoder.SetBindGroup(groupIndex, bindGroup);
         }
-
-        return groups;
-    }
+    }*/
 }

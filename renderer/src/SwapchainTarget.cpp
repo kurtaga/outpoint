@@ -49,11 +49,11 @@ namespace renderer
 		return std::vector<Texture>{
 			{
 				surfaceTexture.texture,
-					surfaceConfig_.format,
-					surfaceConfig_.width,
-					surfaceConfig_.height,
-					surfaceConfig_.usage,
-					"SwapchainColor"
+				surfaceConfig_.format,
+				surfaceConfig_.width,
+				surfaceConfig_.height,
+				surfaceConfig_.usage,
+				"SwapchainColor"
 			}
 		};
 	};

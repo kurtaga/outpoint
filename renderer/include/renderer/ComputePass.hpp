@@ -8,30 +8,38 @@
 
 namespace renderer
 {
+	struct Dim3
+	{
+		uint32_t x = 1;
+		uint32_t y = 1;
+		uint32_t z = 1;
+	};
+
 	class ComputePass : public Pass
 	{
 	public:
 		friend class ComputePassBuilder;
 		friend class RenderGraph;
 
-		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&, ComputePass& pass)>;
-
-		ComputePass(std::string name, const ComputePipeline& pipeline);
+		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&,
+			ComputePass& pass, std::vector<rrc::Resource*> visible)>;
 
 		ComputePass(std::string name);
 
-		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) override;
+		void prepare(wgpu::ComputePassEncoder passEncoder, Device& device);
 
-		void build(Device& device) override;
+		void dispatch(wgpu::ComputePassEncoder& passEncoder, uint32_t countX,
+			uint32_t countY = 1, uint32_t countZ = 1) const;
 
-		// Getters
-		PipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
-		const ComputePipeline& pipeline() override { return pipeline_; }
+		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible) override;
+
+		ComputePipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
 
 	private:
 		ComputePipelineDesc pipelineDescriptor_;
-		ComputePipeline pipeline_;
 
 		Callback callback_;
+
+		Dim3 workgroupSize_;
 	};
 }

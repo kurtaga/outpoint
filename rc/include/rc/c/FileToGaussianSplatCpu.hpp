@@ -22,7 +22,9 @@ namespace rc
             size_t count;
 
             // In-place read
-            core::SplatReader::read(from.path, options, count, gaussians);
+            {
+                core::SplatReader::read(from.path, options, count, gaussians);
+            }
 
             to.data = gaussians;
         }

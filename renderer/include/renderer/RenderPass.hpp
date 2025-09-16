@@ -9,13 +9,16 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "renderer/Texture.hpp"
 #include "renderer/RenderPipeline.hpp"
 
 namespace renderer
 {
-	using VertexBinding = Binding;
-
-	using ColorBinding = Binding;
+	struct VertexBuffer
+	{
+		uint32_t index;
+		Buffer buffer;
+	};
 
 	struct ColorAttachmentOps
 	{
@@ -33,7 +36,8 @@ namespace renderer
 
 	struct ColorAttachment
 	{
-		ColorBinding binding;
+		uint32_t index;
+		ResourceId resourceId;
 		ColorAttachmentOps ops;
 	};
 
@@ -49,9 +53,8 @@ namespace renderer
 		friend class RenderPassBuilder;
 		friend class RenderGraph;
 
-		using Callback = std::function<void(wgpu::RenderPassEncoder&, rrc::Registry&)>;
-
-		RenderPass(std::string name, const RenderPipeline& pipeline);
+		using Callback = std::function<void(wgpu::RenderPassEncoder&, rrc::Registry&,
+			RenderPass& pass, std::vector<rrc::Resource*> visible)>;
 
 		RenderPass(std::string name);
 
@@ -61,21 +64,32 @@ namespace renderer
 		std::optional<wgpu::RenderPassDepthStencilAttachment>
 			createDepthAttachment(rrc::Registry& registry);
 
-		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry) override;
+		// Bind vertex buffer
+		void vertex(uint32_t index, Buffer buffer)
+		{
+			VertexBuffer vertex{ index, buffer };
 
-		void build(Device& device) override;
+			if (index >= vertexBuffers_.size())
+			{
+				vertexBuffers_.resize(index + 1);
+			}
+
+			vertexBuffers_[index] = vertex;
+		}
+
+		void prepare(wgpu::RenderPassEncoder passEncoder, Device& device);
+
+		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible) override;
 
 		// Getters
-		PipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
-		const Pipeline& pipeline() override { return pipeline_; }
+		RenderPipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
 
 	private:
 		RenderPipelineDesc pipelineDescriptor_;
-		RenderPipeline pipeline_;
 
 		Callback callback_;
 
-		std::vector<Binding> vertexBuffers_;
+		std::vector<VertexBuffer> vertexBuffers_;
 		std::vector<ColorAttachment> colorAttachments_;
 		std::optional<DepthAttachment> depthAttachment_;
 	};

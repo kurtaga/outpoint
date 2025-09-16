@@ -9,7 +9,7 @@
 namespace renderer
 {
     Device::Device(WgpuContext& wgpu, const Surface* surface)
-        : wgpu_(wgpu)
+        : wgpu_(wgpu), pipelineCache_(*this)
     {
         requestAdapter(surface);
         requestDevice();
