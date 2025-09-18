@@ -106,7 +106,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -123,7 +123,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

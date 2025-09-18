@@ -27,7 +27,8 @@ namespace renderer
 
         void init();
 
-        void render(RenderTarget& renderTarget, rrc::Registry& registry, std::vector<rrc::Resource*> visible);
+        void render(RenderTarget& renderTarget, rrc::Registry& registry,
+            std::vector<rrc::Resource*> visible, Buffer transformsBuffer);
 
     private:
         Device& device_;

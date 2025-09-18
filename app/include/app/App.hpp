@@ -14,7 +14,5 @@ public:
 private:
 	void init();
 
-	void mainLoop();
-
 	Settings settings_;
 };

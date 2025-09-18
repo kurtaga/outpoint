@@ -13,7 +13,7 @@ namespace rc
     {
         core::LasReaderOptions options{};
 
-        void operator()(File& from, PointCloudCpu& to) const
+        void operator()(LasFile& from, PointCloudCpu& to) const
         {
             std::cout << "File to PointCloudCpu" << std::endl;
             

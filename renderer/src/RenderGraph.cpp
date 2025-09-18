@@ -180,11 +180,12 @@ namespace renderer
 		printExecution();
 	}
 
-	void RenderGraph::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible)
+	void RenderGraph::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
+		std::vector<rrc::Resource*> visible, Buffer transformsBuffer)
 	{
 		for (Pass* pass : executionOrder_)
 		{
-			pass->execute(device, encoder, registry, visible);
+			pass->execute(device, encoder, registry, visible, transformsBuffer);
 
 			// After pass execution, commit all resources this pass wrote
 			/*for (auto edge : logicalGraph().successors(pass))

@@ -49,7 +49,7 @@ namespace renderer
 		void compile(Device& device);
 
 		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
-			std::vector<rrc::Resource*> visible);
+			std::vector<rrc::Resource*> visible, Buffer transformsBuffer);
 
 		void printExecution();
 

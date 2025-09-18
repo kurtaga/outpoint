@@ -17,15 +17,15 @@ namespace renderer
 
         RenderPipeline& acquire(const RenderPipelineDesc& desc)
         {
-            return ensure<RenderPipeline, RenderPipelineDesc>(desc, renderPipelines_);
+            return getOrCreate<RenderPipeline, RenderPipelineDesc>(desc, renderPipelines_);
         }
 
         ComputePipeline& acquire(const ComputePipelineDesc& desc)
         {
-            return ensure<ComputePipeline, ComputePipelineDesc>(desc, computePipelines_);
+            return getOrCreate<ComputePipeline, ComputePipelineDesc>(desc, computePipelines_);
         }
 
-        Pipeline& acquirePolymorphic(const PipelineDesc& desc)
+        /*Pipeline& acquirePolymorphic(const PipelineDesc& desc)
         {
             if (auto const* r = dynamic_cast<const RenderPipelineDesc*>(&desc))
             {
@@ -36,19 +36,24 @@ namespace renderer
                 return acquire(*c);
             }
             throw std::runtime_error("Unknown pipeline descriptor type");
-        }
+        }*/
 
     private:
-        template<typename PipelineT, typename DescT>
-        PipelineT& ensure(const DescT& desc, std::unordered_map<size_t, std::unique_ptr<PipelineT>>& cache)
+        template<typename P, typename PD>
+        P& getOrCreate(const PD& desc, std::unordered_map<size_t, std::unique_ptr<P>>& cache)
         {
-            auto hash = std::hash<DescT>{}(desc);
+            // Get
+            auto hash = std::hash<PD>{}(desc);
             if (auto it = cache.find(hash); it != cache.end())
+            {
                 return *it->second;
+            }
 
-            auto pipeline = std::make_unique<PipelineT>(desc, device_);
+            // Create
+            auto pipeline = std::make_unique<P>(desc, device_);
             auto& ref = *pipeline;
             cache[hash] = std::move(pipeline);
+
             return ref;
         }
 

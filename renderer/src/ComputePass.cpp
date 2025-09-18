@@ -71,7 +71,8 @@ namespace renderer
         passEncoder.DispatchWorkgroups(groups.x, groups.y, groups.z);
     }
 
-	void ComputePass::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible)
+	void ComputePass::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
+        std::vector<rrc::Resource*> visible, Buffer transformsBuffer)
 	{
 		wgpu::ComputePassDescriptor passEncoderDesc{};
 		passEncoderDesc.label = name_.c_str();
@@ -80,7 +81,7 @@ namespace renderer
 		ComputePipeline& pipeline = device.pipelineCache().acquire(pipelineDescriptor_);
 		passEncoder.SetPipeline(pipeline.handle());
 
-		callback_(passEncoder, registry, *this, visible);
+		callback_(passEncoder, registry, *this, visible, transformsBuffer);
 
 		passEncoder.End();
 	}

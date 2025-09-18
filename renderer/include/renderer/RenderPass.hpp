@@ -54,7 +54,7 @@ namespace renderer
 		friend class RenderGraph;
 
 		using Callback = std::function<void(wgpu::RenderPassEncoder&, rrc::Registry&,
-			RenderPass& pass, std::vector<rrc::Resource*> visible)>;
+			RenderPass& pass, std::vector<rrc::Resource*> visible, Buffer transformsBuffer)>;
 
 		RenderPass(std::string name);
 
@@ -79,7 +79,8 @@ namespace renderer
 
 		void prepare(wgpu::RenderPassEncoder passEncoder, Device& device);
 
-		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible) override;
+		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
+			std::vector<rrc::Resource*> visible, Buffer transformsBuffer) override;
 
 		// Getters
 		RenderPipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }

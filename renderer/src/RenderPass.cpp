@@ -127,7 +127,8 @@ namespace renderer
 		}
 	}
 
-	void RenderPass::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible)
+	void RenderPass::execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
+		std::vector<rrc::Resource*> visible, Buffer transformsBuffer)
 	{
 		auto colorAttachments = createColorAttachments(registry);
 		auto depthAttachment = createDepthAttachment(registry);
@@ -144,7 +145,7 @@ namespace renderer
 		RenderPipeline& pipeline = device.pipelineCache().acquire(pipelineDescriptor_);
 		passEncoder.SetPipeline(pipeline.handle());
 
-		callback_(passEncoder, registry, *this, visible);
+		callback_(passEncoder, registry, *this, visible, transformsBuffer);
 
 		passEncoder.End();
 	}

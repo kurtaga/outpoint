@@ -14,7 +14,7 @@ namespace rc
     {
         core::SplatReaderOptions options{};
 
-        void operator()(File& from, GaussianSplatCpu& to) const
+        void operator()(SplatFile& from, GaussianSplatCpu& to) const
         {
             std::cout << "File to GaussianSplatCpu" << std::endl;
 

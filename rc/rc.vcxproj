@@ -144,7 +144,6 @@
     <ClInclude Include="include\rc\converters\CPUToGPU.hpp" />
     <ClInclude Include="include\rc\converters\GPUToCPU.hpp" />
     <ClInclude Include="include\rc\converters\GPUToGPU.hpp" />
-    <ClInclude Include="include\rc\c\BitonicParamsCpuToBufferGpu.hpp" />
     <ClInclude Include="include\rc\c\ArrayGpuToVectorCpu.hpp" />
     <ClInclude Include="include\rc\c\CameraCpuToBufferGpu.hpp" />
     <ClInclude Include="include\rc\c\FileToGaussianSplatCpu.hpp" />
@@ -152,12 +151,10 @@
     <ClInclude Include="include\rc\c\VectorCpuToArrayGpu.hpp" />
     <ClInclude Include="include\rc\representations\CameraGpu.hpp" />
     <ClInclude Include="include\rc\r\ArrayGpu.hpp" />
-    <ClInclude Include="include\rc\r\BitonicParamsCpu.hpp" />
     <ClInclude Include="include\rc\r\BufferGpu.hpp" />
     <ClInclude Include="include\rc\r\File.hpp" />
     <ClInclude Include="include\rc\r\CameraCpu.hpp" />
     <ClInclude Include="include\rc\r\GaussianSplatGpu.hpp" />
-    <ClInclude Include="include\rc\r\GaussianSplatsGpu.hpp" />
     <ClInclude Include="include\rc\r\TextureGpu.hpp" />
     <ClInclude Include="include\rc\r\VectorCpu.hpp" />
     <ClInclude Include="include\rc\representations\BufferGPU.hpp" />

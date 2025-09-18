@@ -84,12 +84,6 @@
     <ClInclude Include="include\rc\c\FileToGaussianSplatCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\r\BitonicParamsCpu.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\c\BitonicParamsCpuToBufferGpu.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\rc\c\ArrayGpuToVectorCpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -97,9 +91,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rc\r\GaussianSplatGpu.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\r\GaussianSplatsGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

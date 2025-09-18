@@ -65,7 +65,8 @@ namespace renderer
 			}
 		}
 
-		virtual void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible) = 0;
+		virtual void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
+			std::vector<rrc::Resource*> visible, Buffer transformsBuffer) = 0;
 
 		// Getters
 		virtual PipelineDesc& pipelineDescriptor() = 0;

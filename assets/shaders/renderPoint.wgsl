@@ -7,7 +7,12 @@ struct CameraUniform {
     position: vec3f,
 }
 
+struct Transform {
+    matrixWorld: mat4x4f,
+}
+
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
+@group(0) @binding(1) var<storage, read> transforms : array<Transform>;
 
 struct VertexInput
 {
@@ -47,12 +52,15 @@ fn vs_main(in: VertexInput) -> VertexOutput
     let pointSize = 30.0f;
 
     var out : VertexOutput;
+    
+    // World transform
+    let worldPosition = (transforms[0].matrixWorld * vec4f(in.position, 1.0)).xyz;
 
     // World space up
     let worldUp = vec3f(0.0, 1.0, 0.0); // We assume the camera doesn't roll thus the worldUp is always the same
 
     // Direction from the point to the camera in world space 
-    let pointToCamera = normalize(camera.position - in.position);
+    let pointToCamera = normalize(camera.position - worldPosition);
 
     // Right vector is perpendicular to pointToCamera and global worldUp
     let right = normalize(cross(pointToCamera, worldUp));
@@ -65,10 +73,10 @@ fn vs_main(in: VertexInput) -> VertexOutput
     offset = offset * pointSize; // Point size is given in cm
 
     // Calculate the world position of the instance
-    let worldPosition = in.position + offset;
+    let finalPosition = worldPosition + offset;
 
     // Transform to clip space
-    out.position = camera.viewProjection * vec4f(worldPosition, 1.0);
+    out.position = camera.viewProjection * vec4f(finalPosition, 1.0);
     //out.position = vec4f(out.position.x, out.position.y, out.position.z, 1.0);
 
     out.color = unpackColor(in.color); 

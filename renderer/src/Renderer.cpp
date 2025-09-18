@@ -31,7 +31,19 @@ namespace renderer
 
     void Renderer::init()
     {
-           renderGraph_.addPass("preprocess",
+        // TODO
+        //rg_.pass("preprocess")
+        //    .reads(camera)
+        //    .reads(splat)
+        //    .writes(buffer)
+        //    .build(
+        //        [&](ComputePassBuilder& builder)
+        //        {
+        //            ...
+        //        }
+        //    );
+
+        renderGraph_.addPass("preprocess",
             [&](ComputePassBuilder& builder)
             {
                 builder.read<rc::BufferGpu>("camera");
@@ -48,20 +60,29 @@ namespace renderer
 
                 builder.callback(
                     [&](wgpu::ComputePassEncoder& passEncoder, rrc::Registry& registry,
-                        ComputePass& pass, std::vector<rrc::Resource*> visible)
+                        ComputePass& pass, std::vector<rrc::Resource*> resources, Buffer transformsBuffer)
                     {
                         pass.bind(0, 0, registry.get<rc::BufferGpu>("camera").buffer);
 
-                        for (rrc::Resource* resource : visible)
+                        for (auto* resource : resources)
                         {
-                            auto& gs = registry.get<rc::GaussianSplatGpu>(*resource);
+                            const rc::GaussianSplatGpu* gs = nullptr;
 
-                            pass.bind(1, 0, gs.gaussiansBuffer);
-                            pass.bind(1, 1, gs.depthsBuffer);
+                            try 
+                            {
+                                gs = &registry.get<rc::GaussianSplatGpu>(*resource);
+                            }
+                            catch (const std::exception&) 
+                            {
+                                continue;
+                            }
+
+                            pass.bind(1, 0, gs->gaussiansBuffer);
+                            pass.bind(1, 1, gs->depthsBuffer);
 
                             pass.prepare(passEncoder, device_);
 
-                            pass.dispatch(passEncoder, gs.count);
+                            pass.dispatch(passEncoder, gs->count);
 
                             registry.commit<rc::GaussianSplatGpu>(*resource);
                         }
@@ -86,19 +107,29 @@ namespace renderer
 
                 builder.callback(
                     [&](wgpu::ComputePassEncoder& passEncoder, rrc::Registry& registry,
-                        ComputePass& pass, std::vector<rrc::Resource*> visible)
+                        ComputePass& pass, std::vector<rrc::Resource*> resources, Buffer transformsBuffer)
                     {
-                        for (rrc::Resource* resource : visible)
+                        for (rrc::Resource* resource : resources)
                         {
-                            auto& gs = registry.get<rc::GaussianSplatGpu>(*resource);
+                            const rc::GaussianSplatGpu* gs = nullptr;
 
-                            core::BitonicScheduler bitonicScheduler{ gs.countPow2 };
+                            try
+                            {
+                                gs = &registry.get<rc::GaussianSplatGpu>(*resource);
+                            }
+                            catch (const std::exception&)
+                            {
+                                continue;
+                            }
+
+                            // TODO: bitonic scheduler should be cached/reused by power of two size
+                            core::BitonicScheduler bitonicScheduler{ gs->countPow2 };
                             Buffer bitonicBuffer = allocator_.createBuffer(bitonicScheduler.size(),
                                 wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst);
                             allocator_.writeBuffer(bitonicBuffer, bitonicScheduler.serialize().data(), bitonicScheduler.size());
 
-                            pass.bind(0, 0, gs.depthsBuffer);
-                            pass.bind(0, 1, gs.indicesBuffer);
+                            pass.bind(0, 0, gs->depthsBuffer);
+                            pass.bind(0, 1, gs->indicesBuffer);
 
                             bitonicScheduler.forEachStage(
                                 [&](core::BitonicStage stage, uint32_t dynOffset)
@@ -107,7 +138,7 @@ namespace renderer
 
                                     pass.prepare(passEncoder, device_);
 
-                                    pass.dispatch(passEncoder, gs.countPow2);
+                                    pass.dispatch(passEncoder, gs->countPow2);
                                 }
                             );
 
@@ -141,20 +172,29 @@ namespace renderer
 
                 builder.callback(
                     [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry,
-                        RenderPass& pass, std::vector<rrc::Resource*> visible)
+                        RenderPass& pass, std::vector<rrc::Resource*> resources, Buffer transformsBuffer)
                     {
                         pass.bind(0, 0, registry.get<rc::BufferGpu>("camera").buffer);
 
-                        for (rrc::Resource* resource : visible)
+                        for (rrc::Resource* resource : resources)
                         {
-                            auto& gs = registry.get<rc::GaussianSplatGpu>(*resource);
+                            const rc::GaussianSplatGpu* gs = nullptr;
 
-                            pass.bind(1, 0, gs.gaussiansBuffer);
-                            pass.bind(1, 1, gs.indicesBuffer);
+                            try
+                            {
+                                gs = &registry.get<rc::GaussianSplatGpu>(*resource);
+                            }
+                            catch (const std::exception&)
+                            {
+                                continue;
+                            }
+
+                            pass.bind(1, 0, gs->gaussiansBuffer);
+                            pass.bind(1, 1, gs->indicesBuffer);
 
                             pass.prepare(passEncoder, device_);
 
-                            passEncoder.Draw(6 * gs.count, 1, 0, 0);
+                            passEncoder.Draw(6 * gs->count, 1, 0, 0);
                         }
                     }
                 );
@@ -176,6 +216,7 @@ namespace renderer
                 builder.fragmentShader(core::asset("shaders/renderPoint.wgsl"), "fs_main");
 
                 builder.bindLayout(0, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::Uniform);
+                builder.bindLayout(0, 1, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::ReadOnlyStorage);
 
                 builder.vertexLayout(0, wgpu::VertexStepMode::Instance, {
                     wgpu::VertexFormat::Float32x3, // position
@@ -188,17 +229,30 @@ namespace renderer
 
                 builder.callback(
                     [&](wgpu::RenderPassEncoder& passEncoder, rrc::Registry& registry,
-                        RenderPass& pass, std::vector<rrc::Resource*> visible)
+                        RenderPass& pass, std::vector<rrc::Resource*> resources, Buffer transformsBuffer)
                     {
-                        auto& pointcloud = registry.get<rc::PointCloudGpu>("point_cloud");
-
                         pass.bind(0, 0, registry.get<rc::BufferGpu>("camera").buffer);
+                        pass.bind(0, 1, transformsBuffer);
 
-                        pass.vertex(0, pointcloud.buffer);
+                        for (rrc::Resource* resource : resources)
+                        {
+                            const rc::PointCloudGpu* pc = nullptr;
 
-                        pass.prepare(passEncoder, device_);
+                            try
+                            {
+                                pc = &registry.get<rc::PointCloudGpu>(*resource);
+                            }
+                            catch (const std::exception&)
+                            {
+                                continue;
+                            }
 
-                        passEncoder.Draw(6, pointcloud.count, 0, 0);
+                            pass.vertex(0, pc->buffer);
+
+                            pass.prepare(passEncoder, device_);
+
+                            passEncoder.Draw(6, pc->count, 0, 0);
+                        }
                     }
                 );
             }
@@ -210,7 +264,8 @@ namespace renderer
         renderGraph_.compile(device_);
     }
 
-    void Renderer::render(RenderTarget& renderTarget, rrc::Registry& registry, std::vector<rrc::Resource*> visible)
+    void Renderer::render(RenderTarget& renderTarget, rrc::Registry& registry,
+        std::vector<rrc::Resource*> visible, Buffer transformsBuffer)
     {
         // Acquire render target texture views
         std::vector<Texture> colorTextures = renderTarget.acquire();
@@ -225,7 +280,7 @@ namespace renderer
 
         wgpu::CommandEncoder encoder = device_.handle().CreateCommandEncoder();
 
-        renderGraph_.execute(device_, encoder, registry, visible);
+        renderGraph_.execute(device_, encoder, registry, visible, transformsBuffer);
 
         wgpu::CommandBuffer cmd = encoder.Finish();
         device_.queue().Submit(1, &cmd);

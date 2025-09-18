@@ -22,7 +22,7 @@ namespace renderer
 		friend class RenderGraph;
 
 		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&,
-			ComputePass& pass, std::vector<rrc::Resource*> visible)>;
+			ComputePass& pass, std::vector<rrc::Resource*> visible, Buffer transformsBuffer)>;
 
 		ComputePass(std::string name);
 
@@ -31,7 +31,8 @@ namespace renderer
 		void dispatch(wgpu::ComputePassEncoder& passEncoder, uint32_t countX,
 			uint32_t countY = 1, uint32_t countZ = 1) const;
 
-		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry, std::vector<rrc::Resource*> visible) override;
+		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
+			std::vector<rrc::Resource*> visible, Buffer transformsBuffer) override;
 
 		ComputePipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
 
