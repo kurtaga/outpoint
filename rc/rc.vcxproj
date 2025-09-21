@@ -141,22 +141,13 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
+    <ClInclude Include="include\rc\Camera.hpp" />
     <ClInclude Include="include\rc\converters\CPUToGPU.hpp" />
     <ClInclude Include="include\rc\converters\GPUToCPU.hpp" />
     <ClInclude Include="include\rc\converters\GPUToGPU.hpp" />
-    <ClInclude Include="include\rc\c\ArrayGpuToVectorCpu.hpp" />
-    <ClInclude Include="include\rc\c\CameraCpuToBufferGpu.hpp" />
-    <ClInclude Include="include\rc\c\FileToGaussianSplatCpu.hpp" />
-    <ClInclude Include="include\rc\c\FileToPointCloudCpu.hpp" />
-    <ClInclude Include="include\rc\c\VectorCpuToArrayGpu.hpp" />
+    <ClInclude Include="include\rc\GaussianSplat.hpp" />
+    <ClInclude Include="include\rc\PointCloud.hpp" />
     <ClInclude Include="include\rc\representations\CameraGpu.hpp" />
-    <ClInclude Include="include\rc\r\ArrayGpu.hpp" />
-    <ClInclude Include="include\rc\r\BufferGpu.hpp" />
-    <ClInclude Include="include\rc\r\File.hpp" />
-    <ClInclude Include="include\rc\r\CameraCpu.hpp" />
-    <ClInclude Include="include\rc\r\GaussianSplatGpu.hpp" />
-    <ClInclude Include="include\rc\r\TextureGpu.hpp" />
-    <ClInclude Include="include\rc\r\VectorCpu.hpp" />
     <ClInclude Include="include\rc\representations\BufferGPU.hpp" />
     <ClInclude Include="include\rc\converters\LasFileToPointCloudCpu.hpp" />
     <ClInclude Include="include\rc\converters\PointCloudCpuToPointCloudGpu.hpp" />
@@ -165,6 +156,8 @@
     <ClInclude Include="include\rc\representations\PointCloudCpu.hpp" />
     <ClInclude Include="include\rc\representations\PointCloudGpu.hpp" />
     <ClInclude Include="include\rc\representations\VectorCPU.hpp" />
+    <ClInclude Include="include\rc\Texture.hpp" />
+    <ClInclude Include="include\rc\Transform.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>

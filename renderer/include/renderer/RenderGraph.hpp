@@ -7,10 +7,11 @@
 #include <memory>
 #include <unordered_set>
 
-#include <core/DAG.hpp>
-#include <rrc/Representation.hpp>
-#include <renderer/Pass.hpp>
-#include <renderer/ResourceId.hpp>
+#include "core/DAG.hpp"
+#include "renderer/Pass.hpp"
+#include "renderer/ResourceId.hpp"
+#include "core/FrameInput.hpp"
+#include "core/FrameBuffer.hpp"
 
 namespace renderer
 {
@@ -48,8 +49,8 @@ namespace renderer
 
 		void compile(Device& device);
 
-		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
-			std::vector<rrc::Resource*> visible, Buffer transformsBuffer);
+		void execute(Device& device, wgpu::CommandEncoder& encoder,
+			rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer& frameBuffer);
 
 		void printExecution();
 

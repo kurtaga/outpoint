@@ -21,4 +21,6 @@ namespace core
 	uint8_t u16_to_u8(uint16_t value);
 
 	uint32_t ceil_divide(uint32_t num, uint32_t denom);
+
+	int next_power_of_2(size_t n);
 }

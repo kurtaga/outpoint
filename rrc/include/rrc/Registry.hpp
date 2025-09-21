@@ -1,191 +1,184 @@
 #pragma once
 
+#include <limits>
+#include <concepts>
 #include <memory>
 #include <unordered_map>
 #include <vector>
-#include <utility>
-#include <functional>
 #include <typeindex>
-#include <cstdint>
+#include <stdexcept>
 
-#include "core/DG.hpp"
-#include "rrc/Representation.hpp"
 #include "rrc/Resource.hpp"
 
 namespace rrc
 {
-	using Converter = std::function<void(Representation&, Representation&)>;
+	// Fallback converter that triggers in compile time if no specialization is found
+	template<typename From, typename To, typename... Args>
+	void convert(const From&, To&, Args&&...)
+	{
+		static_assert(sizeof(From) == 0, "No converter available for these types");
+	}
 
-	template <IsRepresentation From, IsRepresentation To>
-	using TypedConverter = std::function<void(From&, To&)>;
+	// Resource type concept
+	template<typename T>
+	concept ResourceType = std::derived_from<T, IResource>;
+
+	// Resource id
+	using ResourceId = uint32_t;
+	inline constexpr ResourceId InvalidId = std::numeric_limits<ResourceId>::max();
+
+	// Hash type for caching
+	using Hash = size_t;
+
+	// Resource handle
+	template <ResourceType Res>
+	struct ResourceHandle
+	{
+		ResourceId id = InvalidId; // default to invalid
+
+		bool valid() const { return id != InvalidId; }
+		explicit operator bool() const { return valid(); }
+	};
+
+	// Simple compile-time boolean for resource policies
+	template<bool B>
+	struct Answer
+	{
+		static constexpr bool value = B;
+	};
+	using Yes = Answer<true>;
+	using No = Answer<false>;
+
+	// Resource policy, customizable per resource type
+	template<typename Res>
+	struct ResourcePolicy
+	{
+		using cache = No; // default to no caching
+	};
+
+	// Hash trait, checks if T has a hash() method that returns size_t
+	// TODO: const before T&
+	template <typename T>
+	concept HasHash = requires(T& t) {
+		{ t.hash() } -> std::convertible_to<std::size_t>;
+	};
 
 	class Registry
 	{
 	public:
-		Registry() = default;
-		~Registry() = default;
-
-		template <IsRepresentation From, IsRepresentation To>
-		void addConverter(TypedConverter<From, To> converter)
+		template <ResourceType Res, typename... Args>
+		ResourceHandle<Res> load(Args&&... args)
 		{
-			// Make TypedConverter a type-erased function
-			Converter typeErased =
-				[converter](Representation& from, Representation& to)
-				{
-					converter(static_cast<From&>(from), static_cast<To&>(to));
-				};
+			auto resource = std::make_unique<Res>(std::forward<Args>(args)...);
 
-			// Add the converter into the directed graph of converters
-			conversionGraph_.addEdge(typeid(From), typeid(To), typeErased);
-
-			// Ensure we have a factory for the "To" type, which lets the registry
-			// create an instance of "To", if one does not already exist
-			// TODO: is this really the right solution to this problem?
-			if (!factories_.contains(typeid(To)))
+			// Check resource's cache policy
+			if constexpr (ResourcePolicy<Res>::cache::value)
 			{
-				factories_[typeid(To)] = []() -> std::unique_ptr<Representation> 
-					{
-						//std::cout << "Lazly added " << typeid(To).name() << " representation" << std::endl;
-						return std::make_unique<To>();
-					};
+				// Cache policy is enabled
+
+				// Ensure resource has hash() method
+				static_assert(HasHash<Res>,
+					"Cacheable resources must implement hash()");
+
+				// Compute hash
+				Hash hash = resource->hash();
+
+				// Check if resource already exists in cache
+				auto it = cache_.find(hash);
+				if (it != cache_.end())
+				{
+					// In cache
+					return makeHandle<Res>(it->second);
+				}
+				// Not in cache
+				ResourceId id = nextId_++;
+				cache_[hash] = id; // store in cache
+				storage_[id] = std::move(resource); // store in storage
+
+				return makeHandle<Res>(id);
+			}
+			else
+			{
+				// Cache policy is disabled
+
+				ResourceId id = nextId_++;
+				storage_[id] = std::move(resource); // store in storage
+				return makeHandle<Res>(id);
 			}
 		}
 
-		// Create named resource
-		template <IsRepresentation R, typename... Args>
-		Resource& create(std::string name, Args&&... args)
+		template <ResourceType Res>
+		void remove(ResourceHandle<Res> handle)
 		{
-			// Can not use make_unique as resource ctor is private
-			auto resource = std::unique_ptr<Resource>(new Resource());
-			Resource& reference = *resource;
+			// Remove from storage
+			storage_.erase(handle.id);
 
-			resources_.push_back(std::move(resource));
-
-			reference.add<R>(std::forward<Args>(args)...);
-
-			nameToResource_[std::move(name)] = &reference;
-
-			return reference;
+			// Check resource cache policy
+			if constexpr (ResourcePolicy<Res>::cache::value)
+			{
+				// Remove from cache 
+				for (auto it = cache_.begin(); it != cache_.end(); )
+				{
+					if (it->second == handle.id)
+					{
+						it = cache_.erase(it);
+					}
+					else {
+						it++;
+					}
+				}
+			}
 		}
 
-		// Create anonymous resource
-		template <IsRepresentation R, typename... Args>
-		Resource& createAnonymous(Args&&... args)
+		template <typename Rep, ResourceType Res>
+		Rep& get(ResourceHandle<Res> handle)
 		{
-			// Can not use make_unique as resource ctor is private
-			auto resource = std::unique_ptr<Resource>(new Resource());
-			Resource& reference = *resource;
+			Res* resource = resolveHandle<Res>(handle);
 
-			resources_.push_back(std::move(resource));
-
-			reference.add<R>(std::forward<Args>(args)...);
-
-			return reference;
+			return resource->get<Rep>();
 		}
 
-		template <IsRepresentation R>
-		void remove(std::string name)
+		template<typename From, typename To, ResourceType Res, typename... Args>
+		void convert(ResourceHandle<Res> handle, Args&&... args)
 		{
-			return remove<R>(resource(name));
+			Res* resource = resolveHandle(handle);
+			
+			From& from = resource->get<From>();
+			To& to = resource->template has<To>() ?
+				resource->template get<To>() : resource->template create<To>();
+
+			using rrc::convert;
+
+			convert(
+				from,
+				to,
+				std::forward<Args>(args)...
+				);
 		}
-
-		template <IsRepresentation R>
-		void remove(Resource& resource)
-		{
-			resource.remove<R>();
-		}
-		
-		template <IsRepresentation R>
-		const R& get(std::string name)
-		{
-			return static_cast<const R&>(getOrConvert(resource(name), typeid(R)));
-		}
-
-		template <IsRepresentation R>
-		const R& get(Resource& resource)
-		{
-			return static_cast<const R&>(getOrConvert(resource, typeid(R)));
-		}
-
-		// Runtime type get access
-		Representation& get(std::string name, std::type_index type);
-
-		Representation& get(Resource& resource, std::type_index type);
-
-		template <IsRepresentation R>
-		R& update(std::string name, std::function<void(R&)> fn)
-		{
-			return update<R>(resource(name), fn);
-		}
-
-		template <IsRepresentation R>
-		R& update(Resource& resource, std::function<void(R&)> fn)
-		{
-			R& representation = static_cast<R&>(getOrConvert(resource, typeid(R)));
-
-			fn(representation);
-
-			commit(resource, typeid(R));
-
-			return resource.get<R>();
-		}
-
-		template <IsRepresentation R>
-		void commit(std::string name)
-		{
-			commit(resource(name), typeid(R));
-		}
-
-		template <IsRepresentation R>
-		void commit(Resource& resource)
-		{
-			commit(resource, typeid(R));
-		}
-
-		void commit(std::string name, std::type_index type)
-		{
-			commit(resource(name), type);
-		}
-
-		void commit(Resource& resource, std::type_index type)
-		{
-			auto [latestVersion, _] = latest(resource);
-
-			uint32_t nextVersion = latestVersion + 1;
-
-			resource.stamp(type, nextVersion);
-		}
-
-		std::pair<uint32_t, std::vector<std::type_index>> latest(std::string name)
-		{
-			return latest(resource(name));
-		}
-
-		// Get all representations that are latest version, used in convert
-		std::pair<uint32_t, std::vector<std::type_index>> latest(Resource& resource);
 
 	private:
-		template <IsRepresentation R>
-		bool isLatest(Resource& resource)
+		template <ResourceType Res>
+		ResourceHandle<Res> makeHandle(ResourceId id)
 		{
-			return isLatest(resource, typeid(R));
+			return ResourceHandle<Res>{ id };
 		}
 
+		template <ResourceType Res>
+		Res* resolveHandle(ResourceHandle<Res> handle)
+		{
+			auto it = storage_.find(handle.id);
+			if (it == storage_.end())
+			{
+				throw std::runtime_error("Invalid resource handle");
+			}
 
+			return dynamic_cast<Res*>(it->second.get());
+		}
 
-		bool isLatest(Resource& resource, std::type_index type);
-
-		Representation& getOrConvert(Resource& resource, std::type_index type);
-
-		bool convert(Resource& resource, std::type_index toType);
-
-		// Name to resource
-		Resource& resource(std::string name);
-
-		std::vector<std::unique_ptr<Resource>> resources_;
-		std::unordered_map<std::string, Resource*> nameToResource_;
-
-		core::DG<std::type_index, Converter> conversionGraph_;
-		std::unordered_map<std::type_index, std::function<std::unique_ptr<Representation>()>> factories_;
+		ResourceId nextId_ = 0;
+		std::unordered_map<ResourceId, std::unique_ptr<IResource>> storage_;
+		std::unordered_map<Hash, ResourceId> cache_;
 	};
+
 }
+

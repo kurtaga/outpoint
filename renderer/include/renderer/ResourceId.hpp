@@ -5,13 +5,13 @@
 
 namespace renderer
 {
-	struct ResourceId
+	struct Resource
 	{
 		std::string name;
 		std::type_index type;
 
 		// Default constructor
-		ResourceId()
+		Resource()
 			: name{}, type(typeid(void))
 		{
 		}
@@ -25,6 +25,16 @@ namespace renderer
 		{
 			return name == other.name && type == other.type;
 		}
+	};
+
+	struct TextureResource : public Resource
+	{
+		renderer::Texture& texture;
+	};
+
+	struct BufferResource : public Resource
+	{
+		renderer::Buffer& buffer;
 	};
 
 	enum class ResourceAccess

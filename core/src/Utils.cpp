@@ -53,4 +53,15 @@ namespace core
 	{
 		return (num + denom - 1) / denom;
 	}
+
+	int next_power_of_2(size_t n)
+	{
+		int p = 1;
+		while (p < n)
+		{
+			p <<= 1;
+		}
+
+		return p;
+	}
 }

@@ -8,6 +8,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "rrc/Resource.hpp"
+#include "rc/Transform.hpp"
 
 namespace core
 {
@@ -18,41 +19,49 @@ namespace core
 		std::vector<entt::entity> children{}; // TODO: optimize to first child + next sibling (no heap allocation)
     };
 
+    struct WorldTransform
+    {
+        glm::mat4 worldMatrix{ 1.0f }; // cache
+    };
+
+    // TODO: dependency
     struct Transform
     {
-        glm::vec3 position{ 0.0f };
-        glm::quat rotation{ 1.0f, 0.0f, 0.0f, 0.0f };
-        glm::vec3 scale{ 1.0f };
+        rrc::TypedHandle<rrc::Transform> resource;
 
-        glm::mat4 worldMatrix{ 1.0f }; // cache
+        //glm::vec3 position{ 0.0f };
+        //glm::quat rotation{ 1.0f, 0.0f, 0.0f, 0.0f };
+        //glm::vec3 scale{ 1.0f };
 
-        // Position only
-        explicit Transform(const glm::vec3& position_)
-            : position(position_)
-        {
-        }
+        //glm::mat4 worldMatrix{ 1.0f }; // cache
 
-        // Position + rotation
-        Transform(const glm::vec3& position_, const glm::quat& rotation_)
-            : position(position_), rotation(rotation_)
-        {
-        }
+        //// Position only
+        //explicit Transform(const glm::vec3& position_)
+        //    : position(position_)
+        //{
+        //}
 
-        // Position + rotation + scale
-        Transform(const glm::vec3& position_, const glm::quat& rotation_, const glm::vec3& scale_)
-            : position(position_), rotation(rotation_), scale(scale_)
-        {
-        }
+        //// Position + rotation
+        //Transform(const glm::vec3& position_, const glm::quat& rotation_)
+        //    : position(position_), rotation(rotation_)
+        //{
+        //}
 
-        // Optional: cache the local/world matrix for efficiency
-        glm::mat4 localMatrix() const
-        {
-            glm::mat4 T = glm::translate(glm::mat4(1.0f), position);
-            glm::mat4 R = glm::mat4_cast(rotation);
-            glm::mat4 S = glm::scale(glm::mat4(1.0f), scale);
+        //// Position + rotation + scale
+        //Transform(const glm::vec3& position_, const glm::quat& rotation_, const glm::vec3& scale_)
+        //    : position(position_), rotation(rotation_), scale(scale_)
+        //{
+        //}
 
-            return T * R * S;
-        }
+        //// Optional: cache the local/world matrix for efficiency
+        //glm::mat4 localMatrix() const
+        //{
+        //    glm::mat4 T = glm::translate(glm::mat4(1.0f), position);
+        //    glm::mat4 R = glm::mat4_cast(rotation);
+        //    glm::mat4 S = glm::scale(glm::mat4(1.0f), scale);
+
+        //    return T * R * S;
+        //}
     };
 
     struct Camera
@@ -99,11 +108,11 @@ namespace core
 
     struct PointCloud
     {
-        rrc::Resource& resource;
+        rrc::TypedHandle<rrc::PointCloud> resource;
     };
 
     struct GaussianSplat
     {
-        rrc::Resource& resource;
+        rrc::TypedHandle<rrc::GaussianSplat> resource;
     };
 }

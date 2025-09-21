@@ -147,6 +147,8 @@
     <ClInclude Include="include\renderer\ComputePass.hpp" />
     <ClInclude Include="include\renderer\ComputePassBuilder.hpp" />
     <ClInclude Include="include\renderer\ComputePipeline.hpp" />
+    <ClInclude Include="include\renderer\FrameBuffer.hpp" />
+    <ClInclude Include="include\renderer\FrameInput.hpp" />
     <ClInclude Include="include\renderer\PipelineCache.hpp" />
     <ClInclude Include="include\renderer\RenderPass.hpp" />
     <ClInclude Include="include\renderer\RenderPassBuilder.hpp" />

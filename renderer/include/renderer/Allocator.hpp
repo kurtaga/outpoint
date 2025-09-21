@@ -1,6 +1,7 @@
 #pragma once
 
 #include <webgpu/webgpu_cpp.h>
+#include <type_traits>
 
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
@@ -21,8 +22,25 @@ namespace renderer
 		// research manual staging for optimization.
 		void writeBuffer(Buffer dst, const void* data, uint64_t size);
 		void copyBuffer(Buffer src, Buffer dst);
-		/*std::vector<uint8_t> readBuffer(Buffer src);*/
 
+		// Read into a single type
+		template <typename T>
+			//requires (!std::is_same_v<T, std::vector<typename T::value_type>>)
+		void readBuffer(Buffer src, T& dst)
+		{
+			std::vector<T> raw;
+			
+			readBuffer(src, raw);
+
+			if (raw.size() != 1)
+			{
+				throw std::runtime_error("Expected exactly one element in buffer");
+			}
+
+			dst = raw[0];
+		}
+
+		// Read into a vector of types
 		template <typename T>
 		void readBuffer(Buffer src, std::vector<T>& dst)
 		{
@@ -35,7 +53,11 @@ namespace renderer
 			else
 			{
 				// Create a staging readback buffer on RAM
-				Buffer staging = createBuffer(src.size(), wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead, "Staging");
+				Buffer staging = createBuffer(
+					src.size(),
+					wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead,
+					"Staging"
+				);
 
 				// Encode command to copy from VRAM to RAM
 				copyBuffer(src, staging);

@@ -21,9 +21,6 @@
     <ClInclude Include="pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\r\VectorCPU.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\rc\representations\BufferGPU.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -34,21 +31,6 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rc\converters\GPUToGPU.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\r\File.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\r\CameraCpu.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\c\FileToPointCloudCpu.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\c\VectorCpuToArrayGpu.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\r\TextureGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\rc\representations\CameraGpu.hpp">
@@ -75,22 +57,19 @@
     <ClInclude Include="include\rc\representations\PointCloudGpu.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\r\BufferGpu.hpp">
+    <ClInclude Include="include\rc\Camera.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\c\CameraCpuToBufferGpu.hpp">
+    <ClInclude Include="include\rc\GaussianSplat.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\c\FileToGaussianSplatCpu.hpp">
+    <ClInclude Include="include\rc\PointCloud.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\c\ArrayGpuToVectorCpu.hpp">
+    <ClInclude Include="include\rc\Texture.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\rc\r\ArrayGpu.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\rc\r\GaussianSplatGpu.hpp">
+    <ClInclude Include="include\rc\Transform.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

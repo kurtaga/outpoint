@@ -16,6 +16,7 @@
 #include "renderer/ComputePassBuilder.hpp"
 #include "renderer/Pipeline.hpp"
 #include "renderer/RenderGraph.hpp"
+#include "core/FrameInput.hpp"
 
 namespace renderer
 {
@@ -27,13 +28,13 @@ namespace renderer
 
         void init();
 
-        void render(RenderTarget& renderTarget, rrc::Registry& registry,
-            std::vector<rrc::Resource*> visible, Buffer transformsBuffer);
+        void render(rrc::Registry& registry, core::FrameInput& frameInput, RenderTarget& renderTarget);
 
     private:
         Device& device_;
         Allocator& allocator_;
         rrc::Registry& registry_;
-        RenderGraph renderGraph_;    
+        RenderGraph renderGraph_;
+        renderer::Texture depthTexture_;
     };
 }

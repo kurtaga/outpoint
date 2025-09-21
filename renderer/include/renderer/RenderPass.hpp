@@ -11,6 +11,8 @@
 
 #include "renderer/Texture.hpp"
 #include "renderer/RenderPipeline.hpp"
+#include "core/FrameBuffer.hpp"
+#include "core/FrameInput.hpp"
 
 namespace renderer
 {
@@ -53,8 +55,8 @@ namespace renderer
 		friend class RenderPassBuilder;
 		friend class RenderGraph;
 
-		using Callback = std::function<void(wgpu::RenderPassEncoder&, rrc::Registry&,
-			RenderPass& pass, std::vector<rrc::Resource*> visible, Buffer transformsBuffer)>;
+		using Callback = std::function<void(RenderPass& pass, wgpu::RenderPassEncoder&,
+			rrc::Registry&, core::FrameInput&, core::FrameBuffer&)>;
 
 		RenderPass(std::string name);
 
@@ -79,8 +81,8 @@ namespace renderer
 
 		void prepare(wgpu::RenderPassEncoder passEncoder, Device& device);
 
-		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
-			std::vector<rrc::Resource*> visible, Buffer transformsBuffer) override;
+		void execute(Device& device, wgpu::CommandEncoder& encoder,
+			rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer& frameBuffer) override;
 
 		// Getters
 		RenderPipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }

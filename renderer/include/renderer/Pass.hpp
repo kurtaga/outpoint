@@ -11,6 +11,8 @@
 #include "renderer/Buffer.hpp"
 #include "renderer/Pipeline.hpp"
 #include "renderer/ResourceId.hpp"
+#include "core/FrameInput.hpp"
+#include "core/FrameBuffer.hpp"
 
 namespace renderer
 {
@@ -65,8 +67,8 @@ namespace renderer
 			}
 		}
 
-		virtual void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
-			std::vector<rrc::Resource*> visible, Buffer transformsBuffer) = 0;
+		virtual void execute(Device& device, wgpu::CommandEncoder& encoder,
+			rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer& frameBuffer) = 0;
 
 		// Getters
 		virtual PipelineDesc& pipelineDescriptor() = 0;

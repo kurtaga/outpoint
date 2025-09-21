@@ -1,0 +1,84 @@
+#pragma once
+
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include "rrc/Resource.hpp"
+#include "renderer/Allocator.hpp"
+#include "renderer/Buffer.hpp"
+
+namespace rrc
+{
+	struct TransformTrs
+	{
+		glm::vec3 translation{ 0.0f };
+		glm::quat rotation{ 1.0f, 0.0f, 0.0f, 0.0f };
+		glm::vec3 scale{ 1.0f };
+	};
+
+	struct TransformMatrix
+	{
+		glm::mat4 matrix{ 1.0f };
+	};
+
+	struct TransformGpu
+	{
+		renderer::Buffer buffer;
+		wgpu::BufferUsage usage =
+			wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
+	};
+
+	class Transform : public Resource<TransformTrs, TransformMatrix, TransformGpu>
+	{
+	public:
+		using Trs = TransformTrs;
+		using Matrix = TransformMatrix;
+		using Gpu = TransformGpu;
+
+		Transform(glm::vec3 translation = glm::vec3(0.0f),
+			glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
+			glm::vec3 scale = glm::vec3(1.0f))
+		{
+			auto& trs = create<Trs>();
+			
+			trs.translation = translation;
+			trs.rotation = rotation;
+			trs.scale = scale;
+		}
+	};
+
+	template<>
+	struct ResourcePolicy<Transform>
+	{
+		using cache = No;
+	};
+
+	inline void convert(const TransformTrs& from, TransformMatrix& to)
+	{
+		to.matrix =
+			glm::translate(glm::mat4(1.0f), from.translation) *
+			glm::mat4_cast(from.rotation) *
+			glm::scale(glm::mat4(1.0f), from.scale);
+	}
+
+	inline void convert(const TransformMatrix& from, TransformGpu& to,
+		renderer::Allocator& allocator)
+	{
+		const size_t bytes = sizeof(glm::mat4);
+
+		if (!to.buffer)
+		{
+			to.buffer = allocator.createBuffer(bytes, to.usage);
+		}
+
+		allocator.writeBuffer(to.buffer, &from.matrix, bytes);
+	}
+
+	inline void convert(const TransformGpu& from, TransformMatrix& to,
+		renderer::Allocator& allocator)
+	{
+		glm::mat4 data;
+		allocator.readBuffer(from.buffer, data);
+		to.matrix = data;
+	}
+}

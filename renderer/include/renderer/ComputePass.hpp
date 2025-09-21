@@ -5,6 +5,8 @@
 
 #include "renderer/Pass.hpp"
 #include "renderer/ComputePipeline.hpp"
+#include "core/FrameInput.hpp"
+#include "core/FrameBuffer.hpp"
 
 namespace renderer
 {
@@ -21,8 +23,8 @@ namespace renderer
 		friend class ComputePassBuilder;
 		friend class RenderGraph;
 
-		using Callback = std::function<void(wgpu::ComputePassEncoder&, rrc::Registry&,
-			ComputePass& pass, std::vector<rrc::Resource*> visible, Buffer transformsBuffer)>;
+		using Callback = std::function<void(ComputePass& pass, wgpu::ComputePassEncoder& passEncoder,
+			rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer& frameBuffer)>;
 
 		ComputePass(std::string name);
 
@@ -32,7 +34,7 @@ namespace renderer
 			uint32_t countY = 1, uint32_t countZ = 1) const;
 
 		void execute(Device& device, wgpu::CommandEncoder& encoder, rrc::Registry& registry,
-			std::vector<rrc::Resource*> visible, Buffer transformsBuffer) override;
+			core::FrameInput& frameInput, core::FrameBuffer& frameBuffer) override;
 
 		ComputePipelineDesc& pipelineDescriptor() override { return pipelineDescriptor_; }
 

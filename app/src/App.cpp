@@ -4,62 +4,31 @@
 #include <future>
 #include <chrono>
 #include <cstring> 
+#include <cassert>
 
 #include <entt/entt.hpp>
 
 #include "app/Settings.hpp"
 #include "platform/Window.hpp"
 #include "platform/InputMapper.hpp"
+#include "rrc/Registry.hpp"
 #include "core/Timer.hpp"
 #include "core/InputState.hpp"
 #include "core/Utils.hpp"
-#include "core/Components.hpp"
-#include "core/Systems.hpp"
-#include "rrc/Registry.hpp"
-#include "rc/r/File.hpp"
-#include "rc/r/VectorCpu.hpp"
-#include "rc/r/BufferGpu.hpp"
-#include "rc/r/ArrayGpu.hpp"
-#include "rc/r/TextureGpu.hpp"
-#include "rc/r/CameraCpu.hpp"
-#include "rc/c/FileToPointCloudCpu.hpp"
-#include "rc/c/FileToGaussianSplatCpu.hpp"
-#include "rc/c/VectorCpuToArrayGpu.hpp"
-#include "rc/c/ArrayGpuToVectorCpu.hpp"
-#include "rc/c/CameraCpuToBufferGpu.hpp"
+#include "rc/Transform.hpp"
+#include "rc/Camera.hpp"
+#include "rc/PointCloud.hpp"
+#include "rc/GaussianSplat.hpp"
 #include "renderer/WgpuContext.hpp"
 #include "renderer/Surface.hpp"
 #include "renderer/Device.hpp"
-#include "renderer/Buffer.hpp"
-#include "renderer/Allocator.hpp"
-#include "renderer/Renderer.hpp"
 #include "renderer/SwapchainTarget.hpp"
+#include "renderer/Allocator.hpp"
+
 
 App::App(Settings settings)
 	: settings_(settings)
 {
-}
-
-void uploadTransforms(entt::registry& ecs, renderer::Allocator& allocator, renderer::Buffer& buffer)
-{
-	auto view = ecs.view<core::Transform, core::Renderable>();
-	std::vector<glm::mat4x4> matrices;
-	matrices.reserve(view.size_hint());
-
-	uint32_t i = 0;
-	for (auto entity : view)
-	{
-		auto& transform = view.get<core::Transform>(entity);
-		auto& renderable = view.get<core::Renderable>(entity);
-
-		renderable.transformIndex = i;
-
-		matrices.push_back(transform.worldMatrix);
-		i++;
-	}
-
-	allocator.writeBuffer(buffer, matrices.data(),
-		matrices.size() * sizeof(glm::mat4x4));
 }
 
 void App::run()
@@ -91,104 +60,139 @@ void App::run()
 	swapchainTarget.configure(device, settings_.width, settings_.height);
 
 	rrc::Registry registry{};
-	registry.addConverter<rc::VectorCpu<float>, rc::ArrayGpu<float>>(rc::VectorCpuToArrayGpu<float>{ allocator });
-	registry.addConverter<rc::VectorCpu<uint32_t>, rc::ArrayGpu<uint32_t>>(rc::VectorCpuToArrayGpu<uint32_t>{ allocator });
-	registry.addConverter<rc::LasFile, rc::PointCloudCpu>(rc::FileToPointCloudCpu{ true });
-	registry.addConverter<rc::SplatFile, rc::GaussianSplatCpu>(rc::FileToGaussianSplatCpu{ true });
-	registry.addConverter<rc::PointCloudCpu, rc::PointCloudGpu>(rc::VectorCpuToArrayGpu<core::Point>{ allocator });
-	registry.addConverter<rc::GaussianSplatCpu, rc::GaussianSplatGpu>(rc::VectorCpuToGaussianSplatGpu<core::Gaussian>{ allocator });
-	registry.addConverter<rc::CameraCpu, rc::BufferGpu>(rc::CameraCpuToBufferGpu{ allocator });
 
-	// TODO: scene loading and streaming
-	rrc::Resource& pointCloudResource = registry.create<rc::LasFile>("point_cloud", core::asset("pointclouds/house.las"));
-	rrc::Resource& gaussianSplat1Resource = registry.create<rc::SplatFile>("gaussian_splat", core::asset("splats/plush.splat"));
-	rrc::Resource& gaussianSplat2Resource = registry.create<rc::SplatFile>("gaussian_splat2", core::asset("splats/nike.splat"));
-	//rrc::Resource& gs3 = registry.create<rc::File>("gaussian_splat2", core::asset("splats/train.splat"));
+	auto tRes1 = registry.load<rrc::Transform>(glm::vec3{1.0, 2.0, 3.0});
+	auto trs = registry.get<rrc::Transform::Trs>(tRes1);
+	std::cout << "trs: " << trs.translation.x << ", " << trs.translation.y << ", " << trs.translation.z << std::endl;
+	
+	registry.convert<rrc::Transform::Trs, rrc::Transform::Matrix>(tRes1);
 
-	registry.create<rc::CameraCpu>("camera");
+	std::cout << registry.get<rrc::Transform::Matrix>(tRes1).matrix[3][0] << ", "
+		<< registry.get<rrc::Transform::Matrix>(tRes1).matrix[3][1] << ", "
+		<< registry.get<rrc::Transform::Matrix>(tRes1).matrix[3][2] << std::endl;
 
-	registry.create<rc::TextureGpu>("target_color");
+	registry.convert<rrc::Transform::Matrix, rrc::Transform::Gpu>(tRes1, allocator);
 
-	// TODO: separate depth buffer class or maybe framebuffer (color and depth target)
-	renderer::Texture depthTexture = allocator.createTexture(settings_.width, settings_.height,
-		wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
+	registry.convert<rrc::Transform::Gpu, rrc::Transform::Matrix>(tRes1, allocator);
 
-	registry.create<rc::TextureGpu>("target_depth", depthTexture);
+	std::cout << registry.get<rrc::Transform::Matrix>(tRes1).matrix[3][0] << ", "
+		<< registry.get<rrc::Transform::Matrix>(tRes1).matrix[3][1] << ", "
+		<< registry.get<rrc::Transform::Matrix>(tRes1).matrix[3][2] << std::endl;
 
-	renderer::Renderer renderer{ device, allocator, registry };
+	auto pcRes1 = registry.load<rrc::PointCloud>(core::asset("pointclouds/house.las"));
+	auto pcRes2 = registry.load<rrc::PointCloud>(core::asset("pointclouds/house.las"));
+	auto pcRes3 = registry.load<rrc::PointCloud>(core::asset("pointclouds/house.las"));
 
-	entt::registry ecs;
+	assert(pcRes1.id == pcRes2.id);
 
-	auto pointCloud = ecs.create();
-	ecs.emplace<core::PointCloud>(pointCloud, pointCloudResource);
-	ecs.emplace<core::Transform>(
-		pointCloud,
-		glm::vec3(20.0f, 50.0f, 0.0f), // position
-		glm::quat(1.0f, 0.0f, 0.0f, 0.0f), // rotation
-		glm::vec3(10.0f) // scale
-	);
-	ecs.emplace<core::Renderable>(pointCloud);
+	registry.convert<rrc::PointCloud::File, rrc::PointCloud::Cpu>(pcRes1, core::LasReaderOptions{ true });
 
-	auto gaussianSplat1 = ecs.create();
-	ecs.emplace<core::GaussianSplat>(gaussianSplat1, gaussianSplat1Resource);
-	ecs.emplace<core::Transform>(
-		gaussianSplat1,
-		glm::vec3(0.0f, 0.0f, 0.0f), // position
-		glm::quat(1.0f, 0.0f, 0.0f, 0.0f), // rotation
-		glm::vec3(1.0f) // scale
-	);
+	std::cout << "pc: " << registry.get<rrc::PointCloud::Cpu>(pcRes1).data[0].position.x << std::endl;
+
+	registry.convert<rrc::PointCloud::Cpu, rrc::PointCloud::Gpu>(pcRes1, allocator);
+	registry.convert<rrc::PointCloud::Gpu, rrc::PointCloud::Cpu>(pcRes1, allocator);
+
+	std::cout << "pc: " << registry.get<rrc::PointCloud::Cpu>(pcRes1).data[0].position.x << std::endl;
+
+	auto gsRes1 = registry.load<rrc::GaussianSplat>(core::asset("splats/nike.splat"));
+	auto gsRes2 = registry.load<rrc::GaussianSplat>(core::asset("splats/plush.splat"));
+
+	//auto gsRes3 = rrc::ResourceHandle<rrc::Any>(gsRes1);
+
+	auto& gsFile = registry.get<rrc::GaussianSplat::File>(gsRes1);
+
+	std::cout << "Splat file has " << gsFile.path << " path." << std::endl;
+	//
+	//auto transformRes = registry.load<rrc::Transform>(
+	//	glm::vec3(0.0f),
+	//	glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
+	//	glm::vec3(1.0f));
+
+	//auto cameraRes = registry.load<rrc::Camera>();
+
+	//registry.convert<rrc::PointCloudFile, rrc::PointCloudCpu>(pcRes1, core::LasReaderOptions{ true });
+	//registry.convert<rrc::PointCloudCpu, rrc::PointCloudGpu>(pcRes1, allocator);
+
+	//registry.convert<rrc::PointCloudFile, rrc::PointCloudCpu>(pcRes2, core::LasReaderOptions{ true });
+	//registry.convert<rrc::PointCloudCpu, rrc::PointCloudGpu>(pcRes2, allocator);
+
+	registry.convert<rrc::GaussianSplat::File, rrc::GaussianSplat::Cpu>(gsRes1, core::SplatReaderOptions{ true });
+	registry.convert<rrc::GaussianSplat::Cpu, rrc::GaussianSplat::Gpu>(gsRes1, allocator);
+
+	//registry.convert<rrc::GaussianSplat::File, rrc::GaussianSplat::Cpu>(gsRes2, core::SplatReaderOptions{ true });
+	//registry.convert<rrc::GaussianSplat::Cpu, rrc::GaussianSplat::Gpu>(gsRes2, allocator);
+
+	//registry.convert<rrc::Transform::Cpu::TRS, rrc::Transform::Cpu::Matrix>(transformRes);
+	//registry.convert<rrc::Transform::Cpu::Matrix, rrc::Transform::Gpu::Matrix>(transformRes, allocator);
+
+	//registry.convert<rrc::Camera::Cpu, rrc::Camera::Gpu>(cameraRes, allocator);
+		
+	//entt::registry ecs;
+
+	//auto pointCloud = ecs.create();
+	//ecs.emplace<core::PointCloud>(pointCloud, pcRes1);
+	//ecs.emplace<core::Transform>(
+	//	pointCloud,
+	//	glm::vec3(20.0f, 50.0f, 0.0f), // position
+	//	glm::quat(1.0f, 0.0f, 0.0f, 0.0f), // rotation
+	//	glm::vec3(10.0f) // scale
+	//);
+	//ecs.emplace<core::Renderable>(pointCloud);
+
+	//auto gaussianSplat1 = ecs.create();
+	//ecs.emplace<core::GaussianSplat>(gaussianSplat1, gsRes1);
+	//ecs.emplace<core::Transform>(
+	//	gaussianSplat1,
+	//	glm::vec3(0.0f, 0.0f, 0.0f),
+	//	glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
+	//	glm::vec3(1.0f)
+	//);
 	//ecs.emplace<core::Renderable>(gaussianSplat1);
 
-	auto gaussianSplat2 = ecs.create();
-	ecs.emplace<core::GaussianSplat>(gaussianSplat2, gaussianSplat2Resource);
-	ecs.emplace<core::Transform>(
-		gaussianSplat2,
-		glm::vec3(0.0f, 0.0f, 0.0f), // position
-		glm::quat(1.0f, 0.0f, 0.0f, 0.0f), // rotation
-		glm::vec3(1.0f) // scale
-	);
+	//auto gaussianSplat2 = ecs.create();
+	//ecs.emplace<core::GaussianSplat>(gaussianSplat2, gsRes2);
+	//ecs.emplace<core::Transform>(
+	//	gaussianSplat2,
+	//	glm::vec3(0.0f, 0.0f, 0.0f),
+	//	glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
+	//	glm::vec3(1.0f)
+	//);
 	//ecs.emplace<core::Renderable>(gaussianSplat2);
 
-	auto cameraEntity = ecs.create();
-	ecs.emplace<core::Transform>(
-		cameraEntity,
-		glm::vec3(10.0f, 10.0f, 10.0f), // position
-		glm::quat(1.0f, 0.0f, 0.0f, 0.0f), // rotation
-		glm::vec3(1.0f) // scale
-	);
+	//auto cameraEntity = ecs.create();
+	//ecs.emplace<core::Transform>(
+	//	cameraEntity,
+	//	glm::vec3(-10.0f, 10.0f, 6.0f),
+	//	glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
+	//	glm::vec3(4.0f)
+	//);
+	//ecs.emplace<core::Camera>(cameraEntity, 57.3f, 0.1f, 1000.0f, glm::vec2(settings_.width, settings_.height),
+	//static_cast<float>(settings_.width) / static_cast<float>(settings_.height));
+	//ecs.emplace<core::FlyCameraController>(cameraEntity);
+	//ecs.emplace<core::ActiveCamera>(cameraEntity);
 
-	ecs.emplace<core::Camera>(cameraEntity, 57.3f, 0.1f, 1000.0f, glm::vec2(settings_.width, settings_.height),
-	static_cast<float>(settings_.width) / static_cast<float>(settings_.height));
-	ecs.emplace<core::FlyCameraController>(cameraEntity);
-	ecs.emplace<core::ActiveCamera>(cameraEntity);
+	//renderer::Renderer renderer{ device, allocator, registry };
 
-	constexpr uint32_t maxEntities = 100;
-	renderer::Buffer transformsBuffer = allocator.createBuffer(
-		maxEntities * sizeof(glm::mat4x4),
-		wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
-		"TransformsBuffer"
-		);
+	//while (!window.shouldClose())
+	//{
+	//	float dt = timer.tick();
 
-	while (!window.shouldClose())
-	{
-		float dt = timer.tick();
+	//	renderer::FrameInput frameInput{};
+	//	frameInput.renderItems = { 
+	//		renderer::FrameRenderItem{pcRes1.raw(), transformRes},
+	//		renderer::FrameRenderItem{pcRes2.raw(), transformRes},
+	//		renderer::FrameRenderItem{gsRes1.raw(), transformRes},
+	//		renderer::FrameRenderItem{gsRes2.raw(), transformRes},
+	//	};
+	//	frameInput.camera = { cameraRes };
 
-		std::vector<rrc::Resource*> visible;
+	//	renderer.render(registry, frameInput, swapchainTarget);
 
-		core::flyCameraSystem(ecs, inputState, dt);
-		core::transformSystem(ecs);
-		core::cameraSystem(ecs, registry);
-		core::collectVisible(ecs, visible);
+	//	window.pollEvents();
 
-		uploadTransforms(ecs, allocator, transformsBuffer);
-
-		renderer.render(swapchainTarget, registry, visible, transformsBuffer);
-
-		window.pollEvents();
-
-		std::string title = std::format("{} ({:.2f})", settings_.title, timer.fps(1.0f));
-		window.title(title);
-	}
+	//	std::string title = std::format("{} ({:.2f})", settings_.title, timer.fps(1.0f));
+	//	window.title(title);
+	//}
 }
 
 void App::init()
