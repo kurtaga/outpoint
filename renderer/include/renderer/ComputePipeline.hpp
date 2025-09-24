@@ -2,67 +2,76 @@
 
 #include <vector>
 #include <cstdint>
+#include <filesystem>
 
 #include <webgpu/webgpu_cpp.h>
-
-#include "renderer/Pipeline.hpp"
 
 namespace renderer
 {
 	class Device;
 
-	struct ComputePipelineDesc : public PipelineDesc
+	struct ShaderDesc
 	{
-		// Shader
-		ShaderDesc computeShader;
-
-		bool operator==(const ComputePipelineDesc& o) const noexcept
-		{
-			return computeShader == o.computeShader;
-		}
+		std::filesystem::path path;
+		std::string entry;
+		//wgpu::ShaderStage stage;
 	};
-}
 
-namespace std
-{
-	template<> struct hash<renderer::ComputePipelineDesc>
+	struct EntryDesc
 	{
-		size_t operator()(const renderer::ComputePipelineDesc d) const noexcept
-		{
-			size_t h = std::hash<renderer::ShaderDesc>()(d.computeShader);
-
-			for (auto const& bgl : d.bindGroupLayouts)
-			{
-				h ^= std::hash<renderer::BindGroupLayoutDesc>()(bgl)
-					+ 0x9e3779b9 + (h << 6) + (h >> 2);
-			}
-
-			return h;
-		}
+		uint32_t slot = 0;
+		wgpu::ShaderStage visibility;
+		wgpu::BufferBindingType type;
+		bool isDynamic = false;
 	};
-}
 
-namespace renderer
-{
-	class ComputePipeline : public Pipeline
+	struct BindGroupDesc
+	{
+		uint32_t index = 0;
+		std::vector<EntryDesc> entryDescs; // plural
+	};
+
+	struct LayoutDesc
+	{
+		std::vector<BindGroupDesc> bindGroupDescs; // plural
+	};
+
+	struct ComputePipelineDesc
+	{
+		LayoutDesc layoutDesc;
+		ShaderDesc shaderDesc;
+	};
+
+	class ComputePipeline
 	{
 	public:
-		ComputePipeline() = default;
+		ComputePipeline(const ComputePipelineDesc& desc, Device& device);
 
-		ComputePipeline(const ComputePipelineDesc& descriptor);
+		// No copies
+		ComputePipeline(const ComputePipeline&) = delete;
+		ComputePipeline& operator=(const ComputePipeline&) = delete;
 
-		ComputePipeline(const ComputePipelineDesc& descriptor, Device& device);
+		// Allow moves
+		ComputePipeline(ComputePipeline&&) = default;
+		ComputePipeline& operator=(ComputePipeline&&) = default;
 
+		// Build
 		void build(Device& device);
 
-		wgpu::BindGroupLayout bindGroupLayout(uint32_t index) const override;
+		// Accessors
+		wgpu::BindGroupLayout bindGroupLayout(uint32_t index) const;
 
 		// Getters
-		ComputePipelineDesc& descriptor() { return descriptor_; }
-		wgpu::ComputePipeline& handle() { return handle_; }
+		const ComputePipelineDesc& desc() const { return desc_; }
+		const wgpu::ComputePipeline& handle() const { return pipeline_; }
+		const wgpu::PipelineLayout& layout() const { return layout_; }
 
 	private:
-		ComputePipelineDesc descriptor_;
-		wgpu::ComputePipeline handle_;
+		ComputePipelineDesc desc_;
+
+		wgpu::ComputePipeline pipeline_;
+		
+		wgpu::PipelineLayout layout_;
+		std::vector<wgpu::BindGroupLayout> bindGroupLayouts_;
 	};
 }

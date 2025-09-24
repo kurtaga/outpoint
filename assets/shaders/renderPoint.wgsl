@@ -4,7 +4,8 @@ struct CameraUniform {
     viewProjection: mat4x4f,
     viewport: vec2f, // width, height
     focal: vec2f, // fx, fy
-    position: vec3f,
+    translation: vec3f,
+    
 }
 
 struct Transform {
@@ -12,7 +13,7 @@ struct Transform {
 }
 
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
-@group(0) @binding(1) var<storage, read> transforms : array<Transform>;
+@group(1) @binding(0) var<storage, read> transform : Transform;
 
 struct VertexInput
 {
@@ -54,13 +55,13 @@ fn vs_main(in: VertexInput) -> VertexOutput
     var out : VertexOutput;
     
     // World transform
-    let worldPosition = (transforms[0].matrixWorld * vec4f(in.position, 1.0)).xyz;
+    let worldPosition = (transform.matrixWorld * vec4f(in.position, 1.0)).xyz;
 
     // World space up
     let worldUp = vec3f(0.0, 1.0, 0.0); // We assume the camera doesn't roll thus the worldUp is always the same
 
     // Direction from the point to the camera in world space 
-    let pointToCamera = normalize(camera.position - worldPosition);
+    let pointToCamera = normalize(camera.translation - worldPosition);
 
     // Right vector is perpendicular to pointToCamera and global worldUp
     let right = normalize(cross(pointToCamera, worldUp));

@@ -7,12 +7,14 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "rrc/Resource.hpp"
+#include "rrc/Registry.hpp"
 #include "rc/Transform.hpp"
+#include "rc/Camera.hpp"
+#include "rc/PointCloud.hpp"
+#include "rc/GaussianSplat.hpp"
 
 namespace core
 {
-
     struct Hierarchy
     {
 		entt::entity parent{ entt::null };
@@ -24,44 +26,12 @@ namespace core
         glm::mat4 worldMatrix{ 1.0f }; // cache
     };
 
-    // TODO: dependency
     struct Transform
     {
-        rrc::TypedHandle<rrc::Transform> resource;
+        rrc::ResourceHandle<rrc::Transform> local;
+        rrc::ResourceHandle<rrc::Transform> global;
 
-        //glm::vec3 position{ 0.0f };
-        //glm::quat rotation{ 1.0f, 0.0f, 0.0f, 0.0f };
-        //glm::vec3 scale{ 1.0f };
-
-        //glm::mat4 worldMatrix{ 1.0f }; // cache
-
-        //// Position only
-        //explicit Transform(const glm::vec3& position_)
-        //    : position(position_)
-        //{
-        //}
-
-        //// Position + rotation
-        //Transform(const glm::vec3& position_, const glm::quat& rotation_)
-        //    : position(position_), rotation(rotation_)
-        //{
-        //}
-
-        //// Position + rotation + scale
-        //Transform(const glm::vec3& position_, const glm::quat& rotation_, const glm::vec3& scale_)
-        //    : position(position_), rotation(rotation_), scale(scale_)
-        //{
-        //}
-
-        //// Optional: cache the local/world matrix for efficiency
-        //glm::mat4 localMatrix() const
-        //{
-        //    glm::mat4 T = glm::translate(glm::mat4(1.0f), position);
-        //    glm::mat4 R = glm::mat4_cast(rotation);
-        //    glm::mat4 S = glm::scale(glm::mat4(1.0f), scale);
-
-        //    return T * R * S;
-        //}
+        // TODO: hierarchy dependency?
     };
 
     struct Camera
@@ -69,20 +39,9 @@ namespace core
         float fov = 57.3f;
         float nearPlane = 0.1f;
         float farPlane = 1000.0f;
+        glm::vec2 viewport{ 0.0f };
         float aspectRatio = 1.0f;
-
-        glm::mat4 view{ 1.0f };
-        glm::mat4 proj{ 1.0f };
-        glm::mat4 viewProj{ 1.0f };
-
-        glm::vec2 viewport{ 0.0f };  // width, height
-        glm::vec2 focal{ 0.0f };     // fx, fy
-        glm::vec3 position{ 0.0f };
-
-        Camera(float fov_, float near_, float far_, glm::vec2 vp, float aspect)
-            : fov(fov_), nearPlane(near_), farPlane(far_), aspectRatio(aspect), viewport(vp)
-        {
-        }
+        rrc::ResourceHandle<rrc::Camera> resource;
     };
 
     struct ActiveCamera
@@ -103,16 +62,16 @@ namespace core
 
     struct Renderable
     {
-		uint32_t transformIndex = 0; // index into a transform buffer
+        rrc::ResourceHandle<void> resource;
     };
 
-    struct PointCloud
+    struct PointCloudComp
     {
-        rrc::TypedHandle<rrc::PointCloud> resource;
+        rrc::ResourceHandle<rrc::PointCloud> resource;
     };
 
-    struct GaussianSplat
+    struct GaussianSplatComp
     {
-        rrc::TypedHandle<rrc::GaussianSplat> resource;
+        rrc::ResourceHandle<rrc::GaussianSplat> resource;
     };
 }

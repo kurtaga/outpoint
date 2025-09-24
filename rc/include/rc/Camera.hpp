@@ -10,76 +10,87 @@
 
 namespace rrc
 {
-	struct CameraState
-	{
-		float fov = 57.3f;
-		float nearPlane = 0.1f;
-		float farPlane = 1000.0f;
-		float aspectRatio = 1.0f;
+    struct CameraUniform
+    {
+        glm::mat4 view;           // 0–63
+        glm::mat4 proj;           // 64–127
+        glm::mat4 viewProjection; // 128–191
 
-		glm::mat4 view{ 1.0f };
-		glm::mat4 proj{ 1.0f };
-		glm::mat4 viewProj{ 1.0f };
+        glm::vec2 viewport;       // 192–199
+        glm::vec2 focal;          // 200–207
 
-		glm::vec2 viewport{ 0.0f }; 
-		glm::vec2 focal{ 0.0f };
-		glm::vec3 position{ 0.0f };
-	};
+        glm::vec3 translation;    // 208–219, padded to 224
+        float _padding;           // explicit pad to make struct size multiple of 16
+    };
+    static_assert(sizeof(CameraUniform) % 16 == 0);
 
-	struct CameraShader
-	{
-		glm::mat4 view;
-		glm::mat4 proj;
-		glm::mat4 viewProjection;
-		glm::vec2 focal;
-		glm::vec2 viewport;
-		alignas(16) glm::vec3 position;
-	};
+    struct CameraGpu
+    {
+        renderer::Buffer buffer;
+        wgpu::BufferUsage usage =
+            wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+    };
 
-	struct CameraGpu
-	{
-		renderer::Buffer buffer;
-		wgpu::BufferUsage usage =
-			wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
-	};
+    class Camera : public rrc::Resource<CameraUniform, CameraGpu>
+    {
+    public:
+        //using State = CameraState;
+        using Uniform = CameraUniform;
+        using Gpu = CameraGpu;
 
-	class Camera : public rrc::Resource<CameraState, CameraShader, CameraGpu>
-	{
-	public:
-		using State = CameraState;
-		using Shader = CameraShader;
-		using Gpu = CameraGpu;
+        Camera()
+        {
+            create<Uniform>();
+        }
 
-		Camera(float fov, float near, float far, glm::vec2 viewport, float aspect)
-		{
-			auto& state = create<State>();
-			state.fov = fov;
-			state.nearPlane = near;
-			state.farPlane = far;
-			state.aspectRatio = aspect;
-			state.viewport = viewport;
-		}
-	};
-	
-	template<>
-	struct ResourcePolicy<Camera>
-	{
-		using Cache = No;
-	};
+  /*      Camera(float fov, float near, float far, glm::vec2 viewport, float aspect)
+        {
+            auto& state = create<Uniform>();
+            state.fov = fov;
+            state.nearPlane = near;
+            state.farPlane = far;
+            state.aspectRatio = aspect;
+            state.viewport = viewport;
+        }*/
+    };
 
-	inline void convert(CameraState& from, CameraShader& to)
-	{
-		// TODO
-	}
+    template<>
+    struct ResourcePolicy<Camera>
+    {
+        using cache = No;
+    };
 
-	inline void convert(CameraShader& from, CameraGpu& to,
-		renderer::Allocator& allocator)
-	{
-		if (!to.buffer)
-		{
-			to.buffer = allocator.createBuffer(sizeof(CameraState), to.usage);
-		}
+    //inline void convert(const CameraState& from, CameraUniform& to)
+    //{
+    //    // Copy matrices
+    //    to.view = glm::lookAt(
+    //        from.translation, // camera position
+    //        from.target,   // target
+    //        from.up    // up
+    //    );
+    //    to.proj = glm::perspective(
+    //        glm::radians(from.fov),
+    //        from.aspectRatio,
+    //        from.nearPlane,
+    //        from.farPlane
+    //    );
+    //    to.viewProjection = to.proj * to.view;
 
-		allocator.writeBuffer(to.buffer, &from, sizeof(CameraState));
-	}
+    //    // Copy vectors
+    //    to.viewport = from.viewport;
+    //    to.focal = from.focal;
+    //    to.translation = from.translation;
+    //}
+
+    inline void convert(const CameraUniform& from, CameraGpu& to,
+        renderer::Allocator& allocator)
+    {
+        std::cout << from.translation.x << " " << from.translation.y << " " << from.translation.z << std::endl;
+        if (!to.buffer)
+        {
+            to.buffer = allocator.createBuffer(sizeof(CameraUniform), to.usage);
+        }
+
+        allocator.writeBuffer(to.buffer, &from, sizeof(CameraUniform));
+    }
 }

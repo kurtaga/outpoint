@@ -27,7 +27,7 @@ namespace rrc
 	{
 		renderer::Buffer buffer;
 		wgpu::BufferUsage usage =
-			wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
+			wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
 		size_t count = 0;
 	};
 

@@ -7,7 +7,7 @@ namespace renderer
 {
 	struct FrameBuffer
 	{
-		renderer::Texture& depthTexture;
-		std::vector<renderer::Texture&> colorTextures;
+		renderer::Texture* depthTexture;
+		std::vector<renderer::Texture*> colorTextures;
 	};
 }

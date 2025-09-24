@@ -28,6 +28,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "rrc", "rrc\rrc.vcxproj", "{
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "rc", "rc\rc.vcxproj", "{0E0A6E77-724B-400E-A396-89A0CC2CFFAF}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "scene", "scene\scene.vcxproj", "{07E4F193-FCD9-44C9-A6B9-91323EA81E07}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -84,6 +86,14 @@ Global
 		{0E0A6E77-724B-400E-A396-89A0CC2CFFAF}.Release|x64.Build.0 = Release|x64
 		{0E0A6E77-724B-400E-A396-89A0CC2CFFAF}.Release|x86.ActiveCfg = Release|Win32
 		{0E0A6E77-724B-400E-A396-89A0CC2CFFAF}.Release|x86.Build.0 = Release|Win32
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Debug|x64.ActiveCfg = Debug|x64
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Debug|x64.Build.0 = Debug|x64
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Debug|x86.ActiveCfg = Debug|Win32
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Debug|x86.Build.0 = Debug|Win32
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Release|x64.ActiveCfg = Release|x64
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Release|x64.Build.0 = Release|x64
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Release|x86.ActiveCfg = Release|Win32
+		{07E4F193-FCD9-44C9-A6B9-91323EA81E07}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

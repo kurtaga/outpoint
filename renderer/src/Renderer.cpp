@@ -1,265 +1,204 @@
-//#include "renderer/Renderer.hpp"
-//
-//#include <memory>
-//#include <vector>
-//
-//#include <webgpu/webgpu_cpp.h>
-//
-//#include "rrc/Registry.hpp"
-//#include "rc/PointCloud.hpp"
-//#include "rc/GaussianSplat.hpp"
-//#include "rc/Camera.hpp"
-//#include "rc/Texture.hpp"
-//#include "rc/r/VectorCpu.hpp"
-//#include "rc/r/BufferGpu.hpp"
-//#include "rc/r/ArrayGpu.hpp"
-//#include "rc/r/GaussianSplatGpu.hpp"
-//#include "rc/r/TextureGpu.hpp"
-//#include "rc/r/CameraCpu.hpp"
-//#include "core/BitonicScheduler.hpp"
-//#include "core/Utils.hpp"
-//#include "renderer/Device.hpp"
-//#include "renderer/RenderTarget.hpp"
-//#include "renderer/RenderGraph.hpp"
-//#include "renderer/PassBuilder.hpp"
-//#include "renderer/RenderPassBuilder.hpp"
-//#include "renderer/ComputePassBuilder.hpp"
-//#include "core/FrameInput.hpp"
-//
-//namespace renderer
-//{
-//    Renderer::Renderer(Device& device, Allocator& allocator, rrc::Registry& registry)
-//        : device_(device), allocator_(allocator), registry_(registry)
-//    {
-//        init();
-//    }
-//
-//    void Renderer::init()
-//    {
-//        renderGraph_.addPass("preprocess",
-//            [&](ComputePassBuilder& builder)
-//            {
-//                builder.read<rc::BufferGpu>("camera");
-//                builder.read<rc::GaussianSplatGpu>("gaussian_splat");
-//                builder.write<rc::GaussianSplatGpu>("gaussian_preprocessed");
-//
-//                builder.shader(core::asset("shaders/preprocess.wgsl"), "cs_main");
-//
-//                builder.workgroup(256, 1, 1);
-//
-//                builder.bindLayout(0, 0, wgpu::ShaderStage::Compute, wgpu::BufferBindingType::Uniform);
-//                builder.bindLayout(1, 0, wgpu::ShaderStage::Compute, wgpu::BufferBindingType::ReadOnlyStorage);
-//                builder.bindLayout(1, 1, wgpu::ShaderStage::Compute, wgpu::BufferBindingType::Storage);
-//
-//                builder.callback(
-//                    [&](ComputePass& pass, wgpu::ComputePassEncoder& passEncoder,
-//                        rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer frameBuffer)
-//                    {
-//                        pass.bind(0, 0, registry.get<rrc::Camera::Gpu>(frameInput.camera.handle).buffer);
-//
-//                        for (auto renderItem : frameInput.renderItems)
-//                        {
-//                            if (!registry.is<rrc::GaussianSplat>(renderItem.handle))
-//                            {
-//                                continue;
-//                            }
-//
-//                            auto gpuRep = registry.get<rrc::GaussianSplat::Gpu>(renderItem.handle);
-//
-//                            pass.bind(1, 0, gpuRep.gaussiansBuffer);
-//                            pass.bind(1, 1, gpuRep.depthsBuffer);
-//
-//                            pass.prepare(passEncoder, device_);
-//
-//                            pass.dispatch(passEncoder, gpuRep.count);                       
-//                        }
-//                    }
-//                );
-//            }
-//        );
-//
-//        renderGraph_.addPass("bitonic_sort",
-//            [&](ComputePassBuilder& builder)
-//            {
-//                /*builder.read<rc::GaussianSplatGpu>("gaussian_preprocessed");
-//                builder.write<rc::GaussianSplatGpu>("gaussian_sorted");*/
-//
-//                builder.shader(core::asset("shaders/bitonicSort.wgsl"), "cs_main");
-//                
-//                builder.workgroup(256, 1, 1);
-//
-//                builder.bindLayout(0, 0, wgpu::ShaderStage::Compute, wgpu::BufferBindingType::ReadOnlyStorage);
-//                builder.bindLayout(0, 1, wgpu::ShaderStage::Compute, wgpu::BufferBindingType::Storage);
-//                builder.bindLayout(1, 0, wgpu::ShaderStage::Compute, wgpu::BufferBindingType::Uniform, true); // dynamic
-//
-//                builder.callback(
-//                    [&](ComputePass& pass, wgpu::ComputePassEncoder& passEncoder,
-//                        rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer frameBuffer)
-//                    {
-//                        for (auto renderItem : frameInput.renderItems)
-//                        {
-//                            if (!registry.is<rrc::GaussianSplat>(renderItem.handle))
-//                            {
-//                                continue;
-//                            }
-//
-//                            auto gpuRep = registry.get<rrc::GaussianSplat::Gpu>(renderItem.handle);
-//
-//                            // TODO: bitonic scheduler should be cached/reused by power of two size
-//                            core::BitonicScheduler bitonicScheduler{ gpuRep.countPow2 };
-//                            Buffer bitonicBuffer = allocator_.createBuffer(bitonicScheduler.size(),
-//                                wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst);
-//                            allocator_.writeBuffer(bitonicBuffer, bitonicScheduler.serialize().data(), bitonicScheduler.size());
-//
-//                            pass.bind(0, 0, gpuRep.depthsBuffer);
-//                            pass.bind(0, 1, gpuRep.indicesBuffer);
-//
-//                            bitonicScheduler.forEachStage(
-//                                [&](core::BitonicStage stage, uint32_t dynOffset)
-//                                {
-//                                    pass.bind(1, 0, bitonicBuffer, true, sizeof(stage), dynOffset);
-//
-//                                    pass.prepare(passEncoder, device_);
-//
-//                                    pass.dispatch(passEncoder, gpuRep.countPow2);
-//                                }
-//                            );
-//                        }
-//                    }
-//                );
-//            }
-//        );
-//
-//        renderGraph_.addPass("render_gaussian_splat",
-//            [&](RenderPassBuilder& builder)
-//            {
-//       /*         builder.read<rc::BufferGpu>("camera");
-//                builder.read<rc::GaussianSplatGpu>("gaussian_sorted");
-//                builder.read<rc::TextureGpu>("target_depth");
-//                builder.write<rc::TextureGpu>("target_color");
-//
-//                builder.attach<rc::TextureGpu>(0, "target_color");
-//                builder.attach<rc::TextureGpu>("target_depth");*/
-//
-//                builder.vertexShader(core::asset("shaders/renderGaussian.wgsl"), "vs_main");
-//                builder.fragmentShader(core::asset("shaders/renderGaussian.wgsl"), "fs_main");
-//
-//                builder.bindLayout(0, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::Uniform);
-//                builder.bindLayout(1, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::ReadOnlyStorage);
-//                builder.bindLayout(1, 1, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::ReadOnlyStorage);
-//
-//                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, BlendMode::Blend);
-//                builder.attachment(wgpu::TextureFormat::Depth24Plus, wgpu::CompareFunction::Less, /*write=*/ false);
-//
-//                builder.callback(
-//                    [&](RenderPass& pass, wgpu::RenderPassEncoder& passEncoder,
-//                        rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer frameBuffer)
-//                    {
-//                        pass.bind(0, 0, registry.get<rrc::Camera::Gpu>(frameInput.camera.handle).buffer);
-//
-//                        for (auto renderItem : frameInput.renderItems)
-//                        {
-//                            if (!registry.is<rrc::GaussianSplat>(renderItem.handle))
-//                            {
-//                                continue;
-//                            }
-//
-//                            auto gpuRep = registry.get<rrc::GaussianSplat::Gpu>(renderItem.handle);
-//
-//                            pass.bind(1, 0, gpuRep.gaussiansBuffer);
-//                            pass.bind(1, 1, gpuRep.indicesBuffer);
-//
-//                            pass.prepare(passEncoder, device_);
-//
-//                            passEncoder.Draw(6 * gpuRep.count, 1, 0, 0);
-//                        }
-//                    }
-//                );
-//            }
-//        );
-//
-//        renderGraph_.addPass("render_point_cloud",
-//            [&](RenderPassBuilder& builder)
-//            {
-//                //builder.read<rc::BufferGpu>("camera");
-//                //builder.read<rc::PointCloudGpu>("point_cloud");
-//                //builder.write<rc::TextureGpu>("target_color");
-//                //builder.write<rc::TextureGpu>("target_depth");
-//
-//                //builder.attach<rc::TextureGpu>(0, "target_color");
-//                //builder.attach<rc::TextureGpu>("target_depth");
-//
-//                builder.vertexShader(core::asset("shaders/renderPoint.wgsl"), "vs_main");
-//                builder.fragmentShader(core::asset("shaders/renderPoint.wgsl"), "fs_main");
-//
-//                builder.bindLayout(0, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::Uniform);
-//                builder.bindLayout(0, 1, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::ReadOnlyStorage);
-//
-//                builder.vertexLayout(0, wgpu::VertexStepMode::Instance, {
-//                    wgpu::VertexFormat::Float32x3, // position
-//                    wgpu::VertexFormat::Uint32 , // color
-//                    });
-//
-//                builder.attachment(0, wgpu::TextureFormat::BGRA8Unorm, BlendMode::None, { 1.0f, 1.0f, 1.0f, 1.0f });
-//
-//                builder.attachment(wgpu::TextureFormat::Depth24Plus, wgpu::CompareFunction::Less, /*write=*/ true);
-//
-//                builder.callback(
-//                    [&](RenderPass& pass, wgpu::RenderPassEncoder& passEncoder,
-//                        rrc::Registry& registry, core::FrameInput& frameInput, core::FrameBuffer frameBuffer)
-//                    {
-//                        pass.bind(0, 0, registry.get<rrc::Camera::Gpu>(frameInput.camera.handle).buffer);
-//
-//                        for (auto renderItem : frameInput.renderItems)
-//                        {
-//                            if (!registry.is<rrc::PointCloud>(renderItem.handle))
-//                            {
-//                                continue;
-//                            }
-//
-//                            auto gpuRep = registry.get<rrc::PointCloud::Gpu>(renderItem.handle);
-//
-//                            pass.vertex(0, gpuRep.buffer);
-//
-//                            pass.prepare(passEncoder, device_);
-//
-//                            passEncoder.Draw(6, gpuRep.count, 0, 0);
-//                        }
-//                    }
-//                );
-//            }
-//        );
-//
-//   /*     renderGraph_.output<rc::TextureGpu>("target_color");
-//        renderGraph_.output<rc::TextureGpu>("target_depth");*/
-//
-//        renderGraph_.compile(device_);
-//
-//        // TODO: separate depth buffer class or maybe framebuffer (color and depth target)
-//        renderer::Texture depthTexture = allocator_.createTexture(1280, 720,
-//            wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
-//    }
-//
-//    void Renderer::render(rrc::Registry& registry, core::FrameInput& frameInput, RenderTarget& renderTarget)
-//    {
-//        // Acquire render target texture views
-//        std::vector<Texture> colorTextures = renderTarget.acquire();
-//
-//        core::FrameBuffer frameBuffer;
-//        for (const auto& colorTexture : colorTextures)
-//        {
-//            auto textureResource = registry.load<rrc::Texture>(colorTexture);
-//            frameBuffer.colorTextures.push_back(textureResource);
-//        }
-//		frameBuffer.depthTexture = registry.load<rrc::Texture>(depthTexture_);
-//
-//        wgpu::CommandEncoder encoder = device_.handle().CreateCommandEncoder();
-//
-//        renderGraph_.execute(device_, encoder, registry, frameInput, frameBuffer);
-//
-//        wgpu::CommandBuffer cmd = encoder.Finish();
-//        device_.queue().Submit(1, &cmd);
-//
-//        renderTarget.present();
-//    }
-//}
+#include "renderer/Renderer.hpp"
+
+#include <webgpu/webgpu_cpp.h>
+
+#include "rrc/Registry.hpp"
+#include "rc/PointCloud.hpp"
+#include "rc/Transform.hpp"
+#include "core/Utils.hpp"
+#include "renderer/Device.hpp"
+#include "renderer/FrameInput.hpp"
+#include "renderer/RenderTarget.hpp"
+
+#include "renderer/RenderPipeline.hpp"
+#include "renderer/Texture.hpp"
+#include "renderer/Allocator.hpp"
+
+namespace renderer
+{
+    RenderPipelineDesc desc = {
+        // Shaders
+        .vertexShaderDesc = {
+            .path = core::asset("shaders/renderPoint.wgsl"),
+            .entry = "vs_main",
+        },
+        .fragmentShaderDesc = {
+            .path = core::asset("shaders/renderPoint.wgsl"),
+            .entry = "fs_main",
+        },
+        .layoutDesc = {
+            .bindGroupDescs = {
+                {
+                    .index = 0, // Camera group
+                    .entryDescs = {
+                        {
+                            .slot = 0,
+                            .visibility = wgpu::ShaderStage::Vertex,
+                            .type = wgpu::BufferBindingType::Uniform,   // Camera is uniform
+                            .isDynamic = false
+                        }
+                    }
+                },
+                {
+                    .index = 1, // Transform group
+                    .entryDescs = {
+                        {
+                            .slot = 0,
+                            .visibility = wgpu::ShaderStage::Vertex,
+                            .type = wgpu::BufferBindingType::ReadOnlyStorage, // Transform is storage
+                            .isDynamic = false
+                        }
+                    }
+                }
+            }
+        },
+        .vertexBufferDescs = {
+            {
+                .attributes = {
+                    {
+                        .format = wgpu::VertexFormat::Float32x3,
+                        .offset = 0,
+                        .shaderLocation = 0
+                    },  // position
+                    {
+                        .format = wgpu::VertexFormat::Uint32,
+                        .offset = 12,
+                        .shaderLocation = 1
+                    } // color
+                },
+                .stride = 16,
+                .stepMode = wgpu::VertexStepMode::Instance
+            }
+        },
+        .colorTargetDescs = {
+            {
+                .format = wgpu::TextureFormat::BGRA8Unorm,
+                .writeMask = wgpu::ColorWriteMask::All,
+                .blendMode = BlendMode::None
+            }
+        },
+        .depthTargetDesc = DepthTargetDesc{
+            .format = wgpu::TextureFormat::Depth24Plus,
+            .compare = wgpu::CompareFunction::Less,
+            .write = true
+        },
+
+        // Rasterizer
+        .rasterStateDesc = {
+            .topology = wgpu::PrimitiveTopology::TriangleList,
+            .frontFace = wgpu::FrontFace::CCW,
+            .cullMode = wgpu::CullMode::None
+        }
+    };
+
+    Renderer::Renderer(Device& device, Allocator& allocator)
+        : device_(device), allocator_(allocator)
+    {
+
+	}
+
+    void Renderer::render(rrc::Registry& rrc, FrameInput& frameInput, RenderTarget& renderTarget)
+    {
+        // --- Acquire pipeline ---
+        RenderPipeline& pipeline = device_.pipelineCache().acquire(desc);
+
+        // --- Command encoder ---
+        wgpu::CommandEncoderDescriptor encoderDesc{};
+        wgpu::CommandEncoder encoder = device_.handle().CreateCommandEncoder(&encoderDesc);
+
+        // --- Render pass descriptor ---
+        wgpu::RenderPassColorAttachment colorAttachment{};
+        colorAttachment.view = renderTarget.acquire()[0].view();
+        colorAttachment.resolveTarget = nullptr;
+        colorAttachment.loadOp = wgpu::LoadOp::Clear;
+        colorAttachment.storeOp = wgpu::StoreOp::Store;
+        colorAttachment.clearValue = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+        Texture depthTexture = allocator_.createTexture(1280, 720, wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
+
+        wgpu::RenderPassDepthStencilAttachment depthAttachment{};
+		depthAttachment.view = depthTexture.view();
+        depthAttachment.depthLoadOp = wgpu::LoadOp::Clear;
+        depthAttachment.depthStoreOp = wgpu::StoreOp::Store;
+        depthAttachment.depthClearValue = 1.0f;
+        depthAttachment.depthReadOnly = false;
+        depthAttachment.stencilReadOnly = true;
+
+        wgpu::RenderPassDescriptor passDesc{};
+        passDesc.colorAttachmentCount = 1;
+        passDesc.colorAttachments = &colorAttachment;
+        passDesc.depthStencilAttachment = &depthAttachment;
+
+        // --- Begin pass ---
+        wgpu::RenderPassEncoder passEncoder = encoder.BeginRenderPass(&passDesc);
+
+        // --- Set pipeline ---
+        passEncoder.SetPipeline(pipeline.handle());
+
+        // --- Camera uniform bind group ---
+        {
+            auto& cameraGpu = rrc.get<rrc::Camera::Gpu>(frameInput.camera);
+            wgpu::BindGroupDescriptor bgDesc{};
+            bgDesc.layout = pipeline.bindGroupLayout(0);
+
+            wgpu::BindGroupEntry bgEntry{};
+            bgEntry.binding = 0;
+            bgEntry.buffer = cameraGpu.buffer.handle();
+            bgEntry.offset = 0;
+            bgEntry.size = cameraGpu.buffer.size();
+
+            bgDesc.entryCount = 1;
+            bgDesc.entries = &bgEntry;
+
+            wgpu::BindGroup bindGroup = device_.handle().CreateBindGroup(&bgDesc);
+            passEncoder.SetBindGroup(0, bindGroup);
+        }
+
+        // --- Draw renderables ---
+        for (auto& renderable : frameInput.renderables)
+        {
+            if (!rrc.is<rrc::PointCloud>(renderable.geometry))
+            {
+                continue;
+            }
+
+            auto pcHandle = rrc.castHandle<rrc::PointCloud>(renderable.geometry);
+
+            auto& pointCloudGpu = rrc.get<rrc::PointCloud::Gpu>(pcHandle);
+            auto& transformGpu = rrc.get<rrc::Transform::Gpu>(renderable.transform);
+
+            // Bind transform as storage/uniform buffer
+            {
+                wgpu::BindGroupDescriptor bgDesc{};
+                bgDesc.layout = pipeline.bindGroupLayout(1);
+                
+                wgpu::BindGroupEntry bgEntry{};
+                bgEntry.binding = 0;
+                bgEntry.buffer = transformGpu.buffer.handle();
+                bgEntry.offset = 0;
+                bgEntry.size = transformGpu.buffer.size();
+
+                bgDesc.entryCount = 1;
+                bgDesc.entries = &bgEntry;
+
+                wgpu::BindGroup bindGroup = device_.handle().CreateBindGroup(&bgDesc);
+                passEncoder.SetBindGroup(1, bindGroup);
+            }
+
+            // --- Vertex buffer ---
+            passEncoder.SetVertexBuffer(0, pointCloudGpu.buffer.handle());
+
+            // --- Draw ---
+            passEncoder.Draw(6, pointCloudGpu.count, 0, 0);
+        }
+
+        // --- End pass ---
+        passEncoder.End();
+
+        // --- Finish command buffer ---
+        wgpu::CommandBuffer commandBuffer = encoder.Finish();
+        device_.queue().Submit(1, &commandBuffer);
+
+        renderTarget.present();
+    }
+}

@@ -1,25 +1,25 @@
 #pragma once
 
-#include "rrc/Resource.hpp"
+#include "rrc/Registry.hpp"
 #include "rc/Transform.hpp"
 #include "rc/Camera.hpp"
 
 namespace renderer
 {
-	struct FrameRenderItem
+	struct FrameRenderable
 	{
-		rrc::RawHandle handle;
-		rrc::TypedHandle<rrc::Transform> transformHandle;
+		rrc::ResourceHandle<void> geometry;
+		rrc::ResourceHandle<rrc::Transform> transform;
 	};
 
-	struct FrameCamera
-	{
-		rrc::TypedHandle<rrc::Camera> handle;
-	};
+	//struct FrameCamera
+	//{
+	//	rrc::ResourceHandle<rrc::Camera> handle;
+	//};
 
 	struct FrameInput
 	{
-		FrameCamera camera;
-		std::vector<FrameRenderItem> renderItems;
+		rrc::ResourceHandle<rrc::Camera> camera;
+		std::vector<FrameRenderable> renderables;
 	};
 }

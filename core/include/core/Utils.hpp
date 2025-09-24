@@ -23,4 +23,10 @@ namespace core
 	uint32_t ceil_divide(uint32_t num, uint32_t denom);
 
 	int next_power_of_2(size_t n);
+
+	template <class T>
+	inline void hash_combine(std::size_t& seed, const T& v)
+	{
+		seed ^= std::hash<T>{}(v)+0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
+	}
 }

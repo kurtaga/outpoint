@@ -35,11 +35,18 @@ namespace rrc
 		using Matrix = TransformMatrix;
 		using Gpu = TransformGpu;
 
+		//Transform()
+		//{
+		//	create<Trs>();
+		//	create<Matrix>();
+		//}
+
 		Transform(glm::vec3 translation = glm::vec3(0.0f),
 			glm::quat rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f),
 			glm::vec3 scale = glm::vec3(1.0f))
 		{
 			auto& trs = create<Trs>();
+			create<Matrix>();
 			
 			trs.translation = translation;
 			trs.rotation = rotation;

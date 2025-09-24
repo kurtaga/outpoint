@@ -23,6 +23,9 @@ namespace rrc
 	template<typename T>
 	concept ResourceType = std::derived_from<T, IResource>;
 
+	template<typename T>
+	concept ResourceOrVoidType = std::same_as<T, void> || std::derived_from<T, IResource>;
+
 	// Resource id
 	using ResourceId = uint32_t;
 	inline constexpr ResourceId InvalidId = std::numeric_limits<ResourceId>::max();
@@ -31,10 +34,23 @@ namespace rrc
 	using Hash = size_t;
 
 	// Resource handle
-	template <ResourceType Res>
+	template <ResourceOrVoidType Res>
 	struct ResourceHandle
 	{
 		ResourceId id = InvalidId; // default to invalid
+
+		bool valid() const { return id != InvalidId; }
+		explicit operator bool() const { return valid(); }
+
+		// Cast to type-erased version
+		operator ResourceHandle<void>() const { return { id }; }
+	};
+
+	// Type-erased resource handle
+	template<>
+	struct ResourceHandle<void>
+	{
+		ResourceId id = InvalidId;
 
 		bool valid() const { return id != InvalidId; }
 		explicit operator bool() const { return valid(); }
@@ -138,6 +154,13 @@ namespace rrc
 			return resource->get<Rep>();
 		}
 
+		template<typename Rep, ResourceType Res>
+		bool has(ResourceHandle<Res> handle) const
+		{
+			Res* resource = resolveHandle<Res>(handle);
+			return resource->has<Rep>();
+		}
+
 		template<typename From, typename To, ResourceType Res, typename... Args>
 		void convert(ResourceHandle<Res> handle, Args&&... args)
 		{
@@ -156,6 +179,36 @@ namespace rrc
 				);
 		}
 
+		template<ResourceType Res>
+		bool is(ResourceHandle<void> handle)
+		{
+			auto it = storage_.find(handle.id);
+			if (it == storage_.end())
+			{
+				throw std::runtime_error("Invalid resource handle");
+			}
+
+			return dynamic_cast<Res*>(it->second.get()) != nullptr;
+		}
+
+		template<ResourceType Res>
+		ResourceHandle<Res> castHandle(ResourceHandle<void> handle)
+		{
+			auto it = storage_.find(handle.id);
+			if (it == storage_.end())
+			{
+				throw std::runtime_error("Invalid resource handle");
+			}
+
+			// Check runtime type
+			if (dynamic_cast<Res*>(it->second.get()) == nullptr)
+			{
+				throw std::runtime_error("Resource handle cast mismatch");
+			}
+
+			return makeHandle<Res>(handle.id);
+		}
+
 	private:
 		template <ResourceType Res>
 		ResourceHandle<Res> makeHandle(ResourceId id)
@@ -164,7 +217,7 @@ namespace rrc
 		}
 
 		template <ResourceType Res>
-		Res* resolveHandle(ResourceHandle<Res> handle)
+		Res* resolveHandle(ResourceHandle<Res> handle) const
 		{
 			auto it = storage_.find(handle.id);
 			if (it == storage_.end())

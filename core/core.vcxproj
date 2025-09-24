@@ -146,11 +146,8 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\core\AABB.hpp" />
     <ClInclude Include="include\core\BitonicScheduler.hpp" />
-    <ClInclude Include="include\core\Camera.hpp" />
-    <ClInclude Include="include\core\CameraController.hpp" />
     <ClInclude Include="include\core\DAG.hpp" />
     <ClInclude Include="include\core\DG.hpp" />
-    <ClInclude Include="include\core\FlyCameraController.hpp" />
     <ClInclude Include="include\core\Gaussian.hpp" />
     <ClInclude Include="include\core\InputState.hpp" />
     <ClInclude Include="include\core\InputCodes.hpp" />
@@ -173,8 +170,6 @@
     </ClCompile>
     <ClCompile Include="src\AABB.cpp" />
     <ClCompile Include="src\BitonicScheduler.cpp" />
-    <ClCompile Include="src\Camera.cpp" />
-    <ClCompile Include="src\FlyCameraController.cpp" />
     <ClCompile Include="src\InputState.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
     <ClCompile Include="src\SplatReader.cpp" />

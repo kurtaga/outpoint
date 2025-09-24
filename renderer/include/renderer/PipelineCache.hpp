@@ -1,14 +1,75 @@
 #pragma once
 
+#include <string>
+#include <sstream>
 #include <unordered_map>
 #include <memory>
 
+#include "core/Utils.hpp"
 #include "renderer/RenderPipeline.hpp"
 #include "renderer/ComputePipeline.hpp"
 
+
 namespace renderer
 {
-    class PipelineCache {
+    using PipelineKey = size_t;
+
+    // Hash ComputePipelineDesc
+    inline PipelineKey makePipelineKey(const ComputePipelineDesc& desc)
+    {
+        PipelineKey key = 0;
+
+        core::hash_combine(key, desc.shaderDesc.path.string());
+        core::hash_combine(key, desc.shaderDesc.entry);
+
+        for (auto& group : desc.layoutDesc.bindGroupDescs)
+        {
+            core::hash_combine(key, group.index);
+
+            for (auto& e : group.entryDescs)
+            {
+                core::hash_combine(key, e.slot);
+                core::hash_combine(key, static_cast<uint32_t>(e.visibility));
+                core::hash_combine(key, static_cast<uint32_t>(e.type));
+                core::hash_combine(key, e.isDynamic);
+            }
+        }
+
+        return key;
+    }
+
+    // Hash RenderPipelineDesc
+    inline PipelineKey makePipelineKey(const RenderPipelineDesc& desc)
+    {
+        PipelineKey key = 0;
+
+        core::hash_combine(key, desc.vertexShaderDesc.path.string());
+        core::hash_combine(key, desc.vertexShaderDesc.entry);
+
+        core::hash_combine(key, desc.fragmentShaderDesc.path.string());
+        core::hash_combine(key, desc.fragmentShaderDesc.entry);
+        
+        for (auto& group : desc.layoutDesc.bindGroupDescs)
+        {
+            core::hash_combine(key, group.index);
+
+            for (auto& e : group.entryDescs)
+            {
+                core::hash_combine(key, e.slot);
+                core::hash_combine(key, static_cast<uint32_t>(e.visibility));
+                core::hash_combine(key, static_cast<uint32_t>(e.type));
+                core::hash_combine(key, e.isDynamic);
+            }
+        }
+
+		core::hash_combine(key, static_cast<uint32_t>(desc.rasterStateDesc.topology));
+		core::hash_combine(key, static_cast<uint32_t>(desc.rasterStateDesc.frontFace));
+		core::hash_combine(key, static_cast<uint32_t>(desc.rasterStateDesc.cullMode));
+
+        return key;
+    }
+    class PipelineCache
+    {
     public:
         explicit PipelineCache(Device& device)
             : device_(device)
@@ -25,25 +86,12 @@ namespace renderer
             return getOrCreate<ComputePipeline, ComputePipelineDesc>(desc, computePipelines_);
         }
 
-        /*Pipeline& acquirePolymorphic(const PipelineDesc& desc)
-        {
-            if (auto const* r = dynamic_cast<const RenderPipelineDesc*>(&desc))
-            {
-                return acquire(*r);
-            }
-            else if (auto const* c = dynamic_cast<const ComputePipelineDesc*>(&desc))
-            {
-                return acquire(*c);
-            }
-            throw std::runtime_error("Unknown pipeline descriptor type");
-        }*/
-
     private:
-        template<typename P, typename PD>
-        P& getOrCreate(const PD& desc, std::unordered_map<size_t, std::unique_ptr<P>>& cache)
+        template<typename P, typename PD> // Pipeline, PipelineDesc
+        P& getOrCreate(const PD& desc, std::unordered_map<PipelineKey, std::unique_ptr<P>>& cache)
         {
             // Get
-            auto hash = std::hash<PD>{}(desc);
+            auto hash = makePipelineKey(desc);
             if (auto it = cache.find(hash); it != cache.end())
             {
                 return *it->second;
@@ -57,11 +105,11 @@ namespace renderer
             return ref;
         }
 
-        Device& device_;
+        // Pipeline cache storage
+        std::unordered_map<PipelineKey, std::unique_ptr<RenderPipeline>> renderPipelines_;
+        std::unordered_map<PipelineKey, std::unique_ptr<ComputePipeline>> computePipelines_;
 
-        // Cache storage
-        std::unordered_map<size_t, std::unique_ptr<RenderPipeline>> renderPipelines_;
-        std::unordered_map<size_t, std::unique_ptr<ComputePipeline>> computePipelines_;
+        Device& device_;
     };
 
 }
