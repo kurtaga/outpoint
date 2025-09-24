@@ -154,9 +154,7 @@
     <ClInclude Include="include\core\LasReader.hpp" />
     <ClInclude Include="include\core\Point.hpp" />
     <ClInclude Include="include\core\SplatReader.hpp" />
-    <ClInclude Include="include\core\Systems.hpp" />
     <ClInclude Include="include\core\Timer.hpp" />
-    <ClInclude Include="include\core\Components.hpp" />
     <ClInclude Include="include\core\Utils.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>

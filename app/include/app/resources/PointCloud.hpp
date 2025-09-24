@@ -4,14 +4,14 @@
 #include <vector>
 #include <any>
 
-#include "rrc/Registry.hpp"
+#include "rrc/Resource.hpp"
 #include "core/Point.hpp"
 #include "core/LasReader.hpp"
 #include "core/Utils.hpp"
 #include "renderer/Buffer.hpp"
 #include "renderer/Allocator.hpp"
 
-namespace rrc
+namespace app
 {
 	struct PointCloudFile
 	{
@@ -52,13 +52,19 @@ namespace rrc
 			return std::hash<std::string>{}(file.path.string());
 		}
 	};
+}
 
+namespace rrc
+{
 	template<>
-	struct ResourcePolicy<PointCloud>
+	struct ResourcePolicy<app::PointCloud>
 	{
 		using cache = Yes;
 	};
+}
 
+namespace app
+{
 	inline void convert(const PointCloudFile& from, PointCloudCpu& to,
 		core::LasReaderOptions opts = {})
 	{

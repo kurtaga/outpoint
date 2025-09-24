@@ -12,6 +12,23 @@
 
 namespace rrc
 {
+	// Simple compile-time boolean for resource policies
+	template<bool B>
+	struct Answer
+	{
+		static constexpr bool value = B;
+	};
+	using Yes = Answer<true>;
+	using No = Answer<false>;
+
+	// Resource policy, customizable per resource type
+	template<typename Res>
+	struct ResourcePolicy
+	{
+		using cache = No; // default to no caching
+	};
+
+	// Polymorphic
 	class IResource
 	{
 	public:

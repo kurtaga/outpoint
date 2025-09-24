@@ -7,7 +7,7 @@
 #include "renderer/Allocator.hpp"
 #include "renderer/Buffer.hpp"
 
-namespace rrc
+namespace app
 {
 	struct TransformTrs
 	{
@@ -28,7 +28,7 @@ namespace rrc
 			wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
 	};
 
-	class Transform : public Resource<TransformTrs, TransformMatrix, TransformGpu>
+	class Transform : public rrc::Resource<TransformTrs, TransformMatrix, TransformGpu>
 	{
 	public:
 		using Trs = TransformTrs;
@@ -47,20 +47,26 @@ namespace rrc
 		{
 			auto& trs = create<Trs>();
 			create<Matrix>();
-			
+
 			trs.translation = translation;
 			trs.rotation = rotation;
 			trs.scale = scale;
 		}
 	};
+}
 
+namespace rrc
+{
 	template<>
-	struct ResourcePolicy<Transform>
+	struct ResourcePolicy<app::Transform>
 	{
 		using cache = No;
 	};
+}
 
-	inline void convert(const TransformTrs& from, TransformMatrix& to)
+namespace app
+{
+	inline void convert(const app::TransformTrs& from, app::TransformMatrix& to)
 	{
 		to.matrix =
 			glm::translate(glm::mat4(1.0f), from.translation) *
@@ -68,7 +74,7 @@ namespace rrc
 			glm::scale(glm::mat4(1.0f), from.scale);
 	}
 
-	inline void convert(const TransformMatrix& from, TransformGpu& to,
+	inline void convert(const app::TransformMatrix& from, app::TransformGpu& to,
 		renderer::Allocator& allocator)
 	{
 		const size_t bytes = sizeof(glm::mat4);
@@ -81,7 +87,7 @@ namespace rrc
 		allocator.writeBuffer(to.buffer, &from.matrix, bytes);
 	}
 
-	inline void convert(const TransformGpu& from, TransformMatrix& to,
+	inline void convert(const app::TransformGpu& from, app::TransformMatrix& to,
 		renderer::Allocator& allocator)
 	{
 		glm::mat4 data;

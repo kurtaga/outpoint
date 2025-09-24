@@ -2,13 +2,13 @@
 
 #include <filesystem>
 
-#include "rrc/Registry.hpp"
+#include "rrc/Resource.hpp"
 #include "core/Gaussian.hpp"
 #include "core/SplatReader.hpp"
 #include "renderer/Allocator.hpp"
 #include "renderer/Buffer.hpp"
 
-namespace rrc
+namespace app
 {
     struct CameraUniform
     {
@@ -42,46 +42,20 @@ namespace rrc
         {
             create<Uniform>();
         }
-
-  /*      Camera(float fov, float near, float far, glm::vec2 viewport, float aspect)
-        {
-            auto& state = create<Uniform>();
-            state.fov = fov;
-            state.nearPlane = near;
-            state.farPlane = far;
-            state.aspectRatio = aspect;
-            state.viewport = viewport;
-        }*/
     };
+}
 
+namespace rrc
+{
     template<>
-    struct ResourcePolicy<Camera>
+    struct ResourcePolicy <app::Camera>
     {
         using cache = No;
     };
+}
 
-    //inline void convert(const CameraState& from, CameraUniform& to)
-    //{
-    //    // Copy matrices
-    //    to.view = glm::lookAt(
-    //        from.translation, // camera position
-    //        from.target,   // target
-    //        from.up    // up
-    //    );
-    //    to.proj = glm::perspective(
-    //        glm::radians(from.fov),
-    //        from.aspectRatio,
-    //        from.nearPlane,
-    //        from.farPlane
-    //    );
-    //    to.viewProjection = to.proj * to.view;
-
-    //    // Copy vectors
-    //    to.viewport = from.viewport;
-    //    to.focal = from.focal;
-    //    to.translation = from.translation;
-    //}
-
+namespace app
+{
     inline void convert(const CameraUniform& from, CameraGpu& to,
         renderer::Allocator& allocator)
     {

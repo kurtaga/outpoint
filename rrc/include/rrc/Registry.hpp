@@ -56,22 +56,6 @@ namespace rrc
 		explicit operator bool() const { return valid(); }
 	};
 
-	// Simple compile-time boolean for resource policies
-	template<bool B>
-	struct Answer
-	{
-		static constexpr bool value = B;
-	};
-	using Yes = Answer<true>;
-	using No = Answer<false>;
-
-	// Resource policy, customizable per resource type
-	template<typename Res>
-	struct ResourcePolicy
-	{
-		using cache = No; // default to no caching
-	};
-
 	// Hash trait, checks if T has a hash() method that returns size_t
 	// TODO: const before T&
 	template <typename T>

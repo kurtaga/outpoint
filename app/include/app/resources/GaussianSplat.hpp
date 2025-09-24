@@ -2,14 +2,14 @@
 
 #include <filesystem>
 
-#include "rrc/Registry.hpp"
+#include "rrc/Resource.hpp"
 #include "core/Gaussian.hpp"
 #include "core/SplatReader.hpp"
 #include "core/Utils.hpp"
 #include "renderer/Allocator.hpp"
 #include "renderer/Buffer.hpp"
 
-namespace rrc
+namespace app
 {
 	struct GaussianSplatFile
 	{
@@ -53,13 +53,19 @@ namespace rrc
 			return std::hash<std::string>{}(file.path.string());
 		}
 	};
+}
 
+namespace rrc
+{
 	template<>
-	struct ResourcePolicy<GaussianSplat>
+	struct ResourcePolicy<app::GaussianSplat>
 	{
 		using cache = Yes;
 	};
+}
 
+namespace app
+{
 	inline void convert(GaussianSplatFile& from, GaussianSplatCpu& to,
 		core::SplatReaderOptions opts = {})
 	{

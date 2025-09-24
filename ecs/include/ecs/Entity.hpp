@@ -2,7 +2,7 @@
 
 #include <entt/entt.hpp>
 
-namespace scene
+namespace ecs
 {
     class Entity
     {

@@ -8,12 +8,13 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "rrc/Registry.hpp"
-#include "rc/Transform.hpp"
-#include "rc/Camera.hpp"
-#include "rc/PointCloud.hpp"
-#include "rc/GaussianSplat.hpp"
 
-namespace core
+#include "app/resources/Transform.hpp"
+#include "app/resources/Camera.hpp"
+#include "app/resources/PointCloud.hpp"
+#include "app/resources/GaussianSplat.hpp"
+
+namespace app
 {
     struct Hierarchy
     {
@@ -26,22 +27,22 @@ namespace core
         glm::mat4 worldMatrix{ 1.0f }; // cache
     };
 
-    struct Transform
+    struct TransformComponent
     {
-        rrc::ResourceHandle<rrc::Transform> local;
-        rrc::ResourceHandle<rrc::Transform> global;
+        rrc::ResourceHandle<Transform> local;
+        rrc::ResourceHandle<Transform> global;
 
         // TODO: hierarchy dependency?
     };
 
-    struct Camera
+    struct CameraComponent
     {
         float fov = 57.3f;
         float nearPlane = 0.1f;
         float farPlane = 1000.0f;
         glm::vec2 viewport{ 0.0f };
         float aspectRatio = 1.0f;
-        rrc::ResourceHandle<rrc::Camera> resource;
+        rrc::ResourceHandle<Camera> resource;
     };
 
     struct ActiveCamera
@@ -67,11 +68,11 @@ namespace core
 
     struct PointCloudComp
     {
-        rrc::ResourceHandle<rrc::PointCloud> resource;
+        rrc::ResourceHandle<PointCloud> resource;
     };
 
     struct GaussianSplatComp
     {
-        rrc::ResourceHandle<rrc::GaussianSplat> resource;
+        rrc::ResourceHandle<GaussianSplat> resource;
     };
 }

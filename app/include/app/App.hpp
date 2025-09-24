@@ -2,17 +2,20 @@
 
 #include "Settings.hpp"
 
-class App
+namespace app
 {
-public:
-	App(Settings settings);
+	class App
+	{
+	public:
+		App(Settings settings);
 
-	~App() = default;
+		~App() = default;
 
-	void run();
+		void run();
 
-private:
-	void init();
+	private:
+		void init();
 
-	Settings settings_;
-};
+		Settings settings_;
+	};
+}

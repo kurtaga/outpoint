@@ -4,24 +4,25 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "scene/Scene.hpp"
+#include "ecs/Scene.hpp"
 #include "core/InputCodes.hpp"
 #include "core/InputState.hpp"
-#include "core/Components.hpp"
 
-namespace scene
+#include "app/scene/Components.hpp"
+
+namespace app
 {
-    inline void flyCameraSystem(Scene& scene, const core::InputState& input, float dt)
+    inline void flyCameraSystem(ecs::Scene& scene, rrc::Registry& rrc, const core::InputState& input, float dt)
     {
-        auto view1 = scene.ecs().view<core::Transform, core::Camera, core::FlyCameraController>();
+        auto view1 = scene.ecs().view<TransformComponent, CameraComponent, FlyCameraController>();
 
         for (auto entity : view1)
         {
-            auto& transformEntity = view1.get<core::Transform>(entity);
-            auto& cameraEntity = view1.get<core::Camera>(entity);
-            auto& flyControllerEntity = view1.get<core::FlyCameraController>(entity);
+            auto& transformEntity = view1.get<TransformComponent>(entity);
+            auto& cameraEntity = view1.get<CameraComponent>(entity);
+            auto& flyControllerEntity = view1.get<FlyCameraController>(entity);
 
-            auto& transform = scene.rrc().get<rrc::Transform::Trs>(transformEntity.global);
+            auto& transform = rrc.get<Transform::Trs>(transformEntity.global);
 
             // Movement 
             glm::vec3 forward = transform.rotation * glm::vec3(0.0f, 0.0f, -1.0f);
@@ -83,10 +84,10 @@ namespace scene
                 flyControllerEntity.rotating = false;
             }
 
-            scene.rrc().convert<rrc::Transform::Trs, rrc::Transform::Matrix>(transformEntity.global);
-            auto& transformTrs = scene.rrc().get<rrc::Transform::Trs>(transformEntity.global);
+            rrc.convert<Transform::Trs, Transform::Matrix>(transformEntity.global);
+            auto& transformTrs = rrc.get<Transform::Trs>(transformEntity.global);
 
-            auto& cameraUniform = scene.rrc().get<rrc::Camera::Uniform>(cameraEntity.resource);
+            auto& cameraUniform = rrc.get<Camera::Uniform>(cameraEntity.resource);
 
             glm::mat4 world = glm::translate(glm::mat4(1.0f), transformTrs.translation) * glm::mat4_cast(transformTrs.rotation);
             glm::mat4 viewMat = glm::inverse(world);

@@ -7,7 +7,7 @@ int main()
 {
 	Settings settings{};
 
-	App app{ settings };
+	app::App app{ settings };
 	app.run();
 
 	return 0;

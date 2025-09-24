@@ -22,8 +22,9 @@
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{07e4f193-fcd9-44c9-a6b9-91323ea81e07}</ProjectGuid>
-    <RootNamespace>scene</RootNamespace>
+    <RootNamespace>ecs</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <ProjectName>ecs</ProjectName>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
@@ -138,11 +139,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
-    <ClInclude Include="include\scene\Entity.hpp" />
-    <ClInclude Include="include\scene\InputSystems.hpp" />
-    <ClInclude Include="include\scene\RenderSystems.hpp" />
-    <ClInclude Include="include\scene\Scene.hpp" />
-    <ClInclude Include="include\scene\SceneSystems.hpp" />
+    <ClInclude Include="include\ecs\Entity.hpp" />
+    <ClInclude Include="include\ecs\Scene.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -152,7 +150,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="scene.cpp" />
+    <ClCompile Include="ecs.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -106,7 +106,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)scene/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -123,7 +123,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)scene/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;D:/Libraries/dawn/v7113/install/release/include;$(SolutionDir)rc/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -139,17 +139,27 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\app\App.hpp" />
+    <ClInclude Include="include\app\render\RenderGraph.hpp" />
+    <ClInclude Include="include\app\resources\Camera.hpp" />
+    <ClInclude Include="include\app\resources\GaussianSplat.hpp" />
+    <ClInclude Include="include\app\resources\PointCloud.hpp" />
+    <ClInclude Include="include\app\resources\Transform.hpp" />
+    <ClInclude Include="include\app\scene\Components.hpp" />
+    <ClInclude Include="include\app\scene\EntityFactories.hpp" />
+    <ClInclude Include="include\app\scene\InputSystems.hpp" />
+    <ClInclude Include="include\app\scene\RenderSystems.hpp" />
+    <ClInclude Include="include\app\scene\SceneSystems.hpp" />
     <ClInclude Include="include\app\Settings.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\core.vcxproj">
       <Project>{c95062bc-bfbc-4e48-8d0c-1d751a002690}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\ecs\ecs.vcxproj">
+      <Project>{07e4f193-fcd9-44c9-a6b9-91323ea81e07}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\platform\platform.vcxproj">
       <Project>{cb68870d-92c8-4d92-9025-9b9d702d32fd}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\rc\rc.vcxproj">
-      <Project>{0e0a6e77-724b-400e-a396-89a0cc2cffaf}</Project>
     </ProjectReference>
     <ProjectReference Include="..\renderer\renderer.vcxproj">
       <Project>{ae595743-71a7-45e5-a180-fd306947abeb}</Project>
