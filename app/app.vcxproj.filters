@@ -29,16 +29,7 @@
     <ClInclude Include="include\app\Settings.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\RenderSystems.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\app\scene\InputSystems.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\app\scene\SceneSystems.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\app\scene\EntityFactories.hpp">
+    <ClInclude Include="include\app\scene\Factories.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\resources\Camera.hpp">
@@ -53,10 +44,13 @@
     <ClInclude Include="include\app\resources\Transform.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\render\RenderGraph.hpp">
+    <ClInclude Include="include\app\scene\Components.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\Components.hpp">
+    <ClInclude Include="include\app\render\Render.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\scene\Systems.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

@@ -10,36 +10,35 @@ namespace renderer
 {
 	class Device;
 
-	struct ShaderDesc
+	struct ShaderSource
 	{
 		std::filesystem::path path;
 		std::string entry;
-		//wgpu::ShaderStage stage;
 	};
 
-	struct EntryDesc
+	struct BindGroupLayoutEntry
 	{
-		uint32_t slot = 0;
+		uint32_t index = 0;
 		wgpu::ShaderStage visibility;
 		wgpu::BufferBindingType type;
 		bool isDynamic = false;
 	};
 
-	struct BindGroupDesc
+	struct BindGroupLayout
 	{
-		uint32_t index = 0;
-		std::vector<EntryDesc> entryDescs; // plural
+		uint32_t group = 0;
+		std::vector<BindGroupLayoutEntry> bindGroupLayoutEntries;
 	};
 
-	struct LayoutDesc
+	struct Layout
 	{
-		std::vector<BindGroupDesc> bindGroupDescs; // plural
+		std::vector<BindGroupLayout> bindGroupLayouts;
 	};
 
 	struct ComputePipelineDesc
 	{
-		LayoutDesc layoutDesc;
-		ShaderDesc shaderDesc;
+		Layout layout;
+		ShaderSource shader;
 	};
 
 	class ComputePipeline

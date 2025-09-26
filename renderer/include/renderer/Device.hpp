@@ -7,6 +7,7 @@
 
 #include "renderer/WgpuContext.hpp"
 #include "renderer/PipelineCache.hpp"
+#include "renderer/BindGroupCache.hpp"
 
 namespace renderer
 {
@@ -23,6 +24,7 @@ namespace renderer
 		const wgpu::Device& handle() const { return handle_; }
 		wgpu::Queue& queue() { return queue_; }
 		PipelineCache& pipelineCache() { return pipelineCache_; }
+		BindGroupCache& bindGroupCache() { return bindGroupCache_; }
 
 	private:
 		void requestAdapter(const Surface* surface);
@@ -33,6 +35,7 @@ namespace renderer
 		wgpu::Queue queue_;
 
 		PipelineCache pipelineCache_;
+		BindGroupCache bindGroupCache_;
 
 		WgpuContext& wgpu_;
 	};

@@ -56,6 +56,16 @@ namespace ecs
             ecs_.remove<T>(static_cast<entt::entity>(entity));
         }
 
+        template<typename... Components, typename Func>
+        void forEach(Func&& func)
+        {
+            auto view = ecs_.view<Components...>();
+            for (auto entity : view)
+            {
+                func(Entity{ entity }, view.get<Components>(entity)...);
+            }
+        }
+
         // Direct access to the registry (for advanced usage)
         entt::registry& ecs() { return ecs_; }
         const entt::registry& ecs() const { return ecs_; }

@@ -16,7 +16,7 @@ namespace rrc
 	template<typename From, typename To, typename... Args>
 	void convert(const From&, To&, Args&&...)
 	{
-		static_assert(sizeof(From) == 0, "No converter available for these types");
+		static_assert(sizeof(From) == 0, "No converter available for these types and parameters");
 	}
 
 	// Resource type concept

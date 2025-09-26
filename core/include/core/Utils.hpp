@@ -29,4 +29,13 @@ namespace core
 	{
 		seed ^= std::hash<T>{}(v)+0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
 	}
+
+	template <typename T>
+	void ensure_size(std::vector<T>& vector, size_t wantedSize)
+	{
+		if (vector.size() < wantedSize)
+		{
+			vector.resize(wantedSize);
+		}
+	}
 }

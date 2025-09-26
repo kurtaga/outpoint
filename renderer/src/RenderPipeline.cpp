@@ -16,22 +16,22 @@ namespace renderer
 	{
 		// Compile shaders
 		Shader vertexShader{ device, Shader::Stage::Vertex,
-			desc_.vertexShaderDesc.path, desc_.vertexShaderDesc.entry };
+			desc_.vertexShader.path, desc_.vertexShader.entry };
 		Shader fragmentShader{ device, Shader::Stage::Fragment,
-			desc_.fragmentShaderDesc.path, desc_.fragmentShaderDesc.entry };
+			desc_.fragmentShader.path, desc_.fragmentShader.entry };
 
 		// Build bind group layouts
 		bindGroupLayouts_.clear();
 		
-		for (auto& bindGroupDesc : desc_.layoutDesc.bindGroupDescs)
+		for (auto& bindGroupLayout : desc_.layout.bindGroupLayouts)
 		{
 			std::vector<wgpu::BindGroupLayoutEntry> entries;
-			entries.reserve(bindGroupDesc.entryDescs.size()); // must reserve to avoid reallocation
+			entries.reserve(bindGroupLayout.bindGroupLayoutEntries.size()); // must reserve to avoid reallocation
 			// Fill entries
-			for (auto& entryDesc : bindGroupDesc.entryDescs)
+			for (auto& entryDesc : bindGroupLayout.bindGroupLayoutEntries)
 			{
 				wgpu::BindGroupLayoutEntry entry{};
-				entry.binding = entryDesc.slot;
+				entry.binding = entryDesc.index;
 				entry.visibility = entryDesc.visibility;
 				entry.buffer.type = entryDesc.type;
 				entry.buffer.hasDynamicOffset = entryDesc.isDynamic;
@@ -56,14 +56,14 @@ namespace renderer
 
 		// Vertex buffer layouts
 		std::vector<wgpu::VertexBufferLayout> wgpuVertexBufferLayouts;
-		wgpuVertexBufferLayouts.reserve(desc_.vertexBufferDescs.size());
-		for (auto& vertexBufferDesc : desc_.vertexBufferDescs)
+		wgpuVertexBufferLayouts.reserve(desc_.vertexBufferLayouts.size());
+		for (auto& vertexBufferLayout : desc_.vertexBufferLayouts)
 		{
 			wgpu::VertexBufferLayout wgpuVertexBufferLayout{};
-			wgpuVertexBufferLayout.arrayStride = vertexBufferDesc.stride;
-			wgpuVertexBufferLayout.stepMode = vertexBufferDesc.stepMode;
-			wgpuVertexBufferLayout.attributeCount = static_cast<uint32_t>(vertexBufferDesc.attributes.size());
-			wgpuVertexBufferLayout.attributes = vertexBufferDesc.attributes.data();
+			wgpuVertexBufferLayout.arrayStride = vertexBufferLayout.stride;
+			wgpuVertexBufferLayout.stepMode = vertexBufferLayout.stepMode;
+			wgpuVertexBufferLayout.attributeCount = static_cast<uint32_t>(vertexBufferLayout.attributes.size());
+			wgpuVertexBufferLayout.attributes = vertexBufferLayout.attributes.data();
 
 			wgpuVertexBufferLayouts.push_back(wgpuVertexBufferLayout);
 		}
@@ -71,8 +71,8 @@ namespace renderer
 		// Color targets
 		std::vector<wgpu::ColorTargetState> wgpuColorTargetStates;
 		std::vector<wgpu::BlendState > wgpuBlendStates;
-		wgpuBlendStates.reserve(desc_.colorTargetDescs.size());
-		for (auto& colorTargetDesc : desc_.colorTargetDescs)
+		wgpuBlendStates.reserve(desc_.colorTargets.size());
+		for (auto& colorTargetDesc : desc_.colorTargets)
 		{
 			wgpu::ColorTargetState wgpuColorTargetState{};
 			wgpuColorTargetState.format = colorTargetDesc.format;
@@ -115,11 +115,11 @@ namespace renderer
 
 		// Depth target
 		wgpu::DepthStencilState wgpuDepthTargetState{};
-		if (desc_.depthTargetDesc)
+		if (desc_.depthTarget)
 		{
-			wgpuDepthTargetState.format = desc_.depthTargetDesc->format;
-			wgpuDepthTargetState.depthCompare = desc_.depthTargetDesc->compare;
-			wgpuDepthTargetState.depthWriteEnabled = desc_.depthTargetDesc->write;
+			wgpuDepthTargetState.format = desc_.depthTarget->format;
+			wgpuDepthTargetState.depthCompare = desc_.depthTarget->compare;
+			wgpuDepthTargetState.depthWriteEnabled = desc_.depthTarget->write;
 		}
 
 		// Fragment
@@ -136,9 +136,9 @@ namespace renderer
 		wgpuPipelineDesc.vertex.entryPoint = vertexShader.entry().c_str();
 		wgpuPipelineDesc.vertex.bufferCount = static_cast<uint32_t>(wgpuVertexBufferLayouts.size());
 		wgpuPipelineDesc.vertex.buffers = wgpuVertexBufferLayouts.data();
-		wgpuPipelineDesc.primitive.topology = desc_.rasterStateDesc.topology;
-		wgpuPipelineDesc.primitive.frontFace = desc_.rasterStateDesc.frontFace;
-		wgpuPipelineDesc.primitive.cullMode = desc_.rasterStateDesc.cullMode;
+		wgpuPipelineDesc.primitive.topology = desc_.rasterState.topology;
+		wgpuPipelineDesc.primitive.frontFace = desc_.rasterState.frontFace;
+		wgpuPipelineDesc.primitive.cullMode = desc_.rasterState.cullMode;
 		wgpuPipelineDesc.fragment = &wgpuFragmentState;
 		wgpuPipelineDesc.depthStencil = &wgpuDepthTargetState;
 

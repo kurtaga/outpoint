@@ -18,15 +18,15 @@
 #include "renderer/Device.hpp"
 #include "renderer/Allocator.hpp"
 #include "renderer/SwapchainTarget.hpp"
-#include "renderer/FrameInput.hpp"
 #include "renderer/Renderer.hpp"
+#include "renderer/RenderGraph.hpp"
+#include "renderer/RenderPass.hpp"
+#include "renderer/RenderPassBuilder.hpp"
 
 #include "app/Settings.hpp"
-#include "app/scene/SceneSystems.hpp"
-#include "app/scene/InputSystems.hpp"
-#include "app/scene/RenderSystems.hpp"
-#include "app/scene/EntityFactories.hpp"
-#include "app/render/RenderGraph.hpp"
+#include "app/scene/Systems.hpp"
+#include "app/scene/Factories.hpp"
+#include "app/render/Render.hpp"
 
 namespace app
 {
@@ -60,7 +60,7 @@ namespace app
 		renderer::Allocator allocator{ wgpu, device };
 
 		renderer::SwapchainTarget swapchainTarget{ surface };
-		swapchainTarget.configure(device, settings_.width, settings_.height);
+		swapchainTarget.configure(device, allocator, settings_.width, settings_.height);
 
 		renderer::Renderer renderer{ device, allocator };
 
@@ -69,8 +69,23 @@ namespace app
 		ecs::Scene scene{};
 
 		createCamera(scene, rrc, settings_.width, settings_.height);
-		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"));
-		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"));
+		//createPointCloud(scene, rrc, core::asset("pointclouds/GKOT_461_100.laz"), { 0, 0, 0 }, { 1, 0, 0, 0 }, { 0.1, 0.1, 0.1 });
+		//createPointCloud(scene, rrc, core::asset("pointclouds/GKOT_460_103.laz"), { 100, 0, 0 }, { 1, 0, 0, 0 }, { 0.1, 0.1, 0.1 });
+		//createPointCloud(scene, rrc, core::asset("pointclouds/GKOT_462_102.laz"), { 0, 100, 0 }, { 1, 0, 0, 0 }, { 0.1, 0.1, 0.1 });
+		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 100, 100, 0 }, { 1, 0, 0, 0 }, {90, 90, 15 });
+		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"), {20, 40, 0}, {1, 0, 0, 0}, {2.5, 1.5, 1.5});
+		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"), { 0, -5, -20 }, { 1, 0, 0, 0 }, {1.5, 1.5, 1.5});
+		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"), { -30, -5, -20 }, { 1, 0, 0, 0 }, {1.5, 1.5, 1.5});
+		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"), { 30, -5, -20 }, { 1, 0, 0, 0 }, {5.5, 1.5, 1.5});
+		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"), { 0, -50, -20 }, { 1, 0, 0, 0 }, {1.5, 1.5, 1.5});
+		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 0, 20, 0 }, { 1, 0, 0, 0 }, {2, 5, 2});
+		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 30, 0, 0 }, { 1, 0, 0, 0 }, {7, 4, 2});
+		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 70, 0, 40 }, { 1, 0, 0, 0 }, {10, 10, 10});
+		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 30, 0, 40 }, { 1, 0, 0, 0 }, {10, 10, 10});
+		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 0, 20, 140 }, { 1, 0, 0, 0 }, {20, 10, 10});
+		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 10, 0, -40 }, { 1, 0, 0, 0 }, {10, 10, 10});
+
+		renderer::RenderGraph renderGraph = createRenderGraph();
 
 		while (!window.shouldClose())
 		{
@@ -80,10 +95,10 @@ namespace app
 
 			transformSystem(scene, rrc);
 			flyCameraSystem(scene, rrc, inputState, dt);
-			uploadToGpuSystem(scene, rrc, allocator);
-			buildFrameInputSytem(scene, frameInput);
+			uploadToGpuSystem(scene, rrc, allocator, device);
+			buildRenderInputSytem(scene, rrc, frameInput);
 
-			renderer.renderDebug(app::myRender, rrc, frameInput, swapchainTarget);
+			renderer.render(renderGraph, frameInput, swapchainTarget);
 
 			window.pollEvents();
 

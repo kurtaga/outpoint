@@ -19,28 +19,28 @@ namespace renderer
 		Premultiplied, // RGB is multiplied with alpha in the shader
 	};
 
-	struct ColorTargetDesc
+	struct ColorTarget
 	{
 		wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
 		wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
 		BlendMode blendMode = BlendMode::None;
 	};
 
-	struct DepthTargetDesc
+	struct DepthTarget
 	{
 		wgpu::TextureFormat format = wgpu::TextureFormat::Depth24Plus;
 		wgpu::CompareFunction compare = wgpu::CompareFunction::Less;
 		bool write = true;
 	};
 
-	struct VertexBufferDesc
+	struct VertexBufferLayout
 	{
 		std::vector<wgpu::VertexAttribute> attributes;
 		uint64_t stride = 0;
 		wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
 	};
 
-	struct RasterStateDesc
+	struct RasterState
 	{
 		wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
 		wgpu::FrontFace frontFace = wgpu::FrontFace::CCW;
@@ -49,16 +49,16 @@ namespace renderer
 
 	struct RenderPipelineDesc
 	{
-		ShaderDesc vertexShaderDesc;
-		ShaderDesc fragmentShaderDesc;
+		ShaderSource vertexShader;
+		ShaderSource fragmentShader;
 	
-		LayoutDesc layoutDesc;
+		Layout layout;
+		std::vector<VertexBufferLayout> vertexBufferLayouts;
 
-		std::vector<VertexBufferDesc> vertexBufferDescs;
-		std::vector<ColorTargetDesc> colorTargetDescs;
-		std::optional<DepthTargetDesc> depthTargetDesc;
+		std::vector<ColorTarget> colorTargets;
+		std::optional<DepthTarget> depthTarget;
 
-		RasterStateDesc rasterStateDesc;
+		RasterState rasterState;
 	};
 
 	class RenderPipeline

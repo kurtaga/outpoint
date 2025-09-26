@@ -16,9 +16,10 @@ namespace app
 
         auto camera = rrc.load<Camera>();
 
+        float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
+
         ecs::Entity entity = scene.createEntity();
         scene.addComponent<TransformComponent>(entity, local, global);
-        float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
         scene.addComponent<CameraComponent>(entity, 57.3f, 0.1f, 1000.0f, glm::vec2(width, height), aspectRatio, camera);
         scene.addComponent<FlyCameraController>(entity);
         scene.addComponent<ActiveCamera>(entity);

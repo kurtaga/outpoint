@@ -7,6 +7,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/Device.hpp"
+#include "renderer/Allocator.hpp"
 #include "renderer/Surface.hpp"
 #include "renderer/RenderTarget.hpp"
 
@@ -17,7 +18,7 @@ namespace renderer
 	{
 	}
 
-	void SwapchainTarget::configure(const Device& device, uint32_t width,
+	void SwapchainTarget::configure(const Device& device, Allocator& allocator, uint32_t width,
 		uint32_t height, wgpu::TextureFormat format)
 	{
 		width_ = width;
@@ -32,9 +33,12 @@ namespace renderer
 		surfaceConfig_.alphaMode = wgpu::CompositeAlphaMode::Auto;
 
 		surface_.handle().Configure(&surfaceConfig_);
+
+		depthTexture_ = allocator.createTexture(1280, 720,
+			wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
 	}
 
-	std::vector<Texture> SwapchainTarget::acquire()
+	std::vector<Texture> SwapchainTarget::colorTextures()
 	{
 		wgpu::SurfaceTexture surfaceTexture;
 		surface_.handle().GetCurrentTexture(&surfaceTexture);
@@ -57,6 +61,11 @@ namespace renderer
 			}
 		};
 	};
+
+	std::optional<Texture>& SwapchainTarget::depthTexture()
+	{
+		return depthTexture_;
+	}
 
 	void SwapchainTarget::present() const
 	{

@@ -11,6 +11,7 @@
 namespace renderer
 {
 	class Device;
+	class Allocator;
 	class Surface;
 
 	class SwapchainTarget : public RenderTarget
@@ -19,10 +20,11 @@ namespace renderer
 
 		SwapchainTarget(Surface& surface);
 
-		void configure(const Device& device, uint32_t width, uint32_t height,
+		void configure(const Device& device, Allocator& allocator, uint32_t width, uint32_t height,
 			wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm);
 
-		std::vector<Texture> acquire() override;
+		std::vector<Texture> colorTextures() override;
+		std::optional<Texture>& depthTexture() override;
 
 		void present() const override;
 
@@ -35,6 +37,8 @@ namespace renderer
 	private:
 		Surface& surface_;
 		wgpu::SurfaceConfiguration surfaceConfig_;
+
+		std::optional<Texture> depthTexture_;
 
 		uint32_t width_ = 0;
 		uint32_t height_ = 0;

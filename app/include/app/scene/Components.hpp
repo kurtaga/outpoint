@@ -2,7 +2,6 @@
 
 #include <vector>
 
-#include <entt/entt.hpp>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -18,8 +17,8 @@ namespace app
 {
     struct Hierarchy
     {
-		entt::entity parent{ entt::null };
-		std::vector<entt::entity> children{}; // TODO: optimize to first child + next sibling (no heap allocation)
+        ecs::Entity parent{ };
+        std::vector<ecs::Entity> children{};
     };
 
     struct WorldTransform
@@ -47,6 +46,7 @@ namespace app
 
     struct ActiveCamera
     {
+        bool value = true; // TODO: tags need to have a value otherwise they are treated as void - forEach fails
     };
 
     struct FlyCameraController

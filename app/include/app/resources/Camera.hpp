@@ -27,6 +27,8 @@ namespace app
     struct CameraGpu
     {
         renderer::Buffer buffer;
+        wgpu::BindGroup bindGroup{};
+
         wgpu::BufferUsage usage =
             wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
     };
@@ -34,7 +36,6 @@ namespace app
     class Camera : public rrc::Resource<CameraUniform, CameraGpu>
     {
     public:
-        //using State = CameraState;
         using Uniform = CameraUniform;
         using Gpu = CameraGpu;
 
@@ -56,10 +57,8 @@ namespace rrc
 
 namespace app
 {
-    inline void convert(const CameraUniform& from, CameraGpu& to,
-        renderer::Allocator& allocator)
+    inline void convert(const CameraUniform& from, CameraGpu& to, renderer::Allocator& allocator)
     {
-        std::cout << from.translation.x << " " << from.translation.y << " " << from.translation.z << std::endl;
         if (!to.buffer)
         {
             to.buffer = allocator.createBuffer(sizeof(CameraUniform), to.usage);

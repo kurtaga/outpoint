@@ -4,18 +4,19 @@
 #include <vector>
 #include <optional>
 
-#include <webgpu/webgpu_cpp.h>
-
 #include "renderer/Texture.hpp"
 
 namespace renderer
 {
+
     class RenderTarget
     {
     public:
         virtual ~RenderTarget() = default;
 
-        virtual std::vector<Texture> acquire() = 0;
+        virtual std::vector<Texture> colorTextures() = 0;
+        virtual std::optional<Texture>& depthTexture() = 0;
+
         virtual void present() const = 0;
 
         // Getters

@@ -17,22 +17,22 @@ namespace renderer
 	{
 		// Compile compute shader
 		Shader computeShader{ device, Shader::Stage::Compute,
-			desc_.shaderDesc.path, desc_.shaderDesc.entry };
+			desc_.shader.path, desc_.shader.entry };
 
 		// Build bind group layouts
 		bindGroupLayouts_.clear();
-		for (auto& bindGroupDesc: desc_.layoutDesc.bindGroupDescs)
+		for (auto& bindGroupLayout: desc_.layout.bindGroupLayouts)
 		{
 			std::vector<wgpu::BindGroupLayoutEntry> entries;
-			entries.reserve(bindGroupDesc.entryDescs.size());
+			entries.reserve(bindGroupLayout.bindGroupLayoutEntries.size());
 			// Fill entries
-			for (auto& entryDesc : bindGroupDesc.entryDescs)
+			for (auto& bindGroupLayoutEntry : bindGroupLayout.bindGroupLayoutEntries)
 			{
 				wgpu::BindGroupLayoutEntry entry{};
-				entry.binding = entryDesc.slot;
-				entry.visibility = entryDesc.visibility;
-				entry.buffer.type = entryDesc.type;
-				entry.buffer.hasDynamicOffset = entryDesc.isDynamic;
+				entry.binding = bindGroupLayoutEntry.index;
+				entry.visibility = bindGroupLayoutEntry.visibility;
+				entry.buffer.type = bindGroupLayoutEntry.type;
+				entry.buffer.hasDynamicOffset = bindGroupLayoutEntry.isDynamic;
 				entry.buffer.minBindingSize = 0; // TODO: refine if needed
 
 				entries.push_back(entry);

@@ -1,0 +1,193 @@
+#pragma once
+
+#include "renderer/Pass.hpp"
+#include "renderer/Device.hpp"
+#include "renderer/Texture.hpp"
+#include "renderer/RenderPipeline.hpp"
+
+namespace renderer
+{
+	struct FrameInput;
+	class RenderTarget;
+	struct RenderPipelineDesc;
+	class Allocator;
+
+    class RenderPassEncoder
+    {
+    public:
+        RenderPassEncoder(wgpu::CommandEncoder& commandEncoder, RenderPipeline& pipeline,
+            renderer::Device& device, renderer::Allocator& allocator)
+            : commandEncoder_(commandEncoder), pipeline_(pipeline)
+            , device_(device) , allocator_(allocator)
+        {
+        }
+
+        ~RenderPassEncoder()
+        {
+            // Safeguard
+            if (begun_)
+            {
+                end();
+            }
+        }
+
+        void attachColor(const Texture& texture, wgpu::StoreOp storeOp = wgpu::StoreOp::Store,
+            wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, wgpu::Color clear = { 1, 1, 1, 1 })
+        {
+            wgpu::RenderPassColorAttachment& ca = colorAttachments_.emplace_back();
+            ca.view = texture.view();
+            ca.resolveTarget = nullptr;
+            ca.loadOp = loadOp;
+            ca.storeOp = storeOp;
+            ca.clearValue = clear;
+        }
+
+        void attachDepth(const Texture& texture,wgpu::StoreOp storeOp = wgpu::StoreOp::Store,
+            wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, float clearDepth = 1.0f)
+        {
+            depthAttachment_.emplace();
+            auto& d = depthAttachment_.value();
+            d.view = texture.view();
+            d.depthLoadOp = loadOp;
+            d.depthStoreOp = storeOp;
+            d.depthClearValue = clearDepth;
+            d.depthReadOnly = false;
+
+            d.stencilLoadOp = wgpu::LoadOp::Undefined;
+            d.stencilStoreOp = wgpu::StoreOp::Undefined;
+            d.stencilClearValue = 0;
+            d.stencilReadOnly = false;
+        }
+
+        void begin()
+        {
+            assert(!begun_ && "RenderPass has already begun!");
+
+            wgpu::RenderPassDescriptor desc{};
+            desc.colorAttachmentCount = static_cast<uint32_t>(colorAttachments_.size());
+            desc.colorAttachments = colorAttachments_.data();
+            desc.depthStencilAttachment = depthAttachment_ ? &depthAttachment_.value() : nullptr;
+
+            handle_ = commandEncoder_.BeginRenderPass(&desc);
+            handle_.SetPipeline(pipeline_.handle());
+
+            begun_ = true;
+        }
+
+        void end()
+        {
+            assert(begun_ && "RenderPass has not begun!");
+
+            handle_.End();
+
+            begun_ = false;
+        }
+
+        // --- Bindings ---
+        RenderPassEncoder& bind(uint32_t group, uint32_t binding, const Buffer& buffer)
+        {
+            auto& entries = pendingBindings_[group];
+            core::ensure_size(entries, binding + 1);
+
+            wgpu::BindGroupEntry entry{};
+            entry.binding = binding;
+            entry.buffer = buffer.handle();
+            entry.offset = 0;
+            entry.size = buffer.size();
+
+            entries[binding] = entry;
+            return *this;
+        }
+
+        RenderPassEncoder& bind(uint32_t group, uint32_t binding, const Texture& texture)
+        {
+            auto& entries = pendingBindings_[group];
+            core::ensure_size(entries, binding + 1);
+
+            wgpu::BindGroupEntry entry{};
+            entry.binding = binding;
+            entry.textureView = texture.view();
+
+            entries[binding] = entry;
+            return *this;
+        }
+
+        void apply(uint32_t group)
+        {
+            auto it = pendingBindings_.find(group);
+            if (it == pendingBindings_.end()) return;
+
+            auto& entries = it->second;
+            wgpu::BindGroup& bindGroup =
+                device_.bindGroupCache().getOrCreate(pipeline_.bindGroupLayout(group), entries);
+
+            handle_.SetBindGroup(group, bindGroup);
+        }
+
+        void setVertices(uint32_t slot, const Buffer& buffer, uint64_t offset = 0) const
+        {
+            handle_.SetVertexBuffer(slot, buffer.handle(), offset, buffer.size() - offset);
+        }
+
+        void draw(uint32_t vertexCount, uint32_t instanceCount = 1,
+            uint32_t firstVertex = 0, uint32_t firstInstance = 0) const
+        {
+            handle_.Draw(vertexCount, instanceCount, firstVertex, firstInstance);
+        }
+
+    private:
+        wgpu::CommandEncoder& commandEncoder_;
+
+        wgpu::RenderPassEncoder handle_{ nullptr };
+
+        RenderPipeline& pipeline_;
+
+        renderer::Device& device_;
+        renderer::Allocator& allocator_;
+
+        std::vector<wgpu::RenderPassColorAttachment> colorAttachments_;
+        std::optional<wgpu::RenderPassDepthStencilAttachment> depthAttachment_;
+
+        std::unordered_map<uint32_t, std::vector<wgpu::BindGroupEntry>> pendingBindings_;
+
+        bool begun_ = false;
+    };
+
+
+	class RenderPass : public Pass
+	{
+	public:
+		using Callback = std::function<void(RenderPassEncoder&, FrameInput&, RenderTarget&)>;
+
+		RenderPass(std::string name, RenderPipelineDesc pipelineDesc,
+			Callback callback)
+			: Pass(std::move(name)), pipelineDesc_(std::move(pipelineDesc)),
+			callback_(std::move(callback))
+		{
+		}
+
+		void execute(wgpu::CommandEncoder commandEncoder, FrameInput& frameInput,
+			RenderTarget& renderTarget, Device& device, Allocator& allocator) override
+		{
+			// Acquire pipeline on first execute
+			if (!pipeline_)
+			{
+				pipeline_ = &device.pipelineCache().acquire(pipelineDesc_);
+			}
+
+			// Create render pass encoder, which enables easier work 
+			// with native wgpu::RenderPassEncoder
+			RenderPassEncoder passEncoder{ commandEncoder, *pipeline_, device, allocator };
+
+			// Execute the callback
+			callback_(passEncoder, frameInput, renderTarget);
+		}
+
+
+	private:
+		RenderPipelineDesc pipelineDesc_;
+		RenderPipeline* pipeline_ = nullptr;
+		
+		Callback callback_;
+	};
+}

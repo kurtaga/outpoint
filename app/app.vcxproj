@@ -139,16 +139,14 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\app\App.hpp" />
-    <ClInclude Include="include\app\render\RenderGraph.hpp" />
+    <ClInclude Include="include\app\render\Render.hpp" />
     <ClInclude Include="include\app\resources\Camera.hpp" />
     <ClInclude Include="include\app\resources\GaussianSplat.hpp" />
     <ClInclude Include="include\app\resources\PointCloud.hpp" />
     <ClInclude Include="include\app\resources\Transform.hpp" />
     <ClInclude Include="include\app\scene\Components.hpp" />
-    <ClInclude Include="include\app\scene\EntityFactories.hpp" />
-    <ClInclude Include="include\app\scene\InputSystems.hpp" />
-    <ClInclude Include="include\app\scene\RenderSystems.hpp" />
-    <ClInclude Include="include\app\scene\SceneSystems.hpp" />
+    <ClInclude Include="include\app\scene\Factories.hpp" />
+    <ClInclude Include="include\app\scene\Systems.hpp" />
     <ClInclude Include="include\app\Settings.hpp" />
   </ItemGroup>
   <ItemGroup>

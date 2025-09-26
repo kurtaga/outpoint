@@ -75,21 +75,12 @@ namespace core
                 max = glm::max(max, g.position);
             }
 
-            std::cout << "bool: " << move << std::endl;
             glm::vec3 center(0.0f);
 
-            // Debug only
-            if (move)
+            center = 0.5f * (min + max);
+            
+            for (auto& g : gaussians)
             {
-                center = 0.5f * (min + max) + glm::vec3(-12.0f, 1.0f, -15.0f);
-            }
-            else
-            {
-                center = 0.5f * (min + max);
-            }
-            move = true;
-
-            for (auto& g : gaussians) {
                 g.position -= center;
             }
         }

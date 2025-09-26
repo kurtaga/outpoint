@@ -67,7 +67,7 @@ fn vs_main(in: VertexInput) -> VertexOutput
     let right = normalize(cross(pointToCamera, worldUp));
 
     // Now calculate the actual up vector, which is perpendicular to both pointToCamera and right
-    let up = normalize(cross(right, pointToCamera)); // No need to normalize
+    let up = cross(right, pointToCamera); // No need to normalize, both already are
 
     // Calculate instance offset in world space
     var offset = right * quadCorners[in.vertexIndex].x + up * quadCorners[in.vertexIndex].y;

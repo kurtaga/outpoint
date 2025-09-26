@@ -21,12 +21,17 @@ namespace app
 		glm::mat4 matrix{ 1.0f };
 	};
 
-	struct TransformGpu
+	struct TransformGpu  
 	{
 		renderer::Buffer buffer;
 		wgpu::BufferUsage usage =
 			wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
 	};
+
+	//TransformBindGroup
+	//{
+
+	//};
 
 	class Transform : public rrc::Resource<TransformTrs, TransformMatrix, TransformGpu>
 	{
@@ -46,7 +51,7 @@ namespace app
 			glm::vec3 scale = glm::vec3(1.0f))
 		{
 			auto& trs = create<Trs>();
-			create<Matrix>();
+			create<Matrix>(); // TODO: this is hacked
 
 			trs.translation = translation;
 			trs.rotation = rotation;

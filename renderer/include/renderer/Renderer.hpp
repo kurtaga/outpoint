@@ -3,35 +3,22 @@
 #include <functional>
 
 #include "rrc/Registry.hpp"
+#include "Pass.hpp"
 
 namespace renderer
 {
 	class Device;
 	class Allocator;
-	struct FrameInput;
+	class RenderGraph;
 	struct RenderTarget;
+	struct FrameInput; // sser defines input struct
 
 	class Renderer
 	{
 	public:
-		using RenderFunc = std::function<void(
-			rrc::Registry&,
-			FrameInput&,
-			RenderTarget&,
-			Device&,
-			Allocator&
-			)>;
-
 		Renderer(Device& device, Allocator& allocator);
 
-		void render(rrc::Registry& rrc, FrameInput& frameInput, RenderTarget& renderTarget);
-
-		// TODO: debug
-		template<typename Func>
-		void renderDebug(Func&& func, rrc::Registry& rrc, FrameInput& frameInput, RenderTarget& renderTarget)
-		{
-			func(rrc, frameInput, renderTarget, device_, allocator_);
-		}
+		void render(RenderGraph& renderGraph, FrameInput& frameInput, RenderTarget& renderTarget);
 
 	private:
 		Device& device_;

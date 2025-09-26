@@ -17,7 +17,6 @@ namespace core
         bool centerOnZero = true;
     };
 
-    static bool move = false; // debug only
     class SplatReader
     {
     public:

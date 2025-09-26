@@ -97,7 +97,7 @@ namespace core
 			centerY = center.y;
 			centerZ = center.z;
 		}
-
+		
 		while (reader_->read_point())
 		{
 			const LASpoint& point = reader_->point;
