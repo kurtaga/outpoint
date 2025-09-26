@@ -8,11 +8,42 @@
 
 namespace renderer
 {
+	enum class BufferUsage
+	{
+		Upload,
+		Readback,
+		Uniform,
+		Storage,
+		Vertex,
+		Index
+	};
+
+	inline wgpu::BufferUsage wgpu(BufferUsage usage)
+	{
+		switch (usage)
+		{
+		case BufferUsage::Upload:
+			return wgpu::BufferUsage::CopySrc | wgpu::BufferUsage::MapWrite;
+		case BufferUsage::Readback:
+			return wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
+		case BufferUsage::Uniform:
+			return wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+		case BufferUsage::Storage:
+			return wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
+		case BufferUsage::Vertex:
+			return wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst;
+		case BufferUsage::Index:
+			return wgpu::BufferUsage::Index | wgpu::BufferUsage::CopyDst;
+		default:
+			return wgpu::BufferUsage::None;
+		}
+	}
+
 	class Buffer
 	{
 	public:
 		friend class Allocator;
-
+		
 		Buffer() = default;
 
 		explicit operator bool() const { return static_cast<bool>(handle_); }
@@ -33,6 +64,11 @@ namespace renderer
 	private:
 		Buffer(wgpu::Buffer handle, uint64_t size, wgpu::BufferUsage usage, std::string label = {})
 			: handle_(handle), size_(size), usage_(usage), label_(std::move(label))
+		{
+		}
+
+		Buffer(wgpu::Buffer handle, uint64_t size, BufferUsage usage, std::string label = {})
+			: handle_(handle), size_(size), usage_(wgpu(usage)), label_(std::move(label))
 		{
 		}
 

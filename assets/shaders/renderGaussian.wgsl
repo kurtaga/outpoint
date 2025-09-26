@@ -4,7 +4,7 @@ struct CameraUniform {
     viewProjection: mat4x4f,
     viewport: vec2f, // width, height
     focal: vec2f, // fx, fy
-    position: vec3f,
+    translation: vec3f,
 }
 
 struct Gaussian {
@@ -14,6 +14,10 @@ struct Gaussian {
     sh_dc: u32,
     opacity: f32,
 };
+
+struct Transform {
+    matrixWorld: mat4x4f,
+}
 
 struct VertexOutput {
     @builtin(position) clipPosition: vec4f,
@@ -127,8 +131,11 @@ const quadCorners = array<vec2f, 6>(
 );
 
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
+
 @group(1) @binding(0) var<storage, read>  gaussians  : array<Gaussian>;
 @group(1) @binding(1) var<storage, read> indices   : array<u32>;
+
+@group(2) @binding(0) var<storage, read> transform : Transform;
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
@@ -137,7 +144,7 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
     let sortedIndex   = indices[logicalIndex];   // indirection
     let gaussian      = &gaussians[sortedIndex];
 
-    var viewPosition = camera.view * vec4f((*gaussian).position, 1);
+    var viewPosition = camera.view * transform.matrixWorld * vec4f((*gaussian).position, 1);
     var clipCenter = camera.proj * viewPosition;
     clipCenter /= clipCenter.w;
 

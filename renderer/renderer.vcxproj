@@ -145,6 +145,8 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\renderer\BindGroupCache.hpp" />
+    <ClInclude Include="include\renderer\ComputePass.hpp" />
+    <ClInclude Include="include\renderer\ComputePassBuilder.hpp" />
     <ClInclude Include="include\renderer\ComputePipeline.hpp" />
     <ClInclude Include="include\renderer\FrameBuffer.hpp" />
     <ClInclude Include="include\renderer\Pass.hpp" />

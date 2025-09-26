@@ -8,22 +8,56 @@
 
 namespace ecs
 {
+    struct Parent
+    {
+        ecs::Entity entity;
+    };
+
+    struct Children
+    { 
+        // Allocates only when the children component is added, thus fine
+        std::vector<ecs::Entity> entities = {};
+    };
+
     class Scene
     {
     public:
-        Scene() = default;
-
-        /// Create a new entity in this scene
-        Entity createEntity()
+        Scene()
         {
-            return Entity(ecs_.create());
+            root_ = Entity(ecs_.create());
         }
 
-        // Destroy an entity from this scene
-        void destroyEntity(Entity entity)
+        // Create a new entity in the scene
+        Entity create(Entity parent = {})
+        {
+            Entity entity{ ecs_.create() };
+
+            if (!parent)
+            {
+                // All new entities without a parent specified
+                // default to root being their parent
+                parent = root_;
+            }
+
+            // Add parent component to the new entity
+            addComponent<Parent>(entity, parent);
+
+            // Add child component to it's parent
+            if (!hasComponent<Children>(parent))
+            {
+                addComponent<Children>(parent); // default-constructed vector
+            }
+            getComponent<Children>(parent).entities.push_back(entity);
+
+            return entity;
+        }
+
+        // Destroy an entity from the scene
+        void destroy(Entity entity)
         {
             ecs_.destroy(static_cast<entt::entity>(entity));
         }
+
 
         // Add a component to an entity
         template<typename T, typename... Args>
@@ -62,15 +96,39 @@ namespace ecs
             auto view = ecs_.view<Components...>();
             for (auto entity : view)
             {
-                func(Entity{ entity }, view.get<Components>(entity)...);
+                // TODO: understand this better
+                // Build tuple of only the non-empty components
+                auto args = std::tuple_cat(
+                    [&]() {
+                        if constexpr (std::is_empty_v<Components>)
+                        {
+                            return std::tuple<>(); // skip tags
+                        }
+                        else 
+                        {
+                            return std::tuple<Components&>(view.template get<Components>(entity));
+                        }
+                    }()...
+                );
+
+                std::apply(
+                    [&](auto&... unpacked)
+                    {
+                        func(Entity{ entity }, unpacked...);
+                    },
+                    args
+                );
             }
         }
 
-        // Direct access to the registry (for advanced usage)
-        entt::registry& ecs() { return ecs_; }
+        // Getters
+        Entity& root() { return root_; }; // access to scene root
+        entt::registry& ecs() { return ecs_; } // direct ecs access for advance usage
         const entt::registry& ecs() const { return ecs_; }
 
     private:
+        Entity root_; // root entity, (grand) parent to all entities
+
         entt::registry ecs_;
     };
 }

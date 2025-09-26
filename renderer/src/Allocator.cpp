@@ -17,6 +17,23 @@ namespace renderer
 	{
 	}
 
+	Buffer Allocator::createBuffer(uint64_t size, BufferUsage usage, const char* label)
+	{
+		wgpu::BufferDescriptor desc{};
+		desc.size = size;
+		desc.usage = wgpu(usage);
+		desc.mappedAtCreation = false; // false implies buffer is created in GPU-only memory (VRAM)
+		desc.label = label;
+
+		wgpu::Buffer handle = device_.handle().CreateBuffer(&desc);
+		if (!handle)
+		{
+			throw std::runtime_error("WGPUDriver buffer creation failed!");
+		}
+
+		return Buffer{ handle, size, usage, label ? std::string(label) : std::string{} };
+	}
+
 	Buffer Allocator::createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label)
 	{
 		wgpu::BufferDescriptor desc{};

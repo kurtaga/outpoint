@@ -11,7 +11,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
-#include "core/Gaussian.hpp"
 #include "core/Utils.hpp"
 
 namespace core
@@ -21,7 +20,8 @@ namespace core
     // since if you read SoA and then transform to AoS its slow, but on the other hand
     // reader should be dumb and maybe SoA is semantically better
     void SplatReader::read(const std::filesystem::path& path, const SplatReaderOptions& options,
-        size_t& count, std::vector<Gaussian>& gaussians)
+        size_t& count, std::vector<glm::vec3>& positions, std::vector<glm::vec3>& scales,
+        std::vector<glm::quat>& rotations, std::vector<uint32_t>& colors)
     {
         std::ifstream file(path, std::ios::binary);
         if (!file)
@@ -39,49 +39,46 @@ namespace core
         }
 
         const size_t n = size / 32;
-        gaussians.reserve(n);
         count = n;
 
-        for (size_t i = 0; i < n; ++i)
+        positions.reserve(n);
+        scales.reserve(n);
+        rotations.reserve(n);
+        colors.reserve(n);
+
+        for (size_t i = 0; i < n; i++)
         {
-            float pos[3], scale[3];
-            uint8_t color[4], rot[4];
-            file.read(reinterpret_cast<char*>(pos), sizeof(pos));
+            float position[3];
+            float scale[3];
+            uint8_t color[4];
+            uint8_t rotation[4];
+
+            file.read(reinterpret_cast<char*>(position), sizeof(position));
             file.read(reinterpret_cast<char*>(scale), sizeof(scale));
             file.read(reinterpret_cast<char*>(color), sizeof(color));
-            file.read(reinterpret_cast<char*>(rot), sizeof(rot));
+            file.read(reinterpret_cast<char*>(rotation), sizeof(rotation));
 
-            Gaussian g;
-            //g.position = (glm::vec3(pos) - offset);
-            g.position = glm::make_vec3(pos);
-            g.scale = glm::make_vec3(scale);
-            g.sh_dc = decodeColor(color);
-            //g.opacity = color[3] / 255.0f;
-            g.rotation = decodeQuaternion(rot);
-
-            gaussians.push_back(g);
+            positions.push_back(glm::make_vec3(position));
+            scales.push_back(glm::make_vec3(scale));
+            colors.push_back(decodeColor(color));
+            rotations.push_back(decodeQuaternion(rotation));
         }
 
-
-        if (options.centerOnZero)
+        if (options.centerOnZero && !positions.empty())
         {
-            // Compute bounding box center
-            glm::vec3 min = gaussians[0].position;
-            glm::vec3 max = gaussians[0].position;
+            glm::vec3 min = positions[0];
+            glm::vec3 max = positions[0];
 
-            for (auto& g : gaussians)
+            for (auto& p : positions)
             {
-                min = glm::min(min, g.position);
-                max = glm::max(max, g.position);
+                min = glm::min(min, p);
+                max = glm::max(max, p);
             }
 
-            glm::vec3 center(0.0f);
-
-            center = 0.5f * (min + max);
-            
-            for (auto& g : gaussians)
+            glm::vec3 center = 0.5f * (min + max);
+            for (auto& p : positions)
             {
-                g.position -= center;
+                p -= center;
             }
         }
     }

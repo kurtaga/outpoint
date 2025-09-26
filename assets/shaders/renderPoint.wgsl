@@ -5,7 +5,6 @@ struct CameraUniform {
     viewport: vec2f, // width, height
     focal: vec2f, // fx, fy
     translation: vec3f,
-    
 }
 
 struct Transform {

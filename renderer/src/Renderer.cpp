@@ -21,7 +21,6 @@ namespace renderer
 
     void Renderer::render(RenderGraph& graph, FrameInput& frameInput, RenderTarget& renderTarget)
     {
-        std::monostate;
         graph.execute(frameInput, renderTarget, device_, allocator_);
     }
 }

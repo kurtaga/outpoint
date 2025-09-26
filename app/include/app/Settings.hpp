@@ -3,10 +3,32 @@
 #include <string>
 #include <cstdint>
 
+struct Version
+{
+	int major;
+	int minor;
+	int patch;
+
+	operator std::string() const
+	{
+		return std::to_string(major) + "." + std::to_string(minor) + "."
+			+ std::to_string(patch);
+	}
+};
+
+inline std::string operator+(const std::string& lhs, const Version& rhs)
+{
+	return lhs + std::string(rhs);
+}
+inline std::string operator+(const char* lhs, const Version& rhs)
+{
+	return std::string(lhs) + std::string(rhs);
+}
+
 struct Settings
 {
 	std::string appName = "Outpoint";
-	std::string appVersion = "1.0.0";
+	Version appVersion = { 1, 0, 0 };
 
 	uint32_t width = 1280;
 	uint32_t height = 720;

@@ -4,6 +4,7 @@
 #include <functional>
 
 #include "renderer/RenderPass.hpp"
+#include "renderer/ComputePass.hpp"
 #include "renderer/RenderTarget.hpp"
 
 namespace renderer
@@ -44,9 +45,18 @@ namespace renderer
 
         Pass& addPass(RenderPass pass)
         {
-            passes_.push_back(std::move(pass));
+            auto ptr = std::make_unique<RenderPass>(std::move(pass));
+            Pass& ref = *ptr;
+            passes_.push_back(std::move(ptr));
+            return ref;
+        }
 
-            return passes_.back();
+        Pass& addPass(ComputePass pass)
+        {
+            auto ptr = std::make_unique<ComputePass>(std::move(pass));
+            Pass& ref = *ptr;
+            passes_.push_back(std::move(ptr));
+            return ref;
         }
 
         void compile()
@@ -63,7 +73,7 @@ namespace renderer
             for (auto& pass : passes_)
             {
                 // Execute the pass
-                pass.execute(commandEncoder, frameInput, renderTarget,
+                pass->execute(commandEncoder, frameInput, renderTarget,
                     device, allocator);
             }
 
@@ -75,7 +85,7 @@ namespace renderer
         }
 
     private:
-        std::vector<RenderPass> passes_;
+        std::vector<std::unique_ptr<Pass>> passes_;
         std::vector<Artifact> artifacts_;
     };
 }

@@ -44,7 +44,7 @@ namespace rrc
 		virtual ~Resource() = default;
 
 		template<typename Rep, typename... Args>
-		Rep& create(Args&&... args)
+		Rep& add(Args&&... args)
 		{
 			auto& slot = std::get<std::optional<Rep>>(reps_);
 			if (slot)

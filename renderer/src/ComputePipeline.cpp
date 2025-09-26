@@ -35,6 +35,7 @@ namespace renderer
 				entry.buffer.hasDynamicOffset = bindGroupLayoutEntry.isDynamic;
 				entry.buffer.minBindingSize = 0; // TODO: refine if needed
 
+
 				entries.push_back(entry);
 			}
 

@@ -59,7 +59,7 @@ namespace rrc
 	// Hash trait, checks if T has a hash() method that returns size_t
 	// TODO: const before T&
 	template <typename T>
-	concept HasHash = requires(T& t) {
+	concept HasHash = requires(T & t) {
 		{ t.hash() } -> std::convertible_to<std::size_t>;
 	};
 
@@ -135,7 +135,12 @@ namespace rrc
 		{
 			Res* resource = resolveHandle<Res>(handle);
 
-			return resource->get<Rep>();
+			if (resource->has<Rep>())
+			{
+				return resource->get<Rep>();
+			}
+
+			return resource->add<Rep>();
 		}
 
 		template<typename Rep, ResourceType Res>
@@ -149,16 +154,12 @@ namespace rrc
 		void convert(ResourceHandle<Res> handle, Args&&... args)
 		{
 			Res* resource = resolveHandle(handle);
-			
-			From& from = resource->get<From>();
-			To& to = resource->template has<To>() ?
-				resource->template get<To>() : resource->template create<To>();
 
 			using rrc::convert;
 
 			convert(
-				from,
-				to,
+				get<From>(handle),
+				get<To>(handle), // lazy adds if rep doesn't exist yet
 				std::forward<Args>(args)...
 				);
 		}

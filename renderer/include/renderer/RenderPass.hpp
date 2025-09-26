@@ -9,7 +9,6 @@ namespace renderer
 {
 	struct FrameInput;
 	class RenderTarget;
-	struct RenderPipelineDesc;
 	class Allocator;
 
     class RenderPassEncoder
@@ -31,8 +30,8 @@ namespace renderer
             }
         }
 
-        void attachColor(const Texture& texture, wgpu::StoreOp storeOp = wgpu::StoreOp::Store,
-            wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, wgpu::Color clear = { 1, 1, 1, 1 })
+        void attachColor(const Texture& texture, wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, 
+            wgpu::StoreOp storeOp = wgpu::StoreOp::Store, wgpu::Color clear = { 1, 1, 1, 1 })
         {
             wgpu::RenderPassColorAttachment& ca = colorAttachments_.emplace_back();
             ca.view = texture.view();
@@ -42,8 +41,8 @@ namespace renderer
             ca.clearValue = clear;
         }
 
-        void attachDepth(const Texture& texture,wgpu::StoreOp storeOp = wgpu::StoreOp::Store,
-            wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, float clearDepth = 1.0f)
+        void attachDepth(const Texture& texture, wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, 
+            wgpu::StoreOp storeOp = wgpu::StoreOp::Store, float clearDepth = 1.0f)
         {
             depthAttachment_.emplace();
             auto& d = depthAttachment_.value();

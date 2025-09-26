@@ -68,10 +68,16 @@ namespace app
 
 		ecs::Scene scene{};
 
+		ecs::Entity root = scene.root();
+		auto global = rrc.load<Transform>();
+		scene.addComponent<LocalTransform>(root);
+		scene.addComponent<WorldTransform>(root, global);
+
 		createCamera(scene, rrc, settings_.width, settings_.height);
 		//createPointCloud(scene, rrc, core::asset("pointclouds/GKOT_461_100.laz"), { 0, 0, 0 }, { 1, 0, 0, 0 }, { 0.1, 0.1, 0.1 });
 		//createPointCloud(scene, rrc, core::asset("pointclouds/GKOT_460_103.laz"), { 100, 0, 0 }, { 1, 0, 0, 0 }, { 0.1, 0.1, 0.1 });
 		//createPointCloud(scene, rrc, core::asset("pointclouds/GKOT_462_102.laz"), { 0, 100, 0 }, { 1, 0, 0, 0 }, { 0.1, 0.1, 0.1 });
+		//createPointCloud(scene, rrc, core::asset("pointclouds/ljubljana.las"), { 10, -100, 0 }, { 1, 0, 0, 0 }, {1, 1, 1 });
 		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 100, 100, 0 }, { 1, 0, 0, 0 }, {90, 90, 15 });
 		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"), {20, 40, 0}, {1, 0, 0, 0}, {2.5, 1.5, 1.5});
 		createPointCloud(scene, rrc, core::asset("pointclouds/house.las"), { 0, -5, -20 }, { 1, 0, 0, 0 }, {1.5, 1.5, 1.5});
@@ -84,6 +90,8 @@ namespace app
 		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 30, 0, 40 }, { 1, 0, 0, 0 }, {10, 10, 10});
 		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 0, 20, 140 }, { 1, 0, 0, 0 }, {20, 10, 10});
 		createPointCloud(scene, rrc, core::asset("pointclouds/cube.las"), { 10, 0, -40 }, { 1, 0, 0, 0 }, {10, 10, 10});
+		createGaussianSplat(scene, rrc, core::asset("splats/nike.splat"), { 0, -5, -20 }, { 1, 0, 0, 0 }, { 1, 1, 1 });
+		createGaussianSplat(scene, rrc, core::asset("splats/plush.splat"), { 0, -5, 0 }, { 1, 0, 0, 0 }, { 1.5, 1.5, 1.5 });
 
 		renderer::RenderGraph renderGraph = createRenderGraph();
 
@@ -93,7 +101,7 @@ namespace app
 
 			renderer::FrameInput frameInput{};
 
-			transformSystem(scene, rrc);
+			transformSystem(scene, rrc, scene.root());
 			flyCameraSystem(scene, rrc, inputState, dt);
 			uploadToGpuSystem(scene, rrc, allocator, device);
 			buildRenderInputSytem(scene, rrc, frameInput);
@@ -110,6 +118,6 @@ namespace app
 	void App::init()
 	{
 		std::cout << "App name: " << settings_.appName << std::endl;
-		std::cout << "App version: " << settings_.appVersion << std::endl;
+		std::cout << "App version: " << std::string(settings_.appVersion) << std::endl;
 	}
 }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <glm/glm.hpp>
 
 #include "ecs/Scene.hpp"
 #include "rrc/Registry.hpp"
@@ -9,55 +10,53 @@
 
 #include "app/scene/Components.hpp"
 #include "app/render/Render.hpp"
+#include "app/resources/Resources.hpp"
+#include "app/resources/Representations.hpp"
+#include "app/resources/Converters.hpp"
 
 namespace app
 {
-    inline void transformSystem(ecs::Scene& scene, rrc::Registry& rrc)
+    inline void transformSystemRecursive(ecs::Scene& scene, rrc::Registry& rrc,
+        ecs::Entity entity, const Matrix& parentWorld)
     {
-        // Convert all Trs initialized transforms to their matrix representation
-        scene.forEach<TransformComponent>(
-            [&](ecs::Entity e, TransformComponent& transform)
+        // Get local transform
+        auto& local = scene.getComponent<LocalTransform>(entity);
+        if (local.isDirty)
+        {
+            convert(local.trs, local.matrix);
+            local.isDirty = false;
+        }
+
+        // Compute world transform
+        Matrix worldMatrix = parentWorld * local.matrix;
+
+        auto& world = scene.getComponent<WorldTransform>(entity);
+
+        rrc.get<Matrix>(world.resource) = worldMatrix;
+
+        // Recurse into children
+        if (scene.hasComponent<ecs::Children>(entity))
+        {
+            auto& children = scene.getComponent<ecs::Children>(entity);
+            for (ecs::Entity child : children.entities)
             {
-                rrc.convert<Transform::Trs, Transform::Matrix>(transform.local);
-
-                rrc.get<Transform::Matrix>(transform.global) =
-                    rrc.get<Transform::Matrix>(transform.local);
+                transformSystemRecursive(scene, rrc, child, worldMatrix);
             }
-        );
+        }
+    }
 
-        // Compute world matrices
-        scene.forEach<TransformComponent, Hierarchy>(
-            [&](ecs::Entity e, TransformComponent& transform, Hierarchy& hierarchy)
-            {
-                glm::mat4 localMat = rrc.get<Transform::Matrix>(transform.local).matrix;
-                glm::mat4 worldMat;
-
-                if (hierarchy.parent)
-                {
-                    worldMat = localMat;
-                }
-                else
-                {
-                    auto& parentTransform = scene.getComponent<TransformComponent>(hierarchy.parent);
-                    glm::mat4 parentWorld =
-                        rrc.get<Transform::Matrix>(parentTransform.global).matrix;
-                    worldMat = parentWorld * localMat;
-                }
-
-                // Write into global transform
-                auto& globalMatrix = rrc.get<Transform::Matrix>(transform.global);
-                globalMatrix.matrix = worldMat;
-            }
-        );
+    inline void transformSystem(ecs::Scene& scene, rrc::Registry& rrc, ecs::Entity root)
+    {
+        transformSystemRecursive(scene, rrc, root, Matrix::identity());
     }
 
     inline void flyCameraSystem(ecs::Scene& scene, rrc::Registry& rrc, const core::InputState& input, float dt)
     {
-        scene.forEach<TransformComponent, CameraComponent, FlyCameraController>(
-            [&](ecs::Entity entity, TransformComponent& transformComponent,
+        scene.forEach<WorldTransform, CameraComponent, FlyCameraController>(
+            [&](ecs::Entity entity, WorldTransform& worldTransform,
                 CameraComponent& cameraComponent, FlyCameraController& flyControllerComponent)
             {
-                auto& transform = rrc.get<Transform::Trs>(transformComponent.global);
+                auto& transform = rrc.get<Trs>(worldTransform.resource);
 
                 // Movement
                 glm::vec3 forward = transform.rotation * glm::vec3(0.0f, 0.0f, -1.0f);
@@ -117,10 +116,10 @@ namespace app
                 }
 
                 // --- Update GPU/Uniforms ---
-                rrc.convert<Transform::Trs, Transform::Matrix>(transformComponent.global);
-                auto& transformTrs = rrc.get<Transform::Trs>(transformComponent.global);
+                rrc.convert<Trs, Matrix>(worldTransform.resource);
+                auto& transformTrs = rrc.get<Trs>(worldTransform.resource);
 
-                auto& cameraUniform = rrc.get<Camera::Uniform>(cameraComponent.resource);
+                auto& cameraUniform = rrc.get<CameraUniform>(cameraComponent.resource);
 
                 glm::mat4 world = glm::translate(glm::mat4(1.0f), transformTrs.translation) * glm::mat4_cast(transformTrs.rotation);
                 glm::mat4 viewMat = glm::inverse(world);
@@ -143,12 +142,12 @@ namespace app
     inline void uploadToGpuSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::Allocator& allocator, renderer::Device& device)
     {
         // Transforms
-        scene.forEach<app::TransformComponent>(
-            [&](ecs::Entity e, app::TransformComponent& transform)
+        scene.forEach<app::WorldTransform>(
+            [&](ecs::Entity e, app::WorldTransform& worldTransform)
             {
-                if (!rrc.has<app::Transform::Gpu>(transform.global))
+                if (!rrc.has<app::Buffer<Storage>>(worldTransform.resource))
                 {
-                    rrc.convert<app::Transform::Matrix, app::Transform::Gpu>(transform.global, allocator);
+                    rrc.convert<app::Matrix, app::Buffer<Storage>>(worldTransform.resource, allocator);
                 }
             }
         );
@@ -157,17 +156,26 @@ namespace app
         scene.forEach<app::CameraComponent>(
             [&](ecs::Entity e, app::CameraComponent& camera)
             {
-                rrc.convert<app::Camera::Uniform, app::Camera::Gpu>(camera.resource, allocator);
+                rrc.convert<app::CameraUniform, app::Buffer<Uniform>>(camera.resource, allocator);
             }
         );
 
-        // Point clouds
-        scene.forEach<app::Renderable, app::PointCloudComp>(
-            [&](ecs::Entity e, app::Renderable& r, app::PointCloudComp& pc)
+        // Renderables
+        scene.forEach<Renderable<PointCloud>>(
+            [&](ecs::Entity entity, Renderable<PointCloud>& renderable)
             {
-                if (!rrc.has<app::PointCloud::Gpu>(pc.resource))
+                if (!rrc.has<ArrayBuffer<Vertex>>(renderable.geometry))
                 {
-                    rrc.convert<app::PointCloud::Cpu, app::PointCloud::Gpu>(pc.resource, allocator);
+                    rrc.convert<Vector<Point>, ArrayBuffer<Vertex>>(renderable.geometry, allocator);
+                }
+            }
+        );
+        scene.forEach<Renderable<GaussianSplat>>(
+            [&](ecs::Entity entity, Renderable<GaussianSplat>& renderable)
+            {
+                if (!rrc.has<GaussianSplatGpu>(renderable.geometry))
+                {
+                    rrc.convert<Vector<Gaussian>, GaussianSplatGpu>(renderable.geometry, allocator);
                 }
             }
         );
@@ -175,21 +183,33 @@ namespace app
 
     inline void buildRenderInputSytem(ecs::Scene& scene, rrc::Registry& rrc, renderer::FrameInput& frameInput)
     {
-        // Gather all renderables
-        scene.forEach<PointCloudComp, TransformComponent>(
-            [&](ecs::Entity e, PointCloudComp& pointCloud, TransformComponent& transform)
+        // Gather all point clouds
+        scene.forEach<Renderable<PointCloud>, WorldTransform>(
+            [&](ecs::Entity e, Renderable<PointCloud>& renderable, WorldTransform& worldTransform)
             {
-                frameInput.items.push_back(
-                    FrameItem{ rrc.get<PointCloud::Gpu>(pointCloud.resource), rrc.get<Transform::Gpu>(transform.global) }
-                );
+                frameInput.items.push_back(FrameItem{ 
+                    rrc.get<ArrayBuffer<Vertex>>(renderable.geometry),
+                    rrc.get<Buffer<Storage>>(worldTransform.resource)
+                    });
+            }
+        );
+
+        // Gather all point clouds
+        scene.forEach<Renderable<GaussianSplat>, WorldTransform>(
+            [&](ecs::Entity e, Renderable<GaussianSplat>& renderable, WorldTransform& worldTransform)
+            {
+                frameInput.items.push_back(FrameItem{
+                    rrc.get<GaussianSplatGpu>(renderable.geometry),
+                    rrc.get<Buffer<Storage>>(worldTransform.resource)
+                    });
             }
         );
 
         // Find the active camera
         scene.forEach<CameraComponent, ActiveCamera>(
-            [&](ecs::Entity e, CameraComponent& camera, ActiveCamera&)
+            [&](ecs::Entity e, CameraComponent& camera)
             {
-                frameInput.camera = rrc.get<Camera::Gpu>(camera.resource);
+                frameInput.camera = rrc.get<Buffer<Uniform>>(camera.resource);
                 // TODO: break out after first active camera (we can’t break inside lambda)?
             }
         );

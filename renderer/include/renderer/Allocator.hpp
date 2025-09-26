@@ -17,6 +17,8 @@ namespace renderer
 		Allocator(WgpuContext& wgpu, Device& device);
 		~Allocator() = default;
 
+		Buffer createBuffer(uint64_t size, BufferUsage usage, const char* label = nullptr);
+
 		Buffer createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label = nullptr);
 		// TODO: queue.WriteBuffer goes through implementation-managed staging path under the hood, thus
 		// research manual staging for optimization.

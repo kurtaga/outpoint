@@ -1,26 +1,30 @@
 #pragma once
 
+#include <filesystem>
+
 #include "rrc/Registry.hpp"
 #include "ecs/Entity.hpp"
 #include "ecs/Scene.hpp"
 
 #include "app/scene/Components.hpp"
+#include "app/resources/Resources.hpp"
 
 namespace app
 {
     inline ecs::Entity createCamera(ecs::Scene& scene, rrc::Registry& rrc,
         uint32_t width, uint32_t height, glm::vec3 position = {0, 0, 0})
     {
-        auto local = rrc.load<Transform>(position, glm::quat(1, 0, 0, 0), glm::vec3(1.0f));
-        auto global = rrc.load<Transform>();
-
-        auto camera = rrc.load<Camera>();
+        auto world = rrc.load<Transform>();
+        auto resource = rrc.load<Camera>();
 
         float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
-        ecs::Entity entity = scene.createEntity();
-        scene.addComponent<TransformComponent>(entity, local, global);
-        scene.addComponent<CameraComponent>(entity, 57.3f, 0.1f, 1000.0f, glm::vec2(width, height), aspectRatio, camera);
+        ecs::Entity entity = scene.create();
+        scene.addComponent<LocalTransform>(entity, position);
+        scene.addComponent<WorldTransform>(entity, world);
+        // TODO: fov is fixed to 57.3f, also viewport as vec2 - not great
+        scene.addComponent<CameraComponent>(entity, 57.3f, 0.1f, 1000.0f,
+            glm::vec2(width, height), aspectRatio, resource);
         scene.addComponent<FlyCameraController>(entity);
         scene.addComponent<ActiveCamera>(entity);
 
@@ -31,17 +35,15 @@ namespace app
         std::filesystem::path path, glm::vec3 position = {0, 0, 0},
         glm::quat rotation = { 1, 0, 0, 0 }, glm::vec3 scale = { 1, 1, 1 })
     {
-        auto local = rrc.load<Transform>(position, rotation, scale);
-        auto global = rrc.load<Transform>();
-
+        auto world = rrc.load<Transform>();
         auto resource = rrc.load<PointCloud>(path);
 
-        ecs::Entity entity = scene.createEntity();
-        scene.addComponent<Renderable>(entity, resource);
-        scene.addComponent<TransformComponent>(entity, local, global);
-        scene.addComponent<PointCloudComp>(entity, resource);
+        ecs::Entity entity = scene.create();
+        scene.addComponent<Renderable<PointCloud>>(entity, resource);
+        scene.addComponent<LocalTransform>(entity, position, rotation, scale);
+        scene.addComponent<WorldTransform>(entity, world);
 
-        rrc.convert<PointCloud::File, PointCloud::Cpu>(resource, core::LasReaderOptions{ true });
+        rrc.convert<File, Vector<Point>>(resource, core::LasReaderOptions{ true });
 
         return entity;
     }
@@ -50,17 +52,15 @@ namespace app
         std::filesystem::path path, glm::vec3 position = { 0, 0, 0 },
         glm::quat rotation = { 1, 0, 0, 0 }, glm::vec3 scale = { 1, 1, 1 })
     {
-        auto local = rrc.load<Transform>(position, rotation, scale);
-        auto global = rrc.load<Transform>();
-
+        auto world = rrc.load<Transform>();
         auto resource = rrc.load<GaussianSplat>(path);
 
-        ecs::Entity entity = scene.createEntity();
-        scene.addComponent<Renderable>(entity, resource);
-        scene.addComponent<TransformComponent>(entity, local, global);
-        scene.addComponent<GaussianSplatComp>(entity, resource);
+        ecs::Entity entity = scene.create();
+        scene.addComponent<Renderable<GaussianSplat>>(entity, resource);
+        scene.addComponent<LocalTransform>(entity, position, rotation, scale);
+        scene.addComponent<WorldTransform>(entity, world);
 
-        rrc.convert<GaussianSplat::File, GaussianSplat::Cpu>(resource, core::SplatReaderOptions{ true });
+        rrc.convert<File, Vector<Gaussian>>(resource, core::SplatReaderOptions{ true });
 
         return entity;
     }

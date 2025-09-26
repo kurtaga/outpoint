@@ -4,7 +4,7 @@ struct CameraUniform {
     viewProjection: mat4x4f,
     viewport: vec2f, // width, height
     focal: vec2f,    // fx, fy
-    position: vec3f,
+    translation: vec3f,
 };
 
 // Gaussian centers (positions)
@@ -16,12 +16,17 @@ struct Gaussian {
     opacity: f32,
 };
 
+struct Transform {
+    matrixWorld: mat4x4f,
+}
+
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
 
 // Input buffer: all Gaussians
 @group(1) @binding(0) var<storage, read> gaussians : array<Gaussian>;
+@group(1) @binding(1) var<storage, read> transform : Transform;
 
-@group(1) @binding(1) var<storage, read_write> depths : array<f32>;
+@group(2) @binding(0) var<storage, read_write> depths : array<f32>;
 
 // Each workgroup processes 1 splat
 @compute @workgroup_size(256)
@@ -34,7 +39,7 @@ fn cs_main(@builtin(global_invocation_id) global_id : vec3u) {
     let g = gaussians[i];
 
     // Transform center into view space
-    let viewPos = camera.view * vec4f(g.position, 1.0);
+    let viewPos = camera.view * transform.matrixWorld * vec4f(g.position, 1.0);
 
     // Depth = camera-space z (positive forward, or take -z depending on convention)
     let depth = -viewPos.z;
