@@ -21,24 +21,7 @@ namespace renderer
 	{
 		wgpu::BufferDescriptor desc{};
 		desc.size = size;
-		desc.usage = wgpu(usage);
-		desc.mappedAtCreation = false; // false implies buffer is created in GPU-only memory (VRAM)
-		desc.label = label;
-
-		wgpu::Buffer handle = device_.handle().CreateBuffer(&desc);
-		if (!handle)
-		{
-			throw std::runtime_error("WGPUDriver buffer creation failed!");
-		}
-
-		return Buffer{ handle, size, usage, label ? std::string(label) : std::string{} };
-	}
-
-	Buffer Allocator::createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label)
-	{
-		wgpu::BufferDescriptor desc{};
-		desc.size = size;
-		desc.usage = usage;
+		desc.usage = to_wgpu_usage(usage);
 		desc.mappedAtCreation = false; // false implies buffer is created in GPU-only memory (VRAM)
 		desc.label = label;
 
@@ -101,23 +84,6 @@ namespace renderer
 		src.handle().Unmap();
 		return out;
 	}
-
-	//std::vector<uint8_t> Allocator::readBuffer(Buffer src)
-	//{
-	//	// If already mappable, skip staging and copy directly
-	//	if (src.canRead())
-	//	{
-	//		return readMappedBuffer(src);
-	//	}
-
-	//	// Create a staging readback buffer on RAM
-	//	Buffer staging = createBuffer(src.size(), wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead, "Staging");
-
-	//	// Encode command to copy from VRAM to RAM
-	//	copyBuffer(src, staging);
-
-	//	return readMappedBuffer(staging);
-	//}
 
 	Texture Allocator::createTexture(uint32_t width, uint32_t height, wgpu::TextureFormat format,
 		wgpu::TextureUsage usage, const char* label)

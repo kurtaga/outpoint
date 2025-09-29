@@ -50,94 +50,103 @@ namespace app
         transformSystemRecursive(scene, rrc, root, Matrix::identity());
     }
 
-    inline void flyCameraSystem(ecs::Scene& scene, rrc::Registry& rrc, const core::InputState& input, float dt)
+    inline void flyCameraControllerSystem(
+        ecs::Scene& scene,
+        rrc::Registry& rrc,
+        const core::InputState& input,
+        float dt)
     {
-        scene.forEach<WorldTransform, CameraComponent, FlyCameraController>(
-            [&](ecs::Entity entity, WorldTransform& worldTransform,
-                CameraComponent& cameraComponent, FlyCameraController& flyControllerComponent)
+        scene.forEach<WorldTransform, ActiveCamera, CameraParams, FlyCameraController>(
+            [&](ecs::Entity entity,
+                WorldTransform& worldTransform,
+                ActiveCamera& activeCamera,
+                CameraParams& cameraParams,
+                FlyCameraController& controller)
             {
-                auto& transform = rrc.get<Trs>(worldTransform.resource);
+                auto& worldTrs = rrc.get<Trs>(worldTransform.resource);
 
-                // Movement
-                glm::vec3 forward = transform.rotation * glm::vec3(0.0f, 0.0f, -1.0f);
-                glm::vec3 right = transform.rotation * glm::vec3(1.0f, 0.0f, 0.0f);
-                glm::vec3 up = transform.rotation * glm::vec3(0.0f, 1.0f, 0.0f);
+                // -------- Movement --------
+                glm::vec3 forward = glm::normalize(worldTrs.rotation * glm::vec3(0, 0, -1));
+                glm::vec3 right = glm::normalize(glm::cross(forward, glm::vec3(0, 1, 0)));
+                glm::vec3 up = glm::vec3(0, 1, 0); // global up
 
-                if (input.isKeyPressed(core::Key::W))
-                {
-                    transform.translation += forward * flyControllerComponent.speed * dt;
-                }
-                if (input.isKeyPressed(core::Key::S))
-                {
-                    transform.translation -= forward * flyControllerComponent.speed * dt;
-                }
-                if (input.isKeyPressed(core::Key::A))
-                {
-                    transform.translation -= right * flyControllerComponent.speed * dt;
-                }
-                if (input.isKeyPressed(core::Key::D))
-                {
-                    transform.translation += right * flyControllerComponent.speed * dt;
-                }
-                if (input.isKeyPressed(core::Key::Space))
-                {
-                    transform.translation += up * flyControllerComponent.speed * dt;
-                }
-                if (input.isKeyPressed(core::Key::Shift))
-                {
-                    transform.translation -= up * flyControllerComponent.speed * dt;
-                }
+                if (input.isKeyPressed(core::Key::W)) worldTrs.translation += forward * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::S)) worldTrs.translation -= forward * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::A)) worldTrs.translation -= right * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::D)) worldTrs.translation += right * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::Space)) worldTrs.translation += up * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::Shift)) worldTrs.translation -= up * controller.speed * dt;
 
-                // --- Pointer Look ---
+                // -------- Orientation --------
                 auto [px, py] = input.pointerPosition();
                 if (input.isPointerButtonPressed(core::MouseButton::Left))
                 {
-                    if (!flyControllerComponent.rotating)
+                    if (!controller.rotating)
                     {
-                        flyControllerComponent.lastPointerX = px;
-                        flyControllerComponent.lastPointerY = py;
-                        flyControllerComponent.rotating = true;
+                        controller.lastPointerX = px;
+                        controller.lastPointerY = py;
+                        controller.rotating = true;
                     }
 
-                    float dx = static_cast<float>(px - flyControllerComponent.lastPointerX);
-                    float dy = static_cast<float>(py - flyControllerComponent.lastPointerY);
+                    float dx = static_cast<float>(px - controller.lastPointerX);
+                    float dy = static_cast<float>(py - controller.lastPointerY);
 
-                    flyControllerComponent.lastPointerX = px;
-                    flyControllerComponent.lastPointerY = py;
+                    controller.lastPointerX = px;
+                    controller.lastPointerY = py;
 
-                    glm::quat qYaw = glm::angleAxis(-dx * flyControllerComponent.sensitivity, up);
-                    glm::quat qPitch = glm::angleAxis(-dy * flyControllerComponent.sensitivity, right);
+                    // Update yaw & pitch
+                    controller.yaw += -dx * controller.sensitivity;
+                    controller.pitch += -dy * controller.sensitivity;
 
-                    transform.rotation = glm::normalize(qYaw * qPitch * transform.rotation);
+                    // Clamp pitch (avoid flipping)
+                    controller.pitch = glm::clamp(controller.pitch,
+                        glm::radians(-89.0f),
+                        glm::radians(89.0f));
+
+                    // Build rotation from yaw/pitch
+                    glm::quat qYaw = glm::angleAxis(controller.yaw, glm::vec3(0, 1, 0));
+                    glm::quat qPitch = glm::angleAxis(controller.pitch, glm::vec3(1, 0, 0));
+
+                    worldTrs.rotation = glm::normalize(qYaw * qPitch);
                 }
                 else
                 {
-                    flyControllerComponent.rotating = false;
+                    controller.rotating = false;
                 }
 
-                // --- Update GPU/Uniforms ---
+                // -------- Update Camera --------
                 rrc.convert<Trs, Matrix>(worldTransform.resource);
-                auto& transformTrs = rrc.get<Trs>(worldTransform.resource);
 
-                auto& cameraUniform = rrc.get<CameraUniform>(cameraComponent.resource);
+                glm::mat4 world =
+                    glm::translate(glm::mat4(1.0f), worldTrs.translation) *
+                    glm::mat4_cast(worldTrs.rotation);
 
-                glm::mat4 world = glm::translate(glm::mat4(1.0f), transformTrs.translation) * glm::mat4_cast(transformTrs.rotation);
                 glm::mat4 viewMat = glm::inverse(world);
                 glm::mat4 projMat = glm::perspective(
-                    glm::radians(cameraComponent.fov),
-                    cameraComponent.aspectRatio,
-                    cameraComponent.nearPlane,
-                    cameraComponent.farPlane
+                    glm::radians(cameraParams.fov),
+                    cameraParams.aspectRatio,
+                    cameraParams.nearPlane,
+                    cameraParams.farPlane
                 );
 
-                cameraUniform.view = viewMat;
-                cameraUniform.proj = projMat;
-                cameraUniform.viewProjection = projMat * viewMat;
-                cameraUniform.viewport = cameraComponent.viewport;
-                cameraUniform.translation = transformTrs.translation;
-            }
-        );
+                auto& cameraState = rrc.get<CameraState>(activeCamera.resource);
+                cameraState.view = viewMat;
+                cameraState.proj = projMat;
+                cameraState.viewProjection = projMat * viewMat;
+                cameraState.inverseViewProjection = glm::inverse(cameraState.viewProjection);
+                cameraState.viewport = cameraParams.viewport;
+                cameraState.translation = worldTrs.translation;
+
+                float fovy = glm::radians(cameraParams.fov);   // vertical FOV in radians
+                float aspect = cameraParams.aspectRatio;       // width / height
+                float fovx = 2.0f * atan(tanf(fovy * 0.5f) * aspect);
+                float fx = 0.5f * cameraParams.viewport[0] / tanf(fovx * 0.5f);
+                float fy = 0.5f * cameraParams.viewport[1] / tanf(fovy * 0.5f);
+                cameraState.focal = glm::vec2(fx, fy);
+                cameraState.focal = glm::vec2(1, 1);
+            });
     }
+
 
     inline void uploadToGpuSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::Allocator& allocator, renderer::Device& device)
     {
@@ -153,10 +162,10 @@ namespace app
         );
 
         // Cameras
-        scene.forEach<app::CameraComponent>(
-            [&](ecs::Entity e, app::CameraComponent& camera)
+        scene.forEach<ActiveCamera>(
+            [&](ecs::Entity e, ActiveCamera& activeCamera)
             {
-                rrc.convert<app::CameraUniform, app::Buffer<Uniform>>(camera.resource, allocator);
+                rrc.convert<CameraState, Buffer<Uniform>>(activeCamera.resource, allocator);
             }
         );
 
@@ -181,7 +190,7 @@ namespace app
         );
     }
 
-    inline void buildRenderInputSytem(ecs::Scene& scene, rrc::Registry& rrc, renderer::FrameInput& frameInput)
+    inline void buildFrameInputSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::FrameInput& frameInput)
     {
         // Gather all point clouds
         scene.forEach<Renderable<PointCloud>, WorldTransform>(
@@ -194,7 +203,7 @@ namespace app
             }
         );
 
-        // Gather all point clouds
+        // Gather all gaussian splats
         scene.forEach<Renderable<GaussianSplat>, WorldTransform>(
             [&](ecs::Entity e, Renderable<GaussianSplat>& renderable, WorldTransform& worldTransform)
             {
@@ -202,14 +211,28 @@ namespace app
                     rrc.get<GaussianSplatGpu>(renderable.geometry),
                     rrc.get<Buffer<Storage>>(worldTransform.resource)
                     });
+
+                Gaussian g = rrc.get<Vector<Gaussian>>(renderable.geometry).data[0];
+               /* if (rrc.has<File<Ply>>(renderable.geometry))
+                {
+                    std::cout << "ply: ";
+                }
+                else
+                {
+                    std::cout << "splat: ";
+                }*/
+          /*      std::cout 
+                    << " pos: " << g.position[0] << " " << g.position[1] << " " << g.position[2]
+                    << " rot: " << g.rotation[0] << " " << g.rotation[1] << " " << g.rotation[2] << " " << g.rotation[3]
+                    << std::endl;*/
             }
         );
 
         // Find the active camera
-        scene.forEach<CameraComponent, ActiveCamera>(
-            [&](ecs::Entity e, CameraComponent& camera)
+        scene.forEach<ActiveCamera>(
+            [&](ecs::Entity e, ActiveCamera& activeCamera)
             {
-                frameInput.camera = rrc.get<Buffer<Uniform>>(camera.resource);
+                frameInput.camera = rrc.get<Buffer<Uniform>>(activeCamera.resource);
                 // TODO: break out after first active camera (we can’t break inside lambda)?
             }
         );

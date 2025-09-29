@@ -30,8 +30,8 @@ namespace renderer
             }
         }
 
-        void attachColor(const Texture& texture, wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, 
-            wgpu::StoreOp storeOp = wgpu::StoreOp::Store, wgpu::Color clear = { 1, 1, 1, 1 })
+        void attachColor(const Texture& texture, wgpu::LoadOp loadOp = wgpu::LoadOp::Load, 
+            wgpu::StoreOp storeOp = wgpu::StoreOp::Store, wgpu::Color clear = { 0.45f, 0.45f, 0.45f, 1.0f })
         {
             wgpu::RenderPassColorAttachment& ca = colorAttachments_.emplace_back();
             ca.view = texture.view();
@@ -41,7 +41,7 @@ namespace renderer
             ca.clearValue = clear;
         }
 
-        void attachDepth(const Texture& texture, wgpu::LoadOp loadOp = wgpu::LoadOp::Clear, 
+        void attachDepth(const Texture& texture, wgpu::LoadOp loadOp = wgpu::LoadOp::Load, 
             wgpu::StoreOp storeOp = wgpu::StoreOp::Store, float clearDepth = 1.0f)
         {
             depthAttachment_.emplace();

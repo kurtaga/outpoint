@@ -1,7 +1,12 @@
 #pragma once
 
+#include <glm/glm.hpp>
+#include <glm/gtc/type_ptr.hpp>
+
 #include <cstdint>
 #include <filesystem>
+#include <iostream>
+#include <chrono>
 
 namespace core
 {
@@ -37,5 +42,32 @@ namespace core
 		{
 			vector.resize(wantedSize);
 		}
+	}
+
+	template<typename Func>
+	void timeit(const std::string& name, Func&& func)
+	{
+		auto start = std::chrono::high_resolution_clock::now();
+		func();
+		auto end = std::chrono::high_resolution_clock::now();
+		auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
+		std::cout << name << " took " << ms << " ms\n";
+	}
+
+	inline glm::quat decode_quaternion(const uint8_t* rot)
+	{
+		return glm::normalize(glm::quat(
+			(rot[3] - 128.0f) / 128.0f, // w
+			(rot[0] - 128.0f) / 128.0f, // x
+			(rot[1] - 128.0f) / 128.0f, // y
+			(rot[2] - 128.0f) / 128.0f  // z
+		));
+	}
+
+	inline uint32_t decode_color(const uint8_t* color)
+	{
+		return pack_rgba8(color[0], color[1], color[2], color[3]);
+		//return pack_rgba8(255, 0, 0, color[3]);
+
 	}
 }

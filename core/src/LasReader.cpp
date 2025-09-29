@@ -38,9 +38,23 @@ namespace core
 	{
 		closeFile();
 
-		opener_ = new LASreadOpener();
+		opener_ = std::make_unique<LASreadOpener>();
+
+		// TODO: don't understand this quite
+		//opener_->set_buffer_size(50.0f);
+
+		// Selective decompression optimization. Choose what to decompress
+		// and ignore the rest
+		constexpr U32 decompress_mask =
+			LASZIP_DECOMPRESS_SELECTIVE_CHANNEL_RETURNS_XY |
+			LASZIP_DECOMPRESS_SELECTIVE_Z |
+			LASZIP_DECOMPRESS_SELECTIVE_RGB;
+			LASZIP_DECOMPRESS_SELECTIVE_INTENSITY;
+		opener_->set_decompress_selective(decompress_mask);
+
 		opener_->set_file_name(path.string().c_str());
-		reader_ = opener_->open();
+
+		reader_ = std::unique_ptr<LASreader>(opener_->open());
 
 		if (!reader_)
 		{
@@ -48,7 +62,6 @@ namespace core
 		}
 
 		path_ = path;
-		header_ = &reader_->header;
 	}
 
 	void LasReader::closeFile()
@@ -56,17 +69,13 @@ namespace core
 		if (reader_)
 		{
 			reader_->close();
-			delete reader_;
-			reader_ = nullptr;
+			reader_.reset();
 		}
 
 		if (opener_)
 		{
-			delete opener_;
-			opener_ = nullptr;
+			opener_.reset();
 		}
-
-		header_ = nullptr;
 	}
 
 	void LasReader::readFile(size_t& count, std::vector<float>& positions,
@@ -81,11 +90,11 @@ namespace core
 
 		const size_t n = pointCount();
 
-		positions.reserve(3 * n);
-		r.reserve(n);
-		g.reserve(n);
-		b.reserve(n);
-		a.reserve(n);
+		positions.resize(3 * n);
+		r.resize(n);
+		g.resize(n);
+		b.resize(n);
+		a.resize(n);
 
 		count = n;
 
@@ -98,18 +107,18 @@ namespace core
 			centerZ = center.z;
 		}
 		
-		while (reader_->read_point())
+		for (size_t i = 0; reader_->read_point(); i++)
 		{
 			const LASpoint& point = reader_->point;
 
-			positions.push_back(point.get_x() - centerX);
-			positions.push_back(point.get_y() - centerY);
-			positions.push_back(point.get_z() - centerZ);
+			positions[3 * i + 0] = point.get_x() - centerX;
+			positions[3 * i + 1] = point.get_y() - centerY;
+			positions[3 * i + 2] = point.get_z() - centerZ;
 
-			r.push_back(point.get_R());
-			g.push_back(point.get_G());
-			b.push_back(point.get_B());
-			a.push_back(point.get_intensity());
+			r[i] = point.get_R();
+			g[i] = point.get_G();
+			b[i] = point.get_B();
+			a[i] = point.get_intensity();
 		}
 	}
 
@@ -125,7 +134,7 @@ namespace core
 			return AABB{};
 		}
 
-		const LASheader& h = *header_;
+		const LASheader& h = reader_->header;
 
 		return AABB{
 		  { static_cast<float>(h.min_x), static_cast<float>(h.min_y), static_cast<float>(h.min_z) },

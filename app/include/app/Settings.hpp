@@ -30,8 +30,11 @@ struct Settings
 	std::string appName = "Outpoint";
 	Version appVersion = { 1, 0, 0 };
 
-	uint32_t width = 1280;
-	uint32_t height = 720;
+	uint32_t width = 1920;
+	uint32_t height = 1080;
+	
+	float fov = 90.0f;
+	
 	std::string title = appName + " " + appVersion;
 
 };

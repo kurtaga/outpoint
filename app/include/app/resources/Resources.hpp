@@ -8,6 +8,7 @@
 namespace app
 {
 	using enum renderer::BufferUsage;
+	using enum FileType;
 
 	class Transform : public rrc::Resource<Trs, Matrix, Buffer<Storage>>
 	{
@@ -18,45 +19,48 @@ namespace app
 		}
 	};
 
-	class Camera : public rrc::Resource<CameraUniform, Buffer<Uniform>>
+	class Camera : public rrc::Resource<CameraState, Buffer<Uniform>>
 	{
 	public:
 		Camera()
 		{
-			add<CameraUniform>();
+			add<CameraState>();
 		}
 	};
 
-	class PointCloud : public rrc::Resource<File, Vector<Point>, ArrayBuffer<Vertex>>
+	class PointCloud : public rrc::Resource<File<Las>, Vector<Point>, ArrayBuffer<Vertex>>
 	{
 	public:
-		PointCloud(std::filesystem::path path)
+		PointCloud(File<Las> file)
 		{
-			auto& file = add<File>();
-			file.path = std::move(path);
+			add<File<Las>>(std::move(file));
 		};
 
 		std::size_t hash()
 		{
-			auto& file = get<File>();
+			auto& file = get<File<Las>>();
 			return std::hash<std::string>{}(file.path.string());
 		}
 	};
 
-	class GaussianSplat : public rrc::Resource<File, Vector<Gaussian>, GaussianSplatGpu>
+	class GaussianSplat : public rrc::Resource<File<Splat>, File<Ply>, Vector<Gaussian>, GaussianSplatGpu>
 	{
 	public:
-		GaussianSplat(std::filesystem::path path)
+		GaussianSplat(File<Splat> file)
 		{
-			auto& file = add<File>();
-			file.path = std::move(path);
+			add<File<Splat>>(std::move(file));
 		};
 
-		std::size_t hash()
+		GaussianSplat(File<Ply> file)
 		{
-			auto& file = get<File>();
+			add<File<Ply>>(std::move(file));
+		};
+
+		/*std::size_t hash()
+		{
+			auto& file = get<File<Splat>>();
 			return std::hash<std::string>{}(file.path.string());
-		}
+		}*/
 	};
 }
 
@@ -71,6 +75,6 @@ namespace rrc
 	template<>
 	struct ResourcePolicy<app::GaussianSplat>
 	{
-		using cache = Yes;
+		using cache = No; // TODO: yes
 	};
 }

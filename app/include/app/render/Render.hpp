@@ -40,6 +40,45 @@ namespace app
         auto& pointCloud = graph.artifact(renderer::ArtifactKind::Virtual);
 
         graph.addPass(
+            renderer::RenderPassBuilder{ "Render axis gizmo" }
+
+            .vertexShader(core::asset("shaders/axisGizmo.wgsl"), "vs_main")
+            .fragmentShader(core::asset("shaders/axisGizmo.wgsl"), "fs_main")
+
+            .layout(0, 0, wgpu::ShaderStage::Fragment, wgpu::BufferBindingType::Uniform)
+
+            .colorTarget(0, wgpu::TextureFormat::BGRA8Unorm,
+                wgpu::ColorWriteMask::All, renderer::BlendMode::None)
+
+            .depthTarget(wgpu::TextureFormat::Depth24Plus,
+                wgpu::CompareFunction::Less, true)
+
+            .rasterState(wgpu::PrimitiveTopology::TriangleList,
+                wgpu::FrontFace::CCW, wgpu::CullMode::None)
+
+            .implement(
+                [](renderer::RenderPassEncoder& encoder, renderer::FrameInput& frameInput,
+                    renderer::RenderTarget& renderTarget)
+                {
+                    encoder.attachColor(renderTarget.colorTextures()[0], wgpu::LoadOp::Clear);
+                    encoder.attachDepth(renderTarget.depthTexture().value(), wgpu::LoadOp::Clear);
+
+                    encoder.begin();
+
+                    encoder.bind(0, 0, frameInput.camera.buffer);
+                    encoder.apply(0);
+
+                    // Hardcoded 6 vertices, 1 instance
+                    encoder.draw(3, 1, 0, 0);
+
+                    encoder.end();
+                }
+            )
+
+            .build()
+        );
+
+        graph.addPass(
             renderer::RenderPassBuilder{ "Render point clouds" }
 
             .vertexShader(core::asset("shaders/renderPoint.wgsl"), "vs_main")
@@ -178,7 +217,7 @@ namespace app
                         core::BitonicScheduler bitonicScheduler{ geometry.countPow2 };
                         renderer::Buffer bitonicBuffer = encoder.allocator().createBuffer(
                             bitonicScheduler.size(),
-                            wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst
+                            renderer::BufferUsage::Uniform
                         );
                        
                         encoder.allocator().writeBuffer(bitonicBuffer, bitonicScheduler.serialize().data(), bitonicScheduler.size());
@@ -228,9 +267,9 @@ namespace app
                 [](renderer::RenderPassEncoder& encoder, renderer::FrameInput& frameInput,
                     renderer::RenderTarget& renderTarget)
                 {
-                    encoder.attachColor(renderTarget.colorTextures()[0], wgpu::LoadOp::Load);
+                    encoder.attachColor(renderTarget.colorTextures()[0]);
 
-                    encoder.attachDepth(renderTarget.depthTexture().value(), wgpu::LoadOp::Load);
+                    encoder.attachDepth(renderTarget.depthTexture().value());
 
                     encoder.begin();
 

@@ -2,6 +2,7 @@
 
 #include "renderer/Allocator.hpp"
 #include "core/LasReader.hpp"
+#include "core/PlyReader.hpp"
 #include "core/SplatReader.hpp"
 
 #include "app/resources/Representations.hpp"
@@ -40,17 +41,17 @@ namespace app
 	}
 
 	template <renderer::BufferUsage Usage>
-	inline void convert(const CameraUniform& from, Buffer<Usage>& to, renderer::Allocator& allocator)
+	inline void convert(const CameraState& from, Buffer<Usage>& to, renderer::Allocator& allocator)
 	{
 		if (!to.buffer)
 		{
-			to.buffer = allocator.createBuffer(sizeof(CameraUniform), to.usage);
+			to.buffer = allocator.createBuffer(sizeof(CameraState), to.usage);
 		}
 
-		allocator.writeBuffer(to.buffer, &from, sizeof(CameraUniform));
+		allocator.writeBuffer(to.buffer, &from, sizeof(CameraState));
 	}
 
-	inline void convert(const File& from, Vector<Point>& to,
+	inline void convert(const File<Las>& from, Vector<Point>& to,
 		core::LasReaderOptions opts = {})
 	{
 		std::vector<float> positions;
@@ -64,6 +65,12 @@ namespace app
 
 		for (int i = 0; i < count; i++)
 		{
+			glm::vec3 position = {
+				positions[3 * i + 0],
+				positions[3 * i + 1],
+				positions[3 * i + 2]
+			};
+
 			uint32_t packedColor = core::pack_rgba8(
 				core::u16_to_u8(r[i]),
 				core::u16_to_u8(g[i]),
@@ -71,12 +78,7 @@ namespace app
 				core::u16_to_u8(a[i])
 			);
 
-			to.data.push_back({
-				positions[3 * i + 0],
-				positions[3 * i + 1],
-				positions[3 * i + 2],
-				packedColor
-				});
+			to.data.emplace_back(Point { position , packedColor });
 		}
 	}
 
@@ -103,7 +105,145 @@ namespace app
 		allocator.readBuffer(from.buffer, to.data);
 	}
 
-	inline void convert(File& from, Vector<Gaussian>& to,
+	constexpr float SH_C0 = 0.28209479177f;
+
+	inline void convert(File<Ply>& from, Vector<Gaussian>& to,
+		core::PlyReaderOptions opts = {})
+	{
+		size_t count;
+		std::vector<float> positions;
+		std::vector<float> scales;
+		std::vector<float> rotations;
+		std::vector<float> opacities;
+		std::vector<float> sh_dc;
+		std::vector<float> sh_rest;
+
+		// In-place read
+		core::PlyReader::read(from.path, opts, count,
+			positions, scales, rotations, opacities, sh_dc, sh_rest);
+
+		std::cout << "count = " << count << std::endl;
+
+		to.data.clear();
+		to.data.reserve(count);
+
+		for (size_t i = 0; i < count; ++i)
+		{
+			Gaussian g{};
+
+			// --- Position ---
+			g.position = {
+				positions[3 * i + 0],
+				positions[3 * i + 1],
+				positions[3 * i + 2]
+			};
+
+			// --- Scale (expf, since stored in log space) ---
+			if (scales.size() >= (i + 1) * 3)
+			{
+				g.scale = {
+					std::exp(scales[3 * i + 0]),
+					std::exp(scales[3 * i + 1]),
+					std::exp(scales[3 * i + 2])
+				};
+				//g.scale = { 0.025f, 0.01f, 0.01f };
+
+			}
+			else
+			{
+				//g.scale = { 0.51f, 0.51f, 0.51f };
+			}
+
+			// Rotation (normalize quaternion)
+			if (rotations.size() >= (i + 1) * 4)
+			{
+				g.rotation = {
+					rotations[4 * i + 3],
+					rotations[4 * i + 0],
+					rotations[4 * i + 1], // WHAT THE FUCK IS GOING ON HERE
+					rotations[4 * i + 2]
+				};
+
+				// Normalize quaternion
+				/*float len = std::sqrt(
+					g.rotation[0] * g.rotation[0] +
+					g.rotation[1] * g.rotation[1] +
+					g.rotation[2] * g.rotation[2] +
+					g.rotation[3] * g.rotation[3]);
+				if (len > 0.f) {
+					for (int k = 0; k < 4; ++k) g.rotation[k] /= len;
+				}*/
+
+				//// Hemisphere fix: flip so the largest-magnitude component is positive
+				//int largest = 0;
+				//for (int k = 1; k < 4; ++k) {
+				//	if (std::fabs(g.rotation[k]) > std::fabs(g.rotation[largest]))
+				//		largest = k;
+				//}
+				//if (g.rotation[largest] < 0.f) {
+				//	for (int k = 0; k < 4; ++k) g.rotation[k] = -g.rotation[k];
+				//}
+			}
+			/*else
+			{
+				g.rotation = { 0.f, 0.f, 0.f, 1.f };
+			}*/
+
+			// --- Opacity (sigmoid) ---
+			float alpha = 1.0f;
+			if (!opacities.empty())
+			{
+				alpha = 1.f / (1.f + std::exp(-opacities[i]));
+			}
+			g.opacity = alpha;
+
+			// --- SH Color (f_dc_0..2 -> RGB) ---
+			if (sh_dc.size() >= (i + 1) * 3)
+			{
+				float r_lin = sh_dc[3 * i + 0] * SH_C0 + 0.5f;
+				float g_lin = sh_dc[3 * i + 1] * SH_C0 + 0.5f;
+				float b_lin = sh_dc[3 * i + 2] * SH_C0 + 0.5f;
+
+				auto to_u8 = [](float x) -> uint8_t {
+					return static_cast<uint8_t>(std::clamp(x * 255.f, 0.f, 255.f));
+					};
+
+				uint8_t r = to_u8(r_lin);
+				uint8_t gcol = to_u8(g_lin);
+				uint8_t b = to_u8(b_lin);
+				uint8_t a = static_cast<uint8_t>(std::clamp(alpha * 255.f, 0.f, 255.f));
+
+				g.sh_dc = core::pack_rgba8(r, gcol, b, a);
+				//g.sh_dc = core::pack_rgba8(0, 0, 0, 255);
+			}
+			else
+			{
+				g.sh_dc = core::pack_rgba8(255, 255, 255, 255);
+			}
+
+			/*if (std::abs(g.position.x) <= 50.5f &&
+				std::abs(g.position.y) <= 40.5f &&
+				std::abs(g.position.z) <= 50.5f)
+			{
+			}*/
+			to.data.push_back(std::move(g));
+		}
+
+		// Debug: print first 10 gaussians
+	/*	for (size_t i = 0; i < std::min(count, size_t(10)); ++i)
+		{
+			const auto& g = to.data[i];
+			std::cout << "Gaussian " << i
+				<< " pos(" << g.position[0] << "," << g.position[1] << "," << g.position[2] << ")"
+				<< " scale(" << g.scale[0] << "," << g.scale[1] << "," << g.scale[2] << ")"
+				<< " opacity=" << g.opacity
+				<< " color=0x" << std::hex << g.sh_dc << std::dec
+				<< std::endl;
+		}*/
+	}
+
+
+	inline void convert(File<Splat>& from, Vector<Gaussian>& to,
 		core::SplatReaderOptions opts = {})
 	{
 		size_t count;

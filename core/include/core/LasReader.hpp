@@ -3,6 +3,7 @@
 #include <vector>
 #include <filesystem>
 #include <cstdint>
+#include <memory>
 
 #include "core/AABB.hpp"
 #include "core/Utils.hpp"
@@ -43,8 +44,10 @@ namespace core
 		std::filesystem::path path_;
 		LasReaderOptions options_;
 
-		LASreadOpener* opener_ = nullptr;
-		LASreader* reader_ = nullptr;
-		const LASheader* header_ = nullptr; // const before pointer type means you can not modify the object through pointer
+		std::unique_ptr<LASreadOpener> opener_;
+		std::unique_ptr<LASreader> reader_;
+		// Const before pointer type means you can not modify the object through pointer
+		//const LASheader* header_ = nullptr; // owned by internal LASreader
+
 	};
 }

@@ -16,12 +16,12 @@ namespace app
 		glm::vec3 position;
 		uint32_t rgba;
 
-		Point() = default;
+		//Point() = default;
 
-		Point(float x, float y, float z, uint32_t color)
-			: position(x, y, z), rgba(color)
-		{
-		}
+		//Point(float x, float y, float z, uint32_t color)
+		//	: position(x, y, z), rgba(color)
+		//{
+		//}
 	};
 
 	struct Gaussian
@@ -38,9 +38,18 @@ namespace app
 	};
 
 	// Filesystem representations
+	enum class FileType
+	{
+		Las,
+		Splat,
+		Ply
+	};
+
+	template <FileType Type>
 	struct File
 	{
 		std::filesystem::path path;
+		FileType fileType = Type;
 	};
 
 	// Cpu representations
@@ -82,11 +91,12 @@ namespace app
 		renderer::BufferUsage usage = Usage;
 	};
 
-	struct CameraUniform
+	struct CameraState
 	{
 		glm::mat4 view;           // 0–63
 		glm::mat4 proj;           // 64–127
 		glm::mat4 viewProjection; // 128–191
+		glm::mat4 inverseViewProjection;
 
 		glm::vec2 viewport;       // 192–199
 		glm::vec2 focal;          // 200–207
@@ -94,15 +104,14 @@ namespace app
 		glm::vec3 translation;    // 208–219, padded to 224
 		float _padding;           // explicit pad to make struct size multiple of 16
 	};
-	static_assert(sizeof(CameraUniform) % 16 == 0);
+	static_assert(sizeof(CameraState) % 16 == 0);
 
 	struct GaussianSplatGpu
 	{
 		renderer::Buffer gaussiansBuffer;
 		renderer::Buffer indicesBuffer;
 		renderer::Buffer depthsBuffer;
-		wgpu::BufferUsage usage =
-			wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
+		renderer::BufferUsage usage = renderer::BufferUsage::Storage;
 		size_t count = 0;
 		size_t countPow2 = 0;
 	};

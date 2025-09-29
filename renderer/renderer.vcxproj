@@ -178,6 +178,7 @@
     <ClCompile Include="renderer.cpp" />
     <ClCompile Include="src\Allocator.cpp" />
     <ClCompile Include="src\BindGroupCache.cpp" />
+    <ClCompile Include="src\Buffer.cpp" />
     <ClCompile Include="src\ComputePipeline.cpp" />
     <ClCompile Include="src\Device.cpp" />
     <ClCompile Include="src\Renderer.cpp" />

@@ -34,7 +34,7 @@ namespace renderer
 
 		surface_.handle().Configure(&surfaceConfig_);
 
-		depthTexture_ = allocator.createTexture(1280, 720,
+		depthTexture_ = allocator.createTexture(width, height,
 			wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
 	}
 

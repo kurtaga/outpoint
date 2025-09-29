@@ -84,40 +84,6 @@ namespace renderer
         return state.result;
     }
 
-   /* inline wgpu::BindGroup create_bind_group(Device& device,
-        wgpu::BindGroupLayout layout, std::vector<Binding> bindings)
-    {
-        std::vector<wgpu::BindGroupEntry> entries;
-        entries.reserve(bindings.size());
-
-        for (auto& binding : bindings)
-        {
-            wgpu::BindGroupEntry entry{};
-            entry.binding = binding.index;
-
-            if (std::holds_alternative<Buffer>(binding.value))
-            {
-                auto& buffer = std::get<Buffer>(binding.value);
-                entry.buffer = buffer.handle();
-                entry.size = buffer.size();
-            }
-            else if (std::holds_alternative<Texture>(binding.value))
-            {
-                auto& tex = std::get<Texture>(binding.value);
-                entry.textureView = tex.view();
-            }
-
-            entries.push_back(entry);
-        }
-
-        wgpu::BindGroupDescriptor desc{};
-        desc.layout = layout;
-        desc.entryCount = static_cast<uint32_t>(entries.size());
-        desc.entries = entries.data();
-
-        return device.handle().CreateBindGroup(&desc);
-    }*/
-
     inline uint32_t vertex_format_size(wgpu::VertexFormat format)
     {
         switch (format) {

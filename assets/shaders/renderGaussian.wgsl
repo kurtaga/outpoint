@@ -2,6 +2,7 @@ struct CameraUniform {
     view: mat4x4f,
     proj: mat4x4f,
     viewProjection: mat4x4f,
+    inverseViewProjection: mat4x4f,
     viewport: vec2f, // width, height
     focal: vec2f, // fx, fy
     translation: vec3f,
@@ -101,15 +102,15 @@ fn calculateEigenVectors(covarianceMatrix: mat2x2f) -> mat2x2f {
     return eigenvectors;
 }
 
-fn createJacobianMatrix(position: vec3f) -> mat4x4f {
+fn createJacobianMatrix(position: vec3f, focal: vec2f) -> mat4x4f {
     let u_1 = position.x;
     let u_2 = position.y;
     let u_3 = position.z;
 
-    let j11 = 1 / u_3;
-    let j22 = 1 / u_3;
-    let j31 = -1 * u_1 / (u_3 * u_3);
-    let j32 = -1 * u_2 / (u_3 * u_3);
+    let j11 = focal.x / u_3;
+    let j22 = focal.y / u_3;
+    let j31 = -focal.x * u_1 / (u_3 * u_3);
+    let j32 = -focal.y * u_2 / (u_3 * u_3);
 
     var jacobianMatrix = mat4x4(
         j11, 0., j31, 0.,
@@ -145,17 +146,24 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
     let gaussian      = &gaussians[sortedIndex];
 
     var viewPosition = camera.view * transform.matrixWorld * vec4f((*gaussian).position, 1);
+
     var clipCenter = camera.proj * viewPosition;
     clipCenter /= clipCenter.w;
 
     let size = 15.0 * 1.5;
 
+let R_world = mat4x4f(
+    vec4f(transform.matrixWorld[0].xyz, 0.0),
+    vec4f(transform.matrixWorld[1].xyz, 0.0),
+    vec4f(transform.matrixWorld[2].xyz, 0.0),
+    vec4f(0.0, 0.0, 0.0, 1.0)
+);
     let R = createRotationMatrix(normalize((*gaussian).rotation));
     let S = createScaleMatrix((*gaussian).scale);
     let V = camera.view;
-    let J = createJacobianMatrix(viewPosition.xyz);
+    let J = createJacobianMatrix(viewPosition.xyz, camera.focal);
 
-    let covMatrix = J * V * R * S * transpose(S) * transpose(R) * transpose(V) * transpose(J);
+    let covMatrix = J * V * R_world * R * S * transpose(S) * transpose(R) * transpose(R_world) * transpose(V) * transpose(J);
     let cov2DMatrix = mat2x2f(
         covMatrix[0][0], covMatrix[1][0], covMatrix[0][1], covMatrix[1][1]
     );
@@ -164,8 +172,13 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
     let eigenvalues = calculateEigenValues(cov2DMatrix);
     let eigenvectors = calculateEigenVectors(cov2DMatrix);
 
-    let basisVector1 = eigenvectors[0];
-    let basisVector2 = eigenvectors[1];
+    let maxLambda = 20.0; // clamp in pixels
+let l1 = min(eigenvalues.x, maxLambda);
+let l2 = min(eigenvalues.y, maxLambda);
+
+// scale basis vectors with clamped eigenvalues
+let basisVector1 = normalize(eigenvectors[0]) * sqrt(l1);
+let basisVector2 = normalize(eigenvectors[1]) * sqrt(l2);
 
     let offset = (quadCorners[vertexInQuad].x * basisVector1 + quadCorners[vertexInQuad].y * basisVector2);
 
@@ -175,7 +188,7 @@ fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
     output.clipPosition = clipPosition;
     output.color = unpackColor((*gaussian).sh_dc);
     output.offset = quadCorners[vertexInQuad] * size;
-    output.scale = size;
+    output.scale = 1.0f;
     return output;
 }
 

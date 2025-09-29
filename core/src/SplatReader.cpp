@@ -41,10 +41,10 @@ namespace core
         const size_t n = size / 32;
         count = n;
 
-        positions.reserve(n);
-        scales.reserve(n);
-        rotations.reserve(n);
-        colors.reserve(n);
+        positions.resize(n);
+        scales.resize(n);
+        rotations.resize(n);
+        colors.resize(n);
 
         for (size_t i = 0; i < n; i++)
         {
@@ -58,10 +58,10 @@ namespace core
             file.read(reinterpret_cast<char*>(color), sizeof(color));
             file.read(reinterpret_cast<char*>(rotation), sizeof(rotation));
 
-            positions.push_back(glm::make_vec3(position));
-            scales.push_back(glm::make_vec3(scale));
-            colors.push_back(decodeColor(color));
-            rotations.push_back(decodeQuaternion(rotation));
+            positions[i] = glm::make_vec3(position);
+            scales[i] = glm::make_vec3(scale);
+            colors[i] = decodeColor(color);
+            rotations[i] = decodeQuaternion(rotation);
         }
 
         if (options.centerOnZero && !positions.empty())

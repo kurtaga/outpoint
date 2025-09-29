@@ -2,6 +2,7 @@ struct CameraUniform {
     view: mat4x4f,
     proj: mat4x4f,
     viewProjection: mat4x4f,
+    inverseViewProjection: mat4x4f,
     viewport: vec2f, // width, height
     focal: vec2f,    // fx, fy
     translation: vec3f,

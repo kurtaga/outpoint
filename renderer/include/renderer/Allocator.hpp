@@ -19,7 +19,6 @@ namespace renderer
 
 		Buffer createBuffer(uint64_t size, BufferUsage usage, const char* label = nullptr);
 
-		Buffer createBuffer(uint64_t size, wgpu::BufferUsage usage, const char* label = nullptr);
 		// TODO: queue.WriteBuffer goes through implementation-managed staging path under the hood, thus
 		// research manual staging for optimization.
 		void writeBuffer(Buffer dst, const void* data, uint64_t size);
