@@ -144,8 +144,9 @@
     <ClInclude Include="include\app\resources\Representations.hpp" />
     <ClInclude Include="include\app\resources\Resources.hpp" />
     <ClInclude Include="include\app\scene\Components.hpp" />
-    <ClInclude Include="include\app\scene\Factories.hpp" />
+    <ClInclude Include="include\app\scene\EntityBuilder.hpp" />
     <ClInclude Include="include\app\scene\Systems.hpp" />
+    <ClInclude Include="include\app\scene\World.hpp" />
     <ClInclude Include="include\app\Settings.hpp" />
   </ItemGroup>
   <ItemGroup>

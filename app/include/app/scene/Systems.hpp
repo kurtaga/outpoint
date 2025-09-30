@@ -45,9 +45,9 @@ namespace app
         }
     }
 
-    inline void transformSystem(ecs::Scene& scene, rrc::Registry& rrc, ecs::Entity root)
+    inline void transformSystem(ecs::Scene& scene, rrc::Registry& rrc)
     {
-        transformSystemRecursive(scene, rrc, root, Matrix::identity());
+        transformSystemRecursive(scene, rrc, scene.root(), Matrix::identity());
     }
 
     inline void flyCameraControllerSystem(
@@ -56,26 +56,28 @@ namespace app
         const core::InputState& input,
         float dt)
     {
-        scene.forEach<WorldTransform, ActiveCamera, CameraParams, FlyCameraController>(
+        scene.forEach<LocalTransform, WorldTransform, ActiveCamera, CameraParams, FlyCameraController>(
             [&](ecs::Entity entity,
+                LocalTransform& localTransform,
                 WorldTransform& worldTransform,
                 ActiveCamera& activeCamera,
                 CameraParams& cameraParams,
                 FlyCameraController& controller)
             {
-                auto& worldTrs = rrc.get<Trs>(worldTransform.resource);
+                auto& trs = localTransform.trs;
+                localTransform.isDirty = true;
 
                 // -------- Movement --------
-                glm::vec3 forward = glm::normalize(worldTrs.rotation * glm::vec3(0, 0, -1));
+                glm::vec3 forward = glm::normalize(trs.rotation * glm::vec3(0, 0, -1));
                 glm::vec3 right = glm::normalize(glm::cross(forward, glm::vec3(0, 1, 0)));
                 glm::vec3 up = glm::vec3(0, 1, 0); // global up
 
-                if (input.isKeyPressed(core::Key::W)) worldTrs.translation += forward * controller.speed * dt;
-                if (input.isKeyPressed(core::Key::S)) worldTrs.translation -= forward * controller.speed * dt;
-                if (input.isKeyPressed(core::Key::A)) worldTrs.translation -= right * controller.speed * dt;
-                if (input.isKeyPressed(core::Key::D)) worldTrs.translation += right * controller.speed * dt;
-                if (input.isKeyPressed(core::Key::Space)) worldTrs.translation += up * controller.speed * dt;
-                if (input.isKeyPressed(core::Key::Shift)) worldTrs.translation -= up * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::W)) trs.translation += forward * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::S)) trs.translation -= forward * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::A)) trs.translation -= right * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::D)) trs.translation += right * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::Space)) trs.translation += up * controller.speed * dt;
+                if (input.isKeyPressed(core::Key::Shift)) trs.translation -= up * controller.speed * dt;
 
                 // -------- Orientation --------
                 auto [px, py] = input.pointerPosition();
@@ -107,7 +109,7 @@ namespace app
                     glm::quat qYaw = glm::angleAxis(controller.yaw, glm::vec3(0, 1, 0));
                     glm::quat qPitch = glm::angleAxis(controller.pitch, glm::vec3(1, 0, 0));
 
-                    worldTrs.rotation = glm::normalize(qYaw * qPitch);
+                    trs.rotation = glm::normalize(qYaw * qPitch);
                 }
                 else
                 {
@@ -115,11 +117,9 @@ namespace app
                 }
 
                 // -------- Update Camera --------
-                rrc.convert<Trs, Matrix>(worldTransform.resource);
+                //rrc.convert<Trs, Matrix>(trs.resource);
 
-                glm::mat4 world =
-                    glm::translate(glm::mat4(1.0f), worldTrs.translation) *
-                    glm::mat4_cast(worldTrs.rotation);
+                glm::mat4 world = rrc.get<Matrix>(worldTransform.resource).data;
 
                 glm::mat4 viewMat = glm::inverse(world);
                 glm::mat4 projMat = glm::perspective(
@@ -135,7 +135,7 @@ namespace app
                 cameraState.viewProjection = projMat * viewMat;
                 cameraState.inverseViewProjection = glm::inverse(cameraState.viewProjection);
                 cameraState.viewport = cameraParams.viewport;
-                cameraState.translation = worldTrs.translation;
+                cameraState.translation = trs.translation;
 
                 float fovy = glm::radians(cameraParams.fov);   // vertical FOV in radians
                 float aspect = cameraParams.aspectRatio;       // width / height
@@ -147,6 +147,11 @@ namespace app
             });
     }
 
+
+    inline void readFromDiskSystem(ecs::Scene& scene, rrc::Registry& rrc)
+    {
+
+    }
 
     inline void uploadToGpuSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::Allocator& allocator, renderer::Device& device)
     {
@@ -173,7 +178,8 @@ namespace app
         scene.forEach<Renderable<PointCloud>>(
             [&](ecs::Entity entity, Renderable<PointCloud>& renderable)
             {
-                if (!rrc.has<ArrayBuffer<Vertex>>(renderable.geometry))
+                if (rrc.has<Vector<Point>>(renderable.geometry) &&
+                    !rrc.has<ArrayBuffer<Vertex>>(renderable.geometry))
                 {
                     rrc.convert<Vector<Point>, ArrayBuffer<Vertex>>(renderable.geometry, allocator);
                 }
@@ -182,7 +188,8 @@ namespace app
         scene.forEach<Renderable<GaussianSplat>>(
             [&](ecs::Entity entity, Renderable<GaussianSplat>& renderable)
             {
-                if (!rrc.has<GaussianSplatGpu>(renderable.geometry))
+                if (rrc.has<Vector<Gaussian>>(renderable.geometry) && 
+                    !rrc.has<GaussianSplatGpu>(renderable.geometry))
                 {
                     rrc.convert<Vector<Gaussian>, GaussianSplatGpu>(renderable.geometry, allocator);
                 }
@@ -196,10 +203,13 @@ namespace app
         scene.forEach<Renderable<PointCloud>, WorldTransform>(
             [&](ecs::Entity e, Renderable<PointCloud>& renderable, WorldTransform& worldTransform)
             {
-                frameInput.items.push_back(FrameItem{ 
-                    rrc.get<ArrayBuffer<Vertex>>(renderable.geometry),
-                    rrc.get<Buffer<Storage>>(worldTransform.resource)
-                    });
+                if (rrc.has<ArrayBuffer<Vertex>>(renderable.geometry))
+                {
+                    frameInput.items.push_back(FrameItem{
+                        rrc.get<ArrayBuffer<Vertex>>(renderable.geometry),
+                        rrc.get<Buffer<Storage>>(worldTransform.resource)
+                        });
+                }
             }
         );
 
@@ -207,24 +217,13 @@ namespace app
         scene.forEach<Renderable<GaussianSplat>, WorldTransform>(
             [&](ecs::Entity e, Renderable<GaussianSplat>& renderable, WorldTransform& worldTransform)
             {
-                frameInput.items.push_back(FrameItem{
-                    rrc.get<GaussianSplatGpu>(renderable.geometry),
-                    rrc.get<Buffer<Storage>>(worldTransform.resource)
-                    });
-
-                Gaussian g = rrc.get<Vector<Gaussian>>(renderable.geometry).data[0];
-               /* if (rrc.has<File<Ply>>(renderable.geometry))
+                if (rrc.has<GaussianSplatGpu>(renderable.geometry))
                 {
-                    std::cout << "ply: ";
+                    frameInput.items.push_back(FrameItem{
+                        rrc.get<GaussianSplatGpu>(renderable.geometry),
+                        rrc.get<Buffer<Storage>>(worldTransform.resource)
+                        });
                 }
-                else
-                {
-                    std::cout << "splat: ";
-                }*/
-          /*      std::cout 
-                    << " pos: " << g.position[0] << " " << g.position[1] << " " << g.position[2]
-                    << " rot: " << g.rotation[0] << " " << g.rotation[1] << " " << g.rotation[2] << " " << g.rotation[3]
-                    << std::endl;*/
             }
         );
 

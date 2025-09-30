@@ -18,6 +18,10 @@ namespace core
     public:
         BitonicScheduler(size_t elementCount, uint32_t stageStride = 256);
 
+        void generate();
+
+        std::vector<std::byte> serialize() const;
+
         template<typename Fn>
         void forEachStage(Fn&& fn) const
         {
@@ -27,10 +31,7 @@ namespace core
             }
         }
 
-        void generate();
-
-        std::vector<std::byte> serialize() const;
-
+        // Accessors
         size_t size() const; // byte size
 
     private:

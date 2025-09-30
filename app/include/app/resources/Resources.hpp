@@ -31,6 +31,8 @@ namespace app
 	class PointCloud : public rrc::Resource<File<Las>, Vector<Point>, ArrayBuffer<Vertex>>
 	{
 	public:
+		using Geometry = Point;
+
 		PointCloud(File<Las> file)
 		{
 			add<File<Las>>(std::move(file));
@@ -46,6 +48,8 @@ namespace app
 	class GaussianSplat : public rrc::Resource<File<Splat>, File<Ply>, Vector<Gaussian>, GaussianSplatGpu>
 	{
 	public:
+		using Geometry = Gaussian;
+
 		GaussianSplat(File<Splat> file)
 		{
 			add<File<Splat>>(std::move(file));
@@ -56,11 +60,19 @@ namespace app
 			add<File<Ply>>(std::move(file));
 		};
 
-		/*std::size_t hash()
+		std::size_t hash()
 		{
-			auto& file = get<File<Splat>>();
-			return std::hash<std::string>{}(file.path.string());
-		}*/
+			if (has<File<Splat>>())
+			{
+				auto& file = get<File<Splat>>();
+				return std::hash<std::string>{}(file.path.string());
+			}
+			else if (has<File<Ply>>())
+			{
+				auto& file = get<File<Ply>>();
+				return std::hash<std::string>{}(file.path.string());
+			}
+		}
 	};
 }
 
@@ -75,6 +87,6 @@ namespace rrc
 	template<>
 	struct ResourcePolicy<app::GaussianSplat>
 	{
-		using cache = No; // TODO: yes
+		using cache = Yes; // TODO: yes
 	};
 }

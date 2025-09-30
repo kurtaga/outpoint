@@ -152,7 +152,9 @@
     <ClInclude Include="include\core\InputCodes.hpp" />
     <ClInclude Include="include\core\LasReader.hpp" />
     <ClInclude Include="include\core\PlyReader.hpp" />
+    <ClInclude Include="include\core\Services.hpp" />
     <ClInclude Include="include\core\SplatReader.hpp" />
+    <ClInclude Include="include\core\ThreadPool.hpp" />
     <ClInclude Include="include\core\Timer.hpp" />
     <ClInclude Include="include\core\Utils.hpp" />
     <ClInclude Include="pch.h" />
@@ -169,6 +171,7 @@
     <ClCompile Include="src\BitonicScheduler.cpp" />
     <ClCompile Include="src\InputState.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
+    <ClCompile Include="src\PlyReader.cpp" />
     <ClCompile Include="src\SplatReader.cpp" />
     <ClCompile Include="src\Timer.cpp" />
     <ClCompile Include="src\Utils.cpp" />

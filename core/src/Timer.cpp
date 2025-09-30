@@ -22,7 +22,7 @@ namespace core
         frameTimes_.push_back(dt);
         duration_ += dt;
 
-        // keep the buffer from growing unbounded
+        // keep the buffer from growing infinitely
         while (duration_ > maxDuration_)
         {
             duration_ -= frameTimes_.front();
