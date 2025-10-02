@@ -6,6 +6,8 @@
 #include "rrc/Registry.hpp"
 #include "core/InputCodes.hpp"
 #include "core/InputState.hpp"
+#include "core/TaskScheduler.hpp"
+#include "core/Frustum.hpp"
 #include "renderer/Allocator.hpp"
 
 #include "app/scene/Components.hpp"
@@ -147,13 +149,30 @@ namespace app
             });
     }
 
-
-    inline void readFromDiskSystem(ecs::Scene& scene, rrc::Registry& rrc)
+    inline void cullingSystem(ecs::Scene& scene, rrc::Registry& rrc)
     {
+        // Extract frustum from active camera
+        glm::mat4 vp;
+        scene.forEach<ActiveCamera>(
+            [&](ecs::Entity, ActiveCamera& cam) {
+                vp = rrc.get<app::CameraState>(cam.resource).viewProjection;
+            }
+        );
+        core::Frustum frustum = core::Frustum::fromViewProjection(vp);
 
+        // Cull
+        scene.forEach<Bounds>(
+            [&](ecs::Entity e, Bounds& bbox)
+            {
+                auto result = frustum.classify(bbox.world);
+
+                Visible& visible = scene.getComponent<Visible>(e);
+                visible.value = result != core::FrustumIntersection::Outside;
+            }
+        );
     }
 
-    inline void uploadToGpuSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::Allocator& allocator, renderer::Device& device)
+    inline void frameUploadSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::Allocator& allocator, renderer::Device& device)
     {
         // Transforms
         scene.forEach<app::WorldTransform>(
@@ -175,7 +194,7 @@ namespace app
         );
 
         // Renderables
-        scene.forEach<Renderable<PointCloud>>(
+       /* scene.forEach<Renderable<PointCloud>>(
             [&](ecs::Entity entity, Renderable<PointCloud>& renderable)
             {
                 if (rrc.has<Vector<Point>>(renderable.geometry) &&
@@ -184,7 +203,8 @@ namespace app
                     rrc.convert<Vector<Point>, ArrayBuffer<Vertex>>(renderable.geometry, allocator);
                 }
             }
-        );
+        );*/
+
         scene.forEach<Renderable<GaussianSplat>>(
             [&](ecs::Entity entity, Renderable<GaussianSplat>& renderable)
             {
@@ -197,32 +217,39 @@ namespace app
         );
     }
 
-    inline void buildFrameInputSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::FrameInput& frameInput)
+    inline void frameInputSystem(ecs::Scene& scene, rrc::Registry& rrc, renderer::FrameInput& frameInput)
     {
         // Gather all point clouds
-        scene.forEach<Renderable<PointCloud>, WorldTransform>(
-            [&](ecs::Entity e, Renderable<PointCloud>& renderable, WorldTransform& worldTransform)
+        scene.forEach<Renderable<PointCloud>, WorldTransform, Visible>(
+            [&](ecs::Entity e, Renderable<PointCloud>& renderable, WorldTransform& worldTransform, Visible& visible)
             {
-                if (rrc.has<ArrayBuffer<Vertex>>(renderable.geometry))
+                if (visible.value)
                 {
-                    frameInput.items.push_back(FrameItem{
-                        rrc.get<ArrayBuffer<Vertex>>(renderable.geometry),
-                        rrc.get<Buffer<Storage>>(worldTransform.resource)
-                        });
+                    //std::cout << "visible" << std::endl;
+                    if (rrc.has<ArrayBuffer<Vertex>>(renderable.geometry))
+                    {
+                        frameInput.items.push_back(FrameItem{
+                            rrc.get<ArrayBuffer<Vertex>>(renderable.geometry),
+                            rrc.get<Buffer<Storage>>(worldTransform.resource)
+                            });
+                    }
                 }
             }
         );
 
         // Gather all gaussian splats
-        scene.forEach<Renderable<GaussianSplat>, WorldTransform>(
-            [&](ecs::Entity e, Renderable<GaussianSplat>& renderable, WorldTransform& worldTransform)
+        scene.forEach<Renderable<GaussianSplat>, WorldTransform, Visible>(
+            [&](ecs::Entity e, Renderable<GaussianSplat>& renderable, WorldTransform& worldTransform, Visible& visible)
             {
-                if (rrc.has<GaussianSplatGpu>(renderable.geometry))
+                if (visible.value)
                 {
-                    frameInput.items.push_back(FrameItem{
-                        rrc.get<GaussianSplatGpu>(renderable.geometry),
-                        rrc.get<Buffer<Storage>>(worldTransform.resource)
-                        });
+                    if (rrc.has<GaussianSplatGpu>(renderable.geometry))
+                    {
+                        frameInput.items.push_back(FrameItem{
+                            rrc.get<GaussianSplatGpu>(renderable.geometry),
+                            rrc.get<Buffer<Storage>>(worldTransform.resource)
+                            });
+                    }
                 }
             }
         );
@@ -236,5 +263,141 @@ namespace app
             }
         );
     }
+
+    inline void streamingSystem(ecs::Scene& scene, rrc::Registry& rrc,
+        renderer::Allocator& allocator, core::TaskScheduler& taskScheduler)
+    {
+        // Disk -> CPU
+        scene.forEach<Renderable<PointCloud>, Streamable>(
+            [&](ecs::Entity e, Renderable<PointCloud>& r, Streamable& s) {
+                if (has(s.target, StreamTarget::Cpu) &&
+                    !rrc.has<Vector<Point>>(r.geometry) &&
+                    s.status == StreamStatus::Idle)
+                {
+                    s.status = StreamStatus::Streaming;
+
+                    auto* registry = &rrc;
+                    auto geom = r.geometry;
+                    auto* sc = &scene;
+
+                    taskScheduler.run(
+                        [=]()
+                        {
+                            // background thread
+                            std::cout << "uploading las" << std::endl;
+                            registry->convert<File<Las>, Vector<Point>>(geom, core::LasReaderOptions{ true });
+                            std::cout << "converted las" << std::endl;
+
+                            return e; // pass entity along to next step
+                        }
+                    )
+                    .onComplete(
+                        [=](ecs::Entity entity)
+                        {
+                            // back on main thread
+                            std::cout << "finishing las" << std::endl;
+
+                            auto& streamable = sc->getComponent<Streamable>(entity);
+                            streamable.status = StreamStatus::Idle;
+                        }
+                    );
+                }
+            }
+        );
+
+        scene.forEach<Renderable<GaussianSplat>, Streamable>(
+            [&](ecs::Entity entity, Renderable<GaussianSplat>& renderable, Streamable& s)
+            {
+                if (has(s.target, StreamTarget::Cpu) && 
+                    !rrc.has<Vector<Gaussian>>(renderable.geometry) &&
+                    s.status == StreamStatus::Idle)
+                {
+                    s.status = StreamStatus::Streaming;
+
+                    auto* registry = &rrc;
+                    auto* geometry = &renderable.geometry;
+                    auto* sc = &scene;
+
+                    if (rrc.has<File<Ply>>(renderable.geometry))
+                    {
+                        taskScheduler.run(
+                            [=]()
+                            {
+                            std::cout << "uploading splat" << std::endl;
+                            registry->convert<File<Ply>, Vector<Gaussian>>(
+                                *geometry, core::PlyReaderOptions{ true });
+                            //  can't touch streamable here, it's not thread safe
+                            return entity;
+                            }
+                        )
+                        .onComplete(
+                            [=](ecs::Entity entity) mutable
+                            {
+                            //  back on main thread: safe to mutate ECS component
+                                auto& streamable = sc->getComponent<Streamable>(entity);
+                                streamable.status = StreamStatus::Idle;
+                            }
+                        );
+                    }
+                }
+            }
+        );
+
+        // CPU -> GPU
+        scene.forEach<Renderable<PointCloud>, Streamable>(
+            [&](ecs::Entity e, Renderable<PointCloud>& r, Streamable& s) {
+                if (has(s.target, StreamTarget::Gpu) &&
+                    rrc.has<Vector<Point>>(r.geometry) &&
+                    !rrc.has<ArrayBuffer<Vertex>>(r.geometry) &&
+                    s.status == StreamStatus::Idle)
+                {
+                    s.status = StreamStatus::Streaming;
+                    rrc.convert<Vector<Point>, ArrayBuffer<Vertex>>(r.geometry, allocator);
+                    s.status = StreamStatus::Idle;
+                }
+            }
+        );
+
+        scene.forEach<Renderable<GaussianSplat>, Streamable>(
+            [&](ecs::Entity entity, Renderable<GaussianSplat>& renderable, Streamable& s)
+            {
+                if (has(s.target, StreamTarget::Gpu) && 
+                    rrc.has<Vector<Gaussian>>(renderable.geometry) &&
+                    !rrc.has<GaussianSplatGpu>(renderable.geometry) &&
+                    s.status == StreamStatus::Idle)
+                {
+                    s.status = StreamStatus::Streaming;
+                    rrc.convert<Vector<Gaussian>, GaussianSplatGpu>(renderable.geometry, allocator);
+                    s.status = StreamStatus::Idle;
+                }
+            }
+        );
+        // Repeat for GaussianSplat (choose File<Splat> or File<Ply>)
+    }
+
+    inline void boundsBuildSystem(ecs::Scene& scene, rrc::Registry& rrc) {
+        scene.forEach<Renderable<PointCloud>, WorldTransform>(
+            [&](ecs::Entity e, Renderable<PointCloud>& r, WorldTransform& wt) {
+                if (rrc.has<Vector<Point>>(r.geometry) && !scene.hasComponent<Bounds>(e)) {
+                    auto& points = rrc.get<Vector<Point>>(r.geometry);
+                    auto& worldMat = rrc.get<app::Matrix>(wt.resource).data;
+
+                    glm::vec3 min(FLT_MAX);
+                    glm::vec3 max(-FLT_MAX);
+
+                    for (auto& p : points.data) {
+                        glm::vec4 wp = worldMat * glm::vec4(p.position, 1.0f); // world-space position
+                        glm::vec3 pos = glm::vec3(wp);
+
+                        min = glm::min(min, pos);
+                        max = glm::max(max, pos);
+                    }
+
+                    scene.addComponent<Bounds>(e, core::AABB(min, max));
+                }
+            }
+        );
+    }
+
 
 }

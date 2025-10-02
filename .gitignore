@@ -4,8 +4,10 @@
 ## Get latest from https://github.com/github/gitignore/blob/main/VisualStudio.gitignore
 
 data/
-assets/pointclouds
-assets/splats
+# Ignore everything under assets
+assets/*
+# But keep the shader folder
+!assets/shaders/
 
 # User-specific files
 *.rsuser

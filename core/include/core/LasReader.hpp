@@ -17,6 +17,8 @@ namespace core
 	struct LasReaderOptions
 	{
 		bool centerOnZero = true;
+		//bool zUpToYUp = true;
+		//size_t subsample = 2;
 	};
 
 	class LasReader

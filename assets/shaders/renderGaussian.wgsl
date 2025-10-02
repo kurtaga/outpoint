@@ -102,20 +102,16 @@ fn calculateEigenVectors(covarianceMatrix: mat2x2f) -> mat2x2f {
     return eigenvectors;
 }
 
-fn createJacobianMatrix(position: vec3f, focal: vec2f) -> mat4x4f {
-    let u_1 = position.x;
-    let u_2 = position.y;
-    let u_3 = position.z;
-
-    let j11 = focal.x / u_3;
-    let j22 = focal.y / u_3;
-    let j31 = -focal.x * u_1 / (u_3 * u_3);
-    let j32 = -focal.y * u_2 / (u_3 * u_3);
+fn createJacobianMatrix(p: vec3f) -> mat4x4f {
+    let A = camera.proj[0][0];
+    let F = camera.proj[1][1];
+    let L = camera.proj[3][2];
+    let z2 = p.z * p.z;
 
     var jacobianMatrix = mat4x4(
-        j11, 0., j31, 0.,
-        0., j22, j32, 0.,
-        0., 0., 0., 0.,
+        -A / p.z, 0., A * p.x / z2, 0.,
+        0., -F / p.z, F * p.y / z2, 0.,
+        0., 0., L / z2, 0.,
         0., 0., 0., 0.,
     );
     jacobianMatrix = transpose(jacobianMatrix);
@@ -161,7 +157,7 @@ let R_world = mat4x4f(
     let R = createRotationMatrix(normalize((*gaussian).rotation));
     let S = createScaleMatrix((*gaussian).scale);
     let V = camera.view;
-    let J = createJacobianMatrix(viewPosition.xyz, camera.focal);
+    let J = createJacobianMatrix(viewPosition.xyz);
 
     let covMatrix = J * V * R_world * R * S * transpose(S) * transpose(R) * transpose(R_world) * transpose(V) * transpose(J);
     let cov2DMatrix = mat2x2f(

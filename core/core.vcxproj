@@ -148,11 +148,14 @@
     <ClInclude Include="include\core\BitonicScheduler.hpp" />
     <ClInclude Include="include\core\DAG.hpp" />
     <ClInclude Include="include\core\DG.hpp" />
+    <ClInclude Include="include\core\Frustum.hpp" />
     <ClInclude Include="include\core\InputState.hpp" />
     <ClInclude Include="include\core\InputCodes.hpp" />
     <ClInclude Include="include\core\LasReader.hpp" />
+    <ClInclude Include="include\core\ThreadQueue.hpp" />
+    <ClInclude Include="include\core\Plane.hpp" />
     <ClInclude Include="include\core\PlyReader.hpp" />
-    <ClInclude Include="include\core\Services.hpp" />
+    <ClInclude Include="include\core\TaskScheduler.hpp" />
     <ClInclude Include="include\core\SplatReader.hpp" />
     <ClInclude Include="include\core\ThreadPool.hpp" />
     <ClInclude Include="include\core\Timer.hpp" />
@@ -169,6 +172,7 @@
     </ClCompile>
     <ClCompile Include="src\AABB.cpp" />
     <ClCompile Include="src\BitonicScheduler.cpp" />
+    <ClCompile Include="src\Frustum.cpp" />
     <ClCompile Include="src\InputState.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
     <ClCompile Include="src\PlyReader.cpp" />

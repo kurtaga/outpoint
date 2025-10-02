@@ -10,52 +10,13 @@
 
 namespace core
 {
-
-	class Dispatcher
-	{
-	public:
-		// Push a job into the dispatcher (thread-safe)
-		void dispatch(std::function<void()> job)
-		{
-			std::unique_lock<std::mutex> lock(mutex_);
-			jobs_.push(std::move(job));
-		}
-
-		// Run all pending jobs (call this from the main thread each frame)
-		void drain()
-		{
-			std::queue<std::function<void()>> local;
-			{
-				std::unique_lock<std::mutex> lock(mutex_);
-				std::swap(local, jobs_); // minimize time holding the lock
-			}
-
-			while (!local.empty())
-			{
-				local.front()(); // execute job
-				local.pop();
-			}
-		}
-
-		// Check if there are any pending jobs
-		bool hasPending() const
-		{
-			std::unique_lock<std::mutex> lock(mutex_);
-			return !jobs_.empty();
-		}
-
-	private:
-		mutable std::mutex mutex_;
-		std::queue<std::function<void()>> jobs_;
-	};
-
 	class ThreadPool
 	{
 	public:
 		// By default, number of threads equals number of logical cores
-		ThreadPool(size_t numThreads = std::thread::hardware_concurrency())
+		ThreadPool(size_t threadCount = std::thread::hardware_concurrency())
 		{
-			for (size_t i = 0; i < numThreads; i++)
+			for (size_t i = 0; i < threadCount; i++)
 			{
 				// Make each worker thread in the pool run the lambda below.
 				// Each worker thread loops forever (while (true))
@@ -126,8 +87,13 @@ namespace core
 		// Vector to store worker threads
 		std::vector<std::thread> threads_;
 
-		// Queue of tasks
-		std::queue<std::function<void()> > tasks_; // shared data
+		// Queue of tasks (it is shared data in terms of concurrency)
+		// NOTE: std::function requires the callable to be copyable.
+		// That means a lambda that captures move-only things (like std::promise or std::unique_ptr)
+		// cannot be stored here directly. We often work around this by capturing a std::shared_ptr,
+		// since shared_ptr is copyable, making the lambda copyable again.
+		// TODO: think about C++23 std::move_only_function
+		std::queue<std::function<void()> > tasks_; 
 
 		// Mutex to synchronize access to shared data
 		std::mutex queue_mutex_;

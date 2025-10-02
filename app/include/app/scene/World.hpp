@@ -16,7 +16,7 @@ namespace app
             : scene_(scene), rrc_(rrc)
         {
             ecs::Entity root = scene.root();
-            auto rootWorldTransform = rrc.load<Transform>();
+            auto rootWorldTransform = rrc.create<Transform, Trs>();
             scene.addComponent<LocalTransform>(root);
             scene.addComponent<WorldTransform>(root, rootWorldTransform);
         }
@@ -26,14 +26,17 @@ namespace app
             return EntityBuilder{ scene_, rrc_, parent };
         }
 
-        void update(float dt, const core::InputState& inputState,
+        void update(float dt, const core::InputState& inputState, core::TaskScheduler& taskScheduler,
             renderer::Device& device, renderer::Allocator& allocator,
             renderer::FrameInput& frameInput)
         {
             transformSystem(scene_, rrc_);
             flyCameraControllerSystem(scene_, rrc_, inputState, dt);
-            uploadToGpuSystem(scene_, rrc_, allocator, device);
-            buildFrameInputSystem(scene_, rrc_, frameInput);
+            streamingSystem(scene_, rrc_, allocator, taskScheduler);
+            //boundsBuildSystem(scene_, rrc_);
+            //cullingSystem(scene_, rrc_);
+            frameUploadSystem(scene_, rrc_, allocator, device);
+            frameInputSystem(scene_, rrc_, frameInput);
         }
 
     private:

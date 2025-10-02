@@ -10,7 +10,6 @@
 #include "core/LasReader.hpp"
 #include "core/SplatReader.hpp"
 #include "core/PlyReader.hpp"
-#include "core/Services.hpp"
 
 #include "app/scene/Components.hpp"
 
@@ -50,35 +49,54 @@ namespace app
             rotation_ = rotation;
             scale_ = scale;
 
-            if (!scene_.hasComponent<LocalTransform>(entity_)) {
+            if (!scene_.hasComponent<LocalTransform>(entity_))
+            {
                 scene_.addComponent<LocalTransform>(entity_, position_, rotation_, scale_);
             }
-            else {
+            else
+            {
                 auto& local = scene_.getComponent<LocalTransform>(entity_);
                 local.trs.translation = position_;
                 local.trs.rotation = rotation_;
                 local.trs.scale = scale_;
                 local.isDirty = true;
             }
+
             return *this;
         }
 
 
         EntityBuilder& asPointCloud(const std::filesystem::path& path)
         {
-            return asRenderable<PointCloud>(File<Las>(path), core::LasReaderOptions{ true });
+            auto geometry = rrc_.create<PointCloud, File<Las>>(path);
+            scene_.addComponent<Renderable<PointCloud>>(entity_, geometry);
+            scene_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
+            scene_.addComponent<Visible>(entity_, true);
+
+            return *this;
         }
 
         EntityBuilder& asGaussianSplat(const std::filesystem::path& path)
         {
+            
             auto extension = path.extension().string();
             if (extension == ".ply")
             {
-                return asRenderable<GaussianSplat>(File<Ply>(path), core::PlyReaderOptions{ true });
+                auto geometry = rrc_.create<GaussianSplat, File<Ply>>(path);
+                scene_.addComponent<Renderable<GaussianSplat>>(entity_, geometry);
+                scene_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
+                scene_.addComponent<Visible>(entity_, true);
+
+                return *this;
             }
             else if (extension == ".splat")
             {
-                return asRenderable<GaussianSplat>(File<Splat>(path), core::SplatReaderOptions{ true });
+                auto geometry = rrc_.create<GaussianSplat, File<Splat>>(path);
+                scene_.addComponent<Renderable<GaussianSplat>>(entity_, geometry);
+                scene_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
+                scene_.addComponent<Visible>(entity_, true);
+
+                return *this;
             }
 
             throw std::runtime_error("Unsupported GaussianSplat extension: " + extension);
@@ -87,7 +105,7 @@ namespace app
         // As camera
         EntityBuilder& asCamera(uint32_t width, uint32_t height, float fov, float near, float far)
         {
-            auto camera = rrc_.load<Camera>();
+            auto camera = rrc_.create<Camera, CameraState>();
 
             float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
@@ -102,7 +120,7 @@ namespace app
 
         ecs::Entity build()
         {
-            auto world = rrc_.load<Transform>();
+            auto world = rrc_.create<Transform, Trs>();
             //scene_.addComponent<LocalTransform>(entity_, position_, rotation_, scale_);
             scene_.addComponent<WorldTransform>(entity_, world);
 
@@ -110,33 +128,6 @@ namespace app
         }
         
     private:
-        // As renderable
-        template<typename Resource, typename File, typename... Options>
-        EntityBuilder& asRenderable(const File& file, Options&&... opts)
-        {
-            auto geometry = rrc_.template load<Resource>(file);
-            scene_.addComponent<Renderable<Resource>>(entity_, geometry);
-
-            auto* registry = &rrc_;
-
-            core::Services::instance().threadPool().enqueue(
-                [geometry, registry, opts = std::make_tuple(std::forward<Options>(opts)...)]() mutable
-                {
-                    std::cout << "thread" << std::endl;
-                    std::apply([&](auto&&... unpackedOpts) {
-                        registry->convert<File, Vector<typename Resource::Geometry>>(geometry,
-                            std::forward<decltype(unpackedOpts)>(unpackedOpts)...);
-                        }, opts);
-                }
-            );
-
-           /*rrc_.convert<File, Vector<typename Resource::Geometry>>(geometry,
-                std::forward<Options>(opts)...);*/
-            
-
-            return *this;
-        }
-
         ecs::Scene& scene_;
         rrc::Registry& rrc_;
 

@@ -58,18 +58,25 @@ namespace rrc
 
 	// Hash trait, checks if T has a hash() method that returns size_t
 	// TODO: const before T&
-	template <typename T>
-	concept HasHash = requires(T & t) {
+	template <typename Res>
+	concept HasHash = requires(Res & t) {
 		{ t.hash() } -> std::convertible_to<std::size_t>;
 	};
+
+	template <typename Res, typename Rep>
+	concept HasRep = []<typename... Ts>(std::tuple<Ts...>*) {
+		return (std::is_same_v<Rep, Ts> || ...);
+	}(static_cast<typename Res::Representations*>(nullptr));
 
 	class Registry
 	{
 	public:
-		template <ResourceType Res, typename... Args>
-		ResourceHandle<Res> load(Args&&... args)
+		template <ResourceType Res, typename Rep, typename... Args>
+		requires HasRep<Res, Rep>
+		ResourceHandle<Res> create(Args&&... args)
 		{
-			auto resource = std::make_unique<Res>(std::forward<Args>(args)...);
+			auto resource = std::make_unique<Res>();
+			resource->add<Rep>(std::forward<Args>(args)...);
 
 			// Check resource's cache policy
 			if constexpr (ResourcePolicy<Res>::cache::value)
@@ -108,7 +115,7 @@ namespace rrc
 		}
 
 		template <ResourceType Res>
-		void remove(ResourceHandle<Res> handle)
+		void destroy(ResourceHandle<Res> handle)
 		{
 			// Remove from storage
 			storage_.erase(handle.id);

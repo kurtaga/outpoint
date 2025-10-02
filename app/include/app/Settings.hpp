@@ -36,7 +36,8 @@ struct Settings
 	float fov = 80.0f;
 	float near = 0.1f;
 	float far = 500.0f;
+
+	size_t threadCount = 4; // number of worker threads in thread pool
 	
 	std::string title = appName + " " + appVersion;
-
 };

@@ -34,14 +34,25 @@ namespace rrc
 	public:
 		virtual ~IResource() = default;
 
-		virtual const char* name() const { return "Unknown"; }
+		virtual const char* name() const { return "Unnamed"; }
 	};
 
 	template <typename... Reps>
 	class Resource : public IResource
 	{
 	public:
+		Resource() = default;
+		
 		virtual ~Resource() = default;
+
+		using Representations = std::tuple<Reps...>;
+
+		// Construct directly from one of its representations
+		//template<OneOf<Reps...> Rep, typename... Args>
+		//explicit Resource(Rep&& rep, Args&&... args)
+		//{
+		//	add<std::decay_t<Rep>>(std::forward<Rep>(rep), std::forward<Args>(args)...);
+		//}
 
 		template<typename Rep, typename... Args>
 		Rep& add(Args&&... args)

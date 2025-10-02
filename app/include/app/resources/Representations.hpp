@@ -15,13 +15,6 @@ namespace app
 	{
 		glm::vec3 position;
 		uint32_t rgba;
-
-		//Point() = default;
-
-		//Point(float x, float y, float z, uint32_t color)
-		//	: position(x, y, z), rgba(color)
-		//{
-		//}
 	};
 
 	struct Gaussian
@@ -45,7 +38,7 @@ namespace app
 		Ply
 	};
 
-	template <FileType Type>
+	template<FileType Type>
 	struct File
 	{
 		std::filesystem::path path;

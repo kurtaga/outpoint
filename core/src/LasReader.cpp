@@ -78,6 +78,61 @@ namespace core
 		}
 	}
 
+	//void LasReader::readFile(size_t& count, std::vector<float>& positions,
+	//	std::vector<uint16_t>& r, std::vector<uint16_t>& g, std::vector<uint16_t>& b,
+	//	std::vector<uint16_t>& a)
+	//{
+	//	positions.clear();
+	//	r.clear();
+	//	g.clear();
+	//	b.clear();
+	//	a.clear();
+
+	//	float centerX = 0, centerY = 0, centerZ = 0;
+	//	if (options_.centerOnZero)
+	//	{
+	//		auto center = bounds().center();
+	//		centerX = center.x;
+	//		centerY = center.y;
+	//		centerZ = center.z;
+	//	}
+
+	//	size_t i = 0;
+	//	while (reader_->read_point())
+	//	{
+	//		if (i % options_.subsample == 0) // subsample
+	//		{
+	//			const LASpoint& point = reader_->point;
+
+	//			float x = point.get_x() - centerX;
+	//			float y = point.get_y() - centerY;
+	//			float z = point.get_z() - centerZ;
+
+	//			if (options_.zUpToYUp)
+	//			{
+	//				 Convert from LAS Z-up to engine Y-up
+	//				positions.push_back(x);
+	//				positions.push_back(-z);
+	//				positions.push_back(y);
+	//			}
+	//			else
+	//			{
+	//				positions.push_back(x);
+	//				positions.push_back(y);
+	//				positions.push_back(z);
+	//			}
+
+	//			r.push_back(point.get_R());
+	//			g.push_back(point.get_G());
+	//			b.push_back(point.get_B());
+	//			a.push_back(point.get_intensity());
+	//		}
+	//		++i;
+	//	}
+
+	//	count = positions.size() / 3;
+	//}
+
 	void LasReader::readFile(size_t& count, std::vector<float>& positions,
 		std::vector<uint16_t>& r, std::vector<uint16_t>& g, std::vector<uint16_t>& b,
 		std::vector<uint16_t>& a)
