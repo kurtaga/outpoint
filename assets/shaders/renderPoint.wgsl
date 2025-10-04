@@ -50,7 +50,7 @@ fn unpackColor(c: u32) -> vec4f {
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput
 {
-    let pointSize = 30.0f;
+    let pointSize = 60.0f;
 
     var out : VertexOutput;
     

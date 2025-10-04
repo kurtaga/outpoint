@@ -52,10 +52,13 @@ namespace core
     FrustumIntersection Frustum::classify(const AABB& bbox) const
     {
         bool intersects = false;
-
+      
         // Loop through all 6 planes
         for (const auto& plane : planes_)
         {
+            // NOTE: I think this method is a variant of 
+            // the Separating Axis Theorem (SAT)
+
             const glm::vec3& normal = plane.normal(); // already normalized
 
             // Pick the point (one of two in AABB) most positive for this plane.
@@ -87,7 +90,14 @@ namespace core
             }
         }
 
-        // If no intersect, it must be inside
-        return intersects ? FrustumIntersection::Intersecting : FrustumIntersection::Inside;
+        
+        if (intersects)
+        {
+            return FrustumIntersection::Intersecting; // atleast one point was negative
+        }
+        else
+        {
+            return FrustumIntersection::Inside; // no point was negative
+        }
     }
 }

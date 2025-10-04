@@ -8,7 +8,7 @@
 
 #include "platform/Window.hpp"
 #include "platform/InputMapper.hpp"
-#include "ecs/Scene.hpp"
+#include "ecs/World.hpp"
 #include "rrc/Registry.hpp"
 #include "core/ThreadPool.hpp"
 #include "core/Timer.hpp"
@@ -26,8 +26,9 @@
 #include "renderer/RenderPassBuilder.hpp"
 
 #include "app/Settings.hpp"
-#include "app/scene/World.hpp"
-#include "app/render/Render.hpp"
+#include "app/scene/SceneLoader.hpp"
+#include "app/scene/Systems.hpp"
+#include "app/renderer/Render.hpp"
 
 namespace app
 {
@@ -71,31 +72,12 @@ namespace app
 
 		rrc::Registry rrc{};
 
-		ecs::Scene scene{};
+		ecs::World world{};
 
-		app::World world{ scene, rrc };
+		Scene scene = SceneLoader::load(core::asset("cube_scene.json"));
 
-		world.spawn()
-			.at({ -10, 37, 0 }, { 0, 1, 0, 0 }, { 1, 1, 1 })
-			.asGaussianSplat(core::asset("splats/katarina2.ply")).build();
-
-		/*world.spawn()
-			.at({ 25, 35, 15 }, { 0, 1, 0, 0 }, { 2, 2, 2 })
-			.asGaussianSplat(core::asset("splats/Cabin_clear.splat")).build();
-
-		world.spawn()
-			.at({ 30, 0, 10 }, { 0.707, -0.707, 0, 0 }, { 0.15, 0.15, 0.15 })
-			.asPointCloud(core::asset("pointclouds/GKOT_462_102.laz")).build();
-
-		world.spawn()
-			.at({ 0, 22, 0 }, { 0.707, -0.707, 0, 0 }, { 0.5, 0.5, 0.5 })
-			.asPointCloud(core::asset("pointclouds/ljubljana.las")).build();*/
-
-		world.spawn()
-			.at({ -20, 35, 0 })
-			.asCamera(settings_.width, settings_.height, settings_.fov,
-				settings_.near, settings_.far).build();
-
+		sceneImportSystem(world, scene, rrc);
+		configureSystem(world, settings_);
 
 		while (!window.shouldClose())
 		{
@@ -107,7 +89,17 @@ namespace app
 
 			renderer::FrameInput frameInput{};
 
-			world.update(dt, inputState, taskScheduler, device, allocator, frameInput);
+			transformSystem(world, rrc, world.root());
+			bboxSystem(world, rrc);
+
+	        flyCameraControllerSystem(world, rrc, inputState, dt);
+
+			streamTargetSystem(world, rrc);
+	        streamingSystem(world, rrc, allocator, taskScheduler);
+	        cullingSystem(world, rrc);
+	        frameUploadSystem(world, rrc, allocator, device);
+
+	        frameInputSystem(world, rrc, frameInput);
 
 			renderer.render(renderGraph, frameInput, swapchainTarget);
 

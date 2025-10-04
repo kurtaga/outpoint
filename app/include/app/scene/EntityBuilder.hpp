@@ -6,7 +6,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "rrc/Registry.hpp"
-#include "ecs/Scene.hpp"
+#include "ecs/World.hpp"
 #include "core/LasReader.hpp"
 #include "core/SplatReader.hpp"
 #include "core/PlyReader.hpp"
@@ -18,8 +18,8 @@ namespace app
     class EntityBuilder
     {
     public:
-        EntityBuilder(ecs::Scene& scene, rrc::Registry& rrc, ecs::Entity parent = {})
-            : scene_(scene), rrc_(rrc), entity_(scene.create(parent))
+        EntityBuilder(ecs::World& world, rrc::Registry& rrc, ecs::Entity parent = {})
+            : world_(world), rrc_(rrc), entity_(world.create(parent))
         {
         }
 
@@ -37,8 +37,7 @@ namespace app
         template<typename C, typename... Args>
         EntityBuilder& with(Args&&... args)
         {
-            scene_.addComponent<C>(entity_, std::forward<Args>(args)...);
-
+            world_.addComponent<C>(entity_, std::forward<Args>(args)...);
 
             return *this;
         }
@@ -49,13 +48,13 @@ namespace app
             rotation_ = rotation;
             scale_ = scale;
 
-            if (!scene_.hasComponent<LocalTransform>(entity_))
+            if (!world_.hasComponent<LocalTransform>(entity_))
             {
-                scene_.addComponent<LocalTransform>(entity_, position_, rotation_, scale_);
+                world_.addComponent<LocalTransform>(entity_, position_, rotation_, scale_);
             }
             else
             {
-                auto& local = scene_.getComponent<LocalTransform>(entity_);
+                auto& local = world_.getComponent<LocalTransform>(entity_);
                 local.trs.translation = position_;
                 local.trs.rotation = rotation_;
                 local.trs.scale = scale_;
@@ -69,9 +68,9 @@ namespace app
         EntityBuilder& asPointCloud(const std::filesystem::path& path)
         {
             auto geometry = rrc_.create<PointCloud, File<Las>>(path);
-            scene_.addComponent<Renderable<PointCloud>>(entity_, geometry);
-            scene_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
-            scene_.addComponent<Visible>(entity_, true);
+            world_.addComponent<Renderable<PointCloud>>(entity_, geometry);
+            world_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
+            world_.addComponent<Visible>(entity_, true);
 
             return *this;
         }
@@ -83,18 +82,18 @@ namespace app
             if (extension == ".ply")
             {
                 auto geometry = rrc_.create<GaussianSplat, File<Ply>>(path);
-                scene_.addComponent<Renderable<GaussianSplat>>(entity_, geometry);
-                scene_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
-                scene_.addComponent<Visible>(entity_, true);
+                world_.addComponent<Renderable<GaussianSplat>>(entity_, geometry);
+                world_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
+                world_.addComponent<Visible>(entity_, true);
 
                 return *this;
             }
             else if (extension == ".splat")
             {
                 auto geometry = rrc_.create<GaussianSplat, File<Splat>>(path);
-                scene_.addComponent<Renderable<GaussianSplat>>(entity_, geometry);
-                scene_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
-                scene_.addComponent<Visible>(entity_, true);
+                world_.addComponent<Renderable<GaussianSplat>>(entity_, geometry);
+                world_.addComponent<Streamable>(entity_, StreamTarget::Cpu | StreamTarget::Gpu);
+                world_.addComponent<Visible>(entity_, true);
 
                 return *this;
             }
@@ -109,11 +108,11 @@ namespace app
 
             float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
 
-            scene_.addComponent<ActiveCamera>(entity_, camera);
+            world_.addComponent<ActiveCamera>(entity_, camera);
             // TODO: fov is not working in the shader, also viewport as vec2 - not great  
-            scene_.addComponent<CameraParams>(entity_, fov, near, far,
+            world_.addComponent<CameraParams>(entity_, fov, near, far,
                 glm::vec2(width, height), aspectRatio);
-            scene_.addComponent<FlyCameraController>(entity_);
+            world_.addComponent<FlyCameraController>(entity_);
 
             return *this;
         }
@@ -122,13 +121,13 @@ namespace app
         {
             auto world = rrc_.create<Transform, Trs>();
             //scene_.addComponent<LocalTransform>(entity_, position_, rotation_, scale_);
-            scene_.addComponent<WorldTransform>(entity_, world);
+            world_.addComponent<WorldTransform>(entity_, world);
 
             return entity_;
         }
         
     private:
-        ecs::Scene& scene_;
+        ecs::World& world_;
         rrc::Registry& rrc_;
 
         ecs::Entity entity_;

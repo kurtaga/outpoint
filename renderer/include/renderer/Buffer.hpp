@@ -28,6 +28,12 @@ namespace renderer
 		
 		Buffer() = default;
 
+		~Buffer() {
+			// Drops the reference, GPU memory freed,
+			// when internal refcount hits zero
+			handle_ = nullptr;
+		}
+
 		explicit operator bool() const { return static_cast<bool>(handle_); }
 
 		bool canCopyTo()  const { return (to_wgpu_usage(usage_) & wgpu::BufferUsage::CopyDst) != 0; }

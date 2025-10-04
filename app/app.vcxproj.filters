@@ -32,25 +32,28 @@
     <ClInclude Include="include\app\scene\Components.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\render\Render.hpp">
+    <ClInclude Include="include\app\renderer\Render.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\scene\Systems.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\resources\Representations.hpp">
+    <ClInclude Include="include\app\rrc\Representations.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\resources\Resources.hpp">
+    <ClInclude Include="include\app\rrc\Resources.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\resources\Converters.hpp">
+    <ClInclude Include="include\app\rrc\Converters.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\scene\EntityBuilder.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\World.hpp">
+    <ClInclude Include="include\app\scene\Scene.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\scene\SceneLoader.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

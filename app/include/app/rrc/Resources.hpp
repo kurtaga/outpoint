@@ -3,7 +3,7 @@
 #include "rrc/Resource.hpp"
 #include "renderer/Buffer.hpp"
 
-#include "app/resources/Representations.hpp"
+#include "app/rrc/Representations.hpp"
 
 namespace app
 {
@@ -52,7 +52,7 @@ namespace rrc
 	template<>
 	struct ResourcePolicy<app::PointCloud>
 	{
-		using cache = Yes;
+		using cache = No; // TODO: set to yes and add reference counting to streaming system
 	};
 
 	template<>

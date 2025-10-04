@@ -150,6 +150,17 @@ namespace rrc
 			return resource->add<Rep>();
 		}
 
+		template <typename Rep, ResourceType Res>
+		void remove(ResourceHandle<Res> handle)
+		{
+			Res* resource = resolveHandle<Res>(handle);
+
+			if (resource->has<Rep>())
+			{
+				resource->remove<Rep>();
+			}
+		}
+
 		template<typename Rep, ResourceType Res>
 		bool has(ResourceHandle<Res> handle) const
 		{

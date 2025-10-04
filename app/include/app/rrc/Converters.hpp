@@ -5,7 +5,7 @@
 #include "core/PlyReader.hpp"
 #include "core/SplatReader.hpp"
 
-#include "app/resources/Representations.hpp"
+#include "app/rrc/Representations.hpp"
 
 namespace app
 {

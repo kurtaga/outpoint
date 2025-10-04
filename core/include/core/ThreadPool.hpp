@@ -51,7 +51,15 @@ namespace core
 							} // lock is released automatically here, when it goes out of scope
 
 							// Execute the task
-							task();
+							try
+							{
+								task();
+							}
+							catch (...)
+							{
+								// TODO: improve error handling - push into an error queue?
+								std::cerr << "Error inside ThreadPool thread!" << std::endl;
+							}
 						}
 
 					}
@@ -68,9 +76,9 @@ namespace core
 			
 			cv_.notify_all();
 
-			for (auto& t : threads_)
+			for (auto& thread : threads_)
 			{
-				t.join();
+				thread.join();
 			}
 		}
 

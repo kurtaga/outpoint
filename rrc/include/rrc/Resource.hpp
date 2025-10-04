@@ -67,6 +67,17 @@ namespace rrc
 		}
 
 		template<typename Rep>
+		void remove()
+		{
+			auto& slot = std::get<std::optional<Rep>>(reps_);
+			if (!slot)
+			{
+				throw std::runtime_error("Representation not created yet");
+			}
+			slot.reset(); // frees the stored Rep
+		}
+
+		template<typename Rep>
 		bool has() const
 		{
 			auto& slot = std::get<std::optional<Rep>>(reps_);

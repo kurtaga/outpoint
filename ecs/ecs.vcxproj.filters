@@ -21,7 +21,7 @@
     <ClInclude Include="pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\ecs\Scene.hpp">
+    <ClInclude Include="include\ecs\World.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\ecs\Entity.hpp">

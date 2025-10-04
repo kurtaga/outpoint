@@ -18,10 +18,14 @@ namespace ecs
         std::vector<ecs::Entity> entities = {};
     };
 
-    class Scene
+    // NOTE: World is the container for all entities and components.
+    // It owns the ECS registry and persists for the entire lifetime
+    // of the application. Scene on the other hand is a subset of those entities,
+    // often loaded from external data.
+    class World
     {
     public:
-        Scene()
+        World()
         {
             root_ = Entity(ecs_.create());
         }
@@ -121,7 +125,7 @@ namespace ecs
         }
 
         // Getters
-        Entity& root() { return root_; }; // access to scene root
+        Entity& root() { return root_; }; // access to world root
         entt::registry& ecs() { return ecs_; } // direct ecs access for advance usage
         const entt::registry& ecs() const { return ecs_; }
 

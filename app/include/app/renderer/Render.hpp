@@ -2,7 +2,6 @@
 
 #include <variant>
 
-#include "rrc/Registry.hpp"
 #include "core/BitonicScheduler.hpp"
 #include "renderer/Buffer.hpp"
 #include "renderer/RenderTarget.hpp"
@@ -11,13 +10,15 @@
 #include "renderer/ComputePassBuilder.hpp"
 #include "renderer/WgpuUtils.hpp"
 
-#include "app/resources/Resources.hpp"
+#include "app/rrc/Resources.hpp"
 
 namespace app
 {
     struct FrameItem
     {
-        std::variant<ArrayBuffer<Vertex>, GaussianSplatGpu> geometry; // TODO: maybe custom Any class (more ergonomic)
+        // TODO: maybe custom Any class, more ergonomic than
+        // std::variant
+        std::variant<ArrayBuffer<Vertex>, GaussianSplatGpu> geometry;
         Buffer<renderer::BufferUsage::Storage> transform;
     };
 }
@@ -37,7 +38,8 @@ namespace app
     {
         renderer::RenderGraph graph{};
 
-        auto& pointCloud = graph.artifact(renderer::ArtifactKind::Virtual);
+        // TODO: real render graph, that manages resources
+        // auto& pointCloud = graph.artifact(renderer::ArtifactKind::Virtual);
 
         graph.addPass(
             renderer::RenderPassBuilder{ "Render axis gizmo" }

@@ -7,8 +7,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "rrc/Registry.hpp"
+#include "core/AABB.hpp"
 
-#include "app/resources/Resources.hpp"
+#include "app/rrc/Resources.hpp"
 
 namespace app
 {
@@ -24,15 +25,29 @@ namespace app
         rrc::ResourceHandle<Transform> resource;
     };
 
+    struct LocalBbox
+    {
+        core::AABB bbox;
+    };
+
+    struct WorldBbox
+    {
+        core::AABB bbox;
+    };
+
+    struct Culled
+    {
+    };
+
+    // TODO: also no unloading - we only need overwriting?
     enum class StreamTarget : uint32_t
     {
         None = 0,
-        Disk = 1 << 0, // TODO: Remote, also no unloading - we only need overwriting?
+        Disk = 1 << 0, // TODO: Remote
         Cpu = 1 << 1,
         Gpu = 1 << 2
     };
 
-    // Streaming as one system
     enum class StreamStatus
     {
         Idle, // not doing anything
@@ -62,17 +77,6 @@ namespace app
     {
         rrc::ResourceHandle<T> geometry;
         rrc::ResourceHandle<Transform> transform;
-    };
-
-    struct Bounds
-    {
-        //core::AABB local;  // defined in asset space (e.g. from metadata.json)
-        core::AABB world;  // updated by transformSystem
-    };
-
-    struct Visible // TODO: culled
-    {
-        bool value;
     };
 
     struct CameraParams
