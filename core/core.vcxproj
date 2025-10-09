@@ -159,6 +159,7 @@
     <ClInclude Include="include\core\SplatReader.hpp" />
     <ClInclude Include="include\core\ThreadPool.hpp" />
     <ClInclude Include="include\core\Timer.hpp" />
+    <ClInclude Include="include\core\Units.hpp" />
     <ClInclude Include="include\core\Utils.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>

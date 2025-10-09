@@ -1,14 +1,38 @@
 #pragma once
 
-#include "renderer/Allocator.hpp"
 #include "core/LasReader.hpp"
 #include "core/PlyReader.hpp"
 #include "core/SplatReader.hpp"
+#include "renderer/Allocator.hpp"
+#include "renderer/BufferPage.hpp"
 
 #include "app/rrc/Representations.hpp"
 
 namespace app
 {
+	inline void convert(const Vector<Point>& from, Segment& to,
+		renderer::Allocator& allocator, renderer::BufferCache& bufferCache)
+	{
+		const size_t count = from.data.size();
+		const size_t bytes = count * sizeof(Point);
+
+		std::cout << "converting now" << std::endl;
+		if (!to.segment->valid())
+		{
+			std::cout << "ac now" << std::endl;
+
+			to.segment = bufferCache.allocate(renderer::BufferUsage::Vertex, bytes);
+			to.count = count;
+		}
+		/*if (!to.buffer)
+		{
+			to.buffer = allocator.createBuffer(bytes, to.usage);
+			to.count = count;
+		}*/
+
+		allocator.writeBuffer(to.segment->buffer(), from.data.data(), to.segment->offset, to.segment->size);
+	}
+
 	inline void convert(const Trs& from, Matrix& to)
 	{
 		to.data =
@@ -28,7 +52,7 @@ namespace app
 			to.buffer = allocator.createBuffer(bytes, to.usage);
 		}
 
-		allocator.writeBuffer(to.buffer, &from.data, bytes);
+		allocator.writeBuffer(to.buffer, &from.data, 0, bytes);
 	}
 
 	template <renderer::BufferUsage Usage>
@@ -36,7 +60,7 @@ namespace app
 		renderer::Allocator& allocator)
 	{
 		glm::mat4 data;
-		allocator.readBuffer(from.buffer, data);
+		allocator.readBuffer(from.buffer, data, 0, from.buffer.size());
 		to.data = data;
 	}
 
@@ -48,7 +72,7 @@ namespace app
 			to.buffer = allocator.createBuffer(sizeof(CameraState), to.usage);
 		}
 
-		allocator.writeBuffer(to.buffer, &from, sizeof(CameraState));
+		allocator.writeBuffer(to.buffer, &from, 0, sizeof(CameraState));
 	}
 
 	inline void convert(const File<Las>& from, Vector<Point>& to,
@@ -95,14 +119,14 @@ namespace app
 			to.count = count;
 		}
 
-		allocator.writeBuffer(to.buffer, from.data.data(), bytes);
+		allocator.writeBuffer(to.buffer, from.data.data(), 0, bytes);
 	}
 
 	template <renderer::BufferUsage Usage>
 	inline void convert(ArrayBuffer<Usage>& from, Vector<Point>& to,
 		renderer::Allocator& allocator)
 	{
-		allocator.readBuffer(from.buffer, to.data);
+		allocator.readBuffer(from.buffer, to.data, 0, from.buffer.size());
 	}
 
 	constexpr float SH_C0 = 0.28209479177f;
@@ -301,8 +325,8 @@ namespace app
 			to.depthsBuffer = allocator.createBuffer(depthsBytes, to.usage);
 		}
 
-		allocator.writeBuffer(to.gaussiansBuffer, from.data.data(), gaussiansBytes);
-		allocator.writeBuffer(to.indicesBuffer, indices.data(), indicesBytes);
-		allocator.writeBuffer(to.depthsBuffer, depths.data(), depthsBytes);
+		allocator.writeBuffer(to.gaussiansBuffer, from.data.data(), 0, gaussiansBytes);
+		allocator.writeBuffer(to.indicesBuffer, indices.data(), 0, indicesBytes);
+		allocator.writeBuffer(to.depthsBuffer, depths.data(), 0, depthsBytes);
 	}
 }

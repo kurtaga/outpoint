@@ -21,6 +21,8 @@ namespace renderer
 
 	wgpu::BufferUsage to_wgpu_usage(BufferUsage usage);
 
+	const char* to_string(BufferUsage usage);
+
 	class Buffer
 	{
 	public:

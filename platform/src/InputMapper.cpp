@@ -18,6 +18,14 @@ namespace platform
 			return core::Key::S;
 		case GLFW_KEY_D:
 			return core::Key::D;
+		case GLFW_KEY_Q:
+			return core::Key::Q;
+		case GLFW_KEY_E:
+			return core::Key::E;
+		case GLFW_KEY_R:
+			return core::Key::R;
+		case GLFW_KEY_F:
+			return core::Key::F;
 		case GLFW_KEY_SPACE:
 			return core::Key::Space;
 		case GLFW_KEY_ESCAPE:

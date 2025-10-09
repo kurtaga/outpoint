@@ -10,6 +10,43 @@
 
 namespace core
 {
+	//enum class MemoryUnit
+	//{
+	//	B,
+	//	KiB,
+	//	MiB,
+	//	GiB
+	//};
+
+	//inline float to_memory_unit(uint64_t bytes, MemoryUnit unit)
+	//{
+	//	switch (unit)
+	//	{
+	//	case MemoryUnit::KiB:
+	//		return static_cast<float>(bytes) / 1024.0f;
+	//	case MemoryUnit::MiB:
+	//		return static_cast<float>(bytes) / (1024.0f * 1024.0f);
+	//	case MemoryUnit::GiB:
+	//		return static_cast<float>(bytes) / (1024.0f * 1024.0f * 1024.0f);
+	//	default:
+	//		return static_cast<float>(bytes);
+	//	}
+	//}
+
+	//inline const char* to_string(MemoryUnit unit)
+	//{
+	//	switch (unit)
+	//	{
+	//	case MemoryUnit::KiB:
+	//		return "KiB";
+	//	case MemoryUnit::MiB:
+	//		return "MiB";
+	//	case MemoryUnit::GiB:
+	//		return "GiB";
+	//	default: return "B";
+	//	}
+	//}
+
 	std::filesystem::path asset_root();
 
 	std::filesystem::path asset(const std::string& relative);
@@ -28,6 +65,20 @@ namespace core
 	uint32_t ceil_divide(uint32_t num, uint32_t denom);
 
 	int next_power_of_2(size_t n);
+
+	inline uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple)
+	{
+		if (multiple == 0)
+		{
+			return value;
+		}
+
+		// Arithmetic version
+		// ((offset + align - 1) / align) * align;
+		
+		// Bitmask version (faster)
+		return (value + (multiple - 1)) & ~(multiple - 1);
+	}
 
 	template <class T>
 	inline void hash_combine(std::size_t& seed, const T& v)
@@ -69,5 +120,10 @@ namespace core
 		return pack_rgba8(color[0], color[1], color[2], color[3]);
 		//return pack_rgba8(255, 0, 0, color[3]);
 
+	}
+
+	inline float toMiB(uint64_t bytes)
+	{
+		return static_cast<float>(bytes) / (1024.0f * 1024.0f);
 	}
 }

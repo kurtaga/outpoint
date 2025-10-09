@@ -11,6 +11,13 @@
 
 namespace app
 {
+
+	struct Segment
+	{
+		renderer::BufferSegment* segment;
+		size_t count = 0;
+	};
+
 	struct Point
 	{
 		glm::vec3 position;
@@ -107,6 +114,11 @@ namespace app
 		renderer::BufferUsage usage = renderer::BufferUsage::Storage;
 		size_t count = 0;
 		size_t countPow2 = 0;
+	};
+
+	struct Mesh
+	{
+
 	};
 
 }

@@ -98,6 +98,21 @@ namespace renderer
             return *this;
         }
 
+        RenderPassEncoder& bind(uint32_t group, uint32_t binding, const BufferSegment& bufferSegment)
+        {
+            auto& entries = pendingBindings_[group];
+            core::ensure_size(entries, binding + 1);
+
+            wgpu::BindGroupEntry entry{};
+            entry.binding = binding;
+            entry.buffer = bufferSegment.buffer().handle();
+            entry.offset = bufferSegment.offset;
+            entry.size = bufferSegment.size;
+
+            entries[binding] = entry;
+            return *this;
+        }
+
         RenderPassEncoder& bind(uint32_t group, uint32_t binding, const Texture& texture)
         {
             auto& entries = pendingBindings_[group];
@@ -126,6 +141,11 @@ namespace renderer
         void setVertices(uint32_t slot, const Buffer& buffer, uint64_t offset = 0) const
         {
             handle_.SetVertexBuffer(slot, buffer.handle(), offset, buffer.size() - offset);
+        }
+
+        void setVertices(uint32_t slot, const BufferSegment& bufferSegment) const
+        {
+            handle_.SetVertexBuffer(slot, bufferSegment.buffer().handle(), bufferSegment.offset, bufferSegment.size);
         }
 
         void draw(uint32_t vertexCount, uint32_t instanceCount = 1,

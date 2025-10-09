@@ -24,6 +24,13 @@ namespace core
     class PointerState
     {
     public:
+
+        void reset()
+        {
+            scrollX_ = 0.0;
+            scrollY_ = 0.0;
+        }
+
         // Events
         void onButtonEvent(MouseButton mouseButton, Action action);
         void onMoveEvent(double x, double y);
@@ -32,6 +39,7 @@ namespace core
         // Getters
         bool isButtonPressed(MouseButton mouseButton) const;
         std::pair<double, double> position() const { return { x_, y_ }; }
+        std::pair<double, double> scrollDelta() const { return { scrollX_, scrollY_ }; }
 
     private:
         static constexpr uint8_t kMaxButtons = 8;
@@ -39,6 +47,9 @@ namespace core
 
         double x_ = 0.0;
         double y_ = 0.0;
+
+        double scrollX_ = 0.0;
+        double scrollY_ = 0.0;
     };
 
     class InputState
@@ -46,6 +57,11 @@ namespace core
     public:
         InputState() = default;
         ~InputState() = default;
+
+        void reset()
+        {
+            pointerState_.reset();
+        }
 
         // Events
         void onKeyEvent(Key key, Action action);
@@ -57,6 +73,7 @@ namespace core
         bool isKeyPressed(Key key) const;
         bool isPointerButtonPressed(MouseButton mouseButton) const;
         std::pair<double, double> pointerPosition() const;
+        std::pair<double, double> pointerScrollDelta() const { return pointerState_.scrollDelta(); }
 
     private:
         KeyboardState keyboardState_;

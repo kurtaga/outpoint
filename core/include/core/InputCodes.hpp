@@ -11,6 +11,10 @@ namespace core
 		A, // 2
 		S, // 3
 		D,
+		Q,
+		E,
+		R,
+		F,
 		Space,
 		Shift,
 		Escape

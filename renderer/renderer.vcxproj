@@ -145,6 +145,8 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\renderer\BindGroupCache.hpp" />
+    <ClInclude Include="include\renderer\BufferPage.hpp" />
+    <ClInclude Include="include\renderer\BufferSegment.hpp" />
     <ClInclude Include="include\renderer\ComputePass.hpp" />
     <ClInclude Include="include\renderer\ComputePassBuilder.hpp" />
     <ClInclude Include="include\renderer\ComputePipeline.hpp" />
@@ -156,6 +158,7 @@
     <ClInclude Include="include\renderer\RenderPassBuilder.hpp" />
     <ClInclude Include="include\renderer\RenderPipeline.hpp" />
     <ClInclude Include="include\renderer\Surface.hpp" />
+    <ClInclude Include="include\renderer\Vram.hpp" />
     <ClInclude Include="include\renderer\WgpuUtils.hpp" />
     <ClInclude Include="include\renderer\Buffer.hpp" />
     <ClInclude Include="include\renderer\Device.hpp" />
@@ -178,6 +181,7 @@
     <ClCompile Include="src\Allocator.cpp" />
     <ClCompile Include="src\BindGroupCache.cpp" />
     <ClCompile Include="src\Buffer.cpp" />
+    <ClCompile Include="src\BufferSegment.cpp" />
     <ClCompile Include="src\ComputePipeline.cpp" />
     <ClCompile Include="src\Device.cpp" />
     <ClCompile Include="src\PipelineCache.cpp" />

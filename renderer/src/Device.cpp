@@ -69,6 +69,10 @@ namespace renderer
 
         queue_ = handle_.GetQueue();
 
+        limits_.minUniformAlignment = requested.minUniformBufferOffsetAlignment;
+        limits_.minStorageAlignment = requested.minStorageBufferOffsetAlignment;
+        limits_.maxBufferSize = requested.maxBufferSize;
+
         std::cout << "Got device" << std::endl;
     }
 }

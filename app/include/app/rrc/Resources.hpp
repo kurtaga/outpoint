@@ -18,7 +18,7 @@ namespace app
 	{
 	};
 
-	class PointCloud : public rrc::Resource<File<Las>, Vector<Point>, ArrayBuffer<Vertex>>
+	class PointCloud : public rrc::Resource<File<Las>, Vector<Point>, Segment, ArrayBuffer<Vertex>>
 	{
 	public:
 		std::size_t hash()

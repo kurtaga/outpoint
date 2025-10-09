@@ -47,9 +47,6 @@
     <ClInclude Include="include\app\rrc\Converters.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\EntityBuilder.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\app\scene\Scene.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>

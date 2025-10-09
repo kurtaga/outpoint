@@ -34,19 +34,32 @@ namespace renderer
 		return Buffer{ handle, size, usage, label ? std::string(label) : std::string{} };
 	}
 	
-	void Allocator::writeBuffer(Buffer dst, const void* data, uint64_t size)
+	void Allocator::writeBuffer(Buffer& dst, const void* data, uint64_t size)
 	{
-		// Goes through the staging RAM buffer first, then copied to VRAM device buffer under the hood or if a target buffer is already on RAM then it just writes there, basically takes care of everything under the hood
-		device_.queue().WriteBuffer(dst.handle(), 0, data, size); // size in bytes
+		writeBuffer(dst, data, 0, size);
 	}
 
-	void Allocator::copyBuffer(Buffer src, Buffer dst)
+	void Allocator::writeBuffer(Buffer& dst, const void* data, uint64_t offset, uint64_t size)
+	{
+		// Goes through the staging RAM buffer first, 
+		// then copied to VRAM device buffer under the hood or 
+		// if a target buffer is already on RAM then it just writes there, 
+		// basically takes care of everything under the hood
+		device_.queue().WriteBuffer(dst.handle(), offset, data, size); // size in bytes
+	}
+
+	void Allocator::copyBuffer(Buffer& src, Buffer& dst)
+	{
+		copyBuffer(src, 0, dst, 0, src.size());
+	}
+
+	void Allocator::copyBuffer(Buffer& src, uint64_t srcOffset, Buffer& dst, uint64_t dstOffset, uint64_t size)
 	{
 		// Create a command encoder
-		wgpu::CommandEncoder encoder = device_.handle().CreateCommandEncoder();  
+		wgpu::CommandEncoder encoder = device_.handle().CreateCommandEncoder();
 
 		// Encode the copy command
-		encoder.CopyBufferToBuffer(src.handle(), 0, dst.handle(), 0, src.size());
+		encoder.CopyBufferToBuffer(src.handle(), srcOffset, dst.handle(), dstOffset, size);
 
 		// Finish encoding and get a command buffer
 		wgpu::CommandBuffer commands = encoder.Finish();
@@ -55,9 +68,9 @@ namespace renderer
 		device_.queue().Submit(1, &commands);
 	}
 		
-	std::vector<uint8_t> Allocator::readMappedBuffer(Buffer src)
+	std::vector<uint8_t> Allocator::readMappedBuffer(Buffer& mappedSrc, uint64_t offset, uint64_t size)
 	{
-		if (!src.canRead())
+		if (!mappedSrc.canRead())
 		{
 			throw std::runtime_error("Buffer missing MapRead usage flag");
 		}
@@ -67,10 +80,10 @@ namespace renderer
 			instance_,
 			[&](auto callback, void* state)
 			{
-				src.handle().MapAsync(
+				mappedSrc.handle().MapAsync(
 					wgpu::MapMode::Read,
-					0,
-					src.size(),
+					offset,
+					size,
 					wgpu::CallbackMode::AllowProcessEvents,
 					callback,
 					state
@@ -78,10 +91,10 @@ namespace renderer
 			}
 		);
 
-		const uint8_t* data = static_cast<const uint8_t*>(src.handle().GetConstMappedRange(0, src.size()));
-		std::vector<uint8_t> out(src.size());
-		std::memcpy(out.data(), data, src.size());
-		src.handle().Unmap();
+		const uint8_t* data = static_cast<const uint8_t*>(mappedSrc.handle().GetConstMappedRange(0, size));
+		std::vector<uint8_t> out(size);
+		std::memcpy(out.data(), data, size);
+		mappedSrc.handle().Unmap();
 		return out;
 	}
 

@@ -94,10 +94,48 @@ namespace app
         rrc::ResourceHandle<Camera> resource;
     };
 
+    struct RtsCameraController
+    {
+        // Mouse sensitivities
+        float panSensitivity = 0.045f;    // world units per pixel
+        float rotateSensitivity = 0.001f;   // radians per pixel
+        float zoomSensitivity = 0.4f;     // zoom factor per scroll tick
+
+        // Keyboard speeds
+        float panSpeed = 0.3f;    // units/sec
+        float orbitSpeed = 0.5f;    // radians/sec
+        float zoomSpeed = 12.0f;   // units/sec
+
+        // Damping factors
+        float panDamping = 5.0f;
+        float orbitDamping = 5.0f;
+        float zoomDamping = 5.0f;
+
+        // Orbit constraints
+        float minPitch = glm::radians(-85.0f);
+        float maxPitch = glm::radians(-15.0f);
+        float minDistance = 2.0f;
+        float maxDistance = 500.0f;
+
+        // Internal state...
+        glm::vec3 target = glm::vec3(0);
+        glm::vec3 panVelocity = glm::vec3(0);
+        glm::vec2 orbitVelocity = glm::vec2(0);
+        float zoomVelocity = 0.0f;
+
+        float yaw = 0.0f;
+        float pitch = glm::radians(-45.0f);
+        float distance = 50.0f;
+        bool dragging = false;
+        double lastPointerX = 0.0;
+        double lastPointerY = 0.0;
+    };
+
+
     struct FlyCameraController
     {
         // Tuning
-        float speed = 57.0f;
+        float speed = 1.0f;
         float sensitivity = 0.01f;
 
         // Orientation

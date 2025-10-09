@@ -67,7 +67,8 @@ namespace core
 
     void PointerState::onScrollEvent(double dx, double dy)
     {
-        // TODO: implement
+        scrollX_ += dx;
+        scrollY_ += dy;
     }
 
     bool PointerState::isButtonPressed(MouseButton mouseButton) const

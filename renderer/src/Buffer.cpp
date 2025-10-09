@@ -24,4 +24,27 @@ namespace renderer
 			return wgpu::BufferUsage::None;
 		}
 	}
+
+	const char* to_string(BufferUsage usage)
+	{
+		switch (usage)
+		{
+		case BufferUsage::None:
+			return "None";
+		case BufferUsage::Upload:
+			return "Upload";
+		case BufferUsage::Readback:
+			return "Readback";
+		case BufferUsage::Uniform:
+			return "Uniform";
+		case BufferUsage::Storage:
+			return "Storage";
+		case BufferUsage::Vertex:
+			return "Vertex";
+		case BufferUsage::Index:
+			return "Index";
+		default:
+			return "Unknown";
+		}
+	}
 }

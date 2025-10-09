@@ -6,6 +6,7 @@
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
 #include "renderer/Texture.hpp"
+#include "renderer/BufferSegment.hpp"
 
 namespace renderer
 {
@@ -21,17 +22,20 @@ namespace renderer
 
 		// TODO: queue.WriteBuffer goes through implementation-managed staging path under the hood, thus
 		// research manual staging for optimization.
-		void writeBuffer(Buffer dst, const void* data, uint64_t size);
-		void copyBuffer(Buffer src, Buffer dst);
+		void writeBuffer(Buffer& dst, const void* data, uint64_t size);
+		void writeBuffer(Buffer& dst, const void* data, uint64_t offset, uint64_t size);
+		void copyBuffer(Buffer& src, Buffer& dst);
+		void copyBuffer(Buffer& src, uint64_t srcOffset, Buffer& dst, uint64_t dstOffset, uint64_t size);
+
 
 		// Read into a single type
 		template <typename T>
 			//requires (!std::is_same_v<T, std::vector<typename T::value_type>>)
-		void readBuffer(Buffer src, T& dst)
+		void readBuffer(Buffer& src, T& dst, uint64_t offset, uint64_t size)
 		{
 			std::vector<T> raw;
 			
-			readBuffer(src, raw);
+			readBuffer(src, raw, offset, size);
 
 			if (raw.size() != 1)
 			{
@@ -43,13 +47,13 @@ namespace renderer
 
 		// Read into a vector of types
 		template <typename T>
-		void readBuffer(Buffer src, std::vector<T>& dst)
+		void readBuffer(Buffer& src, std::vector<T>& dst, uint64_t offset, uint64_t size)
 		{
 			std::vector<uint8_t> raw;
 			// If already mappable, skip staging and copy directly
 			if (src.canRead())
 			{
-				raw = readMappedBuffer(src);
+				raw = readMappedBuffer(src, offset, size);
 			}
 			else
 			{
@@ -70,7 +74,7 @@ namespace renderer
 			// Sanity check
 			if (raw.size() % sizeof(T) != 0)
 			{
-				throw std::runtime_error("Buffer size is not divisible by element size");
+				throw std::runtime_error("Size is not divisible by element size");
 			}
 
 			// Copy into typed vector
@@ -83,7 +87,7 @@ namespace renderer
 			wgpu::TextureUsage usage, const char* label = "");
 
 	private:
-		std::vector<uint8_t> readMappedBuffer(Buffer mappedReadBuffer);
+		std::vector<uint8_t> readMappedBuffer(Buffer& mappedSrc, uint64_t offset, uint64_t size);
 
 		wgpu::Instance& instance_;
 		Device& device_;
