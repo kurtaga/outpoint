@@ -122,7 +122,7 @@ namespace core
 
 	}
 
-	inline float toMiB(uint64_t bytes)
+	inline float to_MiB(uint64_t bytes)
 	{
 		return static_cast<float>(bytes) / (1024.0f * 1024.0f);
 	}

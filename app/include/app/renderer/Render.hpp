@@ -18,7 +18,9 @@ namespace app
     {
         // TODO: maybe custom Any class, more ergonomic than
         // std::variant
-        Segment geometry;
+        renderer::VramSegment* geometry;
+        size_t count;
+
         Buffer<renderer::BufferUsage::Storage> transform;
     };
 }
@@ -123,13 +125,13 @@ namespace app
                         }*/
 
                         /*auto& geometry = std::get<ArrayBuffer<Vertex>>(item.geometry);*/
-
+                        std::cout << " points yupi" << std::endl;
                         encoder.bind(1, 0, item.transform.buffer);
                         encoder.apply(1);
 
-                        encoder.setVertices(0, *item.geometry.segment);
+                        encoder.setVertices(0, item.geometry->page->buffer(), item.geometry->offset, item.geometry->size);
 
-                        encoder.draw(6, item.geometry.count, 0, 0);
+                        encoder.draw(6, item.count, 0, 0);
                     }
 
                     encoder.end();

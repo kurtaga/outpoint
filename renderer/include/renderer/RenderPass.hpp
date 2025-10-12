@@ -82,7 +82,6 @@ namespace renderer
             begun_ = false;
         }
 
-        // --- Bindings ---
         RenderPassEncoder& bind(uint32_t group, uint32_t binding, const Buffer& buffer)
         {
             auto& entries = pendingBindings_[group];
@@ -93,21 +92,6 @@ namespace renderer
             entry.buffer = buffer.handle();
             entry.offset = 0;
             entry.size = buffer.size();
-
-            entries[binding] = entry;
-            return *this;
-        }
-
-        RenderPassEncoder& bind(uint32_t group, uint32_t binding, const BufferSegment& bufferSegment)
-        {
-            auto& entries = pendingBindings_[group];
-            core::ensure_size(entries, binding + 1);
-
-            wgpu::BindGroupEntry entry{};
-            entry.binding = binding;
-            entry.buffer = bufferSegment.buffer().handle();
-            entry.offset = bufferSegment.offset;
-            entry.size = bufferSegment.size;
 
             entries[binding] = entry;
             return *this;
@@ -129,7 +113,10 @@ namespace renderer
         void apply(uint32_t group)
         {
             auto it = pendingBindings_.find(group);
-            if (it == pendingBindings_.end()) return;
+            if (it == pendingBindings_.end())
+            {
+                return;
+            }
 
             auto& entries = it->second;
             wgpu::BindGroup& bindGroup =
@@ -138,15 +125,15 @@ namespace renderer
             handle_.SetBindGroup(group, bindGroup);
         }
 
-        void setVertices(uint32_t slot, const Buffer& buffer, uint64_t offset = 0) const
+        void setVertices(uint32_t slot, const Buffer& buffer, uint64_t offset = 0, uint64_t size = 0) const
         {
-            handle_.SetVertexBuffer(slot, buffer.handle(), offset, buffer.size() - offset);
+            handle_.SetVertexBuffer(slot, buffer.handle(), offset, size);
         }
 
-        void setVertices(uint32_t slot, const BufferSegment& bufferSegment) const
-        {
-            handle_.SetVertexBuffer(slot, bufferSegment.buffer().handle(), bufferSegment.offset, bufferSegment.size);
-        }
+        //void setVertices(uint32_t slot, const VramSegment& segment) const
+        //{
+        //    handle_.SetVertexBuffer(slot, segment.page->buffer().handle(), segment.offset, segment.size);
+        //}
 
         void draw(uint32_t vertexCount, uint32_t instanceCount = 1,
             uint32_t firstVertex = 0, uint32_t firstInstance = 0) const

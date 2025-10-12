@@ -7,7 +7,6 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-
 namespace renderer
 {
     template<typename Status>

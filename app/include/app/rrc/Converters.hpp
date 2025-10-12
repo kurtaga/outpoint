@@ -10,27 +10,18 @@
 
 namespace app
 {
-	inline void convert(const Vector<Point>& from, Segment& to,
-		renderer::Allocator& allocator, renderer::BufferCache& bufferCache)
+	inline void convert(const Vector<Point>& from, VramArray& to,
+		renderer::Vram& vram)
 	{
 		const size_t count = from.data.size();
 		const size_t bytes = count * sizeof(Point);
 
-		std::cout << "converting now" << std::endl;
-		if (!to.segment->valid())
+		if (!to.handle.isValid())
 		{
-			std::cout << "ac now" << std::endl;
-
-			to.segment = bufferCache.allocate(renderer::BufferUsage::Vertex, bytes);
-			to.count = count;
+			to.handle = vram.create(renderer::BufferUsage::Vertex, from.data.size() * sizeof(Point));
 		}
-		/*if (!to.buffer)
-		{
-			to.buffer = allocator.createBuffer(bytes, to.usage);
-			to.count = count;
-		}*/
 
-		allocator.writeBuffer(to.segment->buffer(), from.data.data(), to.segment->offset, to.segment->size);
+		vram.write(to.handle, from.data.data(), bytes);
 	}
 
 	inline void convert(const Trs& from, Matrix& to)

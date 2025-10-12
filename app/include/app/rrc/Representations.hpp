@@ -12,9 +12,9 @@
 namespace app
 {
 
-	struct Segment
+	struct VramArray
 	{
-		renderer::BufferSegment* segment;
+		renderer::VramHandle handle;
 		size_t count = 0;
 	};
 
