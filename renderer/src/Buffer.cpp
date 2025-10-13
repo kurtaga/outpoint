@@ -17,7 +17,7 @@ namespace renderer
 		case BufferUsage::Storage:
 			return wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
 		case BufferUsage::Vertex:
-			return wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst;
+			return wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
 		case BufferUsage::Index:
 			return wgpu::BufferUsage::Index | wgpu::BufferUsage::CopyDst;
 		default:

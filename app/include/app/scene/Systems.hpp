@@ -82,31 +82,19 @@ namespace app
                 }
                 Vector<Point>& pointVector = rrc.get<Vector<Point>>(renderable.geometry);
 
-                if (!rrc.has<VramArray>(renderable.geometry))
+                if (!rrc.has<VramArray<Vertex>>(renderable.geometry))
                 {
-                    rrc.convert<Vector<Point>, VramArray>(renderable.geometry, vram);
-
-                }
-                VramArray& vramArray = rrc.get<VramArray>(renderable.geometry);
-
-                std::cout << vramArray.handle.id << ", " << std::endl;
-                //if (!vramArray.handle.isValid())
-                //{
-                //    std::cout << pointVector.data.size() << std::endl;
-                //    vramArray.handle = vram.create(renderer::BufferUsage::Vertex, pointVector.data.size() * sizeof(Point));
-                //}
-
-                renderer::VramAccess vramAccess = vram.get(vramArray.handle);
-                
-                std::cout << vramAccess.segment->offset << std::endl;
-                std::cout << vramAccess.segment->size << std::endl;
-                if (!vramAccess.cached)
-                {
-                    
-                    rrc.convert<Vector<Point>, VramArray>(renderable.geometry, vram);
+                    rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vram);
                 }
 
-                frameInput.items.push_back(FrameItem{ vramAccess.segment, vramArray.count, rrc.get<Buffer<Storage>>(worldTransform.resource) });
+                VramArray<Vertex>& vramArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
+
+                if (!vram.isResident(vramArray.handle))
+                {
+                    rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vram);
+                }
+
+                frameInput.items.push_back(FrameItem{ vram.resolve(vramArray.handle), vramArray.count, rrc.get<Buffer<Storage>>(worldTransform.resource)});
             }
         );
     }

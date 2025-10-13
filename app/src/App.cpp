@@ -10,7 +10,6 @@
 #include "platform/InputMapper.hpp"
 #include "ecs/World.hpp"
 #include "rrc/Registry.hpp"
-#include "core/Console.hpp"
 #include "core/Timer.hpp"
 #include "core/InputState.hpp"
 #include "core/ThreadPool.hpp"
@@ -22,7 +21,6 @@
 #include "renderer/Device.hpp"
 #include "renderer/Allocator.hpp"
 #include "renderer/Vram.hpp"
-#include "renderer/VramPrint.hpp"
 #include "renderer/SwapchainTarget.hpp"
 #include "renderer/Renderer.hpp"
 #include "renderer/RenderGraph.hpp"
@@ -38,6 +36,70 @@
 
 namespace app
 {
+	inline void printVramSnapshot(const renderer::VramSnapshot& snap)
+	{
+		std::cout << "\n=== VRAM SNAPSHOT ===\n";
+		std::cout << "Total Handles: " << snap.numberOfHandles << "\n";
+
+		// Heap summary
+		const auto& heap = snap.heap;
+		std::cout << "\n-- Heap Summary --\n";
+		std::cout << "Min Page Size: " << heap.minPageSize << " bytes\n";
+		std::cout << "Max Heap Size: " << heap.maxHeapSize << " bytes\n";
+		std::cout << "Current Heap Size: " << heap.currentHeapSize << " bytes\n";
+		std::cout << "Total Bytes: " << heap.totalBytes << " | Used Bytes: " << heap.usedBytes
+			<< " | Utilization: " << std::fixed << std::setprecision(2)
+			<< (heap.utilization * 100.0f) << "%\n";
+		std::cout << "Number of Pools: " << heap.numberOfPools << "\n";
+
+		// Pool details
+		for (const auto& pool : heap.pools)
+		{
+			std::cout << "\n  Pool (usage=" << static_cast<int>(pool.usage) << ")\n";
+			std::cout << "    Pages: " << pool.numberOfPages
+				<< " | Used: " << pool.usedBytes << " / " << pool.totalBytes
+				<< " (" << std::fixed << std::setprecision(2) << pool.utilization * 100.0f << "%)"
+				<< "\n    Largest Free Range: " << pool.largestFreeRange
+				<< " | Avg Frag: " << pool.avgFragmentation
+				<< " | Max Frag: " << pool.maxFragmentation << "\n";
+
+			for (size_t i = 0; i < pool.pages.size(); ++i)
+			{
+				const auto& page = pool.pages[i];
+				std::cout << "      Page[" << i << "] usage=" << static_cast<int>(page.usage)
+					<< " | Used " << page.usedBytes << "/" << page.totalBytes
+					<< " (" << std::fixed << std::setprecision(2)
+					<< page.utilization * 100.0f << "%)"
+					<< " | Frag=" << page.fragmentation << "\n";
+
+				std::cout << "        Free ranges: ";
+				for (const auto& range : page.freeRanges)
+				{
+					std::cout << "[" << range.offset << " -> " << (range.offset + range.size)
+						<< " (" << range.size << ")] ";
+				}
+				std::cout << "\n";
+			}
+		}
+
+		// Residency summary
+		const auto& res = snap.residency;
+		std::cout << "\n-- Residency Summary --\n";
+		std::cout << "Current Tick: " << res.currentTick << "\n";
+		std::cout << "Resident Segments: " << res.residents << "\n";
+
+		for (const auto& [usage, accesses] : res.lastAccesses)
+		{
+			std::cout << "  Usage " << static_cast<int>(usage)
+				<< ": " << accesses.size() << " segments [";
+			for (float norm : accesses)
+				std::cout << std::fixed << std::setprecision(2) << norm << " ";
+			std::cout << "]\n";
+		}
+
+		std::cout << "=======================\n" << std::endl;
+	}
+
 	App::App(Settings settings)
 		: settings_(settings)
 	{
@@ -46,8 +108,6 @@ namespace app
 
 	void App::run()
 	{
-		core::Console console{};
-
 		core::Timer timer{};
 
 		core::InputState inputState{};
@@ -76,15 +136,14 @@ namespace app
 
 		renderer::Renderer renderer{ device, allocator };
 
-		renderer::RenderGraph renderGraph = createRenderGraph();
+		renderer::Vram vram{ allocator, 1024 * 1024, 10 * 1024 * 1024 }; // 1 MB pages, 10 MB total
+
+		renderer::RenderGraph renderGraph = createRenderGraph(allocator, vram);
 
 		rrc::Registry rrc{};
 
 		ecs::World world{};
 		
-		// Create high-level VRAM manager with small heap for testing
-		renderer::Vram vram{ allocator, 1024 * 1024, 10 * 1024 * 1024 }; // 1 MB pages, 10 MB total
-
 		Scene scene = SceneLoader::load(core::asset("scene.json"));
 
 		sceneImportSystem(world, scene, rrc);

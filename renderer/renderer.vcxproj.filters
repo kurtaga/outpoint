@@ -93,13 +93,10 @@
     <ClInclude Include="include\renderer\Vram.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\VramPrint.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\renderer\VramHeap.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\VramCache.hpp">
+    <ClInclude Include="include\renderer\VramResidency.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

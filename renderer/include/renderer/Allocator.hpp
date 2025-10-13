@@ -60,7 +60,7 @@ namespace renderer
 				// Create a staging readback buffer on RAM
 				Buffer staging = createBuffer(
 					src.size(),
-					wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead,
+					BufferUsage::Readback,
 					"Staging"
 				);
 
@@ -68,7 +68,7 @@ namespace renderer
 				copyBuffer(src, staging);
 
 				// Now map the staging buffer to get data
-				raw = readMappedBuffer(staging);
+				raw = readMappedBuffer(staging, offset, size);
 			}
 			
 			// Sanity check

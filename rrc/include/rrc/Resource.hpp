@@ -37,6 +37,10 @@ namespace rrc
 		virtual const char* name() const { return "Unnamed"; }
 	};
 
+	// NOTE: All user-defined resources must publicly inherit from Resource.
+	// Public inheritance establishes an is-a relationship with Resource
+	// and thus IResource, enabling polymorphism and uniform handling
+	// across resource types.
 	template <typename... Reps>
 	class Resource : public IResource
 	{

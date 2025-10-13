@@ -11,32 +11,6 @@
 
 namespace app
 {
-
-	struct VramArray
-	{
-		renderer::VramHandle handle;
-		size_t count = 0;
-	};
-
-	struct Point
-	{
-		glm::vec3 position;
-		uint32_t rgba;
-	};
-
-	struct Gaussian
-	{
-		glm::vec3 position;
-		float _pad0; // padding
-		glm::vec3 scale;
-		float _pad1;
-		glm::quat rotation;
-		uint32_t sh_dc;  // packed color
-		float opacity;
-		float _pad2;
-		float _pad3;
-	};
-
 	// Filesystem representations
 	enum class FileType
 	{
@@ -50,6 +24,12 @@ namespace app
 	{
 		std::filesystem::path path;
 		FileType fileType = Type;
+	};
+
+	struct Point
+	{
+		glm::vec3 position;
+		uint32_t rgba;
 	};
 
 	// Cpu representations
@@ -84,11 +64,12 @@ namespace app
 	};
 
 	template <renderer::BufferUsage Usage>
-	struct ArrayBuffer
+	struct VramArray
 	{
-		renderer::Buffer buffer;
-		size_t count = 0;
+		renderer::VramHandle handle;
 		renderer::BufferUsage usage = Usage;
+		
+		size_t count = 0;
 	};
 
 	struct CameraState
@@ -105,20 +86,4 @@ namespace app
 		float _padding;           // explicit pad to make struct size multiple of 16
 	};
 	static_assert(sizeof(CameraState) % 16 == 0);
-
-	struct GaussianSplatGpu
-	{
-		renderer::Buffer gaussiansBuffer;
-		renderer::Buffer indicesBuffer;
-		renderer::Buffer depthsBuffer;
-		renderer::BufferUsage usage = renderer::BufferUsage::Storage;
-		size_t count = 0;
-		size_t countPow2 = 0;
-	};
-
-	struct Mesh
-	{
-
-	};
-
 }

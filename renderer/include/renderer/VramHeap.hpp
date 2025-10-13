@@ -40,6 +40,7 @@ namespace renderer
 		std::vector<VramRange> freeRanges;
 	};
 
+	// TODO: there is a bug in allocate() with free range or something with bounds
 	class VramPage
 	{
 	public:
@@ -443,7 +444,6 @@ namespace renderer
 
 			return snap;
 		}
-
 
 	private:
 		Allocator& allocator_;
