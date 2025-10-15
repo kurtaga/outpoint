@@ -26,6 +26,7 @@
 #include "renderer/RenderGraph.hpp"
 #include "renderer/RenderPass.hpp"
 #include "renderer/RenderPassBuilder.hpp"
+#include "renderer/ImGuiContext.hpp"
 
 #include "app/Settings.hpp"
 #include "app/scene/SceneLoader.hpp"
@@ -36,70 +37,6 @@
 
 namespace app
 {
-	inline void printVramSnapshot(const renderer::VramSnapshot& snap)
-	{
-		std::cout << "\n=== VRAM SNAPSHOT ===\n";
-		std::cout << "Total Handles: " << snap.numberOfHandles << "\n";
-
-		// Heap summary
-		const auto& heap = snap.heap;
-		std::cout << "\n-- Heap Summary --\n";
-		std::cout << "Min Page Size: " << heap.minPageSize << " bytes\n";
-		std::cout << "Max Heap Size: " << heap.maxHeapSize << " bytes\n";
-		std::cout << "Current Heap Size: " << heap.currentHeapSize << " bytes\n";
-		std::cout << "Total Bytes: " << heap.totalBytes << " | Used Bytes: " << heap.usedBytes
-			<< " | Utilization: " << std::fixed << std::setprecision(2)
-			<< (heap.utilization * 100.0f) << "%\n";
-		std::cout << "Number of Pools: " << heap.numberOfPools << "\n";
-
-		// Pool details
-		for (const auto& pool : heap.pools)
-		{
-			std::cout << "\n  Pool (usage=" << static_cast<int>(pool.usage) << ")\n";
-			std::cout << "    Pages: " << pool.numberOfPages
-				<< " | Used: " << pool.usedBytes << " / " << pool.totalBytes
-				<< " (" << std::fixed << std::setprecision(2) << pool.utilization * 100.0f << "%)"
-				<< "\n    Largest Free Range: " << pool.largestFreeRange
-				<< " | Avg Frag: " << pool.avgFragmentation
-				<< " | Max Frag: " << pool.maxFragmentation << "\n";
-
-			for (size_t i = 0; i < pool.pages.size(); ++i)
-			{
-				const auto& page = pool.pages[i];
-				std::cout << "      Page[" << i << "] usage=" << static_cast<int>(page.usage)
-					<< " | Used " << page.usedBytes << "/" << page.totalBytes
-					<< " (" << std::fixed << std::setprecision(2)
-					<< page.utilization * 100.0f << "%)"
-					<< " | Frag=" << page.fragmentation << "\n";
-
-				std::cout << "        Free ranges: ";
-				for (const auto& range : page.freeRanges)
-				{
-					std::cout << "[" << range.offset << " -> " << (range.offset + range.size)
-						<< " (" << range.size << ")] ";
-				}
-				std::cout << "\n";
-			}
-		}
-
-		// Residency summary
-		const auto& res = snap.residency;
-		std::cout << "\n-- Residency Summary --\n";
-		std::cout << "Current Tick: " << res.currentTick << "\n";
-		std::cout << "Resident Segments: " << res.residents << "\n";
-
-		for (const auto& [usage, accesses] : res.lastAccesses)
-		{
-			std::cout << "  Usage " << static_cast<int>(usage)
-				<< ": " << accesses.size() << " segments [";
-			for (float norm : accesses)
-				std::cout << std::fixed << std::setprecision(2) << norm << " ";
-			std::cout << "]\n";
-		}
-
-		std::cout << "=======================\n" << std::endl;
-	}
-
 	App::App(Settings settings)
 		: settings_(settings)
 	{
@@ -134,11 +71,37 @@ namespace app
 		renderer::SwapchainTarget swapchainTarget{ surface };
 		swapchainTarget.configure(device, allocator, settings_.width, settings_.height);
 
+		renderer::ImGuiContext imguiContext{window.glfw(), device, swapchainTarget.formats()[0]};
+		
 		renderer::Renderer renderer{ device, allocator };
 
-		renderer::Vram vram{ allocator, 1024 * 1024, 10 * 1024 * 1024 }; // 1 MB pages, 10 MB total
+		int fakeSize = 50 * 1024;
+		std::vector<char> fakeData(fakeSize, 0);
 
-		renderer::RenderGraph renderGraph = createRenderGraph(allocator, vram);
+		//renderer::Vram vram{ allocator, 1 * 212 * 1024, 1 * 212 * 1024 };
+
+		renderer::Vram vram{ allocator, 1 * 1024 * 1024, 1 * 1024 * 1024 };
+		//renderer::VramHandle h1 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+		//renderer::VramHandle h2 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+		//renderer::VramHandle h3 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+		//renderer::VramHandle h4 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+		//renderer::VramHandle h5 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+		//renderer::VramHandle h6 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+		//renderer::VramHandle h7 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+		//renderer::VramHandle h8 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
+
+
+		//vram.write(h1, fakeData.data(), fakeSize);
+		//vram.write(h1, fakeData.data(), fakeSize);
+		//vram.write(h2, fakeData.data(), fakeSize);
+		//vram.write(h3, fakeData.data(), fakeSize);
+		//vram.write(h4, fakeData.data(), fakeSize);
+		//vram.write(h5, fakeData.data(), fakeSize);
+		//vram.write(h6, fakeData.data(), fakeSize);
+		//vram.write(h7, fakeData.data(), fakeSize);
+		//vram.write(h8, fakeData.data(), fakeSize);
+
+		renderer::RenderGraph renderGraph = createRenderGraph(allocator, vram, imguiContext, timer);
 
 		rrc::Registry rrc{};
 
@@ -159,16 +122,39 @@ namespace app
 
 			renderer::FrameInput frameInput{};
 
+			core::time_it("transformSystem", [&] {
 			transformSystem(world, rrc, world.root());
+				});
+			core::time_it("bboxSystem", [&] {
+			bboxSystem(world, rrc);
+				});
+			core::time_it("rtsCameraControllerSystem", [&] {
 			rtsCameraControllerSystem(world, inputState, dt);
+				});
+
+			core::time_it("cameraUpdateSystem", [&] {
 			cameraUpdateSystem(world, rrc);
+				});
 
+			core::time_it("setStreamTarget", [&] {
+			setStreamTarget(world, rrc);
+				});
+
+			core::time_it("stream", [&] {
+
+			stream(world, rrc, vram);
+				});
+
+			core::time_it("buildFrameInput", [&] {
 			buildFrameInput(world, rrc, allocator, vram, frameInput);
+				});
 
+			imguiContext.beginFrame();
+			core::time_it("render", [&] {
 			renderer.render(renderGraph, frameInput, swapchainTarget);
+				});
 
-			std::string title = std::format("{} ({:.2f})", settings_.title, timer.fps(1.0f));
-			window.title(title);
+			imguiContext.endFrame();
 
 			inputState.reset();
 			vram.tick();

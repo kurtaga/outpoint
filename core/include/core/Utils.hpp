@@ -96,7 +96,7 @@ namespace core
 	}
 
 	template<typename Func>
-	void timeit(const std::string& name, Func&& func)
+	void time_it(const std::string& name, Func&& func)
 	{
 		auto start = std::chrono::high_resolution_clock::now();
 		func();
@@ -120,6 +120,11 @@ namespace core
 		return pack_rgba8(color[0], color[1], color[2], color[3]);
 		//return pack_rgba8(255, 0, 0, color[3]);
 
+	}
+
+	inline float to_KiB(uint64_t bytes)
+	{
+		return static_cast<float>(bytes) / (1024.0f);
 	}
 
 	inline float to_MiB(uint64_t bytes)

@@ -39,14 +39,17 @@ namespace platform
 
         void bind(core::InputState* inputState);
 
+        // Setters
+        void title(const std::string& title);
+
+        // Accessors
+
         // Native handle access
         void* hwnd();
         void* hinstance();
 
-        // Setters
-        void title(const std::string& title);
-
         // Getters
+        GLFWwindow* glfw() { return glfwWindow_; }
         uint32_t width() const { return properties_.width; }
         uint32_t height() const { return properties_.height; }
         const std::string& title() const { return properties_.title; }

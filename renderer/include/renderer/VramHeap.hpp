@@ -17,7 +17,7 @@ namespace renderer
 		uint64_t offset = 0;
 		uint64_t size = 0;
 
-		bool isValid() const noexcept { return page && size > 0; }
+		bool isValid() const { return page && size > 0; }
 	};
 
 	struct VramRange
@@ -44,8 +44,8 @@ namespace renderer
 	class VramPage
 	{
 	public:
-		VramPage(Allocator& allocator, BufferUsage usage, uint64_t pageSize)
-			: allocator_(allocator), pageUsage_(usage), pageSize_(pageSize),
+		VramPage(Allocator& allocator, size_t index, BufferUsage usage, uint64_t pageSize)
+			: allocator_(allocator), pageIndex_(index), pageUsage_(usage), pageSize_(pageSize),
 			buffer_(allocator.createBuffer(pageSize, usage))
 		{
 			freeRanges_.push_back(VramRange{ 0, pageSize });
@@ -65,7 +65,7 @@ namespace renderer
 
 				uint64_t alignedOffset = alignment != 0
 					? core::round_up_to_multiple(range.offset, alignment) // align to next multiple of alignment
-					: range.offset; // no alignment
+					: rangeStart  ; // no alignment
 
 				uint64_t segmentStart = alignedOffset;
 				uint64_t segmentEnd = alignedOffset + size;
@@ -159,7 +159,6 @@ namespace renderer
 
 					// Continue working from the (now merged) previous range
 					it = prevIt;
-					current = *it;
 				}
 			}
 
@@ -265,11 +264,13 @@ namespace renderer
 		}
 
 
+		size_t index() const noexcept { return pageIndex_; }
 		Buffer& buffer() { return buffer_; }
 
 	private:
 		Allocator& allocator_;
 
+		size_t pageIndex_;
 		BufferUsage pageUsage_;
 		uint64_t pageSize_;
 
@@ -305,7 +306,8 @@ namespace renderer
 
 		void addPage(uint64_t pageSize)
 		{
-			pages_.emplace_back(std::make_unique<VramPage>(allocator_, poolUsage_, pageSize));
+			size_t pageIndex = pages_.size();
+			pages_.emplace_back(std::make_unique<VramPage>(allocator_, pageIndex, poolUsage_, pageSize));
 		}
 
 		std::optional<VramSegment> allocate(uint64_t size)

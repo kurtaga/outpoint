@@ -9,6 +9,9 @@
 #include "renderer/RenderPassBuilder.hpp"
 #include "renderer/ComputePassBuilder.hpp"
 #include "renderer/WgpuUtils.hpp"
+#include "renderer/ImGuiContext.hpp"
+#include "renderer/GuiPass.hpp"
+#include "renderer/GuiPassBuilder.hpp"
 
 #include "app/rrc/Resources.hpp"
 
@@ -36,12 +39,10 @@ namespace renderer
 
 namespace app
 {
-    renderer::RenderGraph createRenderGraph(renderer::Allocator& allocator, renderer::Vram& vram)
+    renderer::RenderGraph createRenderGraph(renderer::Allocator& allocator, renderer::Vram& vram,
+        renderer::ImGuiContext& imguiContext, core::Timer& timer)
     {
         renderer::RenderGraph graph{};
-
-        // TODO: real render graph, that manages resources
-        // auto& pointCloud = graph.artifact(renderer::ArtifactKind::Virtual);
 
         graph.addPass(
             renderer::RenderPassBuilder{ "Render axis gizmo" }
@@ -119,27 +120,6 @@ namespace app
 
                     for (auto& item : frameInput.items)
                     {
-                    /*    if (!std::holds_alternative<ArrayBuffer<Vertex>>(item.geometry))
-                        {
-                            continue;
-                        }*/
-
-                        /*auto& geometry = std::get<ArrayBuffer<Vertex>>(item.geometry);*/
-
-                        /*std::vector<Point> cpuData = vram.read<Point>(item.geometry);
-
-                        std::cout << cpuData[10].position.z << std::endl;*/
-
-            /*            Matrix out;
-                        allocator.readBuffer(item.transform.buffer, out, 0, item.transform.buffer.size());
-
-                        std::cout << out.data[0].x << std::endl;*/
-
-                        /*std::cout << "offset=" << item.geometry->offset
-                            << " size=" << item.geometry->size
-                            << " count=" << item.count
-                            << std::endl;*/
-
                         encoder.bind(1, 0, item.transform.buffer);
                         encoder.apply(1);
 
@@ -155,6 +135,13 @@ namespace app
                 }
             )
 
+            .build()
+        );
+
+        graph.addPass(
+            renderer::GuiPassBuilder{ "GuiPass", imguiContext }
+            .addPanel<renderer::PerformancePanel>(timer)
+            .addPanel<renderer::VramPanel>(vram)
             .build()
         );
 

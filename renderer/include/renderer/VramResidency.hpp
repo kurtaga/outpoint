@@ -16,12 +16,26 @@ namespace renderer
 		size_t lastAccessTick = 0; // for Lru
 	};
 
+	struct VramResidentSegmentSnapshot
+	{
+		BufferUsage usage;
+		size_t pageIndex;
+
+		VramResidencyId id;
+		uint64_t offset;
+		uint64_t size;
+		
+		float lastAccessNorm; // 0..1 normalized recency
+	};
+
 	struct VramResidencySnapshot
 	{
 		size_t residents = 0;
 		size_t currentTick = 0;
-		std::vector<std::pair<BufferUsage, std::vector<float>>> lastAccesses; // normalized 0...1
+
+		std::vector<VramResidentSegmentSnapshot> residentSegments;
 	};
+
 
 	// NOTE: VramResidency owns and tracks all segments currently resident in Vram.
 	// It maps handle IDs to VramSegments, updates access timestamps, and applies
@@ -108,9 +122,7 @@ namespace renderer
 			for (const auto& [usage, pool] : pools_)
 			{
 				if (pool.empty())
-				{
 					continue;
-				}
 
 				size_t oldest = SIZE_MAX;
 				size_t newest = 0;
@@ -122,20 +134,27 @@ namespace renderer
 				}
 
 				const float range = static_cast<float>(std::max<size_t>(1, newest - oldest));
-				std::vector<float> normalized;
-				normalized.reserve(pool.size());
-				for (const auto& [_, entry] : pool)
+
+				for (const auto& [id, entry] : pool)
 				{
-					float norm = 1.0f - (static_cast<float>(entry.lastAccessTick) - static_cast<float>(oldest)) / range;
-					normalized.push_back(norm);
+					const auto& seg = entry.segment;
+					VramResidentSegmentSnapshot e{};
+					e.usage = usage;
+					e.pageIndex = seg.page->index();
+					e.id = id;
+					//e.pageIndex = seg.page->index;  // assuming VramPage knows its index
+					e.offset = seg.offset;
+					e.size = seg.size;
+					e.lastAccessNorm = 1.0f - (static_cast<float>(entry.lastAccessTick) - oldest) / range;
+					snap.residentSegments.push_back(e);
 				}
 
-				snap.lastAccesses.emplace_back(usage, std::move(normalized));
 				snap.residents += pool.size();
 			}
 
 			return snap;
 		}
+
 
 	private:
 		size_t currentTick_ = 0;

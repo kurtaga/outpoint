@@ -175,18 +175,26 @@ namespace rrc
 
 			using rrc::convert;
 
-			To tmp; // build locally
-			convert(get<From>(handle), tmp, std::forward<Args>(args)...);
-
 			if (!resource->has<To>())
 			{
-				// First time, create new representation
-				resource->add<To>(std::move(tmp));
+				resource->add<To>();
 			}
-			else {
-				// Already exists, overwrite in place
-				resource->get<To>() = std::move(tmp);
-			}
+
+			To& existing = resource->get<To>();
+			convert(get<From>(handle), existing, std::forward<Args>(args)...);
+
+			//To tmp; // build locally
+			//convert(get<From>(handle), tmp, std::forward<Args>(args)...);
+
+			//if (!resource->has<To>())
+			//{
+			//	// First time, create new representation
+			//	resource->add<To>(std::move(tmp));
+			//}
+			//else {
+			//	// Already exists, overwrite in place
+			//	resource->get<To>() = std::move(tmp);
+			//}
 		}
 
 		template<ResourceType Res>

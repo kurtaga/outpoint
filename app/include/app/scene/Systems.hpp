@@ -25,6 +25,13 @@ namespace app
     inline void transformSystem(ecs::World& world, rrc::Registry& rrc,
         ecs::Entity entity, const Matrix& parentWorld = Matrix::identity())
     {
+        // Ensure entity has the required components
+        if (!world.hasComponent<LocalTransform>(entity) ||
+            !world.hasComponent<WorldTransform>(entity))
+        {
+            return; // skip entities missing transform data
+        }
+
         // Get local transform
         auto& localTransform = world.getComponent<LocalTransform>(entity);
 
@@ -46,6 +53,116 @@ namespace app
                 transformSystem(world, rrc, child, worldMatrix);
             }
         }
+    }
+
+    inline void bboxSystem(ecs::World& world, rrc::Registry& rrc)
+    {
+        world.forEach<LocalBbox, WorldBbox, WorldTransform>(
+            [&](ecs::Entity entity, LocalBbox& localBbox, WorldBbox& worldBbox,
+                WorldTransform& worldTransform)
+            {
+                const Matrix& worldMatrix = rrc.get<Matrix>(worldTransform.resource);
+
+                worldBbox.bbox = localBbox.bbox;
+                worldBbox.bbox.transform(worldMatrix.data);
+            }
+        );
+    }
+
+    inline void setStreamTarget(ecs::World& world, rrc::Registry& rrc)
+    {
+        CameraState* cameraState = nullptr;
+
+        // Extract frustum from active camera
+        world.forEach<ActiveCamera>(
+            [&](ecs::Entity, ActiveCamera& activeCamera)
+            {
+                cameraState = &rrc.get<app::CameraState>(activeCamera.resource);
+            }
+        );
+
+       /* if (!cameraState)
+        {
+            return;
+        }*/
+
+        // Extract frustum from camera's view-projection matrix
+        core::Frustum frustum = core::Frustum::fromViewProjection(cameraState->viewProjection);
+
+        // Set stream target
+        world.forEach<WorldBbox, Streamable>(
+            [&](ecs::Entity entity, WorldBbox& worldBbox, Streamable& streamable)
+            {
+                auto intersection = frustum.classify(worldBbox.bbox);
+
+                if (intersection == core::FrustumIntersection::Outside)
+                {
+                    streamable.target = StreamTarget::Disk;
+                }
+                else if (intersection == core::FrustumIntersection::Intersecting)
+                {
+                    streamable.target = StreamTarget::Cpu;
+                }
+                else
+                {
+                    streamable.target = StreamTarget::Cpu | StreamTarget::Gpu;
+                }
+            }
+        );
+    }
+
+    inline void stream(ecs::World& world, rrc::Registry& rrc, renderer::Vram& vram)
+    {
+        world.forEach<Renderable<PointCloud>, WorldTransform, Streamable>(
+            [&](ecs::Entity entity, Renderable<PointCloud>& renderable, WorldTransform& worldTransform,
+                Streamable& streamable)
+            {
+                if (has(streamable.target, StreamTarget::Cpu))
+                {
+                    if (!rrc.has<Vector<Point>>(renderable.geometry))
+                    {
+                        rrc.convert<File<Las>, Vector<Point>>(renderable.geometry);
+
+                    }
+                }
+
+                if (has(streamable.target, StreamTarget::Gpu))
+                {
+                    //Vector<Point>& pointVector = rrc.get<Vector<Point>>(renderable.geometry);
+
+                    //rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vram);
+
+                    if (!rrc.has<VramArray<Vertex>>(renderable.geometry)
+                        || (rrc.has<VramArray<Vertex>>(renderable.geometry) && !vram.isResident(rrc.get<VramArray<Vertex>>(renderable.geometry).handle)))
+                    {
+                        rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vram);
+                    }
+
+                    ///*VramArray<Vertex>& vramArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
+                    //vram.resolve(vramArray.handle);*/
+                    ////std::cout << vramArray.handle.id << std::endl;
+
+                    //else if (!vram.isResident(rrc.get<VramArray<Vertex>>(renderable.geometry).handle))
+                    //{
+                    //    VramArray<Vertex>& vramArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
+                    //    Vector<Point>& vectorPoint = rrc.get<Vector<Point>>(renderable.geometry);
+                    //    const size_t count = vectorPoint.data.size();
+                    //    const size_t bytes = count * sizeof(Point);
+                    //    vram.write(vramArray.handle, vectorPoint.data.data(), bytes);;
+                    //}
+                }
+                else
+                {
+                    if (rrc.has<VramArray<Vertex>>(renderable.geometry))
+                    {
+                        //VramArray<Vertex>& vramArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
+
+                        //vram.remove(vramArray.handle);
+                        //rrc.remove<VramArray<Vertex>>(renderable.geometry);
+                    }
+                }
+            }
+        );
     }
 
     inline void buildFrameInput(ecs::World& world,  rrc::Registry& rrc,
@@ -75,26 +192,17 @@ namespace app
      world.forEach<Renderable<PointCloud>, WorldTransform>(
             [&](ecs::Entity entity, Renderable<PointCloud>& renderable, WorldTransform& worldTransform)
             {
-                if (!rrc.has<Vector<Point>>(renderable.geometry))
+                if (rrc.has<VramArray<Vertex>>(renderable.geometry))
                 {
-                    rrc.convert<File<Las>, Vector<Point>>(renderable.geometry);
+                    VramArray<Vertex>& vramArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
 
-                }
-                Vector<Point>& pointVector = rrc.get<Vector<Point>>(renderable.geometry);
-
-                if (!rrc.has<VramArray<Vertex>>(renderable.geometry))
-                {
-                    rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vram);
-                }
-
-                VramArray<Vertex>& vramArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
-
-                if (!vram.isResident(vramArray.handle))
-                {
-                    rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vram);
+                    renderer::VramSegment* residentSegment = vram.resolve(vramArray.handle);
+                    if (residentSegment)
+                    {
+                        frameInput.items.push_back(FrameItem{ residentSegment, vramArray.count, rrc.get<Buffer<Storage>>(worldTransform.resource) });
+                    }
                 }
 
-                frameInput.items.push_back(FrameItem{ vram.resolve(vramArray.handle), vramArray.count, rrc.get<Buffer<Storage>>(worldTransform.resource)});
             }
         );
     }

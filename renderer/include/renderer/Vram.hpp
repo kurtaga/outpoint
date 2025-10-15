@@ -12,7 +12,7 @@ namespace renderer
 {
 	struct VramHandle
 	{
-		VramResidencyId id = std::numeric_limits<VramResidencyId>::max(); // cache id
+		VramResidencyId id = std::numeric_limits<VramResidencyId>::max(); // residency id
 
 		BufferUsage usage;
 		uint64_t size;
@@ -21,12 +21,6 @@ namespace renderer
 		{
 			return id != std::numeric_limits<VramResidencyId>::max();
 		}
-	};
-
-	struct VramAccess
-	{
-		VramSegment* segment = nullptr;
-		bool cached = false;
 	};
 
 	struct VramSnapshot
@@ -72,10 +66,10 @@ namespace renderer
 
 		void write(const VramHandle& handle, const void* data, uint64_t size)
 		{
-			VramAccess access = ensureResident(handle);
-			assert(access.segment && "Failed to ensure VRAM residency before write.");
+			VramSegment* segment = ensureResident(handle);
+			assert(segment && "Failed to ensure VRAM residency before write.");
 
-			allocator_.writeBuffer(access.segment->page->buffer(), data, access.segment->offset, size);
+			allocator_.writeBuffer(segment->page->buffer(), data, segment->offset, size);
 		}
 
 		template <typename T>
@@ -134,13 +128,13 @@ namespace renderer
 		}
 
 	private:
-		VramAccess ensureResident(const VramHandle& handle)
+		VramSegment* ensureResident(const VramHandle& handle)
 		{
 			// Lookup in residency
 			VramSegment* residentSegment = residency_.find(handle.usage, handle.id);
 			if (residentSegment)
 			{
-				return VramAccess{ residentSegment, true };
+				return residentSegment;
 			}
 
 			// Try to allocate new segment
@@ -149,7 +143,7 @@ namespace renderer
 			{
 				residency_.add(handle.usage, handle.id, std::move(*newSegment));
 
-				return VramAccess{ residency_.find(handle.usage, handle.id), false };
+				return residency_.find(handle.usage, handle.id);
 			}
 
 			// Allocation failed: evict and retry
@@ -168,7 +162,7 @@ namespace renderer
 				{
 					residency_.add(handle.usage, handle.id, std::move(*newSegment));
 
-					return { residency_.find(handle.usage, handle.id), false };
+					return residency_.find(handle.usage, handle.id);
 				}
 			}
 		}

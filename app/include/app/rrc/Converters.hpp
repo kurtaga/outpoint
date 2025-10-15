@@ -84,6 +84,9 @@ namespace app
 		}
 	}
 
+	static int t = 0;
+
+
 	template <renderer::BufferUsage Usage>
 	inline void convert(const Vector<Point>& from, VramArray<Usage>& to,
 		renderer::Vram& vram)
@@ -94,14 +97,20 @@ namespace app
 		if (!to.handle.isValid())
 		{
 			to.handle = vram.create(to.usage, from.data.size() * sizeof(Point));
+			//std::cout << "Creating handle for first time\n";
+			t++;
+			std::cout << t << std::endl;
 		}
 		else if (to.handle.size != bytes)
 		{
 			vram.remove(to.handle);
 
 			to.handle = vram.create(to.usage, from.data.size() * sizeof(Point));
+			//std::cout << "Recreating handle due to size change\n";
+
 		}
 
+		//std::cout << "converting" << std::endl;
 		vram.write(to.handle, from.data.data(), bytes);
 
 		to.count = from.data.size();

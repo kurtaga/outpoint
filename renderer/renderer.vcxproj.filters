@@ -99,6 +99,18 @@
     <ClInclude Include="include\renderer\VramResidency.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\renderer\GuiPass.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\renderer\ImGuiContext.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\renderer\GuiPassBuilder.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\renderer\GuiPanel.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="renderer.cpp">

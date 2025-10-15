@@ -5,6 +5,7 @@
 
 #include "renderer/RenderPass.hpp"
 #include "renderer/ComputePass.hpp"
+#include "renderer/GuiPass.hpp"
 #include "renderer/RenderTarget.hpp"
 
 namespace renderer
@@ -43,18 +44,12 @@ namespace renderer
             return artifacts_.back();
         }
 
-        Pass& addPass(RenderPass pass)
+        template <typename T>
+            requires std::derived_from<T, Pass>
+        T& addPass(T pass)
         {
-            auto ptr = std::make_unique<RenderPass>(std::move(pass));
-            Pass& ref = *ptr;
-            passes_.push_back(std::move(ptr));
-            return ref;
-        }
-
-        Pass& addPass(ComputePass pass)
-        {
-            auto ptr = std::make_unique<ComputePass>(std::move(pass));
-            Pass& ref = *ptr;
+            auto ptr = std::make_unique<T>(std::move(pass));
+            T& ref = *ptr;
             passes_.push_back(std::move(ptr));
             return ref;
         }
