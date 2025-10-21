@@ -8,6 +8,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "renderer/Buffer.hpp"
+#include "renderer/VramCache.hpp"
 
 namespace app
 {
@@ -66,7 +67,7 @@ namespace app
 	template <renderer::BufferUsage Usage>
 	struct VramArray
 	{
-		renderer::VramHandle handle;
+		renderer::VramCacheId vramId;
 		renderer::BufferUsage usage = Usage;
 		
 		size_t count = 0;

@@ -156,10 +156,11 @@ namespace core
 		float centerX = 0, centerY = 0, centerZ = 0;
 		if (options_.centerOnZero)
 		{
-			auto center = bounds().center();
+			auto center = bbox().center();
 			centerX = center.x;
 			centerY = center.y;
-			centerZ = center.z;
+			//centerZ = center.z;
+			centerZ = 280.0f;
 		}
 		
 		for (size_t i = 0; reader_->read_point(); i++)
@@ -167,14 +168,34 @@ namespace core
 			const LASpoint& point = reader_->point;
 
 			positions[3 * i + 0] = point.get_x() - centerX;
-			positions[3 * i + 1] = point.get_y() - centerY;
-			positions[3 * i + 2] = point.get_z() - centerZ;
+
+			if (options_.zUpToYUp)
+			{
+				// Convert from LAS Z-up to engine Y-up
+				positions[3 * i + 1] = -point.get_z() - centerY;
+				positions[3 * i + 2] = point.get_y() - centerZ;
+			}
+			else
+			{
+				positions[3 * i + 1] = point.get_y() - centerY;
+				positions[3 * i + 2] = point.get_z() - centerZ;
+			}
+			/*positions[3 * i + 1] = point.get_z() - centerZ;
+			positions[3 * i + 2] = point.get_y() - centerY;*/
 
 			r[i] = point.get_R();
 			g[i] = point.get_G();
 			b[i] = point.get_B();
 			a[i] = point.get_intensity();
 		}
+
+		AABB bou = bbox();
+		std::cout << "Read " << count << " points from " << path_.string() << "\n";
+		std::cout << "Header bounds:\n"
+			<< "  X: [" << bou.min.x << ", " << bou.max.x << "] delta=" << (bou.max.x - bou.min.x) << "\n"
+			<< "  Y: [" << bou.min.y << ", " << bou.max.y << "] delta=" << (bou.max.y - bou.min.y) << "\n"
+			<< "  Z: [" << bou.min.z << ", " << bou.max.z << "] delta=" << (bou.max.z - bou.min.z) << "\n";
+
 	}
 
 	size_t LasReader::pointCount() const
@@ -182,7 +203,7 @@ namespace core
 		return reader_ ? static_cast<size_t>(reader_->npoints) : 0;
 	}
 
-	AABB LasReader::bounds() const
+	AABB LasReader::bbox() const
 	{
 		if (!reader_)
 		{

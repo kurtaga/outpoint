@@ -145,6 +145,7 @@
     <ClInclude Include="include\app\rrc\Resources.hpp" />
     <ClInclude Include="include\app\scene\Components.hpp" />
     <ClInclude Include="include\app\scene\SceneLoader.hpp" />
+    <ClInclude Include="include\app\scene\Streamer.hpp" />
     <ClInclude Include="include\app\scene\Systems.hpp" />
     <ClInclude Include="include\app\scene\Scene.hpp" />
     <ClInclude Include="include\app\Settings.hpp" />

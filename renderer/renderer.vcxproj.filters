@@ -90,13 +90,7 @@
     <ClInclude Include="include\renderer\BufferSegment.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\Vram.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\renderer\VramHeap.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\VramResidency.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\GuiPass.hpp">
@@ -109,6 +103,15 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\GuiPanel.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\renderer\VramAllocator.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\renderer\Vram.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\renderer\VramCache.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

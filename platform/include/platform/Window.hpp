@@ -37,7 +37,7 @@ namespace platform
         void pollEvents();
         bool shouldClose() const;
 
-        void bind(core::InputState* inputState);
+        void bind(core::InputState& inputState);
 
         // Setters
         void title(const std::string& title);

@@ -163,7 +163,8 @@
     <ClInclude Include="include\renderer\RenderPipeline.hpp" />
     <ClInclude Include="include\renderer\Surface.hpp" />
     <ClInclude Include="include\renderer\Vram.hpp" />
-    <ClInclude Include="include\renderer\VramResidency.hpp" />
+    <ClInclude Include="include\renderer\VramAllocator.hpp" />
+    <ClInclude Include="include\renderer\VramCache.hpp" />
     <ClInclude Include="include\renderer\VramHeap.hpp" />
     <ClInclude Include="include\renderer\WgpuUtils.hpp" />
     <ClInclude Include="include\renderer\Buffer.hpp" />

@@ -50,7 +50,7 @@ namespace app
 
     enum class StreamStatus
     {
-        Idle, // not doing anything
+        Idle, // not doing anything, but should start streaming
         Streaming, // reading from disk or uploading to gpu
         Ready, // target reached
         Failed // error state
@@ -61,7 +61,21 @@ namespace app
         return static_cast<StreamTarget>(static_cast<uint32_t>(a) | static_cast<uint32_t>(b));
     }
 
-    inline bool has(StreamTarget value, StreamTarget flag)
+    inline StreamTarget operator&(StreamTarget a, StreamTarget b)
+    {
+        return static_cast<StreamTarget>(
+            static_cast<uint32_t>(a) & static_cast<uint32_t>(b)
+            );
+    }
+
+    inline StreamTarget operator~(StreamTarget a)
+    {
+        return static_cast<StreamTarget>(
+            ~static_cast<uint32_t>(a)
+            );
+    }
+
+    inline bool has_target(StreamTarget value, StreamTarget flag)
     {
         return (static_cast<uint32_t>(value) & static_cast<uint32_t>(flag)) != 0;
     }
@@ -69,7 +83,33 @@ namespace app
     struct Streamable
     {
         StreamTarget target = StreamTarget::None;
+        StreamTarget current = StreamTarget::Disk;
         StreamStatus status = StreamStatus::Idle;
+
+        bool shouldStreamIn(StreamTarget queryTarget) const noexcept
+        {
+            return has_target(target, queryTarget) && !has_target(current, queryTarget);
+        }
+
+        bool shouldStreamOut(StreamTarget queryTarget) const noexcept
+        {
+            return !has_target(target, queryTarget) && has_target(current, queryTarget);
+        }
+
+        bool isIdle() const noexcept
+        {
+            return status == StreamStatus::Idle;
+        }
+
+        bool isStreaming() const noexcept
+        {
+            return status == StreamStatus::Streaming;
+		}
+
+        bool isReady() const noexcept
+        {
+            return status == StreamStatus::Ready;
+        }
     };
 
     template <typename T>
@@ -115,7 +155,7 @@ namespace app
         float minPitch = glm::radians(-85.0f);
         float maxPitch = glm::radians(-15.0f);
         float minDistance = 2.0f;
-        float maxDistance = 500.0f;
+        float maxDistance = 1500.0f;
 
         // Internal state...
         glm::vec3 target = glm::vec3(0);

@@ -28,6 +28,8 @@ namespace renderer
 
 	struct VramPageSnapshot
 	{
+		size_t pageIndex = 0;
+
 		BufferUsage usage;
 
 		uint64_t totalBytes = 0;
@@ -252,6 +254,7 @@ namespace renderer
 		{
 			VramPageSnapshot snap;
 
+			snap.pageIndex = index();
 			snap.usage = pageUsage_;
 			snap.totalBytes = totalBytes();
 			snap.usedBytes = usedBytes();
@@ -552,7 +555,8 @@ namespace renderer
 			return total > 0 ? static_cast<float>(usedBytes()) / static_cast<float>(total) : 0.0f;
 		}
 
-		uint64_t cleanup()
+		// Reclaims empty pages across all pools
+		uint64_t reclaim()
 		{
 			uint64_t releasedBytes = 0;
 

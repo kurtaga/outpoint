@@ -31,40 +31,50 @@ namespace app
             if (!file.is_open())
                 throw std::runtime_error("Could not open scene file: " + path.string());
 
-            json j; file >> j;
+            json j;
+            file >> j;
             Scene scene{};
-
-            for (auto& jo : j["objects"])
+            
+            if (j.contains("camera"))
             {
-                std::string type = jo["type"].get<std::string>();
+                const auto& jCamera = j["camera"];
 
-                if (type == "Camera")
-                {
-                    CameraObject object;
+                CameraObject cameraObj;
 
-                    object.trs = parseTrs(jo["trs"]);
-                    object.fov = jo["fov"];
-                    object.near = jo["near"];
-                    object.far = jo["far"];
+                cameraObj.trs = parseTrs(jCamera["trs"]);
+                cameraObj.fov = jCamera["fov"].get<float>();
+                cameraObj.near = jCamera["near"].get<float>();
+                cameraObj.far = jCamera["far"].get<float>();
 
-                    scene.add(object);
-                }
-                else if (type == "PointCloud")
-                {
-                    RenderableObject object;
+                scene.add(cameraObj);
+            }
 
-                    object.path = jo["path"].get<std::string>();
-                    object.bbox.min = { jo["bbox"][0], jo["bbox"][1], jo["bbox"][2] };
-                    object.bbox.max = { jo["bbox"][3], jo["bbox"][4], jo["bbox"][5] };
+            float tileSize = j.value("tileSize", 100.0f);
+            glm::quat rot = glm::quat{ 0.7071f, -0.7071f, 0.0f, 0.0f };
+            glm::vec3 scale(1.0f);
 
-                    object.trs = parseTrs(jo["trs"]);
+            for (auto& jTile : j["tiles"])
+            {
+                RenderableObject tile;
 
-                    scene.add(object);
-                }
-                else
-                {
-                    throw std::runtime_error("Unknown object type: " + type);
-                }
+                tile.path = jTile["path"].get<std::string>();
+
+                auto coord = jTile["coord"];
+                glm::vec2 grid(coord[0].get<float>(), coord[1].get<float>());
+
+                // Compute tile world position (grid -> world)
+                glm::vec3 position(grid.x * tileSize, 0.0f, grid.y * tileSize);
+
+                tile.trs.translation = position;
+                tile.trs.rotation = rot;
+                tile.trs.scale = scale;
+
+                // Optional: give each tile a default bbox (tileSize box)
+                float half = tileSize * 0.5f;
+                tile.bbox.min = { -half, -half, -half };
+                tile.bbox.max = { half,  half,  half };
+
+                scene.add(tile);
             }
 
             return scene;

@@ -1,177 +1,123 @@
-﻿#pragma once
+#pragma once
 
-#include <cassert>
-
-#include "renderer/Buffer.hpp"
 #include "renderer/Allocator.hpp"
-
-#include "renderer/VramHeap.hpp"
-#include "renderer/VramResidency.hpp"
+#include "renderer/VramAllocator.hpp"
 
 namespace renderer
 {
+	// RAII wrapper around VramSegment
 	struct VramHandle
 	{
-		VramResidencyId id = std::numeric_limits<VramResidencyId>::max(); // residency id
+		// Must be a pointer, not reference so its moveable
+		VramAllocator* vramAllocator = nullptr;
+		VramSegment segment;
 
-		BufferUsage usage;
-		uint64_t size;
+		VramHandle() = default;
 
-		bool isValid() const noexcept
+		VramHandle(VramAllocator& vramAllocator_, VramSegment segment_)
+			: vramAllocator(&vramAllocator_), segment(segment_)
 		{
-			return id != std::numeric_limits<VramResidencyId>::max();
 		}
-	};
 
-	struct VramSnapshot
-	{
-		size_t numberOfHandles = 0;
+		~VramHandle()
+		{
+			if (segment.isValid())
+			{
+				vramAllocator->free(segment);
+			}
+		}
 
-		VramHeapSnapshot heap;
-		VramResidencySnapshot residency;
+		VramSegment& get() { return segment; }
+		const VramSegment& get() const { return segment; }
+
+		// NOTE: copying a VramHandle would duplicate ownership of the same GPU segment.
+		// That would cause double frees and undefined behavior, so we delete copying.
+		
+		// Disable copy constructor
+		// Called when initializing a new handle from another existing one:
+		// VramHandle a = otherHandle;
+		// VramHandle b(otherHandle);
+		VramHandle(const VramHandle&) = delete;
+
+		// Disable copy assignment operator
+		// Called when assigning one existing handle to another:
+		// VramHandle a = vram.create();
+		// VramHandle b = vram.create();
+		// b = a;
+		VramHandle& operator=(const VramHandle&) = delete;
+
+		// Moving transfers ownership of the GPU allocation from one handle to another.
+		// This allows safe return-by-value and container storage without duplication.
+
+		// Enable move constructor
+		// Called when constructing a new handle from a temporary (rvalue):
+		// VramHandle a = std::move(otherHandle);
+		// VramHandle b(std::move(otherHandle));
+		VramHandle(VramHandle&& other) noexcept
+			: vramAllocator(other.vramAllocator), segment(other.segment)
+		{
+			other.vramAllocator = nullptr;
+			other.segment = {};
+		}
+
+		// Enable move assignment operator
+		// Called when assigning to an existing handle from a temporary (rvalue):
+		// VramHandle a = vram.create();
+		// VramHandle b = vram.create();
+		// b = std::move(a);
+		VramHandle& operator=(VramHandle&& other) noexcept
+		{
+			if (this != &other)
+			{
+				// Free old allocation if any
+				if (segment.isValid() && vramAllocator)
+				{
+					vramAllocator->free(segment);
+				}
+
+				vramAllocator = other.vramAllocator;
+				segment = other.segment;
+
+				other.vramAllocator = nullptr;
+				other.segment = {};
+			}
+
+			return *this;
+		}
 	};
 
 	class Vram
 	{
 	public:
-		Vram(renderer::Allocator& allocator, uint64_t minPageSize, uint64_t maxHeapSize)
-			: allocator_(allocator), heap_(allocator, minPageSize, maxHeapSize)
+		explicit Vram(VramAllocator& vramAllocator)
+			: vramAllocator_(vramAllocator)
 		{
 		}
 
-		VramHandle create(renderer::BufferUsage usage, uint64_t size)
+		//template <typename T>
+		std::optional<VramHandle> upload(BufferUsage usage, const void* data, size_t size)
 		{
-			return VramHandle{ nextId_++, usage, size };
-		}
+			//uint64_t size = data.size() * sizeof(T); // in bytes
 
-		void remove(const VramHandle& handle)
-		{
-			VramSegment* segment = residency_.find(handle.usage, handle.id);
-			if (segment)
+			std::optional<VramSegment> segmentOpt = vramAllocator_.allocate(usage, size);
+
+			if (!segmentOpt.has_value())
 			{
-				heap_.free(*segment);
-				residency_.remove(handle.usage, handle.id);
-			}
-		}
-
-		VramSegment* resolve(const VramHandle& handle)
-		{
-			return residency_.find(handle.usage, handle.id);
-		}
-
-		bool isResident(const VramHandle& handle) noexcept
-		{
-			return resolve(handle) != nullptr;
-		}
-
-		void write(const VramHandle& handle, const void* data, uint64_t size)
-		{
-			VramSegment* segment = ensureResident(handle);
-			assert(segment && "Failed to ensure VRAM residency before write.");
-
-			allocator_.writeBuffer(segment->page->buffer(), data, segment->offset, size);
-		}
-
-		template <typename T>
-		std::vector<T> read(const VramHandle& handle)
-		{
-			VramSegment* segment = resolve(handle);
-			if (!segment)
-			{
-				throw std::runtime_error("Cannot read VRAM handle, not resident.");
+				return std::nullopt;
 			}
 
-			Buffer& buffer = segment->page->buffer();
+			VramHandle handle{ vramAllocator_, segmentOpt.value() };
+			vramAllocator_.write(handle.get(), data, size);
 
-			std::vector<T> out;
-			allocator_.readBuffer(buffer, out, segment->offset, segment->size);
-
-			return out;
+			return handle;
 		}
 
-		template <typename T>
-		std::vector<T> read(const VramSegment* segment)
+		void reclaim()
 		{
-			if (!segment)
-			{
-				throw std::runtime_error("Cannot read VRAM handle, not resident.");
-			}
-
-			Buffer& buffer = segment->page->buffer();
-
-			std::vector<T> out;
-			allocator_.readBuffer(buffer, out, segment->offset, segment->size);
-
-			return out;
-		}
-
-		void tick()
-		{
-			residency_.tick();
-		}
-
-		void cleanup()
-		{
-			heap_.cleanup();
-		}
-
-		VramSnapshot snapshot()
-		{
-			VramSnapshot snap{};
-
-			snap.numberOfHandles = nextId_; // TODO: currently incorrect, due to release - reuse ids?
-
-			snap.heap = heap_.snapshot();
-			snap.residency = residency_.snapshot();
-
-			return snap;
+			vramAllocator_.reclaim();
 		}
 
 	private:
-		VramSegment* ensureResident(const VramHandle& handle)
-		{
-			// Lookup in residency
-			VramSegment* residentSegment = residency_.find(handle.usage, handle.id);
-			if (residentSegment)
-			{
-				return residentSegment;
-			}
-
-			// Try to allocate new segment
-			std::optional<VramSegment> newSegment = heap_.allocate(handle.usage, handle.size);
-			if (newSegment)
-			{
-				residency_.add(handle.usage, handle.id, std::move(*newSegment));
-
-				return residency_.find(handle.usage, handle.id);
-			}
-
-			// Allocation failed: evict and retry
-			while (true)
-			{
-				std::optional<std::pair<VramResidencyId, VramSegment>> evicted = residency_.evict(handle.usage);
-				if (!evicted.has_value())
-				{
-					throw std::runtime_error("Nothing left to evict from Vram.");
-				}
-
-				heap_.free(evicted->second);
-
-				newSegment = heap_.allocate(handle.usage, handle.size);
-				if (newSegment)
-				{
-					residency_.add(handle.usage, handle.id, std::move(*newSegment));
-
-					return residency_.find(handle.usage, handle.id);
-				}
-			}
-		}
-
-		renderer::Allocator& allocator_;
-
-		size_t nextId_ = 0;
-
-		renderer::VramHeap heap_;
-		renderer::VramResidency residency_;
+		VramAllocator& vramAllocator_;
 	};
 }

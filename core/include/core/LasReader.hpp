@@ -16,8 +16,9 @@ namespace core
 {
 	struct LasReaderOptions
 	{
-		bool centerOnZero = true;
-		//bool zUpToYUp = true;
+		bool centerOnZero = false;
+		bool zUpToYUp = false;
+		//bool normalize = false;
 		//size_t subsample = 2;
 	};
 
@@ -40,7 +41,7 @@ namespace core
 			std::vector<uint16_t>& a);
 
 		size_t pointCount() const;
-		AABB bounds() const;
+		AABB bbox() const;
 		bool hasNext() const;
 
 		std::filesystem::path path_;
@@ -50,6 +51,5 @@ namespace core
 		std::unique_ptr<LASreader> reader_;
 		// Const before pointer type means you can not modify the object through pointer
 		//const LASheader* header_ = nullptr; // owned by internal LASreader
-
 	};
 }

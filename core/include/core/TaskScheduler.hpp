@@ -18,7 +18,8 @@ namespace core {
             std::function<void(T)>
         >;
 
-        Continuation continuation;
+        Continuation onComplete;
+        std::function<void(std::exception_ptr)> onError;
     };
 
     template<typename T>
@@ -36,16 +37,18 @@ namespace core {
         // in template instead of F, it goes through "type-erasure twice) 
         // and it forces the caller to already match the Continuation type?
         template<typename F>
-        void onComplete(F&& f)
+        Task& onComplete(F&& f)
         {
-            state_->continuation = std::forward<F>(f);
+            state_->onComplete = std::forward<F>(f);
+
+            return *this;
         }
 
-        // Check if continuation exists
-        /*bool hasContinuation() const
+        template<typename F>
+        void onError(F&& f)
         {
-            return static_cast<bool>(state_->continuation);
-        }*/
+            state_->onError = std::forward<F>(f);
+        }
 
         // Take ownership of the stored continuation.
         // Moves the continuation out of the Task, leaving it empty.
@@ -86,43 +89,85 @@ namespace core {
                 tup = std::make_tuple(std::forward<Args>(args)...),
                 taskState, &mainThreadQueue = mainThreadQueue_]() mutable
                 {
-                    // Check if function returns void or a value
-                    if constexpr (std::is_void_v<ResultType>)
+                    try
                     {
-                        // Returns void
-
-                        // Execute the function with its arguments
-                        std::apply(func, tup);
-
-                        // If a continuation was registered, schedule it back on main thread
-                        if (taskState->continuation) // checks if it exists
+                        // Check if function returns void or a value
+                        if constexpr (std::is_void_v<ResultType>)
                         {
-                            mainThreadQueue.enqueue(
-                                [continuation = std::move(taskState->continuation)]() mutable
-                                {
-                                    continuation(); // no args because result is void
-                                }
-                            );
+                            // Returns void
+
+                            // Execute the function with its arguments
+                            std::apply(func, tup);
+
+                            // If a continuation was registered, schedule it back on main thread
+                            if (taskState->onComplete) // checks if it exists
+                            {
+                                mainThreadQueue.enqueue(
+                                    [continuation = std::move(taskState->onComplete)]() mutable
+                                    {
+                                        continuation(); // no args because result is void
+                                    }
+                                );
+                            }
+                        }
+                        else
+                        {
+                            // Returns a value
+
+                            // Execute the function and capture its return value
+                            ResultType result = std::apply(func, tup);
+
+                            // If a continuation was registered, schedule it back on main thread
+                            if (taskState->onComplete)
+                            {
+                                mainThreadQueue.enqueue(
+                                    [continuation = std::move(taskState->onComplete),
+                                    value = std::move(result)]() mutable
+                                    {
+                                        continuation(std::move(value)); // pass result to continuation
+                                    }
+                                );
+                            }
                         }
                     }
-                    else
+                    // TODO: ChatGpt did this part, understand and redo it
+                    catch (...)
                     {
-                        // Returns a value
-
-                        // Execute the function and capture its return value
-                        ResultType result = std::apply(func, tup);
-
-                        // If a continuation was registered, schedule it back on main thread
-                        if (taskState->continuation)
+                        std::exception_ptr exception = std::current_exception();
+                        
+                        if (taskState->onError)
                         {
                             mainThreadQueue.enqueue(
-                                [continuation = std::move(taskState->continuation),
-                                value = std::move(result)]() mutable
+                                [errorCallback = std::move(taskState->onError), exception]() mutable
                                 {
-                                    continuation(std::move(value)); // pass result to continuation
+                                    errorCallback(exception);
                                 }
                             );
                         }
+                        else
+                        {
+                            mainThreadQueue.enqueue(
+                                [exception]()
+                                {
+                                    try
+                                    {
+                                        if (exception)
+                                        {
+                                            std::rethrow_exception(exception);
+                                        }
+                                    }
+                                    catch (const std::exception& e)
+                                    {
+                                        std::cerr << "Unhandled exception in TaskScheduler: " << e.what() << std::endl;
+                                    }
+                                    catch (...)
+                                    {
+                                        std::cerr << "Unhandled unknown exception in TaskScheduler." << std::endl;
+                                    }
+                                }
+                            );
+                        }
+						
                     }
                 }
             );

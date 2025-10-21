@@ -151,9 +151,9 @@ namespace platform
         return glfwWindowShouldClose(glfwWindow_);
     }
 
-    void Window::bind(core::InputState* inputState)
+    void Window::bind(core::InputState& inputState)
     {
-        inputState_ = inputState;
+        inputState_ = &inputState;
     }
 
     void Window::title(const std::string& title)

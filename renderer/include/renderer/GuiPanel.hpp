@@ -123,17 +123,15 @@ namespace renderer
 
     struct VramPanel : public GuiPanel
     {
-        renderer::Vram& vram;
+        renderer::VramHeap& vramHeap;
 
-        explicit VramPanel(renderer::Vram& vram_)
-            : GuiPanel{ "Vram" }, vram(vram_) {
+        explicit VramPanel(renderer::VramHeap& vramHeap_)
+            : GuiPanel{ "Vram" }, vramHeap(vramHeap_) {
         }
 
         void onDraw() override
         {
-            const auto vramSnap = vram.snapshot();
-            const VramHeapSnapshot& heapSnap = vramSnap.heap;
-            const VramResidencySnapshot& residencySnap = vramSnap.residency;
+            const VramHeapSnapshot heapSnap = vramHeap.snapshot();
 
             // Style setup
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6, 4));
@@ -166,14 +164,6 @@ namespace renderer
             ImGui::Text("%.1f %% (%.1f / %.1f MiB)",
                 heapSnap.utilization * 100, core::to_MiB(heapSnap.usedBytes),
                 core::to_MiB(heapSnap.totalBytes));
-            ImGui::NextColumn();
-
-            ImGui::Text("Handles:"); ImGui::NextColumn();
-            ImGui::Text("%zu", vramSnap.numberOfHandles);
-            ImGui::NextColumn();
-
-            ImGui::Text("Active segments:"); ImGui::NextColumn();
-            ImGui::Text("%zu / %zu", residencySnap.residents, residencySnap.residentSegments.size());
             ImGui::NextColumn();
 
             ImGui::Columns(1);
@@ -219,88 +209,57 @@ namespace renderer
                         ImDrawList* dl = ImGui::GetWindowDrawList(); 
 
                         // Returns absolute screen coordinates in pixels,
-                        // where next ImGui Item will be place
+                        // where next ImGui item will be place
                         ImVec2 position = ImGui::GetCursorScreenPos(); 
 
                         float width = 450.0f;
                         float height = 18.0f;
+
+                        ImVec2 pagePos = ImGui::GetCursorScreenPos();
+                        ImVec2 pageSize(width, height);
+
+                        ImVec2 freePos = ImGui::GetCursorScreenPos();
+                        // Draw page background (as all used)
                         dl->AddRectFilled(
-                            position,
-                            ImVec2(position.x + width, position.y + height),
-                            GuiColors::Background
-                        );
+                            pagePos,
+                            ImVec2(pagePos.x + width, pagePos.y + height),
+                            GuiColors::Accent);
 
-                        // Draw resident segments
-                        for (const VramResidentSegmentSnapshot& residentSegment : residencySnap.residentSegments)
+                        for (const VramRange& range : pageSnap.freeRanges)
                         {
-                            if (residentSegment.pageIndex != i)
-                            {
-                                continue;
-                            }
+                            float x1 = freePos.x + (float)range.offset / (float)pageSnap.totalBytes * width;
+                            float x2 = freePos.x + (float)(range.offset + range.size) / (float)pageSnap.totalBytes * width;
+                            ImVec2 p1(x1, freePos.y);
+                            ImVec2 p2(x2, freePos.y + height);
 
-                            float x1 = position.x
-                                + (float)residentSegment.offset / (float)pageSnap.totalBytes
-                                * width;
-                            float x2 = position.x
-                                + (float)(residentSegment.offset + residentSegment.size)
-                                / (float)pageSnap.totalBytes * width;
-
-                            ImVec2 p1(x1, position.y);
-                            ImVec2 p2(x2, position.y + height);
-
-                            ImU32 color = lerp_color(
-                                GuiColors::Background,
-                                GuiColors::Accent,
-                                residentSegment.lastAccessNorm
-                            );
-
-                            // Filled rectangle
-                            dl->AddRectFilled(p1, p2, color);
-
-                            // Border
-                            dl->AddRect(p1, p2, GuiColors::White,
-                                0.0f, // rounding
-                                0, // no flags
-                                1.0f // thickness (in pixels)
-                            );
-
-                            ImGui::PushID(static_cast<int>(i * 100 + residentSegment.id));
-                            ImGui::SetCursorScreenPos(p1);
-                            ImGui::InvisibleButton("segment_hover", ImVec2(p2.x - p1.x, p2.y - p1.y));
-
-                            if (ImGui::IsItemHovered())
-                            {
-                                ImGui::BeginTooltip();
-                                ImGui::Text("Id: %zu", residentSegment.id);
-                                ImGui::Text("Offset: %zu bytes", residentSegment.offset);
-                                ImGui::Text("Size: %.2f KiB", core::to_KiB(residentSegment.size));
-                                ImGui::Text("Last Access: %.2f%% recent", residentSegment.lastAccessNorm * 100.0f);
-                                ImGui::EndTooltip();
-                            }
-
-                            ImGui::PopID();
+                            // Draw free range
+                            dl->AddRectFilled(p1, p2, GuiColors::Background); 
                         }
 
-                        // After drawing, manually advance ImGui's cursor
-                        ImGui::Dummy(ImVec2(width, height + 4));
+                        // Add invisible button for hover
+                        ImGui::SetCursorScreenPos(pagePos);
+                        ImGui::InvisibleButton(std::format("page_hover_{}", pageSnap.pageIndex).c_str(), pageSize);// unique per page
 
-                        //// --- Bottom bar: free ranges ---
-                        //ImVec2 freePos = ImGui::GetCursorScreenPos();
-                        //dl->AddRectFilled(freePos, ImVec2(freePos.x + width, freePos.y + height), GuiColors::Accent);
+                        if (ImGui::IsItemHovered())
+                        {
+                            ImGui::BeginTooltip();
+                            ImGui::Text("Free: %.1f KiB", core::to_KiB(pageSnap.totalBytes - pageSnap.usedBytes));
+                            ImGui::Text("Largest free block: %.1f KiB", core::to_KiB(pageSnap.largestFreeRange));
+                            ImGui::Text("Fragmentation: %.1f%%", pageSnap.fragmentation);
+                            ImGui::EndTooltip();
+                        }
 
-                        //for (const VramRange& range : pageSnap.freeRanges)
-                        //{
-                        //    float x1 = freePos.x + (float)range.offset / (float)pageSnap.totalBytes * width;
-                        //    float x2 = freePos.x + (float)(range.offset + range.size) / (float)pageSnap.totalBytes * width;
-                        //    ImVec2 p1(x1, freePos.y);
-                        //    ImVec2 p2(x2, freePos.y + height);
+                        float sizeMiB = core::to_MiB(pageSnap.totalBytes);
+                        std::string label = std::format("{:.1f} MiB", sizeMiB);
 
-                        //    dl->AddRectFilled(p1, p2, IM_COL32(90, 220, 100, 255)); // green for free
-                        //    //dl->AddRect(p1, p2, GuiColors::Black);
-                        //}
+                        // Draw text *inside* the bar, slightly inset
+                        dl->AddText(
+                            ImVec2(pagePos.x + 6.0f, pagePos.y + 2.0f),
+                            IM_COL32(255, 255, 255, 255),
+                            label.c_str()
+                        );
 
-                        //// --- Advance cursor after both bars ---
-                        //ImGui::Dummy(ImVec2(width, height * 2 + 6 * 2));
+                        ImGui::Dummy(ImVec2(width, 5.0f));
                     }
 
                     ImGui::TreePop();

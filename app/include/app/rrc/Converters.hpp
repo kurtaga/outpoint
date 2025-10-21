@@ -84,55 +84,26 @@ namespace app
 		}
 	}
 
-	static int t = 0;
-
-
 	template <renderer::BufferUsage Usage>
 	inline void convert(const Vector<Point>& from, VramArray<Usage>& to,
-		renderer::Vram& vram)
+		renderer::VramCache& vramCache)
 	{
 		const size_t count = from.data.size();
 		const size_t bytes = count * sizeof(Point);
 
-		if (!to.handle.isValid())
-		{
-			to.handle = vram.create(to.usage, from.data.size() * sizeof(Point));
-			//std::cout << "Creating handle for first time\n";
-			t++;
-			std::cout << t << std::endl;
-		}
-		else if (to.handle.size != bytes)
-		{
-			vram.remove(to.handle);
-
-			to.handle = vram.create(to.usage, from.data.size() * sizeof(Point));
-			//std::cout << "Recreating handle due to size change\n";
-
-		}
-
-		//std::cout << "converting" << std::endl;
-		vram.write(to.handle, from.data.data(), bytes);
-
+		std::cout << "converting to vramcacheentry" << std::endl;
+		to.vramId = vramCache.create(Usage, from.data);
 		to.count = from.data.size();
+		
+		// Converter to VramCache is just about creating VramCacheEntry
+		// and getting its VramCacheId. The actual loading to Vram is done
+		// lazily when needed.
+		//vramCache.load(to.vramId);
 	}
 
 	template <renderer::BufferUsage Usage>
-	inline void convert(VramArray<Usage>& from, Vector<Point>& to, renderer::Vram& vram)
+	inline void convert(VramArray<Usage>& from, Vector<Point>& to,
+		renderer::VramAllocator& vramAllocator)
 	{
-		if (!from.handle.isValid())
-		{
-			throw std::runtime_error("VramArray has no valid handle to read from.");
-		}
-
-		// Ensure the resource is actually resident
-		if (!vram.isResident(from.handle))
-		{
-			throw std::runtime_error("Attempted to read from non-resident VRAM handle.");
-		}
-
-		// Read back GPU memory into CPU vector
-		std::vector<Point> cpuData = vram.read<Point>(from.handle);
-
-		to.data = std::move(cpuData);
 	}
 }

@@ -39,8 +39,8 @@ namespace renderer
 
 namespace app
 {
-    renderer::RenderGraph createRenderGraph(renderer::Allocator& allocator, renderer::Vram& vram,
-        renderer::ImGuiContext& imguiContext, core::Timer& timer)
+    renderer::RenderGraph createRenderGraph(renderer::Allocator& allocator,
+        renderer::ImGuiContext& imguiContext, core::Timer& timer, renderer::VramHeap& vramHeap)
     {
         renderer::RenderGraph graph{};
 
@@ -141,7 +141,7 @@ namespace app
         graph.addPass(
             renderer::GuiPassBuilder{ "GuiPass", imguiContext }
             .addPanel<renderer::PerformancePanel>(timer)
-            .addPanel<renderer::VramPanel>(vram)
+            .addPanel<renderer::VramPanel>(vramHeap)
             .build()
         );
 

@@ -20,7 +20,10 @@
 #include "renderer/Surface.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Allocator.hpp"
+#include "renderer/VramHeap.hpp"
+#include "renderer/VramAllocator.hpp"
 #include "renderer/Vram.hpp"
+#include "renderer/VramCache.hpp"
 #include "renderer/SwapchainTarget.hpp"
 #include "renderer/Renderer.hpp"
 #include "renderer/RenderGraph.hpp"
@@ -57,7 +60,7 @@ namespace app
 			.title = settings_.title
 			});
 
-		window.bind(&inputState);
+		window.bind(inputState);
 		window.init();
 
 		renderer::WgpuContext wgpu{};
@@ -75,12 +78,16 @@ namespace app
 		
 		renderer::Renderer renderer{ device, allocator };
 
-		int fakeSize = 50 * 1024;
-		std::vector<char> fakeData(fakeSize, 0);
+		//int fakeSize = 50 * 1024;
+		//std::vector<char> fakeData(fakeSize, 0);
 
-		//renderer::Vram vram{ allocator, 1 * 212 * 1024, 1 * 212 * 1024 };
+		renderer::VramHeap vramHeap{ allocator, 512 * 1024 * 1024, 1024ull * 1024ull * 1024ull };
+		renderer::VramAllocator vramAllocator{ allocator, vramHeap };
+		renderer::Vram vram{ vramAllocator };
+		renderer::VramCache vramCache{ vram };
 
-		renderer::Vram vram{ allocator, 1 * 1024 * 1024, 1 * 1024 * 1024 };
+		//renderer::VramAllocator vramAllocator{ allocator, vramHeap };
+
 		//renderer::VramHandle h1 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
 		//renderer::VramHandle h2 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
 		//renderer::VramHandle h3 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
@@ -89,7 +96,6 @@ namespace app
 		//renderer::VramHandle h6 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
 		//renderer::VramHandle h7 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
 		//renderer::VramHandle h8 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-
 
 		//vram.write(h1, fakeData.data(), fakeSize);
 		//vram.write(h1, fakeData.data(), fakeSize);
@@ -101,13 +107,13 @@ namespace app
 		//vram.write(h7, fakeData.data(), fakeSize);
 		//vram.write(h8, fakeData.data(), fakeSize);
 
-		renderer::RenderGraph renderGraph = createRenderGraph(allocator, vram, imguiContext, timer);
+		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext, timer, vramHeap);
 
 		rrc::Registry rrc{};
 
 		ecs::World world{};
 		
-		Scene scene = SceneLoader::load(core::asset("scene.json"));
+		Scene scene = SceneLoader::load(core::asset("ljubljana.json"));
 
 		sceneImportSystem(world, scene, rrc);
 		configureSystem(world, settings_);
@@ -122,42 +128,50 @@ namespace app
 
 			renderer::FrameInput frameInput{};
 
-			core::time_it("transformSystem", [&] {
 			transformSystem(world, rrc, world.root());
-				});
-			core::time_it("bboxSystem", [&] {
 			bboxSystem(world, rrc);
-				});
-			core::time_it("rtsCameraControllerSystem", [&] {
 			rtsCameraControllerSystem(world, inputState, dt);
-				});
-
-			core::time_it("cameraUpdateSystem", [&] {
 			cameraUpdateSystem(world, rrc);
-				});
-
-			core::time_it("setStreamTarget", [&] {
 			setStreamTarget(world, rrc);
-				});
+			stream(world, rrc, taskScheduler, vramCache);
+			buildFrameInput(world, rrc, allocator, vramCache, frameInput);
 
-			core::time_it("stream", [&] {
+			//core::time_it("transformSystem", [&] {
+			//transformSystem(world, rrc, world.root());
+			//	});
+			//core::time_it("bboxSystem", [&] {
+			//bboxSystem(world, rrc);
+			//	});
+			//core::time_it("rtsCameraControllerSystem", [&] {
+			//rtsCameraControllerSystem(world, inputState, dt);
+			//	});
 
-			stream(world, rrc, vram);
-				});
+			//core::time_it("cameraUpdateSystem", [&] {
+			//cameraUpdateSystem(world, rrc);
+			//	});
 
-			core::time_it("buildFrameInput", [&] {
-			buildFrameInput(world, rrc, allocator, vram, frameInput);
-				});
+			//core::time_it("setStreamTarget", [&] {
+			//setStreamTarget(world, rrc);
+			//	});
+
+			//core::time_it("stream", [&] {
+			//stream(world, rrc, taskScheduler, vramCache);
+			//	});
+
+			//core::time_it("buildFrameInput", [&] {
+			//buildFrameInput(world, rrc, allocator, vramCache, frameInput);
+			//	});
 
 			imguiContext.beginFrame();
-			core::time_it("render", [&] {
+
+			/*core::time_it("render", [&] {
 			renderer.render(renderGraph, frameInput, swapchainTarget);
-				});
+				});*/
+			renderer.render(renderGraph, frameInput, swapchainTarget);
 
 			imguiContext.endFrame();
 
 			inputState.reset();
-			vram.tick();
 		}   
 	}
 
