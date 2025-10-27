@@ -145,8 +145,6 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\renderer\BindGroupCache.hpp" />
-    <ClInclude Include="include\renderer\BufferPage.hpp" />
-    <ClInclude Include="include\renderer\BufferSegment.hpp" />
     <ClInclude Include="include\renderer\ComputePass.hpp" />
     <ClInclude Include="include\renderer\ComputePassBuilder.hpp" />
     <ClInclude Include="include\renderer\ComputePipeline.hpp" />
@@ -162,7 +160,7 @@
     <ClInclude Include="include\renderer\RenderPassBuilder.hpp" />
     <ClInclude Include="include\renderer\RenderPipeline.hpp" />
     <ClInclude Include="include\renderer\Surface.hpp" />
-    <ClInclude Include="include\renderer\Vram.hpp" />
+    <ClInclude Include="include\renderer\VramUploader.hpp" />
     <ClInclude Include="include\renderer\VramAllocator.hpp" />
     <ClInclude Include="include\renderer\VramCache.hpp" />
     <ClInclude Include="include\renderer\VramHeap.hpp" />
@@ -188,7 +186,6 @@
     <ClCompile Include="src\Allocator.cpp" />
     <ClCompile Include="src\BindGroupCache.cpp" />
     <ClCompile Include="src\Buffer.cpp" />
-    <ClCompile Include="src\BufferSegment.cpp" />
     <ClCompile Include="src\ComputePipeline.cpp" />
     <ClCompile Include="src\Device.cpp" />
     <ClCompile Include="src\PipelineCache.cpp" />
@@ -196,6 +193,10 @@
     <ClCompile Include="src\RenderPipeline.cpp" />
     <ClCompile Include="src\Shader.cpp" />
     <ClCompile Include="src\SwapchainTarget.cpp" />
+    <ClCompile Include="src\VramAllocator.cpp" />
+    <ClCompile Include="src\VramCache.cpp" />
+    <ClCompile Include="src\VramHeap.cpp" />
+    <ClCompile Include="src\VramUploader.cpp" />
     <ClCompile Include="src\WgpuContext.cpp" />
   </ItemGroup>
   <ItemGroup>

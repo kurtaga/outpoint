@@ -13,8 +13,8 @@ namespace renderer
     class GuiPass : public renderer::Pass
     {
     public:
-        GuiPass(std::string name, renderer::ImGuiContext& context)
-            : Pass(std::move(name)), context_(context)
+        GuiPass(std::string name, renderer::ImGuiContext& imGui)
+            : Pass(std::move(name)), imGui_(imGui)
         {
         }
 
@@ -26,24 +26,35 @@ namespace renderer
         void execute(wgpu::CommandEncoder commandEncoder, FrameInput& frameInput,
             RenderTarget& renderTarget, Device& device, Allocator& allocator) override
         {
+            imGui_.begin(); // setup new ImGui frame
+
+            // Early out if no panels
             if (panels_.empty())
-            {
+            {   
+                imGui_.end(); // cleans up ImGui per-frame state (optional)
                 return;
             }
 
-            // Build all panels
+            // Build ImGui command list
+            // Each panel pushes ImGui commands into ImGui's internal
+            // command buffer on the Cpu
             for (auto& panel : panels_)
             {
                 panel->draw();
             }
 
+            // Converts all recorded ImGui commands into Gpu draw calls
             ImGui::Render();
+
+            // Early out if there is nothing to draw
             const ImDrawData* drawData = ImGui::GetDrawData();
             if (!drawData || drawData->TotalVtxCount == 0)
             {
+				imGui_.end();
                 return;
             }
 
+            // Draw ImGui directly onto the current render target
             wgpu::RenderPassColorAttachment color{};
             color.view = renderTarget.colorTextures()[0].view();
             color.loadOp = wgpu::LoadOp::Load;
@@ -55,13 +66,16 @@ namespace renderer
 
             wgpu::RenderPassEncoder pass = commandEncoder.BeginRenderPass(&desc);
 
-            context_.render(pass);
+            // Actually uploads buffers and issues Gpu draw calls
+            imGui_.render(pass);
             
             pass.End();
+
+            imGui_.end();
         }
 
     private:
-        renderer::ImGuiContext& context_;
+        renderer::ImGuiContext& imGui_;
 
         std::vector<std::unique_ptr<GuiPanel>> panels_;
     };

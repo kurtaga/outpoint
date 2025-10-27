@@ -84,12 +84,6 @@
     <ClInclude Include="include\renderer\ComputePassBuilder.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\BufferPage.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\BufferSegment.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\renderer\VramHeap.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -108,7 +102,7 @@
     <ClInclude Include="include\renderer\VramAllocator.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\Vram.hpp">
+    <ClInclude Include="include\renderer\VramUploader.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\VramCache.hpp">
@@ -155,7 +149,16 @@
     <ClCompile Include="src\PipelineCache.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\BufferSegment.cpp">
+    <ClCompile Include="src\VramHeap.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\VramAllocator.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\VramUploader.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\VramCache.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

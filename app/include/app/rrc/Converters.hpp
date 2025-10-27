@@ -3,8 +3,8 @@
 #include "core/LasReader.hpp"
 #include "core/PlyReader.hpp"
 #include "core/SplatReader.hpp"
+#include "core/CopcReader.hpp"
 #include "renderer/Allocator.hpp"
-#include "renderer/BufferPage.hpp"
 
 #include "app/rrc/Representations.hpp"
 
@@ -81,6 +81,40 @@ namespace app
 			);
 
 			to.data.emplace_back(Point { position , packedColor });
+		}
+	}
+
+	inline void convert(const CopcChunk& from, Vector<Point>& to,
+		core::CopcLoader& copcLoader)
+	{
+		std::cout << "converting CopcChunk to Vector<Point>\n";
+		std::vector<float> positions;
+		core::AABB bbox;
+		std::vector<uint16_t> r, g, b, a;
+		size_t count;
+
+		//core::CopcReader copcReader{from.path, opts};
+		//copcReader.open();
+		copcLoader.read(from.key, bbox, count, positions, r, g, b, a);
+
+		to.data.reserve(count);
+
+		for (int i = 0; i < count; i++)
+		{
+			glm::vec3 position = {
+				positions[3 * i + 0],
+				positions[3 * i + 1],
+				positions[3 * i + 2]
+			};
+
+			uint32_t packedColor = core::pack_rgba8(
+				core::u16_to_u8(r[i]),
+				core::u16_to_u8(g[i]),
+				core::u16_to_u8(b[i]),
+				core::u16_to_u8(a[i])
+			);
+
+			to.data.emplace_back(Point{ position , packedColor });
 		}
 	}
 

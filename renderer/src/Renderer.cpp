@@ -17,6 +17,7 @@ namespace renderer
     Renderer::Renderer(Device& device, Allocator& allocator)
         : device_(device), allocator_(allocator)
     {
+        std::monostate;
 	}
 
     void Renderer::render(RenderGraph& graph, FrameInput& frameInput, RenderTarget& renderTarget)

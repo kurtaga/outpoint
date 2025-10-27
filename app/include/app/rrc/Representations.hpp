@@ -7,6 +7,7 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
+#include "core/CopcLoader.hpp"
 #include "renderer/Buffer.hpp"
 #include "renderer/VramCache.hpp"
 
@@ -16,6 +17,7 @@ namespace app
 	enum class FileType
 	{
 		Las,
+		Copc,
 		Splat,
 		Ply
 	};
@@ -25,6 +27,23 @@ namespace app
 	{
 		std::filesystem::path path;
 		FileType fileType = Type;
+	};
+
+	struct FileLas : public File<FileType::Las>
+	{
+		core::AABB bbox;
+	};
+
+	struct FileCopc : public File<FileType::Copc>
+	{
+		core::AABB bbox;
+
+		double rootSpacing = 0.0;
+	};
+
+	struct CopcChunk
+	{
+		core::CopcVoxelKey key;
 	};
 
 	struct Point

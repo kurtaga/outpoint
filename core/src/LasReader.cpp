@@ -143,7 +143,7 @@ namespace core
 		b.clear();
 		a.clear();
 
-		const size_t n = pointCount();
+		const size_t n = pointCount() / 4;
 
 		positions.resize(3 * n);
 		r.resize(n);
@@ -163,8 +163,10 @@ namespace core
 			centerZ = 280.0f;
 		}
 		
-		for (size_t i = 0; reader_->read_point(); i++)
+		//for (size_t i = 0; reader_->read_point(); i++)
+		for (size_t i = 0; i < n; i++)
 		{
+			reader_->read_point();
 			const LASpoint& point = reader_->point;
 
 			positions[3 * i + 0] = point.get_x() - centerX;
@@ -190,7 +192,7 @@ namespace core
 		}
 
 		AABB bou = bbox();
-		std::cout << "Read " << count << " points from " << path_.string() << "\n";
+		std::cout << "Read " << n << " points from " << path_.string() << "\n";
 		std::cout << "Header bounds:\n"
 			<< "  X: [" << bou.min.x << ", " << bou.max.x << "] delta=" << (bou.max.x - bou.min.x) << "\n"
 			<< "  Y: [" << bou.min.y << ", " << bou.max.y << "] delta=" << (bou.max.y - bou.min.y) << "\n"

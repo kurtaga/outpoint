@@ -6,7 +6,6 @@
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
 #include "renderer/Texture.hpp"
-#include "renderer/BufferSegment.hpp"
 
 namespace renderer
 {

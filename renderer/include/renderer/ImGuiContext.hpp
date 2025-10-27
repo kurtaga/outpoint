@@ -43,29 +43,23 @@ namespace renderer
             ImGui::DestroyContext();
         }
 
-        // Begin a new ImGui frame
-        void beginFrame()
+        // Start recording ImGui commands for this new frame
+        void begin()
         {
             ImGui_ImplWGPU_NewFrame();
             ImGui_ImplGlfw_NewFrame();
             ImGui::NewFrame();
         }
 
-        // End the frame (call before submitting render graph)
-        void endFrame()
-        {
-            ImGui::Render();
-
-            const ImDrawData* drawData = ImGui::GetDrawData();
-            if (!drawData || drawData->TotalVtxCount == 0)
-                printf("[ImGui] No draw data!\n");
-        }
-
-
-        // Record ImGui draw calls into your active render pass
         void render(wgpu::RenderPassEncoder encoder)
         {
             ImGui_ImplWGPU_RenderDrawData(ImGui::GetDrawData(), encoder.Get());
+        }
+
+        // Cleans up
+        void end()
+        {
+            ImGui::EndFrame(); // just wraps up per-frame state
         }
 
     private:

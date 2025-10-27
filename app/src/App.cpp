@@ -22,7 +22,7 @@
 #include "renderer/Allocator.hpp"
 #include "renderer/VramHeap.hpp"
 #include "renderer/VramAllocator.hpp"
-#include "renderer/Vram.hpp"
+#include "renderer/VramUploader.hpp"
 #include "renderer/VramCache.hpp"
 #include "renderer/SwapchainTarget.hpp"
 #include "renderer/Renderer.hpp"
@@ -37,6 +37,9 @@
 #include "app/renderer/Render.hpp"
 
 #include <webgpu/webgpu_cpp.h>
+
+#include "core/CopcLoader.hpp"
+#include "core/AABB.hpp"
 
 namespace app
 {
@@ -78,34 +81,10 @@ namespace app
 		
 		renderer::Renderer renderer{ device, allocator };
 
-		//int fakeSize = 50 * 1024;
-		//std::vector<char> fakeData(fakeSize, 0);
-
-		renderer::VramHeap vramHeap{ allocator, 512 * 1024 * 1024, 1024ull * 1024ull * 1024ull };
+		renderer::VramHeap vramHeap{ allocator, 512 * 1024 * 1024, 3024ull * 1024ull * 1024ull };
 		renderer::VramAllocator vramAllocator{ allocator, vramHeap };
-		renderer::Vram vram{ vramAllocator };
-		renderer::VramCache vramCache{ vram };
-
-		//renderer::VramAllocator vramAllocator{ allocator, vramHeap };
-
-		//renderer::VramHandle h1 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-		//renderer::VramHandle h2 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-		//renderer::VramHandle h3 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-		//renderer::VramHandle h4 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-		//renderer::VramHandle h5 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-		//renderer::VramHandle h6 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-		//renderer::VramHandle h7 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-		//renderer::VramHandle h8 = vram.create(renderer::BufferUsage::Vertex, fakeSize);
-
-		//vram.write(h1, fakeData.data(), fakeSize);
-		//vram.write(h1, fakeData.data(), fakeSize);
-		//vram.write(h2, fakeData.data(), fakeSize);
-		//vram.write(h3, fakeData.data(), fakeSize);
-		//vram.write(h4, fakeData.data(), fakeSize);
-		//vram.write(h5, fakeData.data(), fakeSize);
-		//vram.write(h6, fakeData.data(), fakeSize);
-		//vram.write(h7, fakeData.data(), fakeSize);
-		//vram.write(h8, fakeData.data(), fakeSize);
+		renderer::VramUploader vramUploader{ vramAllocator };
+		renderer::VramCache vramCache{ vramUploader };
 
 		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext, timer, vramHeap);
 
@@ -113,10 +92,45 @@ namespace app
 
 		ecs::World world{};
 		
-		Scene scene = SceneLoader::load(core::asset("ljubljana.json"));
+		Scene scene = SceneLoader::load(core::asset("fake.json"));
 
 		sceneImportSystem(world, scene, rrc);
 		configureSystem(world, settings_);
+
+		core::CopcLoader copcLoader{ core::asset("autzen-classified.copc.laz") };
+		copcLoader.init();
+
+		for (auto& [key, node] : copcLoader.hierarchy())
+		{
+		
+			ecs::Entity entity = world.create();
+
+
+			glm::mat4 zUpToYUpMat = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
+			glm::quat zUpToYUpQuat = glm::quat_cast(zUpToYUpMat);
+
+
+			Trs rotationTrs{ .rotation = zUpToYUpQuat };
+			Trs translationTrs{ .translation = -copcLoader.center()};
+
+			glm::mat4 mat =
+				glm::mat4_cast(rotationTrs.rotation) *
+				glm::translate(glm::mat4(1.0f), translationTrs.translation);
+			mat = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 2310.0f, 0.0f)) * mat;
+
+			auto geometry = rrc.create<PointCloud, CopcChunk>(key);
+			auto worldTransform = rrc.create<Transform, Matrix>(mat);
+
+			world.addComponent<Renderable<PointCloud>>(entity, geometry);
+
+			world.addComponent<LocalTransform>(entity, Trs{}, Matrix{
+				mat
+				}, false);
+			world.addComponent<WorldTransform>(entity, worldTransform);
+			world.addComponent<LocalBbox>(entity, node.bbox);
+			world.addComponent<WorldBbox>(entity);
+			world.addComponent<Streamable>(entity);
+		}
 
 		while (!window.shouldClose())
 		{
@@ -133,7 +147,7 @@ namespace app
 			rtsCameraControllerSystem(world, inputState, dt);
 			cameraUpdateSystem(world, rrc);
 			setStreamTarget(world, rrc);
-			stream(world, rrc, taskScheduler, vramCache);
+			stream(world, rrc, taskScheduler, vramCache, copcLoader);
 			buildFrameInput(world, rrc, allocator, vramCache, frameInput);
 
 			//core::time_it("transformSystem", [&] {
@@ -162,14 +176,14 @@ namespace app
 			//buildFrameInput(world, rrc, allocator, vramCache, frameInput);
 			//	});
 
-			imguiContext.beginFrame();
+			//imguiContext.beginFrame();
 
 			/*core::time_it("render", [&] {
 			renderer.render(renderGraph, frameInput, swapchainTarget);
 				});*/
 			renderer.render(renderGraph, frameInput, swapchainTarget);
 
-			imguiContext.endFrame();
+			//imguiContext.endFrame();
 
 			inputState.reset();
 		}   

@@ -17,31 +17,11 @@ namespace renderer
 		{
 		}
 
-		std::optional<VramSegment> allocate(BufferUsage usage, uint64_t size)
-		{
-			return heap_.allocate(usage, size);
-		}  
+		std::optional<VramSegment> allocate(BufferUsage usage, uint64_t size);
 
-		void free(VramSegment& segment)
-		{
-			if (!segment.isValid())
-			{
-				throw std::runtime_error("Attempted to free invalid VramSegment.");
-				//return; // already freed
-			}
+		void free(VramSegment& segment);
 
-			heap_.free(segment);
-		}
-
-		void write(VramSegment& segment, const void* data, uint64_t size)
-		{
-			if (!segment.isValid())
-			{
-				throw std::runtime_error("Attempted to write to an invalid VramSegment.");
-			}
-
-			allocator_.writeBuffer(segment.page->buffer(), data, segment.offset, size);
-		}
+		void write(VramSegment& segment, const void* data, uint64_t size);
 
 		template <typename T>
 		std::vector<T> read(VramSegment& segment)
@@ -57,10 +37,7 @@ namespace renderer
 			return out;
 		}
 
-		void reclaim()
-		{
-			heap_.reclaim();
-		}
+		void reclaim();
 
 	private:
 		Allocator& allocator_;

@@ -1,9 +1,10 @@
 #pragma once
 
 #include <memory>
+#include <limits>
 
 #include "renderer/Buffer.hpp"
-#include "renderer/Vram.hpp"
+#include "renderer/VramUploader.hpp"
 
 namespace renderer
 {
@@ -34,16 +35,11 @@ namespace renderer
 		// Allow move assgiment
 		IVramCacheEntry& operator=(IVramCacheEntry&&) noexcept = default;
 
-		bool isValid() const noexcept
-		{
-			return id != std::numeric_limits<size_t>::max();
-		}
+		// Accessors
+		bool isValid() const noexcept;
+		bool isResident();
 
-		bool isResident()
-		{
-			return handle.has_value() && handle.value().segment.isValid();
-		}
-
+		// Virtual accessors
 		virtual const void* data()  const noexcept = 0;
 		virtual size_t dataSize() const noexcept = 0; // byte size
 	};
@@ -53,17 +49,19 @@ namespace renderer
 	{
 		const std::vector<T>& cpuData;
 
-		VramCacheEntry(VramCacheId id_, BufferUsage usage_, const std::vector<T>& data_)
+		VramCacheEntry(VramCacheId id_, BufferUsage usage_,
+			const std::vector<T>& data_)
 			: IVramCacheEntry(id_, usage_), cpuData(data_)
 		{
 		}
 
-		const void* data() const noexcept override
+		// Accessors
+		const void* data() const noexcept
 		{
 			return cpuData.data();
 		}
 
-		size_t dataSize() const noexcept override
+		size_t dataSize() const noexcept
 		{
 			return cpuData.size() * sizeof(T);
 		}
@@ -72,8 +70,8 @@ namespace renderer
 	class VramCache
 	{
 	public:
-		explicit VramCache(Vram& vram)
-			: vram_(vram)
+		explicit VramCache(VramUploader& vramUploader)
+			: vramUploader_(vramUploader)
 		{
 		}
 
@@ -89,117 +87,20 @@ namespace renderer
 			return id; 
 		}
 
-		std::optional<VramSegment*> resolve(VramCacheId id) const
-		{
-			auto it = cache_.find(id);
-			if (it == cache_.end())
-			{
-				return std::nullopt;
-			}
+		std::optional<VramSegment*> resolve(VramCacheId id) const;
 
-			IVramCacheEntry& entry = *it->second;
-			if (!entry.isResident())
-			{
-				return std::nullopt;
-			}
-
-			return &entry.handle->segment;
-		}
-
-		void load(VramCacheId id)
-		{
-			auto it = cache_.find(id);
-			if (it == cache_.end())
-			{
-				assert("VramCache does not contain that VramCacheId. It is invalid.");
-			}
-
-			IVramCacheEntry& entry = *it->second;
-
-			if (!entry.isResident())
-			{
-				entry.handle = vram_.upload(entry.usage, entry.data(), entry.dataSize());
-
-				while (!entry.isResident())
-				{
-					evict(entry.usage);
-					entry.handle = vram_.upload(entry.usage, entry.data(), entry.dataSize());
-					vram_.reclaim(); // reclaim empty pages
-				}
-
-				addToLru(entry.usage, entry.id);
-			}
-			else
-			{
-				touchLru(entry.usage, entry.id);
-			}
-		}
-
-		void unload(VramCacheId id)
-		{
-			auto it = cache_.find(id);
-			if (it == cache_.end())
-			{
-				assert("VramCache does not contain that VramCacheId. It is invalid.");
-			}
-
-			IVramCacheEntry& entry = *it->second;
-
-
-			if (entry.isResident())
-			{
-				// Resets std::optional to std::nullopt, which calls the destructor
-				// of VramHandle, which frees space in the heap
-				entry.handle.reset();
-
-				removeFromLru(entry.usage, id);
-			}
-		}
+		void load(VramCacheId id);
+		void unload(VramCacheId id);
 
 		// Unloads least recently used
-		void evict(BufferUsage usage)
-		{
-			if (lru_[usage].list.empty())
-			{
-				return;
-			}
-
-			VramCacheId victimId = lru_[usage].list.back();
-
-			unload(victimId);
-		}
+		void evict(BufferUsage usage);
 
 	private:
-		void addToLru(BufferUsage usage, VramCacheId id)
-		{
-			lru_[usage].list.push_front(id);
-			lru_[usage].map[id] = lru_[usage].list.begin();
-		}
+		void addToLru(BufferUsage usage, VramCacheId id);
+		void touchLru(BufferUsage usage, VramCacheId id);
+		void removeFromLru(BufferUsage usage, VramCacheId id);
 
-		void touchLru(BufferUsage usage, VramCacheId id)
-		{
-			auto it = lru_[usage].map.find(id);
-			if (it == lru_[usage].map.end())
-			{
-				return;
-			}
-
-			lru_[usage].list.splice(lru_[usage].list.begin(), lru_[usage].list, it->second);
-		}
-
-		void removeFromLru(BufferUsage usage, VramCacheId id)
-		{
-			auto it = lru_[usage].map.find(id);
-			if (it == lru_[usage].map.end())
-			{
-				return;
-			}
-
-			lru_[usage].list.erase(it->second);
-			lru_[usage].map.erase(it);
-		}
-
-		Vram& vram_;
+		VramUploader& vramUploader_;
 
 		std::unordered_map<VramCacheId, std::unique_ptr<IVramCacheEntry>> cache_;
 

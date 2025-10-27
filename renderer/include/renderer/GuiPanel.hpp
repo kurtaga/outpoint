@@ -5,7 +5,7 @@
 
 #include "imgui/imgui.h"
 #include "core/Timer.hpp"
-#include "renderer/Vram.hpp"
+#include "renderer/VramHeap.hpp"
 
 namespace renderer
 {
@@ -63,16 +63,16 @@ namespace renderer
                 return;
             }
 
-            if (ImGui::Begin(title.c_str(), nullptr, flags))
+            if (ImGui::Begin(title.c_str(), &visible, flags))
             {
-                onDraw();
+                ui();
             }
 
             ImGui::End();
         }
 
     protected:
-        virtual void onDraw() = 0;
+        virtual void ui() = 0;
     };
 
 
@@ -88,7 +88,7 @@ namespace renderer
             fpsHistory.resize(samples, 0.0f);
         }
 
-        void onDraw() override
+        void ui() override
         {
             float fps = timer.fps(1.0f);
 
@@ -129,7 +129,7 @@ namespace renderer
             : GuiPanel{ "Vram" }, vramHeap(vramHeap_) {
         }
 
-        void onDraw() override
+        void ui() override
         {
             const VramHeapSnapshot heapSnap = vramHeap.snapshot();
 
