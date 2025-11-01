@@ -121,6 +121,7 @@ namespace core
 		}
 	};
 }
+
 namespace std
 {
 	template <>
@@ -142,6 +143,7 @@ namespace std
 		}
 	};
 }
+
 namespace core
 {
 	struct CopcEntry
@@ -149,7 +151,7 @@ namespace core
 		CopcVoxelKey key;
 		uint64_t offset = 0;
 		uint32_t byteSize = 0;
-		uint32_t pointCount = 0;
+		uint32_t pointCount = 0; // if -1 it is a page
 	};
 
 	struct CopcPage
@@ -159,7 +161,6 @@ namespace core
 
 	struct CopcReaderOptions
 	{
-		bool centerOnZero = false;
 	};
 
 	class CopcReader
@@ -217,6 +218,9 @@ namespace core
 			std::vector<uint16_t>& r, std::vector<uint16_t>& g,
 			std::vector<uint16_t>& b, std::vector<uint16_t>& a)
 		{
+			// NOTE: Assumes entry refers to a chunk, not a page (i.e., pointCount != -1)
+			// CopcSource ensures this.
+
 			std::ifstream file(path_, std::ios::binary);
 			if (!file)
 			{
@@ -236,22 +240,22 @@ namespace core
 			int pointLength = lasHeader_.pointLength;
 			int extraBytes = 0;
 
-			lazperf::reader::chunk_decompressor dec(pointFormat, extraBytes, compressed.data());
+			lazperf::reader::chunk_decompressor decompressor(pointFormat, extraBytes, compressed.data());
 			std::vector<char> pointBuf(pointLength);
 
-			positions.reserve(entry.pointCount * 3);
-			r.reserve(entry.pointCount);
-			g.reserve(entry.pointCount);
-			b.reserve(entry.pointCount);
-			a.reserve(entry.pointCount);
+			positions.resize(entry.pointCount * 3);
+			r.resize(entry.pointCount);
+			g.resize(entry.pointCount);
+			b.resize(entry.pointCount);
+			a.resize(entry.pointCount);
 
-			glm::vec3 center = {
+			/*glm::vec3 center = {
 				(lasHeader_.xMin + lasHeader_.xMax) / 2.0,
 				(lasHeader_.yMin + lasHeader_.yMax) / 2.0,
 				(lasHeader_.zMin + lasHeader_.zMax) / 2.0
-			};
+			};*/
 
-			auto pushPoint = [&](int32_t xi, int32_t yi, int32_t zi,
+			auto pushPoint = [&](uint32_t i, int32_t xi, int32_t yi, int32_t zi,
 				uint16_t rValue, uint16_t gValue, uint16_t bValue)
 				{
 					double x = xi * lasHeader_.xScale + lasHeader_.xOffset;
@@ -259,122 +263,41 @@ namespace core
 					double z = zi * lasHeader_.zScale + lasHeader_.zOffset;
 
 					glm::vec3 point(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
-					if (options_.centerOnZero)
+					/*if (options_.centerOnZero)
 					{
 						point -= center;
-					}
+					}*/
 
-					positions.push_back(point.x);
-					positions.push_back(point.y);
-					positions.push_back(point.z);
+					size_t base = static_cast<size_t>(i) * 3;
+					positions[base + 0] = point.x;
+					positions[base + 1] = point.y;
+					positions[base + 2] = point.z;
 
-					r.push_back(rValue);
-					g.push_back(gValue);
-					b.push_back(bValue);
-					a.push_back(65535);
+					r[i] = rValue;
+					g[i] = gValue;
+					b[i] = bValue;
+					a[i] = 65535;
 				};
 
-
-			for (uint32_t i = 0; i < entry.pointCount; ++i)
+			for (uint32_t i = 0; i < entry.pointCount; i++)
 			{
-				dec.decompress(pointBuf.data());
+				decompressor.decompress(pointBuf.data());
 
 				if (pointFormat == 6)
 				{
 					const auto* p = reinterpret_cast<const LasPointFormat6*>(pointBuf.data());
-					pushPoint(p->x, p->y, p->z, 65535, 65535, 65535);
+					pushPoint(i, p->x, p->y, p->z, 65535, 65535, 65535);
 				}
 				else if (pointFormat == 7)
 				{
 					const auto* p = reinterpret_cast<const LasPointFormat7*>(pointBuf.data());
-					pushPoint(p->x, p->y, p->z, p->red, p->green, p->blue);
+					pushPoint(i, p->x, p->y, p->z, p->red, p->green, p->blue);
 				}
 			}
-
 		}
 
-
+		const LasHeader& lasHeader() const { return lasHeader_; }
 		const CopcInfo& info() const { return copcInfo_; }
-		const LasHeader& header() const { return lasHeader_; }
-
-		//void readRootPoints(size_t& count, std::vector<float>& positions,
-		//	std::vector<uint16_t>& r, std::vector<uint16_t>& g, std::vector<uint16_t>& b,
-		//	std::vector<uint16_t>& a)
-		//{
-		//	std::ifstream file(path_, std::ios::binary);
-		//	if (!file)
-		//		throw std::runtime_error("Failed to open file");
-
-		//	// Find root entry (usually L0 (0,0,0))
-		//	const CopcEntry& root = entries_[0];
-
-		//	file.seekg(root.offset, std::ios::beg);
-
-		//	std::vector<char> compressed(root.byteSize);
-		//	file.read(compressed.data(), root.byteSize);
-		//	if (!file)
-		//		throw std::runtime_error("Failed to read root LAZ chunk");
-
-		//	// You must know the point format and extra bytes count
-		//	// (both come from LAS header you parsed earlier)
-		//	int pointFormat = lasHeader_.pointFormat;  // or whatever your COPC LAS header says
-		//	int pointLength = lasHeader_.pointLength;
-		//	int ebCount = 0;      // extra byte count if any
-
-		//	lazperf::reader::chunk_decompressor dec(pointFormat, ebCount, compressed.data());
-
-		//	std::vector<char> pointBuf(pointLength);
-
-		//	positions.reserve(root.pointCount * 3);
-		//	r.reserve(root.pointCount);
-		//	g.reserve(root.pointCount);
-		//	b.reserve(root.pointCount);
-		//	a.reserve(root.pointCount);
-
-		//	glm::vec3 center = {
-		//			(lasHeader_.xMin + lasHeader_.xMax) / 2.0,
-		//			(lasHeader_.yMin + lasHeader_.yMax) / 2.0,
-		//			(lasHeader_.zMin + lasHeader_.zMax) / 2.0
-		//	};
-
-		//	for (uint32_t i = 0; i < root.pointCount; i++)
-		//	{
-		//		dec.decompress(pointBuf.data());
-
-		//		const int32_t* xi = reinterpret_cast<const int32_t*>(&pointBuf[0]);
-		//		const int32_t* yi = reinterpret_cast<const int32_t*>(&pointBuf[4]);
-		//		const int32_t* zi = reinterpret_cast<const int32_t*>(&pointBuf[8]);
-
-		//		double x = *xi * lasHeader_.xScale + lasHeader_.xOffset;
-		//		double y = *yi * lasHeader_.yScale + lasHeader_.yOffset;
-		//		double z = *zi * lasHeader_.zScale + lasHeader_.zOffset;
-
-		//		glm::vec3 point(
-		//			static_cast<float>(x),
-		//			static_cast<float>(y),
-		//			static_cast<float>(z)
-		//		);
-
-		//		if (options_.centerOnZero)
-		//		{
-		//			point -= glm::vec3(center);
-		//		}
-
-		//		positions.push_back(point.x);
-		//		positions.push_back(point.y);
-		//		positions.push_back(point.z);
-
-		//		// Hardcode color to black + opaque alpha
-		//		r.push_back(0);
-		//		g.push_back(0);
-		//		b.push_back(0);
-		//		a.push_back(65535);
-		//	}
-
-		//	count = root.pointCount;
-		//	std::cout << "Decompressed " << root.pointCount << " points from root chunk.\n";
-		//}
-
 
 	private:
 		void verifyLasHeader(std::ifstream& file)
@@ -454,10 +377,11 @@ namespace core
 			uint16_t vlrCount = 0;
 			file.read(reinterpret_cast<char*>(&vlrCount), sizeof(uint16_t));
 
-			std::cout << "VLR count: " << vlrCount << std::endl;
+			//std::cout << "VLR count: " << vlrCount << std::endl;
 
 			file.seekg(375); // first VLR always at offset 375
 
+			// Try to find COPC info in one of the VLRs
 			for (uint16_t i = 0; i < vlrCount; ++i)
 			{
 				VlrHeader header{};
@@ -476,43 +400,8 @@ namespace core
 			}
 		}
 
-		/*void readEvlrs(std::ifstream& file)
-		{
-			uint64_t evlrOffset;
-			uint32_t evlrCount;
-
-			file.seekg(235);
-			file.read(reinterpret_cast<char*>(&evlrOffset), 8);
-			file.read(reinterpret_cast<char*>(&evlrCount), 4);
-
-			std::cout << "EVLR count: " << evlrCount
-				<< " at offset: " << evlrOffset << std::endl;
-
-			if (evlrCount == 0) return;
-
-			file.seekg(evlrOffset);
-			for (uint32_t i = 0; i < evlrCount; ++i)
-			{
-				EvlrHeader header{};
-				file.read(reinterpret_cast<char*>(&header), sizeof(header));
-
-				std::string userId(header.userId, 16);
-				if (userId.find("copc") != std::string::npos && header.recordId == 1000)
-				{
-					std::cout << "Found COPC Hierarchy EVLR at " << file.tellg() << std::endl;
-					readHierarchy(file, header);
-				}
-				else
-				{
-					file.seekg(header.recordLengthAfterHeader, std::ios::cur);
-				}
-			}
-		}*/
-
 		void readCopcInfo(std::ifstream& file)
 		{
-			std::streampos offset = file.tellg();
-
 			file.read(reinterpret_cast<char*>(&copcInfo_), sizeof(CopcInfo));
 
 			if (!file)
@@ -520,45 +409,6 @@ namespace core
 				throw std::runtime_error("Failed to read COPC Info VLR data.");
 			}
 		}
-
-		//void readHierarchy(std::ifstream& file, const EvlrHeader& header)
-		//{
-		//	// Go to root page offset specified in CopcInfo
-		//	file.seekg(copcInfo_.rootPageOffset, std::ios::beg);
-
-		//	uint64_t bytesRemaining = copcInfo_.rootPageSize;
-		//	const size_t entrySize = sizeof(Entry);
-		//	const size_t numEntries = bytesRemaining / entrySize;
-
-		//	std::cout << "Reading hierarchy page: "
-		//		<< numEntries << " entries at offset "
-		//		<< copcInfo_.rootPageOffset << std::endl;
-
-		//	for (size_t i = 0; i < numEntries; ++i)
-		//	{
-		//		Entry entry{};
-		//		file.read(reinterpret_cast<char*>(&entry), sizeof(Entry));
-
-		//		if (!file)
-		//		{
-		//			throw std::runtime_error("Failed reading Entry from hierarchy page");
-		//		}
-
-		//		entries_.push_back(entry);
-		//		// Interpret the entry
-		//		std::cout << "Entry[" << i << "] "
-		//			<< " L" << entry.key.level
-		//			<< " (" << entry.key.x << ", "
-		//			<< entry.key.y << ", "
-		//			<< entry.key.z << ")"
-		//			<< " offset=" << entry.offset
-		//			<< " size=" << entry.byteSize
-		//			<< " points=" << entry.pointCount << std::endl;
-
-		//		// TODO: If pointCount == -1, that means this entry points to another hierarchy page
-		//		// You can recursively load it later
-		//	}
-		//}
 
 		std::filesystem::path path_;
 		CopcReaderOptions options_;

@@ -54,7 +54,6 @@ namespace renderer
 
 		// Getters
 		VramSegment& get() { return segment; }
-
 		const VramSegment& get() const { return segment; }
 	};
 

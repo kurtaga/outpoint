@@ -38,7 +38,6 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "core/CopcLoader.hpp"
 #include "core/AABB.hpp"
 
 namespace app
@@ -94,44 +93,14 @@ namespace app
 		
 		Scene scene = SceneLoader::load(core::asset("fake.json"));
 
+		core::CopcTilesets copcTilesets;
+
 		sceneImportSystem(world, scene, rrc);
 		configureSystem(world, settings_);
 
-		core::CopcLoader copcLoader{ core::asset("autzen-classified.copc.laz") };
-		copcLoader.init();
-
-		for (auto& [key, node] : copcLoader.hierarchy())
-		{
-		
-			ecs::Entity entity = world.create();
-
-
-			glm::mat4 zUpToYUpMat = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
-			glm::quat zUpToYUpQuat = glm::quat_cast(zUpToYUpMat);
-
-
-			Trs rotationTrs{ .rotation = zUpToYUpQuat };
-			Trs translationTrs{ .translation = -copcLoader.center()};
-
-			glm::mat4 mat =
-				glm::mat4_cast(rotationTrs.rotation) *
-				glm::translate(glm::mat4(1.0f), translationTrs.translation);
-			mat = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 2310.0f, 0.0f)) * mat;
-
-			auto geometry = rrc.create<PointCloud, CopcChunk>(key);
-			auto worldTransform = rrc.create<Transform, Matrix>(mat);
-
-			world.addComponent<Renderable<PointCloud>>(entity, geometry);
-
-			world.addComponent<LocalTransform>(entity, Trs{}, Matrix{
-				mat
-				}, false);
-			world.addComponent<WorldTransform>(entity, worldTransform);
-			world.addComponent<LocalBbox>(entity, node.bbox);
-			world.addComponent<WorldBbox>(entity);
-			world.addComponent<Streamable>(entity);
-		}
-
+		ecs::Entity copcAsset = world.create();
+		world.addComponent<CopcSource>(copcAsset, &copcTilesets.getOrCreate(core::asset("autzen-classified.copc.laz")));
+	
 		while (!window.shouldClose())
 		{
 			float dt = timer.tick();
@@ -142,12 +111,14 @@ namespace app
 
 			renderer::FrameInput frameInput{};
 
+			copcSystem(world, rrc, taskScheduler);
+
 			transformSystem(world, rrc, world.root());
 			bboxSystem(world, rrc);
 			rtsCameraControllerSystem(world, inputState, dt);
 			cameraUpdateSystem(world, rrc);
 			setStreamTarget(world, rrc);
-			stream(world, rrc, taskScheduler, vramCache, copcLoader);
+			stream(world, rrc, taskScheduler, vramCache);
 			buildFrameInput(world, rrc, allocator, vramCache, frameInput);
 
 			//core::time_it("transformSystem", [&] {

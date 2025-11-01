@@ -146,8 +146,9 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\core\AABB.hpp" />
     <ClInclude Include="include\core\BitonicScheduler.hpp" />
-    <ClInclude Include="include\core\CopcLoader.hpp" />
+    <ClInclude Include="include\core\CopcHierarchy.hpp" />
     <ClInclude Include="include\core\CopcReader.hpp" />
+    <ClInclude Include="include\core\CopcTileset.hpp" />
     <ClInclude Include="include\core\DAG.hpp" />
     <ClInclude Include="include\core\DG.hpp" />
     <ClInclude Include="include\core\Frustum.hpp" />

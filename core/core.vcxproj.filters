@@ -75,7 +75,10 @@
     <ClInclude Include="include\core\CopcReader.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\core\CopcLoader.hpp">
+    <ClInclude Include="include\core\CopcHierarchy.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\core\CopcTileset.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

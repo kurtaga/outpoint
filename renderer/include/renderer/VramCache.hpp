@@ -47,6 +47,7 @@ namespace renderer
 	template <typename T>
 	struct VramCacheEntry : IVramCacheEntry
 	{
+		// TODO: shared_ptr? What if the reference becomes dangling?
 		const std::vector<T>& cpuData;
 
 		VramCacheEntry(VramCacheId id_, BufferUsage usage_,

@@ -7,9 +7,9 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
 
-#include "core/CopcLoader.hpp"
 #include "renderer/Buffer.hpp"
 #include "renderer/VramCache.hpp"
+#include "core/Copctileset.hpp"
 
 namespace app
 {
@@ -34,16 +34,10 @@ namespace app
 		core::AABB bbox;
 	};
 
-	struct FileCopc : public File<FileType::Copc>
-	{
-		core::AABB bbox;
-
-		double rootSpacing = 0.0;
-	};
-
-	struct CopcChunk
+	struct CopcTile
 	{
 		core::CopcVoxelKey key;
+		core::CopcTileset* tileset = nullptr;
 	};
 
 	struct Point
@@ -88,7 +82,7 @@ namespace app
 	{
 		renderer::VramCacheId vramId;
 		renderer::BufferUsage usage = Usage;
-		
+
 		size_t count = 0;
 	};
 

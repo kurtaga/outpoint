@@ -8,11 +8,14 @@
 
 #include "rrc/Registry.hpp"
 #include "core/AABB.hpp"
+#include "core/CopcTileset.hpp"
 
+#include "app/rrc/Representations.hpp"
 #include "app/rrc/Resources.hpp"
 
 namespace app
 {
+    // TODO: improve whole transform and bbox ECS logic (way too slow)
     struct LocalTransform
     {
         Trs trs;
@@ -33,6 +36,12 @@ namespace app
     struct WorldBbox
     {
         core::AABB bbox;
+    };
+
+    struct CopcSource
+    {
+        core::CopcTileset* tileset = nullptr;
+		bool initialized = false;
     };
 
     struct Culled
@@ -170,7 +179,6 @@ namespace app
         double lastPointerX = 0.0;
         double lastPointerY = 0.0;
     };
-
 
     struct FlyCameraController
     {

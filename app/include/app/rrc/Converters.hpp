@@ -3,7 +3,6 @@
 #include "core/LasReader.hpp"
 #include "core/PlyReader.hpp"
 #include "core/SplatReader.hpp"
-#include "core/CopcReader.hpp"
 #include "renderer/Allocator.hpp"
 
 #include "app/rrc/Representations.hpp"
@@ -84,21 +83,30 @@ namespace app
 		}
 	}
 
-	inline void convert(const CopcChunk& from, Vector<Point>& to,
-		core::CopcLoader& copcLoader)
+	inline void convert(const CopcTile& from, Vector<Point>& to)
 	{
-		std::cout << "converting CopcChunk to Vector<Point>\n";
+		if (!from.tileset)
+		{
+			throw std::runtime_error("No tileset");
+		}
+
+		//std::cout << "converting CopcChunk to Vector<Point>\n";
 		std::vector<float> positions;
 		core::AABB bbox;
 		std::vector<uint16_t> r, g, b, a;
-		size_t count;
+		//size_t count;
 
-		//core::CopcReader copcReader{from.path, opts};
-		//copcReader.open();
-		copcLoader.read(from.key, bbox, count, positions, r, g, b, a);
+		from.tileset->read(from.key, positions, r, g, b, a);
+
+		const core::CopcNode* copcNode = from.tileset->hierarchy().findNode(from.key);
+		if (!copcNode)
+		{
+			throw std::runtime_error("Invalid COPC node during conversion to Vector<Point>");
+		}
+
+		size_t count = copcNode ? copcNode->entry.pointCount : 0;
 
 		to.data.reserve(count);
-
 		for (int i = 0; i < count; i++)
 		{
 			glm::vec3 position = {
@@ -125,7 +133,7 @@ namespace app
 		const size_t count = from.data.size();
 		const size_t bytes = count * sizeof(Point);
 
-		std::cout << "converting to vramcacheentry" << std::endl;
+		//std::cout << "converting to vramcacheentry" << std::endl;
 		to.vramId = vramCache.create(Usage, from.data);
 		to.count = from.data.size();
 		
