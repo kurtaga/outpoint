@@ -10,43 +10,6 @@
 
 namespace core
 {
-	//enum class MemoryUnit
-	//{
-	//	B,
-	//	KiB,
-	//	MiB,
-	//	GiB
-	//};
-
-	//inline float to_memory_unit(uint64_t bytes, MemoryUnit unit)
-	//{
-	//	switch (unit)
-	//	{
-	//	case MemoryUnit::KiB:
-	//		return static_cast<float>(bytes) / 1024.0f;
-	//	case MemoryUnit::MiB:
-	//		return static_cast<float>(bytes) / (1024.0f * 1024.0f);
-	//	case MemoryUnit::GiB:
-	//		return static_cast<float>(bytes) / (1024.0f * 1024.0f * 1024.0f);
-	//	default:
-	//		return static_cast<float>(bytes);
-	//	}
-	//}
-
-	//inline const char* to_string(MemoryUnit unit)
-	//{
-	//	switch (unit)
-	//	{
-	//	case MemoryUnit::KiB:
-	//		return "KiB";
-	//	case MemoryUnit::MiB:
-	//		return "MiB";
-	//	case MemoryUnit::GiB:
-	//		return "GiB";
-	//	default: return "B";
-	//	}
-	//}
-
 	std::filesystem::path asset_root();
 
 	std::filesystem::path asset(const std::string& relative);

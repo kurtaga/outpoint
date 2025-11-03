@@ -32,12 +32,11 @@ namespace app
 	struct FileLas : public File<FileType::Las>
 	{
 		core::AABB bbox;
-	};
+	}; 
 
-	struct CopcTile
+	struct CopcChunk
 	{
-		core::CopcVoxelKey key;
-		core::CopcTileset* tileset = nullptr;
+		core::CopcTile tile;
 	};
 
 	struct Point

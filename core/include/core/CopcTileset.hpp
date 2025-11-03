@@ -19,23 +19,21 @@ namespace core
 		{
 			reader_.open();
 
-			const auto& info = reader_.info();
+			const auto& info = reader_.copcInfo();
 
-			center_ = glm::dvec3{ info.centerX, info.centerY, info.centerZ };
-			
 			hierarchy_ = CopcHierarchy(
-				center_,
+                glm::dvec3{ info.centerX, info.centerY, info.centerZ },
 				info.halfSize,
 				info.spacing
 			);
 		}
 		
 		// Expand root node (must be called first)
-		std::vector<CopcVoxelKey> loadRootPage()
+		std::vector<CopcKey> loadRootPage()
 		{
-			std::vector<CopcVoxelKey> addedKeys;
+			std::vector<CopcKey> addedKeys;
 
-			const auto& info = reader_.info();
+			const auto& info = reader_.copcInfo();
 
 			CopcPage rootPage = reader_.readPage(info.rootPageOffset, info.rootPageSize);
 
@@ -45,24 +43,24 @@ namespace core
 				addedKeys.push_back(entry.key);
 			}
 
-			hierarchy_->addPageEntries(rootPage);
+			hierarchy_->addEntries(rootPage);
 
 			return addedKeys;
 		}
 
 		// Expand specific node, if it is a page
-		std::vector<CopcVoxelKey> loadPage(const CopcVoxelKey& key)
+		std::vector<CopcKey> loadPage(const CopcKey& key)
 		{
 			//std::cout << "loading new page" << std::endl;
-			std::vector<CopcVoxelKey> addedKeys;
+			std::vector<CopcKey> addedKeys;
 
-			const CopcNode* node = hierarchy_->findNode(key);
-			if (!node || !node->refersToPage())
+			const CopcEntry* entry = hierarchy_->find(key);
+			if (!entry || !entry->isChunkEntry())
 			{
 				return addedKeys;
 			}
 
-			CopcPage newPage = reader_.readPage(node->offset(), node->byteSize());
+			CopcPage newPage = reader_.readPage(entry->offset, entry->byteSize);
 
 			addedKeys.reserve(newPage.entries.size());
 			for (const auto& entry : newPage.entries)
@@ -72,92 +70,193 @@ namespace core
 
 			// Semantically removes existing page node and replaces it
 			// with entry nodes (subtree)
-			hierarchy_->addPageEntries(newPage);
+			hierarchy_->addEntries(newPage);
 
 			return addedKeys;
 		}
 
-		void read(const CopcVoxelKey& key, std::vector<float>& positions,
+		void readChunk(const CopcKey& key, std::vector<float>& positions,
 			std::vector<uint16_t>& r, std::vector<uint16_t>& g,
 			std::vector<uint16_t>& b, std::vector<uint16_t>& a)
 		{
-			const CopcNode* node = hierarchy_->findNode(key);
-			if (!node)
+			const CopcEntry* entry = hierarchy_->find(key);
+            if (!entry)
 			{
 				throw std::runtime_error("Invalid COPC node");
 			}
 
-			if (node->refersToPage())
+			if (!entry->isChunkEntry())
 			{
 				throw std::runtime_error("Attempted to read COPC page as chunk");
 			}
 
-			reader_.readChunk(node->entry, positions, r, g, b, a);
+			reader_.readChunk(*entry, positions, r, g, b, a);
 		}
 
 		// Accessors
-		core::AABB bbox(const CopcVoxelKey& key) const noexcept
+        bool isChunk(const CopcKey& key)
+        {
+            return hierarchy_->isChunk(key);
+        }
+
+        bool isPage(const CopcKey& key)
+        {
+            return hierarchy_->isPage(key);
+        }
+
+		core::AABB bbox(const CopcKey& key) const noexcept
 		{
 			return hierarchy_->computeBbox(key);
 		}
 
-		bool isPage(const CopcVoxelKey& key)
-		{
-			const CopcNode* node = hierarchy_->findNode(key);
+        size_t pointCount(const CopcKey& key)
+        {
+            const CopcEntry* e = hierarchy_->find(key);
+            return e ? e->pointCount : 0;
+        }
 
-			return node && node->refersToPage();
-		}
+        double spacing(const CopcKey& key) const noexcept
+        {
+            return hierarchy_->computeSpacing(key);
+        }
 
-		// Getters
-		const glm::dvec3& center() const noexcept { return center_; }
-		CopcHierarchy& hierarchy() noexcept { return *hierarchy_; }
+        glm::dvec3 rootCenter() { return hierarchy_->rootCenter(); }
 
 	private:
 		CopcReader reader_;
 
-		glm::dvec3 center_{ 0.0, 0.0, 0.0 };
-
 		// Optional because it is constructed after reader is opened
 		std::optional<CopcHierarchy> hierarchy_;
 	};
+	
+    struct CopcTile
+    {
+        size_t tilesetId;
+        CopcKey key;
+    };
 
-	class CopcTilesets
-	{
-	public:
-		CopcTileset& getOrCreate(const std::filesystem::path& path)
-		{
-			std::string normalizedPath = normalize(path);
+    class Copc
+    {
+    public:
+        size_t open(const std::filesystem::path& path)
+        {
+            const std::string normalizedPath = normalize(path);
 
-			auto it = tilesets_.find(normalizedPath);
-			if (it != tilesets_.end())
-			{
-				return *(it->second);
-			}
+            auto it = pathToId_.find(normalizedPath);
 
-			auto tileset = std::make_unique<CopcTileset>(normalizedPath);
-			CopcTileset& ref = *tileset;
-			tilesets_[normalizedPath] = std::move(tileset);
+            if (it != pathToId_.end())
+            {
+                return it->second;
+            }
+            
+            size_t id = nextId_++;
 
-			return ref;
-		}
+            auto tileset = std::make_unique<CopcTileset>(path);
+            pathToId_[normalizedPath] = id;
+            tilesets_[id] = std::move(tileset);
+            
+            return id;
+        }
 
-		void remove(const std::filesystem::path& path)
-		{
-			tilesets_.erase(normalize(path));
-		}
+        void close(const std::filesystem::path& path)
+        {
+            const std::string normalizedPath = normalize(path);
 
-		void clear()
-		{
-			tilesets_.clear();
-		}
+            auto it = pathToId_.find(normalizedPath);
+            if (it == pathToId_.end())
+            {
+                return;
+            }
 
-	private:
-		std::string normalize(const std::filesystem::path& path)
-		{
-			return std::filesystem::weakly_canonical(path).string();
-		}
+            tilesets_.erase(it->second);
+            pathToId_.erase(it);
+        }
 
-		// TODO: think about shared_ptr
-		std::unordered_map<std::string, std::unique_ptr<CopcTileset>> tilesets_;
-	};
+
+        void closeAll()
+        {
+            tilesets_.clear();
+            pathToId_.clear();
+            nextId_ = 1;
+        }
+
+        std::vector<CopcTile> loadRootPage(size_t tilesetId)
+        {
+            CopcTileset& ts = tileset(tilesetId);
+            
+            std::vector<CopcTile> out;
+
+            std::vector<CopcKey> addedKeys = ts.loadRootPage();
+
+            out.reserve(addedKeys.size());
+            for (CopcKey addedKey : addedKeys)
+            {
+                out.push_back(CopcTile{ tilesetId, addedKey });
+            }
+
+            return out;
+        }
+
+        std::vector<CopcTile> loadPage(const CopcTile& tile)
+        {
+            CopcTileset& ts = tileset(tile.tilesetId);
+
+            std::vector<CopcTile> out;
+
+            std::vector<CopcKey> addedKeys = ts.loadPage(tile.key);
+
+            out.reserve(addedKeys.size());
+            for (CopcKey addedKey : addedKeys)
+            {
+                out.push_back(CopcTile{ tile.tilesetId, addedKey });
+            }
+
+            return out;
+        }
+
+        void readChunk(const CopcTile& tile, size_t& count, std::vector<float>& positions,
+            std::vector<uint16_t>& r, std::vector<uint16_t>& g,
+            std::vector<uint16_t>& b, std::vector<uint16_t>& a)
+        {
+            CopcTileset& ts = tileset(tile.tilesetId);
+
+            count = ts.pointCount(tile.key);
+            ts.readChunk(tile.key, positions, r, g, b, a);
+        }
+
+        core::AABB bbox(const CopcTile& tile)
+        {
+            return tileset(tile.tilesetId).bbox(tile.key);
+        }
+
+        bool isPage(const CopcTile& tile)
+        {
+            return tileset(tile.tilesetId).isPage(tile.key);
+        }
+
+        glm::dvec3 rootCenter(size_t tilesetId)
+        {
+            return tileset(tilesetId).rootCenter();
+        }
+
+    private:
+        CopcTileset& tileset(size_t id)
+        {
+            auto it = tilesets_.find(id);
+            assert(it != tilesets_.end() && "Invalid COPC tileset handle");
+            return *it->second;
+        }
+
+        std::string normalize(const std::filesystem::path& path)
+        {
+            // Canonical path, the one true, fully resolved absolute path.
+            // Weakly canonical does not require full path.
+            // For example ./apple/../test to /test
+            return std::filesystem::weakly_canonical(path).string();
+        }
+
+        std::unordered_map<size_t, std::unique_ptr<CopcTileset>> tilesets_;
+        std::unordered_map<std::string, size_t> pathToId_;
+        size_t nextId_ = 1;
+    };
 }

@@ -18,7 +18,7 @@ namespace app
 	{
 	};
 
-	class PointCloud : public rrc::Resource<File<Las>, CopcTile, Vector<Point>, VramArray<Vertex>>
+	class PointCloud : public rrc::Resource<File<Las>, CopcChunk, Vector<Point>, VramArray<Vertex>>
 	{
 	public:
 		std::size_t hash()

@@ -40,8 +40,19 @@ namespace app
 
     struct CopcSource
     {
-        core::CopcTileset* tileset = nullptr;
+        std::filesystem::path path;
 		bool initialized = false;
+    };
+
+    struct CopcTileChunk
+    {
+        core::CopcTile tile;
+        rrc::ResourceHandle<PointCloud> data;
+    };
+
+    struct CopcTilePage
+    {
+        core::CopcTile tile;
     };
 
     struct Culled

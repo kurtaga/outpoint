@@ -23,7 +23,8 @@
 namespace app
 {
 
-    inline void copcSystem(ecs::World& world, rrc::Registry& rrc, core::TaskScheduler& scheduler)
+    inline void copcSystem(ecs::World& world, rrc::Registry& rrc,
+        core::TaskScheduler& scheduler, core::Copc& copc)
     {
         world.forEach<CopcSource>(
             [&](ecs::Entity entity, CopcSource& copcSource)
@@ -32,9 +33,11 @@ namespace app
                 {
                     return; // already initialized
 				}
+
+                size_t tsId = copc.open(copcSource.path);
+
                 // Load metadata for the root
-                std::vector<core::CopcVoxelKey> rootKeys = copcSource.tileset->loadRootPage();
-                const auto& hierarchy = copcSource.tileset->hierarchy();
+                std::vector<core::CopcTile> rootTiles = copc.loadRootPage(tsId);
 
                 // Rotation to align COPC Z-up -> Y-up
                 glm::mat4 zUpToYUpMat = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
@@ -42,27 +45,45 @@ namespace app
 
                 // Global offset so scene is centered properly
                 Trs rotationTrs{ .rotation = zUpToYUpQuat };
-                Trs translationTrs{ .translation = -copcSource.tileset->center() };
+                Trs translationTrs{ .translation = -copc.rootCenter(tsId) };
 
                 glm::mat4 baseTransform =
                     glm::mat4_cast(rotationTrs.rotation) *
                     glm::translate(glm::mat4(1.0f), translationTrs.translation);
-                baseTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 2310.0f, 0.0f)) * baseTransform;
+                baseTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 500.0f, 0.0f)) * baseTransform;
 
                 // For each hierarchy node, spawn ECS entity
-                for (const auto& key : rootKeys)
+                for (const auto& tile : rootTiles)
                 {
                     ecs::Entity entity = world.create();
 
-                    auto geometry = rrc.create<PointCloud, CopcTile>(key, copcSource.tileset);
-                    auto worldTransform = rrc.create<Transform, Matrix>(baseTransform);
+                    if (copc.isPage(tile))
+                    {
+                        // Is a page
+                        auto geometry = rrc.create<PointCloud, CopcChunk>(tile);
+                        auto worldTransform = rrc.create<Transform, Matrix>(baseTransform);
 
-                    world.addComponent<Renderable<PointCloud>>(entity, geometry);
-                    world.addComponent<LocalTransform>(entity, Trs{}, Matrix{ baseTransform }, false);
-                    world.addComponent<WorldTransform>(entity, worldTransform);
-                    world.addComponent<LocalBbox>(entity, copcSource.tileset->bbox(key));
-                    world.addComponent<WorldBbox>(entity);
-                    world.addComponent<Streamable>(entity);
+                        world.addComponent<Renderable<PointCloud>>(entity, geometry);
+                        world.addComponent<LocalTransform>(entity, Trs{}, Matrix{ baseTransform }, false);
+                        world.addComponent<WorldTransform>(entity, worldTransform);
+                        world.addComponent<LocalBbox>(entity, copc.bbox(tile));
+                        world.addComponent<WorldBbox>(entity);
+                        world.addComponent<Streamable>(entity);
+                    }
+                    else
+                    {
+                        // Is a chunk
+                        auto geometry = rrc.create<PointCloud, CopcChunk>(tile);
+                        auto worldTransform = rrc.create<Transform, Matrix>(baseTransform);
+
+                        world.addComponent<Renderable<PointCloud>>(entity, geometry);
+                        world.addComponent<LocalTransform>(entity, Trs{}, Matrix{ baseTransform }, false);
+                        world.addComponent<WorldTransform>(entity, worldTransform);
+                        world.addComponent<LocalBbox>(entity, copc.bbox(tile));
+                        world.addComponent<WorldBbox>(entity);
+                        world.addComponent<Streamable>(entity);
+                    }
+                    
                 }
 
                 copcSource.initialized = true;
@@ -117,21 +138,21 @@ namespace app
         );
     }
 
-    bool lodCheck(const CopcTile& tile, glm::vec3 tileCenter, app::CameraState& cam)
-    {
-        const core::CopcNode* node = tile.tileset->hierarchy().findNode(tile.key);
+  //  bool lodCheck(const CopcChunk& chunk, glm::vec3 tileCenter, app::CameraState& cam)
+  //  {
+  //      const core::CopcNode* node = tile.tileset->hierarchy().findNode(tile.key);
 
-        if (!node)
-        {
-            return false;
-        }
+  //      if (!node)
+  //      {
+  //          return false;
+  //      }
 
-        float dist = glm::distance(tileCenter, cam.translation);
-        float pixelSize = node->spacing / dist; // approximate projected size
-        float projectedSize = pixelSize * cam.focal.y;
-		//std::cout << dist << ", " << cam.focal.y << ", " << projectedSize << std::endl;
-        return projectedSize > 1.0f;          // or threshold per LOD level
-    }
+  //      float dist = glm::distance(tileCenter, cam.translation);
+  //      float pixelSize = node->spacing / dist; // approximate projected size
+  //      float projectedSize = pixelSize * cam.focal.y;
+		////std::cout << dist << ", " << cam.focal.y << ", " << projectedSize << std::endl;
+  //      return projectedSize > 1.0f;          // or threshold per LOD level
+  //  }
 
     inline void setStreamTarget(ecs::World& world, rrc::Registry& rrc)
     {
@@ -191,28 +212,28 @@ namespace app
             }
         );
 
-        world.forEach<WorldBbox, Streamable, Renderable<PointCloud>>(
-            [&](ecs::Entity entity, WorldBbox& worldBbox, Streamable& streamable,
-                Renderable<PointCloud>& renderable)
-            {
-                if (rrc.has<CopcTile>(renderable.geometry))
-                {
-                    const auto& tile = rrc.get<CopcTile>(renderable.geometry);
-                    if (lodCheck(tile, worldBbox.bbox.center(), *cameraState))
-                    {
-                        streamable.target = streamable.target | StreamTarget::Cpu | StreamTarget::Gpu;
-                    }
-                    else
-                    {
-                        streamable.target = StreamTarget::Cpu;
-                    }
-				}
-            }
-        );
+    //    world.forEach<WorldBbox, Streamable, Renderable<PointCloud>>(
+    //        [&](ecs::Entity entity, WorldBbox& worldBbox, Streamable& streamable,
+    //            Renderable<PointCloud>& renderable)
+    //        {
+    //            if (rrc.has<CopcChunk>(renderable.geometry))
+    //            {
+    //                const auto& tile = rrc.get<CopcChunk>(renderable.geometry);
+    //            /*    if (lodCheck(tile, worldBbox.bbox.center(), *cameraState))
+    //                {*/
+    //                    streamable.target = streamable.target | StreamTarget::Cpu | StreamTarget::Gpu;
+    //               /* }
+    //                else
+    //                {
+    //                    streamable.target = StreamTarget::Cpu;
+    //                }*/
+				//}
+    //        }
+    //    );
     }
 
     inline void stream(ecs::World& world, rrc::Registry& rrc,
-        core::TaskScheduler& scheduler, renderer::VramCache& vramCache)
+        core::TaskScheduler& scheduler, renderer::VramCache& vramCache, core::Copc& copc)
     {
         std::vector<ecs::Entity> toDestroy;
 
@@ -236,23 +257,23 @@ namespace app
                                         core::LasReaderOptions{ .centerOnZero = true });
                                 }
                             )
-                            .onComplete(
-                                [&streamable]
-                                {
-                                    //std::cout << "finished streaming to cpu\n";
+                                .onComplete(
+                                    [&streamable]
+                                    {
+                                        //std::cout << "finished streaming to cpu\n";
 
-                                    streamable.current = streamable.current | StreamTarget::Cpu;
-                                    streamable.status = StreamStatus::Idle;
-                                }
-                            )
-                            .onError(
-                                [](std::exception_ptr exceptionPtr)
-                                {
-                                    std::cout << "error while streaming\n";
-                                }
-                            );
+                                        streamable.current = streamable.current | StreamTarget::Cpu;
+                                        streamable.status = StreamStatus::Idle;
+                                    }
+                                )
+                                .onError(
+                                    [](std::exception_ptr exceptionPtr)
+                                    {
+                                        std::cout << "error while streaming\n";
+                                    }
+                                );
                         }
-                        else if (rrc.has<CopcTile>(renderable.geometry))
+                        else if (rrc.has<CopcChunk>(renderable.geometry))
                         {
                             streamable.status = StreamStatus::Streaming;
 
@@ -263,18 +284,17 @@ namespace app
                             //streamable.status = StreamStatus::Idle;
 
                             //std::cout << "should stream copc" << std::endl;
-                            
-                            if (rrc.get<CopcTile>(renderable.geometry).tileset->isPage(rrc.get<CopcTile>(renderable.geometry).key))
+
+                            if (copc.isPage(rrc.get<CopcChunk>(renderable.geometry).tile))
                             {
-								std::cout << "should expand page "  
-                                    << rrc.get<CopcTile>(renderable.geometry).key.level
-                                    << rrc.get<CopcTile>(renderable.geometry).key.x
-                                    << rrc.get<CopcTile>(renderable.geometry).key.y
-                                    << rrc.get<CopcTile>(renderable.geometry).key.z
+                                std::cout << "should expand page "
+                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.depth
+                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.x
+                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.y
+                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.z
                                     << "\n";
                                 // Load metadata for the root
-                                std::vector<core::CopcVoxelKey> rootKeys = rrc.get<CopcTile>(renderable.geometry).tileset->loadPage(rrc.get<CopcTile>(renderable.geometry).key);
-                                const auto& hierarchy = rrc.get<CopcTile>(renderable.geometry).tileset->hierarchy();
+                                std::vector<core::CopcTile> tiles = copc.loadPage(rrc.get<CopcChunk>(renderable.geometry).tile);
 
                                 // Rotation to align COPC Z-up -> Y-up
                                 glm::mat4 zUpToYUpMat = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
@@ -282,7 +302,7 @@ namespace app
 
                                 // Global offset so scene is centered properly
                                 Trs rotationTrs{ .rotation = zUpToYUpQuat };
-                                Trs translationTrs{ .translation = -rrc.get<CopcTile>(renderable.geometry).tileset->center() };
+                                Trs translationTrs{ .translation = -copc.rootCenter(rrc.get<CopcChunk>(renderable.geometry).tile.tilesetId)};
 
                                 glm::mat4 baseTransform =
                                     glm::mat4_cast(rotationTrs.rotation) *
@@ -290,17 +310,17 @@ namespace app
                                 baseTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 3010.0f, 0.0f)) * baseTransform;
 
                                 // For each hierarchy node, spawn ECS entity
-                                for (const auto& key : rootKeys)
+                                for (const auto& tile : tiles)
                                 {
                                     ecs::Entity entity = world.create();
 
-                                    auto geometry = rrc.create<PointCloud, CopcTile>(key, rrc.get<CopcTile>(renderable.geometry).tileset);
+                                    auto geometry = rrc.create<PointCloud, CopcChunk>(tile);
                                     auto worldTransform = rrc.create<Transform, Matrix>(baseTransform);
 
                                     world.addComponent<Renderable<PointCloud>>(entity, geometry);
                                     world.addComponent<LocalTransform>(entity, Trs{}, Matrix{ baseTransform }, false);
                                     world.addComponent<WorldTransform>(entity, worldTransform);
-                                    world.addComponent<LocalBbox>(entity, rrc.get<CopcTile>(renderable.geometry).tileset->bbox(key));
+                                    world.addComponent<LocalBbox>(entity, copc.bbox(rrc.get<CopcChunk>(renderable.geometry).tile));
                                     world.addComponent<WorldBbox>(entity);
                                     world.addComponent<Streamable>(entity);
                                 }
@@ -310,9 +330,9 @@ namespace app
                             }
                            
                            scheduler.run(
-                                [&rrc, &renderable]()
+                                [&rrc, &renderable, &copc]()
                                 {
-                                    rrc.convert<CopcTile, Vector<Point>>(renderable.geometry);
+                                    rrc.convert<CopcChunk, Vector<Point>>(renderable.geometry, copc);
                                 }
                             )
                             .onComplete(

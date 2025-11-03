@@ -10,79 +10,52 @@
 
 namespace core
 {
-	// Node inside the COPC hierarchy (octree)
-	struct CopcNode
+	enum class CopcOctant : uint8_t
 	{
-		CopcEntry entry;
-
-		core::AABB bbox;
-
-		double halfSize = 0.0;
-		double spacing = 0.0;
-
-		static constexpr uint32_t kPagePointCount = std::numeric_limits<uint32_t>::max();
-
-		bool refersToPage()  const noexcept
-		{
-			return entry.pointCount == static_cast<uint32_t>(kPagePointCount);
-		}
-
-		bool refersToChunk() const noexcept
-		{
-			return entry.pointCount != static_cast<uint32_t>(kPagePointCount);
-		}
-
-		// Might refer to either a chunk in the file or a page in EVLR metadata
-		const uint32_t& offset() const noexcept { return entry.offset; }
-		const uint32_t& byteSize() const noexcept { return entry.byteSize; }
+		X0_Y0_Z0 = 0,
+		X1_Y0_Z0 = 1,
+		X0_Y1_Z0 = 2,
+		X1_Y1_Z0 = 3,
+		X0_Y0_Z1 = 4,
+		X1_Y0_Z1 = 5,
+		X0_Y1_Z1 = 6,
+		X1_Y1_Z1 = 7
 	};
+
+	inline CopcKey makeChildKey(const CopcKey& parent, CopcOctant octant) noexcept
+	{
+		const uint8_t dir = static_cast<uint8_t>(octant);
+		return {
+			parent.depth + 1,
+			(parent.x << 1) | (dir & 1),
+			(parent.y << 1) | ((dir >> 1) & 1),
+			(parent.z << 1) | ((dir >> 2) & 1)
+		};
+	}
 
 	class CopcHierarchy
 	{
 	public:
-		//using Node = std::variant<CopcHierarchyEntry, CopcHierarchyPage>;
-
 		CopcHierarchy() = default;
 
 		CopcHierarchy(glm::dvec3 center, double halfSize, double spacing)
-			: center_(center), halfSize_(halfSize), spacing_(spacing)
+			: rootCenter_(center), rootHalfSize_(halfSize), rootSpacing_(spacing)
 		{
 		}
 
-		void addPageEntries(const CopcPage& page)
+		void addEntries(const CopcPage& page)
 		{
 			for (const CopcEntry& entry : page.entries)
-			{
-				
-				CopcNode node{};
-				node.entry = entry;
-
-				const uint32_t level = entry.key.level;
-				node.halfSize = halfSize_ / static_cast<double>(1ull << level);
-				node.spacing = spacing_ / static_cast<double>(1ull << level);
-
-				const double fullSize = halfSize_ * 2.0;
-				const double nodeSize = fullSize / static_cast<double>(1ull << level);
-
-				const glm::dvec3 minRoot = center_ - glm::dvec3(halfSize_);
-
-				const glm::dvec3 offset(
-					entry.key.x * nodeSize,
-					entry.key.y * nodeSize,
-					entry.key.z * nodeSize
-				);
-
-				node.bbox = core::AABB(minRoot + offset, minRoot + offset + glm::dvec3(nodeSize));
-				
-				nodes_[entry.key] = std::move(node); // replace if exists
+			{	
+				entries_[entry.key] = entry; // replace if exists
 			}
 		}
 
-		const CopcNode* findNode(const CopcVoxelKey& key)
+		const core::CopcEntry* find(const CopcKey& key)
 		{
-			auto it = nodes_.find(key);
+			auto it = entries_.find(key);
 
-			if (it == nodes_.end())
+			if (it == entries_.end())
 			{
 				return nullptr;
 			}
@@ -90,12 +63,54 @@ namespace core
 			return &it->second;
 		}
 
-		core::AABB computeBbox(const CopcVoxelKey& key) const noexcept
+		// Known (already indexed) children keys
+		std::vector<CopcKey> childrenOf(const CopcKey& parent) const
 		{
-			double scale = 1.0 / static_cast<double>(1ull << key.level);
-			double fullSize = halfSize_ * 2.0 * scale;
+			std::vector<CopcKey> out;
+			
+			out.reserve(8);
+			for (int i = 0; i < 8; i++)
+			{
+				const auto childKey = makeChildKey(parent, static_cast<CopcOctant>(i));
+				if (entries_.find(childKey) != entries_.end())
+				{
+					out.push_back(childKey);
+				}
+			}
 
-			glm::dvec3 minRoot = center_ - glm::dvec3(halfSize_);
+			return out;
+		}
+
+		bool isChunk(const CopcKey& key)
+		{
+			const CopcEntry* entry = find(key);
+
+			if (entry)
+			{
+				return entry->isChunkEntry();
+			}
+
+			return false; // TODO: throw?
+		}
+
+		bool isPage(const CopcKey& key)
+		{
+			const CopcEntry* entry = find(key);
+
+			if (entry)
+			{
+				return !entry->isChunkEntry();
+			}
+
+			return false; // TODO: throw?
+		}
+
+		core::AABB computeBbox(const CopcKey& key) const noexcept
+		{
+			double scale = 1.0 / static_cast<double>(1ull << key.depth);
+			double fullSize = rootHalfSize_ * 2.0 * scale;
+
+			glm::dvec3 minRoot = rootCenter_ - glm::dvec3(rootHalfSize_);
 			glm::dvec3 offset(key.x * fullSize, key.y * fullSize, key.z * fullSize);
 
 			return core::AABB(
@@ -104,11 +119,26 @@ namespace core
 			);
 		}
 
-	private:
-		glm::dvec3 center_;
-		double halfSize_;
-		double spacing_;
+		double computeHalfSize(const CopcKey& key) const noexcept
+		{
+			return rootHalfSize_ / std::pow(2.0, static_cast<double>(key.depth));
+		}
 
-		std::unordered_map<CopcVoxelKey, CopcNode> nodes_;
+		double computeSpacing(const CopcKey& key) const noexcept
+		{
+			return rootSpacing_ / std::pow(2.0, static_cast<double>(key.depth));
+		}
+
+		glm::dvec3 rootCenter() const { return rootCenter_; }
+		double rootHalfSize() const { return rootHalfSize_; }
+		double rootSpacing() const { return rootSpacing_; }
+
+	private:
+		// Root node values
+		glm::dvec3 rootCenter_;
+		double rootHalfSize_;
+		double rootSpacing_;
+
+		std::unordered_map<CopcKey, CopcEntry> entries_;
 	};
 }

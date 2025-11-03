@@ -83,28 +83,19 @@ namespace app
 		}
 	}
 
-	inline void convert(const CopcTile& from, Vector<Point>& to)
+	inline void convert(const CopcChunk& from, Vector<Point>& to, core::Copc& copc)
 	{
-		if (!from.tileset)
-		{
-			throw std::runtime_error("No tileset");
-		}
-
 		//std::cout << "converting CopcChunk to Vector<Point>\n";
 		std::vector<float> positions;
 		core::AABB bbox;
 		std::vector<uint16_t> r, g, b, a;
-		//size_t count;
+		size_t count;
 
-		from.tileset->read(from.key, positions, r, g, b, a);
-
-		const core::CopcNode* copcNode = from.tileset->hierarchy().findNode(from.key);
-		if (!copcNode)
+		if (copc.isPage(from.tile))
 		{
-			throw std::runtime_error("Invalid COPC node during conversion to Vector<Point>");
+			throw std::runtime_error("Expected a COPC chunk, but it is a page");
 		}
-
-		size_t count = copcNode ? copcNode->entry.pointCount : 0;
+		copc.readChunk(from.tile, count, positions, r, g, b, a);
 
 		to.data.reserve(count);
 		for (int i = 0; i < count; i++)

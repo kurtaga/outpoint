@@ -93,13 +93,13 @@ namespace app
 		
 		Scene scene = SceneLoader::load(core::asset("fake.json"));
 
-		core::CopcTilesets copcTilesets;
+		core::Copc copc;
 
 		sceneImportSystem(world, scene, rrc);
 		configureSystem(world, settings_);
 
 		ecs::Entity copcAsset = world.create();
-		world.addComponent<CopcSource>(copcAsset, &copcTilesets.getOrCreate(core::asset("autzen-classified.copc.laz")));
+		world.addComponent<CopcSource>(copcAsset, core::asset("GKOT_459_102.copc.laz"));
 	
 		while (!window.shouldClose())
 		{
@@ -111,14 +111,14 @@ namespace app
 
 			renderer::FrameInput frameInput{};
 
-			copcSystem(world, rrc, taskScheduler);
+			copcSystem(world, rrc, taskScheduler, copc);
 
 			transformSystem(world, rrc, world.root());
 			bboxSystem(world, rrc);
 			rtsCameraControllerSystem(world, inputState, dt);
 			cameraUpdateSystem(world, rrc);
 			setStreamTarget(world, rrc);
-			stream(world, rrc, taskScheduler, vramCache);
+			stream(world, rrc, taskScheduler, vramCache, copc);
 			buildFrameInput(world, rrc, allocator, vramCache, frameInput);
 
 			//core::time_it("transformSystem", [&] {
