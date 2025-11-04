@@ -9,7 +9,7 @@
 #include "core/InputCodes.hpp"
 #include "core/InputState.hpp"
 #include "core/TaskScheduler.hpp"
-#include "core/CopcTileset.hpp"
+#include "core/Copc.hpp"
 #include "core/Frustum.hpp"
 #include "renderer/Allocator.hpp"
 
@@ -23,105 +23,62 @@
 namespace app
 {
 
-    inline void copcSystem(ecs::World& world, rrc::Registry& rrc,
-        core::TaskScheduler& scheduler, core::Copc& copc)
+    inline std::optional<CameraState> cameraStateSystem(ecs::World& world, rrc::Registry& rrc)
     {
-        world.forEach<CopcSource>(
-            [&](ecs::Entity entity, CopcSource& copcSource)
+        std::optional<CameraState> cameraState;
+
+        // Extract frustum from active camera
+        world.forEach<ActiveCamera>(
+            [&](ecs::Entity, ActiveCamera& activeCamera)
             {
-                if (copcSource.initialized == true)
-                {
-                    return; // already initialized
-				}
-
-                size_t tsId = copc.open(copcSource.path);
-
-                // Load metadata for the root
-                std::vector<core::CopcTile> rootTiles = copc.loadRootPage(tsId);
-
-                // Rotation to align COPC Z-up -> Y-up
-                glm::mat4 zUpToYUpMat = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
-                glm::quat zUpToYUpQuat = glm::quat_cast(zUpToYUpMat);
-
-                // Global offset so scene is centered properly
-                Trs rotationTrs{ .rotation = zUpToYUpQuat };
-                Trs translationTrs{ .translation = -copc.rootCenter(tsId) };
-
-                glm::mat4 baseTransform =
-                    glm::mat4_cast(rotationTrs.rotation) *
-                    glm::translate(glm::mat4(1.0f), translationTrs.translation);
-                baseTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 500.0f, 0.0f)) * baseTransform;
-
-                // For each hierarchy node, spawn ECS entity
-                for (const auto& tile : rootTiles)
-                {
-                    ecs::Entity entity = world.create();
-
-                    if (copc.isPage(tile))
-                    {
-                        // Is a page
-                        auto geometry = rrc.create<PointCloud, CopcChunk>(tile);
-                        auto worldTransform = rrc.create<Transform, Matrix>(baseTransform);
-
-                        world.addComponent<Renderable<PointCloud>>(entity, geometry);
-                        world.addComponent<LocalTransform>(entity, Trs{}, Matrix{ baseTransform }, false);
-                        world.addComponent<WorldTransform>(entity, worldTransform);
-                        world.addComponent<LocalBbox>(entity, copc.bbox(tile));
-                        world.addComponent<WorldBbox>(entity);
-                        world.addComponent<Streamable>(entity);
-                    }
-                    else
-                    {
-                        // Is a chunk
-                        auto geometry = rrc.create<PointCloud, CopcChunk>(tile);
-                        auto worldTransform = rrc.create<Transform, Matrix>(baseTransform);
-
-                        world.addComponent<Renderable<PointCloud>>(entity, geometry);
-                        world.addComponent<LocalTransform>(entity, Trs{}, Matrix{ baseTransform }, false);
-                        world.addComponent<WorldTransform>(entity, worldTransform);
-                        world.addComponent<LocalBbox>(entity, copc.bbox(tile));
-                        world.addComponent<WorldBbox>(entity);
-                        world.addComponent<Streamable>(entity);
-                    }
-                    
-                }
-
-                copcSource.initialized = true;
+                cameraState = rrc.get<app::CameraState>(activeCamera.resource);
             }
         );
+
+        return cameraState;
     }
 
-    inline void transformSystem(ecs::World& world, rrc::Registry& rrc,
-        ecs::Entity entity, const Matrix& parentWorld = Matrix::identity())
+    inline void transformSystem(ecs::World& world, rrc::Registry& rrc, core::TaskScheduler& scheduler)
     {
-        // Ensure entity has the required components
-        if (!world.hasComponent<LocalTransform>(entity) ||
-            !world.hasComponent<WorldTransform>(entity))
-        {
-            return; // skip entities missing transform data
-        }
-
-        // Get local transform
-        auto& localTransform = world.getComponent<LocalTransform>(entity);
-
-        if (localTransform.isDirty)
-        {
-            convert(localTransform.trs, localTransform.matrix);
-            localTransform.isDirty = false;
-        }
-
-        Matrix worldMatrix = parentWorld * localTransform.matrix;
-        rrc.get<Matrix>(world.getComponent<WorldTransform>(entity).resource) = worldMatrix;
-
-        // Recurse into children
-        if (world.hasComponent<ecs::Children>(entity))
-        {
-            auto& children = world.getComponent<ecs::Children>(entity);
-            for (ecs::Entity child : children.entities)
+        // Depth-first traversal to propagate transforms through the hierarchy
+        world.traverseDfs(world.root(),
+            [&](ecs::Entity entity)
             {
-                transformSystem(world, rrc, child, worldMatrix);
+                if (!world.hasComponent<LocalTransform>(entity) ||
+                    !world.hasComponent<WorldTransform>(entity))
+                {
+                    return true; // keep traversing, children might have transform
+                }
+
+                auto& local = world.getComponent<LocalTransform>(entity);
+                auto& worldTransform = world.getComponent<WorldTransform>(entity);
+
+                // Compute parent's world matrix (or identity for root)
+                Matrix parentWorld = Matrix::identity();
+                if (world.hasComponent<ecs::Parent>(entity))
+                {
+                    auto parent = world.getComponent<ecs::Parent>(entity).entity;
+                    if (world.hasComponent<WorldTransform>(parent))
+                    {
+                        parentWorld = rrc.get<Matrix>(
+                            world.getComponent<WorldTransform>(parent).resource);
+                    }
+                }
+
+                // Update local matrix if dirty
+                if (local.isDirty)
+                {
+                    convert(local.trs, local.matrix);
+                    local.isDirty = false;
+                }
+
+                // Compute and store world transform
+                Matrix worldMatrix = parentWorld * local.matrix;
+                rrc.get<Matrix>(worldTransform.resource) = worldMatrix;
+
+                return true;
             }
-        }
+        );
     }
 
     inline void bboxSystem(ecs::World& world, rrc::Registry& rrc)
@@ -138,62 +95,61 @@ namespace app
         );
     }
 
-  //  bool lodCheck(const CopcChunk& chunk, glm::vec3 tileCenter, app::CameraState& cam)
-  //  {
-  //      const core::CopcNode* node = tile.tileset->hierarchy().findNode(tile.key);
+    bool lodCheck(double spacing, glm::vec3 tileCenter, const app::CameraState& cam)
+    {
+        float dist = glm::distance(tileCenter, cam.translation);
+        float pixelSize = spacing / dist; // approximate projected size
+        float projectedSize = pixelSize * cam.focal.y;
+        //std::cout << dist << ", " << cam.focal.y << ", " << projectedSize << std::endl;
+        return projectedSize > 2.0f;          // or threshold per LOD level
+    }
 
-  //      if (!node)
-  //      {
-  //          return false;
-  //      }
-
-  //      float dist = glm::distance(tileCenter, cam.translation);
-  //      float pixelSize = node->spacing / dist; // approximate projected size
-  //      float projectedSize = pixelSize * cam.focal.y;
-		////std::cout << dist << ", " << cam.focal.y << ", " << projectedSize << std::endl;
-  //      return projectedSize > 1.0f;          // or threshold per LOD level
-  //  }
-
-    inline void setStreamTarget(ecs::World& world, rrc::Registry& rrc)
+    inline void setStreamTarget(ecs::World& world, rrc::Registry& rrc, core::Copc& copc)
     {
         CameraState* cameraState = nullptr;
 
-        // Extract frustum from active camera
-        world.forEach<ActiveCamera>(
-            [&](ecs::Entity, ActiveCamera& activeCamera)
+        world.forEach<ActiveCamera>([&](ecs::Entity, ActiveCamera& activeCamera)
             {
-                cameraState = &rrc.get<app::CameraState>(activeCamera.resource);
-            }
-        );
+                cameraState = &rrc.get<CameraState>(activeCamera.resource);
+            });
 
-        // TODO: what if there is no active camera - assert?
         if (!cameraState)
-        {
             return;
-        }
 
-        // Extract frustum from camera's view-projection matrix
         core::Frustum frustum = core::Frustum::fromViewProjection(cameraState->viewProjection);
 
-        // Set stream target
-        world.forEach<WorldBbox, Streamable>(
-            [&](ecs::Entity entity, WorldBbox& worldBbox, Streamable& streamable)
+        // BFS traversal through the hierarchy
+        world.traverseBfs(world.root(),
+            [&](ecs::Entity entity)
             {
-                core::FrustumIntersection intersection = frustum.classify(worldBbox.bbox);
-                // glm::length2 to avoid glm::distance sqrt computation
-                float distance2 = glm::length2(worldBbox.bbox.center() - cameraState->translation);
-                
-                // TODO: use distance 
+                if (!world.hasComponent<WorldBbox>(entity) ||
+                    !world.hasComponent<Streamable>(entity) ||
+                    !world.hasComponent<Renderable<PointCloud>>(entity))
+                {
+                    return true;
+                }
 
-                if (intersection == core::FrustumIntersection::Outside)
+                auto& worldBbox = world.getComponent<WorldBbox>(entity);
+                auto& streamable = world.getComponent<Streamable>(entity);
+                auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+
+                const auto& chunk = rrc.get<CopcChunk>(renderable.geometry);
+
+                core::FrustumIntersection intersection = frustum.classify(worldBbox.bbox);
+                bool visible = (intersection != core::FrustumIntersection::Outside);
+                bool meetsLod = lodCheck(chunk.spacing, worldBbox.bbox.center(), *cameraState);
+
+                if (!visible || !meetsLod)
                 {
                     streamable.target = StreamTarget::Disk;
                     if (!world.hasComponent<Culled>(entity))
                     {
                         world.addComponent<Culled>(entity);
                     }
+
+                    return false; // stop traversal into children
                 }
-                else if (intersection == core::FrustumIntersection::Intersecting)
+                else
                 {
                     streamable.target = StreamTarget::Cpu | StreamTarget::Gpu;
                     if (world.hasComponent<Culled>(entity))
@@ -201,185 +157,93 @@ namespace app
                         world.removeComponent<Culled>(entity);
                     }
                 }
-                else
-                {
-                    streamable.target = StreamTarget::Cpu | StreamTarget::Gpu;
-					if (world.hasComponent<Culled>(entity))
-                    {
-                        world.removeComponent<Culled>(entity);
-                    }
-                }
+
+                return true;
             }
         );
-
-    //    world.forEach<WorldBbox, Streamable, Renderable<PointCloud>>(
-    //        [&](ecs::Entity entity, WorldBbox& worldBbox, Streamable& streamable,
-    //            Renderable<PointCloud>& renderable)
-    //        {
-    //            if (rrc.has<CopcChunk>(renderable.geometry))
-    //            {
-    //                const auto& tile = rrc.get<CopcChunk>(renderable.geometry);
-    //            /*    if (lodCheck(tile, worldBbox.bbox.center(), *cameraState))
-    //                {*/
-    //                    streamable.target = streamable.target | StreamTarget::Cpu | StreamTarget::Gpu;
-    //               /* }
-    //                else
-    //                {
-    //                    streamable.target = StreamTarget::Cpu;
-    //                }*/
-				//}
-    //        }
-    //    );
     }
 
     inline void stream(ecs::World& world, rrc::Registry& rrc,
         core::TaskScheduler& scheduler, renderer::VramCache& vramCache, core::Copc& copc)
     {
-        std::vector<ecs::Entity> toDestroy;
-
-        world.forEach<Renderable<PointCloud>, WorldTransform, Streamable>(
-            [&](ecs::Entity entity, Renderable<PointCloud>& renderable, WorldTransform& worldTransform,
-                Streamable& streamable)
+        world.traverseBfs(world.root(), [&](ecs::Entity entity)
             {
+                // Process only entities that can be streamed
+                if (!world.hasComponent<Renderable<PointCloud>>(entity) ||
+                    !world.hasComponent<WorldTransform>(entity) ||
+                    !world.hasComponent<Streamable>(entity))
+                {
+                    return true; // skip but still visit children
+                }
+
+                auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+                auto& worldTransform = world.getComponent<WorldTransform>(entity);
+                auto& streamable = world.getComponent<Streamable>(entity);
+
+                // ---- CPU Streaming ----
                 if (streamable.shouldStreamIn(StreamTarget::Cpu) && streamable.isIdle())
                 {
                     if (!rrc.has<Vector<Point>>(renderable.geometry))
                     {
+                        streamable.status = StreamStatus::Streaming;
+
                         if (rrc.has<File<Las>>(renderable.geometry))
                         {
-                            streamable.status = StreamStatus::Streaming;
-
-                            //std::cout << "streaming to cpu\n";
-                            scheduler.run(
-                                [&rrc, &renderable]()
+                            scheduler.run([&rrc, &renderable]()
                                 {
                                     rrc.convert<File<Las>, Vector<Point>>(renderable.geometry,
                                         core::LasReaderOptions{ .centerOnZero = true });
-                                }
-                            )
-                                .onComplete(
-                                    [&streamable]
+                                })
+                                .onComplete([&streamable]
                                     {
-                                        //std::cout << "finished streaming to cpu\n";
-
-                                        streamable.current = streamable.current | StreamTarget::Cpu;
+                                        streamable.current |= StreamTarget::Cpu;
                                         streamable.status = StreamStatus::Idle;
-                                    }
-                                )
-                                .onError(
-                                    [](std::exception_ptr exceptionPtr)
+                                    })
+                                .onError([](std::exception_ptr)
                                     {
-                                        std::cout << "error while streaming\n";
-                                    }
-                                );
+                                        std::cerr << "Error while streaming LAS\n";
+                                    });
                         }
                         else if (rrc.has<CopcChunk>(renderable.geometry))
                         {
-                            streamable.status = StreamStatus::Streaming;
-
-                            //rrc.convert<CopcChunk, Vector<Point>>(renderable.geometry,
-                            //    copcSource);
-
-                            //streamable.current = streamable.current | StreamTarget::Cpu;
-                            //streamable.status = StreamStatus::Idle;
-
-                            //std::cout << "should stream copc" << std::endl;
-
-                            if (copc.isPage(rrc.get<CopcChunk>(renderable.geometry).tile))
-                            {
-                                std::cout << "should expand page "
-                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.depth
-                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.x
-                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.y
-                                    << rrc.get<CopcChunk>(renderable.geometry).tile.key.z
-                                    << "\n";
-                                // Load metadata for the root
-                                std::vector<core::CopcTile> tiles = copc.loadPage(rrc.get<CopcChunk>(renderable.geometry).tile);
-
-                                // Rotation to align COPC Z-up -> Y-up
-                                glm::mat4 zUpToYUpMat = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
-                                glm::quat zUpToYUpQuat = glm::quat_cast(zUpToYUpMat);
-
-                                // Global offset so scene is centered properly
-                                Trs rotationTrs{ .rotation = zUpToYUpQuat };
-                                Trs translationTrs{ .translation = -copc.rootCenter(rrc.get<CopcChunk>(renderable.geometry).tile.tilesetId)};
-
-                                glm::mat4 baseTransform =
-                                    glm::mat4_cast(rotationTrs.rotation) *
-                                    glm::translate(glm::mat4(1.0f), translationTrs.translation);
-                                baseTransform = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 3010.0f, 0.0f)) * baseTransform;
-
-                                // For each hierarchy node, spawn ECS entity
-                                for (const auto& tile : tiles)
-                                {
-                                    ecs::Entity entity = world.create();
-
-                                    auto geometry = rrc.create<PointCloud, CopcChunk>(tile);
-                                    auto worldTransform = rrc.create<Transform, Matrix>(baseTransform);
-
-                                    world.addComponent<Renderable<PointCloud>>(entity, geometry);
-                                    world.addComponent<LocalTransform>(entity, Trs{}, Matrix{ baseTransform }, false);
-                                    world.addComponent<WorldTransform>(entity, worldTransform);
-                                    world.addComponent<LocalBbox>(entity, copc.bbox(rrc.get<CopcChunk>(renderable.geometry).tile));
-                                    world.addComponent<WorldBbox>(entity);
-                                    world.addComponent<Streamable>(entity);
-                                }
-
-                                toDestroy.push_back(entity);
-                                return;
-                            }
-                           
-                           scheduler.run(
-                                [&rrc, &renderable, &copc]()
+                            scheduler.run([&rrc, &renderable, &copc]()
                                 {
                                     rrc.convert<CopcChunk, Vector<Point>>(renderable.geometry, copc);
-                                }
-                            )
-                            .onComplete(
-                                [&streamable]
-                                {
-                                    //std::cout << "finished streaming to cpu\n";
-
-                                    streamable.current = streamable.current | StreamTarget::Cpu;
-                                    streamable.status = StreamStatus::Idle;
-                                }
-                            )
-                            .onError(
-                                [](std::exception_ptr exceptionPtr)
-                                {
-                                    std::cout << "error while streaming copc\n";
-                                }
-                            );
+                                })
+                                .onComplete([&streamable]
+                                    {
+                                        streamable.current |= StreamTarget::Cpu;
+                                        streamable.status = StreamStatus::Idle;
+                                    })
+                                .onError([](std::exception_ptr)
+                                    {
+                                        std::cerr << "Error while streaming COPC\n";
+                                    });
                         }
                     }
                 }
                 else if (streamable.shouldStreamOut(StreamTarget::Cpu) && streamable.isIdle())
                 {
                     streamable.status = StreamStatus::Streaming;
-
                     rrc.remove<Vector<Point>>(renderable.geometry);
-
-                    streamable.current = streamable.current & ~StreamTarget::Cpu;
+                    streamable.current &= ~StreamTarget::Cpu;
                     streamable.status = StreamStatus::Idle;
                 }
 
+                // ---- GPU Streaming ----
                 if (streamable.shouldStreamIn(StreamTarget::Gpu) && streamable.isIdle())
                 {
                     if (rrc.has<Vector<Point>>(renderable.geometry))
                     {
                         streamable.status = StreamStatus::Streaming;
-                        
-                        //std::cout << "streaming to gpu\n";
-                        if (!rrc.has<VramArray<Vertex>>(renderable.geometry))
-                        {
-                            rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vramCache);
-                        }
 
-                        // Ensure the VRAM data is loaded
+                        if (!rrc.has<VramArray<Vertex>>(renderable.geometry))
+                            rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vramCache);
+
                         auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
                         vramCache.load(gpuArray.vramId);
 
-                        streamable.current = streamable.current | StreamTarget::Gpu;
+                        streamable.current |= StreamTarget::Gpu;
                         streamable.status = StreamStatus::Idle;
                     }
                 }
@@ -393,16 +257,12 @@ namespace app
                         vramCache.unload(gpuArray.vramId);
                     }
 
-                    streamable.current = streamable.current & ~StreamTarget::Gpu;
+                    streamable.current &= ~StreamTarget::Gpu;
                     streamable.status = StreamStatus::Idle;
                 }
-            }
-        );
 
-        for (auto entity : toDestroy)
-        {
-            world.destroy(entity);
-        }
+                return true; // continue traversal
+            });
     }
 
     inline void buildFrameInput(ecs::World& world,  rrc::Registry& rrc,
@@ -412,10 +272,11 @@ namespace app
         world.forEach<app::WorldTransform>(
             [&](ecs::Entity entity, app::WorldTransform& worldTransform)
             {
-                if (!rrc.has<app::Buffer<Storage>>(worldTransform.resource))
-                {
+                // TODO: need to check if transform changed
+                /*if (!rrc.has<app::Buffer<Storage>>(worldTransform.resource))
+                {*/
                     rrc.convert<app::Matrix, app::Buffer<Storage>>(worldTransform.resource, allocator);
-                }
+                //}
             }
         );
 
@@ -471,7 +332,7 @@ namespace app
             std::visit([&](auto&& object) {
                 using T = std::decay_t<decltype(object)>;
 
-                ecs::Entity entity = world.create();
+                ecs::Entity entity = world.create(root);
 
                 if constexpr (std::is_same_v<T, CameraObject>)
                 {
@@ -484,6 +345,8 @@ namespace app
                         glm::vec2{}, 1.0f);
                     world.addComponent<RtsCameraController>(entity);
                     world.addComponent<LocalTransform>(entity, object.trs);
+                    std::cout << object.trs.translation.y << std::endl;
+
                     world.addComponent<WorldTransform>(entity, worldTransform);
                 }
                 else if constexpr (std::is_same_v<T, RenderableObject>)

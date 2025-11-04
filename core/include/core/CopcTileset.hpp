@@ -11,11 +11,28 @@
 
 namespace core
 {
+    struct CopcNode
+    {
+        const CopcEntry& entry;
+        std::optional<CopcKey> parentKey;
+        AABB bbox; // local bbox, as in file
+        double spacing; // point spacing
+
+        CopcKey key() const { return entry.key; }
+        bool isChunk() const { return entry.isChunk(); }
+    };
+
+    using CopcTryExpandPredicateFunc =
+        std::function<bool(const CopcNode&)>;
+
+    using CopcForEachNewFunc =
+        std::function<void(const CopcNode&)>;
+
 	class CopcTileset
 	{
 	public:
 		explicit CopcTileset(const std::filesystem::path& path)
-			: reader_(path, CopcReaderOptions{})
+			: reader_(path, CopcReadOptions{})
 		{
 			reader_.open();
 
@@ -26,237 +43,117 @@ namespace core
 				info.halfSize,
 				info.spacing
 			);
+            
+            loadRootPage();
 		}
 		
-		// Expand root node (must be called first)
-		std::vector<CopcKey> loadRootPage()
+        void tryExpand(const CopcTryExpandPredicateFunc& predicate)
+        {
+            // Copy because hierarchy may mutate the pending pages
+            std::unordered_set<CopcKey> pageKeys = hierarchy_.pendingExpansion();
+
+            // Elements in unordered_set are const-qualified by definition
+            for (const CopcKey& pageKey : pageKeys) 
+            {
+                const CopcEntry* entry = hierarchy_.findEntry(pageKey);
+                if (!entry)
+                {
+                    continue;
+                }
+
+                CopcNode node{
+                    *entry,
+                    hierarchy_.parentOf(pageKey), // could be nullopt in this use case
+                    hierarchy_.computeBbox(pageKey),
+                    hierarchy_.computePointSpacing(pageKey)
+                };
+
+                if (predicate(node))
+                {
+                    loadPage(pageKey);
+                }
+            }
+        }
+
+        void forEachNew(const CopcForEachNewFunc& integrate)
+        {
+            std::unordered_set<CopcKey> subtreeRoots =
+                hierarchy_.consumeRecentlyExpanded();
+
+            // Elements in unordered_set are const-qualified by definition
+            for (const CopcKey& root : subtreeRoots)
+            {
+                hierarchy_.traverse(root,
+                    [&](const CopcEntry& entry, std::optional<CopcKey> parent)
+                    {
+                        CopcNode node{
+                            entry,
+                            parent,
+                            hierarchy_.computeBbox(entry.key),
+                            hierarchy_.computePointSpacing(entry.key)
+                        };
+
+                        integrate(node);
+
+                        return true; // when integrating always traverse all
+                    }
+                );
+            }
+        }
+
+		void readChunk(const CopcKey& key, size_t& pointCount,
+            std::vector<float>& positions, std::vector<uint16_t>& r,
+            std::vector<uint16_t>& g, std::vector<uint16_t>& b,
+            std::vector<uint16_t>& a)
 		{
-			std::vector<CopcKey> addedKeys;
-
-			const auto& info = reader_.copcInfo();
-
-			CopcPage rootPage = reader_.readPage(info.rootPageOffset, info.rootPageSize);
-
-			addedKeys.reserve(rootPage.entries.size());
-			for (const auto& entry : rootPage.entries)
-			{
-				addedKeys.push_back(entry.key);
-			}
-
-			hierarchy_->addEntries(rootPage);
-
-			return addedKeys;
-		}
-
-		// Expand specific node, if it is a page
-		std::vector<CopcKey> loadPage(const CopcKey& key)
-		{
-			//std::cout << "loading new page" << std::endl;
-			std::vector<CopcKey> addedKeys;
-
-			const CopcEntry* entry = hierarchy_->find(key);
-			if (!entry || !entry->isChunkEntry())
-			{
-				return addedKeys;
-			}
-
-			CopcPage newPage = reader_.readPage(entry->offset, entry->byteSize);
-
-			addedKeys.reserve(newPage.entries.size());
-			for (const auto& entry : newPage.entries)
-			{
-				addedKeys.push_back(entry.key);
-			}
-
-			// Semantically removes existing page node and replaces it
-			// with entry nodes (subtree)
-			hierarchy_->addEntries(newPage);
-
-			return addedKeys;
-		}
-
-		void readChunk(const CopcKey& key, std::vector<float>& positions,
-			std::vector<uint16_t>& r, std::vector<uint16_t>& g,
-			std::vector<uint16_t>& b, std::vector<uint16_t>& a)
-		{
-			const CopcEntry* entry = hierarchy_->find(key);
+			const CopcEntry* entry = hierarchy_.findEntry(key);
             if (!entry)
 			{
 				throw std::runtime_error("Invalid COPC node");
 			}
 
-			if (!entry->isChunkEntry())
+			if (!entry->isChunk())
 			{
 				throw std::runtime_error("Attempted to read COPC page as chunk");
 			}
 
-			reader_.readChunk(*entry, positions, r, g, b, a);
+            pointCount = entry->pointCount;
+			reader_.readChunk(entry->offset, entry->byteSize, entry->pointCount,
+                positions, r, g, b, a);
 		}
 
-		// Accessors
-        bool isChunk(const CopcKey& key)
-        {
-            return hierarchy_->isChunk(key);
-        }
-
-        bool isPage(const CopcKey& key)
-        {
-            return hierarchy_->isPage(key);
-        }
-
-		core::AABB bbox(const CopcKey& key) const noexcept
-		{
-			return hierarchy_->computeBbox(key);
-		}
-
-        size_t pointCount(const CopcKey& key)
-        {
-            const CopcEntry* e = hierarchy_->find(key);
-            return e ? e->pointCount : 0;
-        }
-
-        double spacing(const CopcKey& key) const noexcept
-        {
-            return hierarchy_->computeSpacing(key);
-        }
-
-        glm::dvec3 rootCenter() { return hierarchy_->rootCenter(); }
+        glm::dvec3 rootCenter() const { return hierarchy_.rootCenter(); }
 
 	private:
+        void loadRootPage()
+        {
+            const auto& info = reader_.copcInfo();
+
+            std::vector<CopcEntry> entries;
+            reader_.readPage(info.rootPageOffset, info.rootPageSize, entries);
+
+            hierarchy_.expand(makeRootKey(), entries);
+        }
+
+        // Expand specific node, if it is a page
+        void loadPage(const CopcKey& pageKey)
+        {
+            const CopcEntry* entry = hierarchy_.findEntry(pageKey);
+
+            if (!entry || entry->isChunk())
+            {
+                return; // not a page
+            }
+
+            std::vector<CopcEntry> entries;
+            reader_.readPage(entry->offset, entry->byteSize, entries);
+
+            // Semantically removes existing page node and replaces it
+            // with entry nodes (subtree)
+            hierarchy_.expand(pageKey, entries);
+        }
+
 		CopcReader reader_;
-
-		// Optional because it is constructed after reader is opened
-		std::optional<CopcHierarchy> hierarchy_;
+		CopcHierarchy hierarchy_;
 	};
-	
-    struct CopcTile
-    {
-        size_t tilesetId;
-        CopcKey key;
-    };
-
-    class Copc
-    {
-    public:
-        size_t open(const std::filesystem::path& path)
-        {
-            const std::string normalizedPath = normalize(path);
-
-            auto it = pathToId_.find(normalizedPath);
-
-            if (it != pathToId_.end())
-            {
-                return it->second;
-            }
-            
-            size_t id = nextId_++;
-
-            auto tileset = std::make_unique<CopcTileset>(path);
-            pathToId_[normalizedPath] = id;
-            tilesets_[id] = std::move(tileset);
-            
-            return id;
-        }
-
-        void close(const std::filesystem::path& path)
-        {
-            const std::string normalizedPath = normalize(path);
-
-            auto it = pathToId_.find(normalizedPath);
-            if (it == pathToId_.end())
-            {
-                return;
-            }
-
-            tilesets_.erase(it->second);
-            pathToId_.erase(it);
-        }
-
-
-        void closeAll()
-        {
-            tilesets_.clear();
-            pathToId_.clear();
-            nextId_ = 1;
-        }
-
-        std::vector<CopcTile> loadRootPage(size_t tilesetId)
-        {
-            CopcTileset& ts = tileset(tilesetId);
-            
-            std::vector<CopcTile> out;
-
-            std::vector<CopcKey> addedKeys = ts.loadRootPage();
-
-            out.reserve(addedKeys.size());
-            for (CopcKey addedKey : addedKeys)
-            {
-                out.push_back(CopcTile{ tilesetId, addedKey });
-            }
-
-            return out;
-        }
-
-        std::vector<CopcTile> loadPage(const CopcTile& tile)
-        {
-            CopcTileset& ts = tileset(tile.tilesetId);
-
-            std::vector<CopcTile> out;
-
-            std::vector<CopcKey> addedKeys = ts.loadPage(tile.key);
-
-            out.reserve(addedKeys.size());
-            for (CopcKey addedKey : addedKeys)
-            {
-                out.push_back(CopcTile{ tile.tilesetId, addedKey });
-            }
-
-            return out;
-        }
-
-        void readChunk(const CopcTile& tile, size_t& count, std::vector<float>& positions,
-            std::vector<uint16_t>& r, std::vector<uint16_t>& g,
-            std::vector<uint16_t>& b, std::vector<uint16_t>& a)
-        {
-            CopcTileset& ts = tileset(tile.tilesetId);
-
-            count = ts.pointCount(tile.key);
-            ts.readChunk(tile.key, positions, r, g, b, a);
-        }
-
-        core::AABB bbox(const CopcTile& tile)
-        {
-            return tileset(tile.tilesetId).bbox(tile.key);
-        }
-
-        bool isPage(const CopcTile& tile)
-        {
-            return tileset(tile.tilesetId).isPage(tile.key);
-        }
-
-        glm::dvec3 rootCenter(size_t tilesetId)
-        {
-            return tileset(tilesetId).rootCenter();
-        }
-
-    private:
-        CopcTileset& tileset(size_t id)
-        {
-            auto it = tilesets_.find(id);
-            assert(it != tilesets_.end() && "Invalid COPC tileset handle");
-            return *it->second;
-        }
-
-        std::string normalize(const std::filesystem::path& path)
-        {
-            // Canonical path, the one true, fully resolved absolute path.
-            // Weakly canonical does not require full path.
-            // For example ./apple/../test to /test
-            return std::filesystem::weakly_canonical(path).string();
-        }
-
-        std::unordered_map<size_t, std::unique_ptr<CopcTileset>> tilesets_;
-        std::unordered_map<std::string, size_t> pathToId_;
-        size_t nextId_ = 1;
-    };
 }

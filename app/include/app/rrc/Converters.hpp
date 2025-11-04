@@ -3,6 +3,7 @@
 #include "core/LasReader.hpp"
 #include "core/PlyReader.hpp"
 #include "core/SplatReader.hpp"
+#include "core/Copc.hpp"
 #include "renderer/Allocator.hpp"
 
 #include "app/rrc/Representations.hpp"
@@ -91,11 +92,9 @@ namespace app
 		std::vector<uint16_t> r, g, b, a;
 		size_t count;
 
-		if (copc.isPage(from.tile))
-		{
-			throw std::runtime_error("Expected a COPC chunk, but it is a page");
-		}
-		copc.readChunk(from.tile, count, positions, r, g, b, a);
+		core::CopcTileset& tileset = copc.tileset(from.tilesetId);
+
+		tileset.readChunk(from.key, count, positions, r, g, b, a);
 
 		to.data.reserve(count);
 		for (int i = 0; i < count; i++)
@@ -115,6 +114,8 @@ namespace app
 
 			to.data.emplace_back(Point{ position , packedColor });
 		}
+		//std::cout << "finished converting CopcChunk to Vector<Point>\n";
+
 	}
 
 	template <renderer::BufferUsage Usage>

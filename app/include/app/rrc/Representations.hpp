@@ -9,7 +9,7 @@
 
 #include "renderer/Buffer.hpp"
 #include "renderer/VramCache.hpp"
-#include "core/Copctileset.hpp"
+#include "core/Copc.hpp"
 
 namespace app
 {
@@ -36,7 +36,9 @@ namespace app
 
 	struct CopcChunk
 	{
-		core::CopcTile tile;
+		core::CopcTilesetId tilesetId;
+		core::CopcKey key;
+		double spacing = 0.0;
 	};
 
 	struct Point

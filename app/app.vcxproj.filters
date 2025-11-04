@@ -56,5 +56,8 @@
     <ClInclude Include="include\app\scene\Streamer.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\app\scene\CopcSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

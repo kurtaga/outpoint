@@ -1,5 +1,7 @@
 #pragma once
 
+#include <queue>
+
 #include <entt/entt.hpp>
 
 #include "ecs/Entity.hpp"
@@ -58,6 +60,15 @@ namespace ecs
         // Destroy an entity from the scene
         void destroy(Entity entity)
         {
+            if (hasComponent<Children>(entity))
+            {
+                auto& children = getComponent<Children>(entity).entities;
+                for (auto child : children)
+                {
+                    destroy(child);
+                }
+            }
+
             ecs_.destroy(static_cast<entt::entity>(entity));
         }
 
@@ -121,6 +132,70 @@ namespace ecs
                     },
                     args
                 );
+            }
+        }
+        
+        // Depth-first search (DFS) travelsal — processes
+        // each branch fully before moving to siblings.
+        // Suitable for hierarchical updates like transform propagation.
+        // Implemented iteratively (using an explicit stack) to avoid potential
+        // recursion depth issues on deep trees.
+        template<typename Func>
+        void traverseDfs(Entity root, Func&& fn)
+        {
+            std::vector<Entity> stack{ root };
+
+            while (!stack.empty())
+            {
+                Entity entity = stack.back();
+                stack.pop_back();
+
+                // If callback returns false, skip this node’s subtree
+                if (!fn(entity))
+                {
+                    continue;
+                }
+
+                if (hasComponent<Children>(entity))
+                {
+                    auto& children = getComponent<Children>(entity).entities;
+
+                    // Reverse so traversal order matches recursive DFS
+                    for (auto it = children.rbegin(); it != children.rend(); it++)
+                    {
+                        stack.push_back(*it);
+                    }
+                }
+            }
+        }
+
+        // Breadth-first search (BFS) travelsal — processes
+        // entities level by level. Useful for systems like LOD,
+        // visibility, or streaming prioritization.
+        template<typename Func>
+        void traverseBfs(Entity root, Func&& fn)
+        {
+            std::queue<Entity> queue;
+            queue.push(root);
+
+            while (!queue.empty())
+            {
+                Entity entity = queue.front();
+                queue.pop();
+
+                // If callback returns false, skip its children
+                if (!fn(entity))
+                {
+                    continue;
+                }
+
+                if (hasComponent<Children>(entity))
+                {
+                    for (auto child : getComponent<Children>(entity).entities)
+                    {
+                        queue.push(child);
+                    }
+                }
             }
         }
 

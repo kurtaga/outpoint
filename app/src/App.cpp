@@ -13,8 +13,8 @@
 #include "core/Timer.hpp"
 #include "core/InputState.hpp"
 #include "core/ThreadPool.hpp"
+#include "core/Copc.hpp"
 #include "core/Utils.hpp"
-#include "core/Units.hpp"
 #include "core/TaskScheduler.hpp"
 #include "renderer/WgpuContext.hpp"
 #include "renderer/Surface.hpp"
@@ -34,6 +34,7 @@
 #include "app/Settings.hpp"
 #include "app/scene/SceneLoader.hpp"
 #include "app/scene/Systems.hpp"
+#include "app/scene/CopcSystem.hpp"
 #include "app/renderer/Render.hpp"
 
 #include <webgpu/webgpu_cpp.h>
@@ -91,16 +92,17 @@ namespace app
 
 		ecs::World world{};
 		
+		core::Copc copc{};
+
 		Scene scene = SceneLoader::load(core::asset("fake.json"));
 
-		core::Copc copc;
+		CopcSystem copcSystem{ world, rrc, copc };
+		copcSystem.addInstance(core::asset("ljubljana.copc.laz"));
+		//copcSystem.addTileset(core::asset("autzen-classified.copc.laz"));
 
 		sceneImportSystem(world, scene, rrc);
 		configureSystem(world, settings_);
 
-		ecs::Entity copcAsset = world.create();
-		world.addComponent<CopcSource>(copcAsset, core::asset("GKOT_459_102.copc.laz"));
-	
 		while (!window.shouldClose())
 		{
 			float dt = timer.tick();
@@ -111,50 +113,35 @@ namespace app
 
 			renderer::FrameInput frameInput{};
 
-			copcSystem(world, rrc, taskScheduler, copc);
-
-			transformSystem(world, rrc, world.root());
+			core::time_it("transform",
+				[&]{transformSystem(world, rrc, taskScheduler); });
+			
 			bboxSystem(world, rrc);
-			rtsCameraControllerSystem(world, inputState, dt);
-			cameraUpdateSystem(world, rrc);
-			setStreamTarget(world, rrc);
-			stream(world, rrc, taskScheduler, vramCache, copc);
-			buildFrameInput(world, rrc, allocator, vramCache, frameInput);
+			core::time_it("cameraController",
+				[&]{rtsCameraControllerSystem(world, inputState, dt);});
+			core::time_it("cameraUpdate",
+				[&] {cameraUpdateSystem(world, rrc);});
 
-			//core::time_it("transformSystem", [&] {
-			//transformSystem(world, rrc, world.root());
-			//	});
-			//core::time_it("bboxSystem", [&] {
-			//bboxSystem(world, rrc);
-			//	});
-			//core::time_it("rtsCameraControllerSystem", [&] {
-			//rtsCameraControllerSystem(world, inputState, dt);
-			//	});
+			std::optional<CameraState> cameraStateOpt = cameraStateSystem(world, rrc);
+			if (!cameraStateOpt)
+			{
+				continue;
+			
+			}
+			CameraState cameraState = *cameraStateOpt;
+	
+			core::time_it("copcUpdate",
+				[&] {copcSystem.update(cameraState); });
 
-			//core::time_it("cameraUpdateSystem", [&] {
-			//cameraUpdateSystem(world, rrc);
-			//	});
+			core::time_it("streamTarget",
+				[&]{setStreamTarget(world, rrc, copc);});
+			core::time_it("stream",
+				[&]{stream(world, rrc, taskScheduler, vramCache, copc);});
+			core::time_it("buildframeinput",
+				[&]{buildFrameInput(world, rrc, allocator, vramCache, frameInput);});
 
-			//core::time_it("setStreamTarget", [&] {
-			//setStreamTarget(world, rrc);
-			//	});
-
-			//core::time_it("stream", [&] {
-			//stream(world, rrc, taskScheduler, vramCache);
-			//	});
-
-			//core::time_it("buildFrameInput", [&] {
-			//buildFrameInput(world, rrc, allocator, vramCache, frameInput);
-			//	});
-
-			//imguiContext.beginFrame();
-
-			/*core::time_it("render", [&] {
-			renderer.render(renderGraph, frameInput, swapchainTarget);
-				});*/
-			renderer.render(renderGraph, frameInput, swapchainTarget);
-
-			//imguiContext.endFrame();
+			core::time_it("render",
+				[&]{renderer.render(renderGraph, frameInput, swapchainTarget);});
 
 			inputState.reset();
 		}   

@@ -9,17 +9,30 @@
 #include <lazperf/readers.hpp>
 #include <lazperf/header.hpp>
 #include <lazperf/filestream.hpp>
-#include <lazperf/readers.hpp>
 
 #include "core/AABB.hpp"
 
 namespace core
 {
-#pragma pack(push, 1)
+	// Normally, C++ adds invisible "padding" bytes between struct
+	// members to align data in memory (for faster CPU access).
+	// 1 byte field followed by an 8 - byte double will
+	// cause the compiler to insert 7 unused bytes of padding.
+	// When reading raw binary data that padding would make all
+	// the offsets wrong. 
+#pragma pack(push, 1) // We tell the compiler to not insert any padding
 	struct LasHeader
 	{
+		char signature[4];
+
+		uint8_t versionMajor;
+		uint8_t versionMinor;
+
+		uint16_t headerByteSize;
+		uint32_t vlrCount;
+
 		uint8_t pointFormat;
-		uint16_t pointLength;
+		uint16_t pointRecordByteSize;
 
 		double xScale;
 		double yScale;
@@ -37,10 +50,28 @@ namespace core
 
 		double zMax;
 		double zMin;
-	};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
+		bool copcVerify()
+		{
+			if (strncmp(signature, "LASF", 4) != 0)
+			{
+				return false;
+			}
+
+			if (versionMajor != 1 || versionMinor != 4)
+			{
+				return false;
+			}
+
+			if (pointFormat < 6 || pointFormat > 8)
+			{
+				return false;
+			}
+
+			return true;
+		}
+	};
+
 	struct LasPointFormat6
 	{
 		int32_t x;
@@ -59,25 +90,19 @@ namespace core
 		uint16_t pointSourceId;
 		double gpsTime;
 	};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
 	struct LasPointFormat7 : public LasPointFormat6
 	{
 		uint16_t red;
 		uint16_t green;
 		uint16_t blue;
 	};
-#pragma pack(pop)
-
-#pragma pack(push, 1)
+	
 	struct LasPointFormat8 : public LasPointFormat7
 	{
 		uint16_t nir; // near-infrared channel
 	};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
 	struct VlrHeader
 	{
 		uint16_t reserved; // must be zero
@@ -89,9 +114,7 @@ namespace core
 
 		char description[32];
 	};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
 	struct EvlrHeader
 	{
 		uint16_t reserved; // must be zero
@@ -100,9 +123,7 @@ namespace core
 		uint64_t recordLengthAfterHeader;
 		char description[32];
 	};
-#pragma pack(pop)
 
-#pragma pack(push, 1)
 	struct CopcInfo
 	{
 		double centerX;
@@ -120,10 +141,8 @@ namespace core
 
 		uint64_t reserved[11]; // must be zero
 	};
-#pragma pack(pop)
 
 	// Voxel key
-#pragma pack(push, 1)
 	struct CopcKey
 	{
 		int32_t depth;
@@ -140,7 +159,6 @@ namespace core
 				z == other.z;
 		}
 	};
-#pragma pack(pop)
 }
 
 namespace std
@@ -161,7 +179,6 @@ namespace std
 
 namespace core
 {
-#pragma pack(push, 1)
 	struct CopcEntry
 	{
 		CopcKey key;
@@ -169,11 +186,14 @@ namespace core
 		uint32_t byteSize = 0;
 		uint32_t pointCount = 0; // if -1 it is a page
 
-		bool isChunkEntry() const
+		bool isChunk() const
 		{
 			return pointCount != -1;
 		}
 	};
+
+	//  Below this point, normal memory alignment is restored.
+	//  Classes that use STL types, so they should not be packed.
 #pragma pack(pop)
 
 	struct CopcPage
@@ -181,16 +201,16 @@ namespace core
 		std::vector<CopcEntry> entries;
 	};
 
-	struct CopcReaderOptions
+	struct CopcReadOptions
 	{
 	};
 
 	class CopcReader
 	{
 	public:
-		explicit CopcReader(const std::filesystem::path& path,
-			const CopcReaderOptions& opts = {})
-			: path_(path), options_(opts)
+		CopcReader(const std::filesystem::path& path,
+			const CopcReadOptions& options = {})
+			: path_(path), options_(options)
 		{
 		}
 
@@ -202,29 +222,21 @@ namespace core
 				throw std::runtime_error("Failed to open COPC file: " + path_.string());
 			}
 
-			// Verify LAS version and signature
-			verifyLasHeader(file);
-
 			// Read LAS header
 			readLasHeader(file);
-			
-			// Read COPC info, which is in VLR
-			readVlrs(file);	
-		}
 
-		CopcPage readPage(const CopcEntry& entry)
-		{
-			if (entry.isChunkEntry())
+			// Verify it is COPC valid
+			if (!lasHeader_.copcVerify())
 			{
-				throw std::runtime_error("Trying to read a page, but entry is a chunk");
+				throw std::runtime_error("LAS file is not COPC valid");
 			}
-
-			return readPage(entry.offset, entry.byteSize);
+			
+			// Read COPC info, which is in VLR (usually the first)
+			readLasVlrs(file);	
 		}
 
-		CopcPage readPage(uint64_t offset, uint64_t size)
+		void readPage(uint64_t offset, uint64_t size, std::vector<CopcEntry>& entries)
 		{
-
 			std::ifstream file(path_, std::ios::binary);
 			file.seekg(offset, std::ios::beg);
 			if (!file)
@@ -235,9 +247,7 @@ namespace core
 			const size_t entrySize = sizeof(CopcEntry);
 			size_t numEntries = size / entrySize;
 
-			CopcPage page;
-
-			page.entries.resize(numEntries);
+			entries.resize(numEntries);
 			for (size_t i = 0; i < numEntries; i++)
 			{
 				CopcEntry entry;
@@ -254,56 +264,41 @@ namespace core
 					throw std::runtime_error("Failed to read COPC hierarchy page.");
 				}
 
-				page.entries[i] = entry;
+				entries[i] = entry;
 			}
-
-			return page;
 		}
 
-		void readChunk(const CopcEntry& entry, std::vector<float>& positions,
-			std::vector<uint16_t>& r, std::vector<uint16_t>& g,
-			std::vector<uint16_t>& b, std::vector<uint16_t>& a)
+		void readChunk(uint64_t offset, uint64_t byteSize, uint32_t pointCount,
+			std::vector<float>& positions, std::vector<uint16_t>& r,
+			std::vector<uint16_t>& g, std::vector<uint16_t>& b,
+			std::vector<uint16_t>& a)
 		{
-			// NOTE: Assumes entry refers to a chunk, not a page (i.e., pointCount != -1)
-			// Higher abstraction should check this, as to not double check?
-			if (!entry.isChunkEntry())
-			{
-				throw std::runtime_error("Trying to read a chunk, but entry is a page");
-			}
-
 			std::ifstream file(path_, std::ios::binary);
 			if (!file)
 			{
 				throw std::runtime_error("Failed to open COPC file for chunk read");
 			}
 
-			file.seekg(entry.offset, std::ios::beg);
+			file.seekg(offset, std::ios::beg);
 
-			std::vector<char> compressed(entry.byteSize);
-			file.read(compressed.data(), entry.byteSize);
+			std::vector<char> compressed(byteSize);
+			file.read(compressed.data(), byteSize);
 			if (!file)
 			{
 				throw std::runtime_error("Failed to read LAZ chunk");
 			}
 
 			int pointFormat = lasHeader_.pointFormat;
-			int pointLength = lasHeader_.pointLength;
+			int pointRecordByteSize = lasHeader_.pointRecordByteSize;
 			int extraBytes = 0;
 
-			lazperf::reader::chunk_decompressor decompressor(pointFormat, extraBytes, compressed.data());
-			std::vector<char> pointBuf(pointLength);
+			lazperf::reader::chunk_decompressor decompressor{
+				pointFormat,
+				extraBytes,
+				compressed.data()
+			};
 
-			positions.resize(entry.pointCount * 3);
-			r.resize(entry.pointCount);
-			g.resize(entry.pointCount);
-			b.resize(entry.pointCount);
-			a.resize(entry.pointCount);
-
-			/*glm::vec3 center = {
-				(lasHeader_.xMin + lasHeader_.xMax) / 2.0,
-				(lasHeader_.yMin + lasHeader_.yMax) / 2.0,
-				(lasHeader_.zMin + lasHeader_.zMax) / 2.0
-			};*/
+			std::vector<char> pointBuffer(lasHeader_.pointRecordByteSize);
 
 			auto pushPoint = [&](uint32_t i, int32_t xi, int32_t yi, int32_t zi,
 				uint16_t rValue, uint16_t gValue, uint16_t bValue)
@@ -313,10 +308,6 @@ namespace core
 					double z = zi * lasHeader_.zScale + lasHeader_.zOffset;
 
 					glm::vec3 point(static_cast<float>(x), static_cast<float>(y), static_cast<float>(z));
-					/*if (options_.centerOnZero)
-					{
-						point -= center;
-					}*/
 
 					size_t base = static_cast<size_t>(i) * 3;
 					positions[base + 0] = point.x;
@@ -329,29 +320,41 @@ namespace core
 					a[i] = 65535;
 				};
 
-			for (uint32_t i = 0; i < entry.pointCount; i++)
+			positions.resize(pointCount * 3);
+			r.resize(pointCount);
+			g.resize(pointCount);
+			b.resize(pointCount);
+			a.resize(pointCount);
+
+			for (uint32_t i = 0; i < pointCount; i++)
 			{
-				decompressor.decompress(pointBuf.data());
+				decompressor.decompress(pointBuffer.data());
 
 				switch (pointFormat)
 				{
 				case 6:
 				{
-					const auto* p = reinterpret_cast<const LasPointFormat6*>(pointBuf.data());
-					pushPoint(i, p->x, p->y, p->z, 65535, 65535, 65535);
+					const auto* point =
+						reinterpret_cast<const LasPointFormat6*>(pointBuffer.data());
+					pushPoint(i, point->x, point->y, point->z, 65535, 65535, 65535);
+					
 					break;
 				}
 				case 7:
 				{
-					const auto* p = reinterpret_cast<const LasPointFormat7*>(pointBuf.data());
-					pushPoint(i, p->x, p->y, p->z, p->red, p->green, p->blue);
+					const auto* point =
+						reinterpret_cast<const LasPointFormat7*>(pointBuffer.data());
+					pushPoint(i, point->x, point->y, point->z, point->red, point->green, point->blue);
+					
 					break;
 				}
 				case 8:
 				{
-					const auto* p = reinterpret_cast<const LasPointFormat8*>(pointBuf.data());
-					pushPoint(i, p->x, p->y, p->z, p->red, p->green, p->blue);
-					break; // nir ignored for now, but could be stored later if needed
+					const auto* point =
+						reinterpret_cast<const LasPointFormat8*>(pointBuffer.data());
+					pushPoint(i, point->x, point->y, point->z, point->red, point->green, point->blue);
+					
+					break; // nir ignored for now
 				}
 				default:
 					throw std::runtime_error("Unsupported LAS point format: " + std::to_string(pointFormat));
@@ -363,41 +366,38 @@ namespace core
 		const CopcInfo& copcInfo() const { return copcInfo_; }
 
 	private:
-		void verifyLasHeader(std::ifstream& file)
-		{
-			// Check LAS signature
-			char signature[4];
-			file.read(signature, 4);
-
-			if (strncmp(signature, "LASF", 4) != 0)
-			{
-				throw std::runtime_error("Invalid LAS signature.");
-			}
-
-			// Check LAS version is 1.4 (COPC requires 1.4)
-			file.seekg(24);
-
-			uint8_t majorVersion;
-			uint8_t minorVersion;
-			file.read(reinterpret_cast<char*>(&majorVersion), 1);
-			file.read(reinterpret_cast<char*>(&minorVersion), 1);
-
-			if (majorVersion != 1 || minorVersion != 4)
-			{
-				throw std::runtime_error("COPC requires LAS version 1.4.");
-			}
-		}
-
 		void readLasHeader(std::ifstream& file)
 		{
+			// Signature
+			file.read(reinterpret_cast<char*>(&lasHeader_.signature), 4);
+
+			// Version
+			file.seekg(24);
+
+			file.read(reinterpret_cast<char*>(&lasHeader_.versionMajor), 1);
+			file.read(reinterpret_cast<char*>(&lasHeader_.versionMinor), 1);
+
+			// Header byte size
+			file.seekg(94);
+
+			file.read(reinterpret_cast<char*>(&lasHeader_.headerByteSize), sizeof(uint16_t));
+
+			// Number of VLRs
+			file.seekg(100);
+
+			file.read(reinterpret_cast<char*>(&lasHeader_.vlrCount), sizeof(uint32_t));
+
+			// Point format and record length (byte size)
 			file.seekg(104);
 
 			file.read(reinterpret_cast<char*>(&lasHeader_.pointFormat), sizeof(uint8_t));
+			
 			// Strip LAZ compression flag bits
 			lasHeader_.pointFormat &= 0b00111111;
 
-			file.read(reinterpret_cast<char*>(&lasHeader_.pointLength), sizeof(uint16_t));
+			file.read(reinterpret_cast<char*>(&lasHeader_.pointRecordByteSize), sizeof(uint16_t));
 
+			// Scales, offsets and bbox
 			file.seekg(131);
 
 			file.read(reinterpret_cast<char*>(&lasHeader_.xScale), sizeof(double));
@@ -414,38 +414,15 @@ namespace core
 			file.read(reinterpret_cast<char*>(&lasHeader_.yMin), sizeof(double));
 			file.read(reinterpret_cast<char*>(&lasHeader_.zMax), sizeof(double));
 			file.read(reinterpret_cast<char*>(&lasHeader_.zMin), sizeof(double));
-
-			std::cout << "LAS Point Format: " << int(lasHeader_.pointFormat)
-				<< ", Point Length: " << lasHeader_.pointLength << std::endl;
-
-			std::cout << "LAS Scale: ("
-				<< lasHeader_.xScale << ", "
-				<< lasHeader_.yScale << ", "
-				<< lasHeader_.zScale << ")\n";
-
-			std::cout << "LAS Offset: ("
-				<< lasHeader_.xOffset << ", "
-				<< lasHeader_.yOffset << ", "
-				<< lasHeader_.zOffset << ")\n";
-
-			std::cout << "LAS Bounds: X[" << lasHeader_.xMin << ", " << lasHeader_.xMax << "] "
-				<< "Y[" << lasHeader_.yMin << ", " << lasHeader_.yMax << "] "
-				<< "Z[" << lasHeader_.zMin << ", " << lasHeader_.zMax << "]\n";
 		}
 
-		void readVlrs(std::ifstream& file)
+		void readLasVlrs(std::ifstream& file)
 		{
-			file.seekg(100);
-
-			uint16_t vlrCount = 0;
-			file.read(reinterpret_cast<char*>(&vlrCount), sizeof(uint16_t));
-
-			//std::cout << "VLR count: " << vlrCount << std::endl;
-
-			file.seekg(375); // first VLR always at offset 375
+			// VLRs start after the header
+			file.seekg(lasHeader_.headerByteSize);
 
 			// Try to find COPC info in one of the VLRs
-			for (uint16_t i = 0; i < vlrCount; ++i)
+			for (uint16_t i = 0; i < lasHeader_.vlrCount; ++i)
 			{
 				VlrHeader header{};
 				file.read(reinterpret_cast<char*>(&header), sizeof(header));
@@ -474,7 +451,7 @@ namespace core
 		}
 
 		std::filesystem::path path_;
-		CopcReaderOptions options_;
+		CopcReadOptions options_;
 		LasHeader lasHeader_;
 		CopcInfo copcInfo_;
 	};

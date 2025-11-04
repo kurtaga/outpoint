@@ -26,6 +26,7 @@ namespace app
     struct WorldTransform
     {
         rrc::ResourceHandle<Transform> resource;
+        //bool isDirty = true;
     };
 
     struct LocalBbox
@@ -38,13 +39,18 @@ namespace app
         core::AABB bbox;
     };
 
-    struct CopcSource
-    {
-        std::filesystem::path path;
-		bool initialized = false;
-    };
+  //  struct CopcSource
+  //  {
+  //      std::filesystem::path path;
+		//bool initialized = false;
+  //  };
 
-    struct CopcTileChunk
+    //struct CopcUnloaded
+    //{
+    //    core::CopcPageHandle page;
+    //};
+
+  /*  struct CopcTileChunk
     {
         core::CopcTile tile;
         rrc::ResourceHandle<PointCloud> data;
@@ -53,7 +59,7 @@ namespace app
     struct CopcTilePage
     {
         core::CopcTile tile;
-    };
+    };*/
 
     struct Culled
     {
@@ -94,6 +100,19 @@ namespace app
             ~static_cast<uint32_t>(a)
             );
     }
+
+    inline StreamTarget& operator|=(StreamTarget& a, StreamTarget b)
+    {
+        a = a | b;
+        return a;
+    }
+
+    inline StreamTarget& operator&=(StreamTarget& a, StreamTarget b)
+    {
+        a = a & b;
+        return a;
+    }
+
 
     inline bool has_target(StreamTarget value, StreamTarget flag)
     {
@@ -185,7 +204,7 @@ namespace app
 
         float yaw = 0.0f;
         float pitch = glm::radians(-45.0f);
-        float distance = 50.0f;
+        float distance = 1500.0f;
         bool dragging = false;
         double lastPointerX = 0.0;
         double lastPointerY = 0.0;
