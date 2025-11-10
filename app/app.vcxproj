@@ -139,17 +139,25 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\app\App.hpp" />
+    <ClInclude Include="include\app\ecs\SystemState.hpp" />
+    <ClInclude Include="include\app\renderer\LoopPanel.hpp" />
     <ClInclude Include="include\app\renderer\Render.hpp" />
     <ClInclude Include="include\app\rrc\Converters.hpp" />
     <ClInclude Include="include\app\rrc\Representations.hpp" />
     <ClInclude Include="include\app\rrc\Resources.hpp" />
-    <ClInclude Include="include\app\scene\Components.hpp" />
-    <ClInclude Include="include\app\scene\CopcSystem.hpp" />
-    <ClInclude Include="include\app\scene\SceneLoader.hpp" />
-    <ClInclude Include="include\app\scene\Streamer.hpp" />
-    <ClInclude Include="include\app\scene\Systems.hpp" />
-    <ClInclude Include="include\app\scene\Scene.hpp" />
+    <ClInclude Include="include\app\ecs\systems\BboxSystem.hpp" />
+    <ClInclude Include="include\app\ecs\Components.hpp" />
+    <ClInclude Include="include\app\ecs\systems\CameraControllerSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\CameraSyncSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\CopcSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\FrameBuildSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\LodSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\RenderSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\StreamSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\StreamTargetSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\TransformSystem.hpp" />
     <ClInclude Include="include\app\Settings.hpp" />
+    <ClInclude Include="include\app\ecs\systems\VisibilitySystem.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\core.vcxproj">

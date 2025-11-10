@@ -19,14 +19,18 @@ namespace app
     struct LocalTransform
     {
         Trs trs;
-        Matrix matrix; // cached matrix
-        bool isDirty = true; // dirty on init
     };
 
     struct WorldTransform
     {
-        rrc::ResourceHandle<Transform> resource;
+        Matrix matrix;
         //bool isDirty = true;
+    };
+
+    // TODO: is a tag really faster than boolean value
+    // as then archetypes change frequently - slow?
+    struct DirtyTransform
+    {
     };
 
     struct LocalBbox
@@ -39,31 +43,18 @@ namespace app
         core::AABB bbox;
     };
 
-  //  struct CopcSource
-  //  {
-  //      std::filesystem::path path;
-		//bool initialized = false;
-  //  };
-
-    //struct CopcUnloaded
-    //{
-    //    core::CopcPageHandle page;
-    //};
-
-  /*  struct CopcTileChunk
-    {
-        core::CopcTile tile;
-        rrc::ResourceHandle<PointCloud> data;
-    };
-
-    struct CopcTilePage
-    {
-        core::CopcTile tile;
-    };*/
-
-    struct Culled
+    struct DirtyBbox
     {
     };
+
+    struct InFrustum
+    {
+    };
+
+    struct InLod
+    {
+    };
+
 
     // TODO: also no unloading - we only need overwriting?
     enum class StreamTarget : uint32_t
@@ -156,6 +147,7 @@ namespace app
     {
         rrc::ResourceHandle<T> geometry;
         rrc::ResourceHandle<Transform> transform;
+        float spacing = 1.0;
     };
 
     struct CameraParams
@@ -176,7 +168,7 @@ namespace app
     struct RtsCameraController
     {
         // Mouse sensitivities
-        float panSensitivity = 0.045f;    // world units per pixel
+        float panSensitivity = 0.11f;    // world units per pixel
         float rotateSensitivity = 0.001f;   // radians per pixel
         float zoomSensitivity = 0.4f;     // zoom factor per scroll tick
 
@@ -192,9 +184,9 @@ namespace app
 
         // Orbit constraints
         float minPitch = glm::radians(-85.0f);
-        float maxPitch = glm::radians(-15.0f);
+        float maxPitch = glm::radians(-10.0f);
         float minDistance = 2.0f;
-        float maxDistance = 1500.0f;
+        float maxDistance = 2000.0f;
 
         // Internal state...
         glm::vec3 target = glm::vec3(0);

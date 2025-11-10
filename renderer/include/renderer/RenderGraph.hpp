@@ -58,8 +58,9 @@ namespace renderer
         {
         }
 
-        void execute(renderer::FrameInput& frameInput, renderer::RenderTarget& renderTarget,
-            renderer::Device& device, renderer::Allocator& allocator)
+        void execute(const renderer::FrameInput& frameInput,
+            renderer::RenderTarget& renderTarget, renderer::Device& device,
+            renderer::Allocator& allocator)
         {
             // One encoder for the whole frame
             wgpu::CommandEncoderDescriptor encoderDesc{};

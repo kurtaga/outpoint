@@ -27,8 +27,9 @@ namespace renderer
 	public:
 		virtual ~Pass() = default;
 
-		virtual void execute(wgpu::CommandEncoder encoder, FrameInput& frameInput,
-			RenderTarget& renderTarget, Device& device, Allocator& allocator) = 0;
+		virtual void execute(wgpu::CommandEncoder encoder,
+			const FrameInput& frameInput, RenderTarget& renderTarget,
+			Device& device, Allocator& allocator) = 0;
 
 			
 	protected:

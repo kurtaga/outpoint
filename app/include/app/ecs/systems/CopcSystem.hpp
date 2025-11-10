@@ -5,7 +5,7 @@
 #include "core/CopcTileset.hpp"
 #include "core/Frustum.hpp"
 
-#include "app/scene/Components.hpp"
+#include "app/ecs/Components.hpp"
 
 namespace app
 {
@@ -36,7 +36,7 @@ namespace app
             float pixelSize = spacing / dist; // approximate projected size
             float projectedSize = pixelSize * cam.focal.y;
             //std::cout << dist << ", " << cam.focal.y << ", " << projectedSize << std::endl;
-            return projectedSize > 5.0f;          // or threshold per LOD level
+            return projectedSize > 1.0f;          // or threshold per LOD level
         }
 
         void update(const CameraState& cameraState)
@@ -51,12 +51,19 @@ namespace app
                 tileset.tryExpand(
                     [&](const core::CopcNode& page)
                     {
-                        glm::mat4 t = computeCopcTransform(copc_.tileset(instance.tilesetId));
+                        Trs t = computeCopcTransform(copc_.tileset(instance.tilesetId));
                         core::AABB worldBbox = page.bbox;
-                        worldBbox.transform(t);
 
-                        return frustum.classify(worldBbox) != core::FrustumIntersection::Outside
+                        Matrix tt;
+                        convert(t, tt);
+
+                        worldBbox.transform(tt.data);
+
+                        bool shouldExpand = 
+                            frustum.test(worldBbox) != core::FrustumTest::Outside
                             && lodCheck(page.spacing, worldBbox.center(), cameraState);
+
+                        return shouldExpand;
                     }
                 );
 
@@ -67,7 +74,7 @@ namespace app
 
                         if (chunk.parentKey && instance.keyToEntity.contains(*chunk.parentKey))
                         {
-                            parent = instance.keyToEntity[*chunk.parentKey];
+                            parent = instance.keyToEntity[*chunk.parentKey]; // TODO: bad using []?
                         }
 
                         createTileEntity(chunk, tileset, parent, instance);
@@ -84,25 +91,29 @@ namespace app
             ecs::Entity entity = world_.create(parent);
             instance.keyToEntity[node.key()] = entity;
 
-            Matrix localMatrix;
+            Trs localTrs;
             if (node.key().depth == 0)
-                localMatrix.data = computeCopcTransform(tileset);
+                localTrs = computeCopcTransform(tileset);
 
-            auto worldTransform = rrc_.create<Transform, Matrix>();
-            world_.addComponent<LocalTransform>(entity, Trs{}, localMatrix, false);
-            world_.addComponent<WorldTransform>(entity, worldTransform);
+            //auto worldTransform = rrc_.create<Transform, Matrix>();
+            world_.addComponent<LocalTransform>(entity, localTrs);
+            world_.addComponent<WorldTransform>(entity);
+            world_.addComponent<DirtyTransform>(entity);
             world_.addComponent<LocalBbox>(entity, node.bbox);
             world_.addComponent<WorldBbox>(entity);
+            world_.addComponent<DirtyBbox>(entity);
 
             auto geom = rrc_.create<PointCloud, CopcChunk>(
                 instance.tilesetId, node.key(), node.spacing);
-            world_.addComponent<Renderable<PointCloud>>(entity, geom);
+            auto transformResurce = rrc_.create<Transform, Matrix>();
+            world_.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce,
+                static_cast<float>(node.spacing));
             world_.addComponent<Streamable>(entity);
 
             return entity;
         }
 
-        glm::mat4 computeCopcTransform(const core::CopcTileset& tileset)
+        Trs computeCopcTransform(const core::CopcTileset& tileset)
         {
             glm::mat4 zUpToYUpMat = glm::rotate(glm::mat4(1.0f), glm::radians(-90.0f), glm::vec3(1, 0, 0));
             glm::quat zUpToYUpQuat = glm::quat_cast(zUpToYUpMat);
@@ -117,7 +128,11 @@ namespace app
             // Optional offset to lift the city above ground
             base = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 2500.0f, 0.0f)) * base;
 
-            return base;
+            Trs finalTrs;
+            convert(Matrix{ base }, finalTrs);
+
+            return finalTrs;
+            //return base;
         }
 
         ecs::World& world_;

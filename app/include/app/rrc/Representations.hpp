@@ -38,7 +38,7 @@ namespace app
 	{
 		core::CopcTilesetId tilesetId;
 		core::CopcKey key;
-		double spacing = 0.0;
+		double spacing = 0.0; // TODO: remove, does not belong here
 	};
 
 	struct Point

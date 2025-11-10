@@ -23,7 +23,7 @@ namespace renderer
             panels_.push_back(std::move(panel));
         }
 
-        void execute(wgpu::CommandEncoder commandEncoder, FrameInput& frameInput,
+        void execute(wgpu::CommandEncoder commandEncoder, const FrameInput& frameInput,
             RenderTarget& renderTarget, Device& device, Allocator& allocator) override
         {
             imGui_.begin(); // setup new ImGui frame

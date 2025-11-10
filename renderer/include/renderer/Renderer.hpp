@@ -10,15 +10,16 @@ namespace renderer
 	class Device;
 	class Allocator;
 	class RenderGraph;
-	struct RenderTarget;
-	struct FrameInput; // sser defines input struct
+	class RenderTarget;
+	struct FrameInput; // user defines input struct
 
 	class Renderer
 	{
 	public:
 		Renderer(Device& device, Allocator& allocator);
 
-		void render(RenderGraph& renderGraph, FrameInput& frameInput, RenderTarget& renderTarget);
+		void render(RenderGraph& renderGraph, const FrameInput& frameInput,
+			RenderTarget& renderTarget);
 
 	private:
 		Device& device_;

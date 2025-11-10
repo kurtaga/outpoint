@@ -20,6 +20,14 @@ namespace ecs
         std::vector<ecs::Entity> entities = {};
     };
 
+    // TODO: snapshot?
+    // struct WorldSnapshot
+    // {
+    //     size_t entities = 0;
+    //     size_t components = 0;
+    //     size_t hierarchyDepth = 0;
+    // };
+
     // NOTE: World is the container for all entities and components.
     // It owns the ECS registry and persists for the entire lifetime
     // of the application. Scene on the other hand is a subset of those entities,
@@ -77,6 +85,11 @@ namespace ecs
         template<typename T, typename... Args>
         void addComponent(Entity entity, Args&&... args)
         {
+            if (hasComponent<T>(entity))
+            {
+                return; // already has that component
+            }
+
             ecs_.emplace<T>(
                 static_cast<entt::entity>(entity),
                 std::forward<Args>(args)...
@@ -87,6 +100,11 @@ namespace ecs
         template<typename T>
         T& getComponent(Entity entity)
         {
+            if (!hasComponent<T>(entity))
+            {
+                throw std::runtime_error("Entity does not have that component");
+            }
+
             return ecs_.get<T>(static_cast<entt::entity>(entity));
         }
 
@@ -101,6 +119,11 @@ namespace ecs
         template<typename T>
         void removeComponent(Entity entity)
         {
+            if (!hasComponent<T>(entity))
+            {
+                return; // already does not have that component
+            }
+
             ecs_.remove<T>(static_cast<entt::entity>(entity));
         }
 

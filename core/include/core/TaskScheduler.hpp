@@ -68,8 +68,8 @@ namespace core {
     class TaskScheduler
     {
     public:
-        explicit TaskScheduler(size_t threadCount)
-            : threadPool_(threadCount)
+        explicit TaskScheduler(ThreadPool& threadPool)
+            : threadPool_(threadPool)
         {
         }
 
@@ -174,11 +174,15 @@ namespace core {
 
             return task;
         }
+        
+        // TODO: consume exceptions
 
         void pollTasks() { mainThreadQueue_.process(); }
 
+        ThreadPool& threadPool() { return threadPool_; }
+
     private:
-        ThreadQueue mainThreadQueue_;
-        ThreadPool threadPool_;
+        ThreadQueue mainThreadQueue_; // let it own it's own queue
+        ThreadPool& threadPool_;
     };
 }

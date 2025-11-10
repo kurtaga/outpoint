@@ -20,7 +20,7 @@ namespace ecs
         operator entt::entity() const { return handle_; }
 
         // Accessors
-        bool valid() const { return handle_ != entt::null; }
+        bool isValid() const { return handle_ != entt::null; }
 
         // Getters
         const entt::entity handle() const { return handle_; }

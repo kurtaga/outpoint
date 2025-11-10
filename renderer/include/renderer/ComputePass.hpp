@@ -143,7 +143,7 @@ namespace renderer
     class ComputePass : public Pass
     {
     public:
-        using Callback = std::function<void(ComputePassEncoder&, FrameInput&, RenderTarget&)>;
+        using Callback = std::function<void(ComputePassEncoder&, const FrameInput&, RenderTarget&)>;
 
         ComputePass(std::string name, ComputePipelineDesc pipelineDesc,
             Callback callback)
@@ -152,7 +152,7 @@ namespace renderer
         {
         }
 
-        void execute(wgpu::CommandEncoder commandEncoder, FrameInput& frameInput,
+        void execute(wgpu::CommandEncoder commandEncoder, const FrameInput& frameInput,
             RenderTarget& renderTarget, Device& device, Allocator& allocator) override
         {
             // Acquire pipeline on first execute

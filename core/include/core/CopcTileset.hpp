@@ -80,6 +80,7 @@ namespace core
             std::unordered_set<CopcKey> subtreeRoots =
                 hierarchy_.consumeRecentlyExpanded();
 
+            int added = 0;
             // Elements in unordered_set are const-qualified by definition
             for (const CopcKey& root : subtreeRoots)
             {
@@ -94,11 +95,14 @@ namespace core
                         };
 
                         integrate(node);
-
+                        added++;
                         return true; // when integrating always traverse all
                     }
                 );
             }
+
+            if (added > 0)
+                std::cout << "added: " << added << std::endl;
         }
 
 		void readChunk(const CopcKey& key, size_t& pointCount,

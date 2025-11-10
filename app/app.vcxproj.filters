@@ -29,13 +29,10 @@
     <ClInclude Include="include\app\Settings.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\Components.hpp">
+    <ClInclude Include="include\app\ecs\Components.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\renderer\Render.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\app\scene\Systems.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\rrc\Representations.hpp">
@@ -47,16 +44,43 @@
     <ClInclude Include="include\app\rrc\Converters.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\Scene.hpp">
+    <ClInclude Include="include\app\ecs\systems\CopcSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\SceneLoader.hpp">
+    <ClInclude Include="include\app\ecs\systems\TransformSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\Streamer.hpp">
+    <ClInclude Include="include\app\ecs\systems\BboxSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\scene\CopcSystem.hpp">
+    <ClInclude Include="include\app\ecs\systems\RenderSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\FrameBuildSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\LodSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\VisibilitySystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\StreamSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\StreamTargetSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\CameraSyncSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\CameraControllerSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\SystemState.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\renderer\LoopPanel.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

@@ -9,10 +9,11 @@
 
 namespace core
 {
-	enum class FrustumIntersection
+	// Result of querying if the frustum intersects with a bbox
+	enum class FrustumTest
 	{
 		Outside,
-		Intersecting,
+		Partial,
 		Inside
 	};
 
@@ -24,7 +25,7 @@ namespace core
 		// Factory, creates a frustum from a view-projection matrix
 		static Frustum fromViewProjection(const glm::mat4& viewProjection);
 
-		FrustumIntersection classify(const AABB& box) const;
+		FrustumTest test(const AABB& box) const;
 
 		const std::array<Plane, 6>& planes() const { return planes_; }
 

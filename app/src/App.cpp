@@ -9,6 +9,7 @@
 #include "platform/Window.hpp"
 #include "platform/InputMapper.hpp"
 #include "ecs/World.hpp"
+#include "ecs/Loop.hpp"
 #include "rrc/Registry.hpp"
 #include "core/Timer.hpp"
 #include "core/InputState.hpp"
@@ -32,9 +33,17 @@
 #include "renderer/ImGuiContext.hpp"
 
 #include "app/Settings.hpp"
-#include "app/scene/SceneLoader.hpp"
-#include "app/scene/Systems.hpp"
-#include "app/scene/CopcSystem.hpp"
+#include "app/ecs/systems/TransformSystem.hpp"
+#include "app/ecs/systems/BboxSystem.hpp"
+#include "app/ecs/systems/CameraSyncSystem.hpp"
+#include "app/ecs/systems/CameraControllerSystem.hpp"
+#include "app/ecs/systems/FrameBuildSystem.hpp"
+#include "app/ecs/systems/RenderSystem.hpp"
+#include "app/ecs/systems/StreamTargetSystem.hpp"
+#include "app/ecs/systems/StreamSystem.hpp"
+#include "app/ecs/systems/CopcSystem.hpp"
+#include "app/ecs/systems/LodSystem.hpp"
+#include "app/ecs/systems/VisibilitySystem.hpp"
 #include "app/renderer/Render.hpp"
 
 #include <webgpu/webgpu_cpp.h>
@@ -55,7 +64,9 @@ namespace app
 
 		core::InputState inputState{};
 
-		core::TaskScheduler taskScheduler{ settings_.threadCount };
+		core::ThreadPool threadPool{ settings_.threadCount };
+
+		core::TaskScheduler taskScheduler{ threadPool };
 
 		platform::Window window = platform::Window({
 			.width = settings_.width,
@@ -77,8 +88,8 @@ namespace app
 		renderer::SwapchainTarget swapchainTarget{ surface };
 		swapchainTarget.configure(device, allocator, settings_.width, settings_.height);
 
-		renderer::ImGuiContext imguiContext{window.glfw(), device, swapchainTarget.formats()[0]};
-		
+		renderer::ImGuiContext imguiContext{ window.glfw(), device, swapchainTarget.formats()[0] };
+
 		renderer::Renderer renderer{ device, allocator };
 
 		renderer::VramHeap vramHeap{ allocator, 512 * 1024 * 1024, 3024ull * 1024ull * 1024ull };
@@ -86,22 +97,51 @@ namespace app
 		renderer::VramUploader vramUploader{ vramAllocator };
 		renderer::VramCache vramCache{ vramUploader };
 
-		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext, timer, vramHeap);
+		core::Copc copc{};
 
 		rrc::Registry rrc{};
 
 		ecs::World world{};
-		
-		core::Copc copc{};
 
-		Scene scene = SceneLoader::load(core::asset("fake.json"));
+		ecs::Loop<SystemState> loop{};
+		loop.addSystem<TransformSystem>();
+		loop.addSystem<BboxSystem>();
+		loop.addSystem<CameraSyncSystem>();
+
+		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext,
+			timer, threadPool, vramHeap, loop, settings_.pointSize, settings_.clodFactor);
 
 		CopcSystem copcSystem{ world, rrc, copc };
 		copcSystem.addInstance(core::asset("ljubljana.copc.laz"));
-		//copcSystem.addTileset(core::asset("autzen-classified.copc.laz"));
+		//copcSystem.addInstance(core::asset("autzen-classified.copc.laz"));
+		//copcSystem.addInstance(core::asset("4-8-6-8.laz"));
 
-		sceneImportSystem(world, scene, rrc);
-		configureSystem(world, settings_);
+		//CameraSyncSystem cameraSyncSystem{ world, rrc };
+		CameraControllerSystem cameraControllerSystem{ world };
+
+		VisibilitySystem visibilitySystem{ world, rrc };
+		LodSystem lodSystem{ world, rrc };
+		
+		StreamTargetSystem streamTargetSystem{ world };
+		StreamSystem streamSystem{ world, rrc, taskScheduler, copc, vramCache };
+
+		FrameBuildSystem frameBuildSystem{ world, rrc, allocator, vramCache };
+		RenderSystem renderSystem{ renderer };
+
+		ecs::Entity activeCameraEntity = world.create();
+
+		auto camera = rrc.create<Camera, CameraState>();
+
+		float aspectRatio =
+			static_cast<float>(settings_.width) / static_cast<float>(settings_.height);
+
+		world.addComponent<ActiveCamera>(activeCameraEntity, camera);
+		// TODO: fov is not working in the shader, also viewport as vec2 - not great  
+		world.addComponent<CameraParams>(activeCameraEntity, settings_.fov, settings_.near, settings_.far,
+			glm::vec2{settings_.width, settings_.height}, aspectRatio);
+		world.addComponent<RtsCameraController>(activeCameraEntity);
+		world.addComponent<LocalTransform>(activeCameraEntity);
+		world.addComponent<WorldTransform>(activeCameraEntity);
 
 		while (!window.shouldClose())
 		{
@@ -112,36 +152,52 @@ namespace app
 			taskScheduler.pollTasks();
 
 			renderer::FrameInput frameInput{};
+			frameInput.pointSize = settings_.pointSize;
+			frameInput.clodFactor = settings_.clodFactor;
 
-			core::time_it("transform",
-				[&]{transformSystem(world, rrc, taskScheduler); });
-			
-			bboxSystem(world, rrc);
-			core::time_it("cameraController",
-				[&]{rtsCameraControllerSystem(world, inputState, dt);});
-			core::time_it("cameraUpdate",
-				[&] {cameraUpdateSystem(world, rrc);});
+			cameraControllerSystem.update(inputState, dt);
 
-			std::optional<CameraState> cameraStateOpt = cameraStateSystem(world, rrc);
-			if (!cameraStateOpt)
-			{
-				continue;
-			
-			}
-			CameraState cameraState = *cameraStateOpt;
-	
-			core::time_it("copcUpdate",
-				[&] {copcSystem.update(cameraState); });
+			//transformSystem.update();
+			SystemState systemState{
+				world,
+				rrc,
+				renderer,
+				inputState,
+				rrc.get<app::CameraState>(
+					world.getComponent<ActiveCamera>(activeCameraEntity).resource
+				),
+				dt
+			};
 
-			core::time_it("streamTarget",
-				[&]{setStreamTarget(world, rrc, copc);});
+			loop.run(systemState);
+
+			CameraState& cameraState =
+				rrc.get<app::CameraState>(
+					world.getComponent<ActiveCamera>(activeCameraEntity).resource
+				);
+
+			core::time_it("visibility",
+				[&]() {
+					visibilitySystem.update(cameraState); });
+
+			core::time_it("copc",
+				[&]() {
+			copcSystem.update(cameraState); });
+
+			core::time_it("target",
+				[&]() {
+					streamTargetSystem.update(); });
 			core::time_it("stream",
-				[&]{stream(world, rrc, taskScheduler, vramCache, copc);});
-			core::time_it("buildframeinput",
-				[&]{buildFrameInput(world, rrc, allocator, vramCache, frameInput);});
+				[&]() {
+					streamSystem.update(); });
+			
 
+			core::time_it("frame build",
+				[&]() {
+					frameBuildSystem.update(frameInput); });
 			core::time_it("render",
-				[&]{renderer.render(renderGraph, frameInput, swapchainTarget);});
+				[&]() {
+			renderSystem.update(renderGraph, frameInput, swapchainTarget); });
 
 			inputState.reset();
 		}   

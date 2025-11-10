@@ -18,6 +18,35 @@ namespace app
 			glm::scale(glm::mat4(1.0f), from.scale);
 	}
 
+	inline void convert(const Matrix& from, Trs& to)
+	{
+		// Extract translation directly from the matrix
+		to.translation = glm::vec3(from.data[3]);
+
+		// Extract scale from the column vectors’ lengths
+		glm::vec3 scale;
+		scale.x = glm::length(glm::vec3(from.data[0]));
+		scale.y = glm::length(glm::vec3(from.data[1]));
+		scale.z = glm::length(glm::vec3(from.data[2]));
+
+		// Assign scale
+		to.scale = scale;
+
+		// Prevent divide-by-zero (degenerate scale)
+		if (scale.x == 0.0f) scale.x = 1e-8f;
+		if (scale.y == 0.0f) scale.y = 1e-8f;
+		if (scale.z == 0.0f) scale.z = 1e-8f;
+
+		// Remove scaling from the rotation basis
+		glm::mat3 rotationMatrix;
+		rotationMatrix[0] = glm::vec3(from.data[0]) / scale.x;
+		rotationMatrix[1] = glm::vec3(from.data[1]) / scale.y;
+		rotationMatrix[2] = glm::vec3(from.data[2]) / scale.z;
+
+		// Convert rotation matrix to quaternion
+		to.rotation = glm::quat_cast(rotationMatrix);
+	}
+
 	template <renderer::BufferUsage Usage>
 	inline void convert(const Matrix& from, Buffer<Usage>& to,
 		renderer::Allocator& allocator)

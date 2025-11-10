@@ -140,6 +140,8 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\ecs\Entity.hpp" />
+    <ClInclude Include="include\ecs\System.hpp" />
+    <ClInclude Include="include\ecs\Loop.hpp" />
     <ClInclude Include="include\ecs\World.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>

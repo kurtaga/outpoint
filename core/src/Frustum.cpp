@@ -49,7 +49,7 @@ namespace core
         return frustum;
     }
 
-    FrustumIntersection Frustum::classify(const AABB& bbox) const
+    FrustumTest Frustum::test(const AABB& bbox) const
     {
         bool intersects = false;
       
@@ -74,7 +74,7 @@ namespace core
             // that means the whole box is outside
             if (plane.signedDistanceToPoint(positive) < 0)
             {
-                return FrustumIntersection::Outside; // whole box is outside, stop
+                return FrustumTest::Outside; // whole box is outside, stop
             }
 
             glm::vec3 negative;
@@ -93,11 +93,11 @@ namespace core
         
         if (intersects)
         {
-            return FrustumIntersection::Intersecting; // atleast one point was negative
+            return FrustumTest::Partial; // atleast one point was negative
         }
         else
         {
-            return FrustumIntersection::Inside; // no point was negative
+            return FrustumTest::Inside; // no point was negative
         }
     }
 }

@@ -33,11 +33,15 @@ struct Settings
 	uint32_t width = 1920;
 	uint32_t height = 1080;
 	
-	//float fov = 80.0f;
-	//float near = 0.1f;
-	//float far = 50.0f;
+	// Camera settings
+	float fov = 80.0f;
+	float near = 0.1f;
+	float far = 5000.0f;
 
 	size_t threadCount = 4; // number of worker threads in thread pool
+
+	float pointSize = 50.0f; // cm
+	float clodFactor = 0.2f;
 	
 	std::string title = appName + " " + appVersion;
 };

@@ -2,9 +2,12 @@
 
 #include <string>
 #include <format>
+#include <numeric>
 
 #include "imgui/imgui.h"
+
 #include "core/Timer.hpp"
+#include "core/ThreadPool.hpp"
 #include "renderer/VramHeap.hpp"
 
 namespace renderer
@@ -13,8 +16,8 @@ namespace renderer
     {
         static constexpr ImU32 White = IM_COL32(230, 230, 230, 255);
         static constexpr ImU32 Black = IM_COL32(21, 21, 21, 255);
-        static constexpr ImU32 Background = IM_COL32(115, 115, 115, 255);
-        static constexpr ImU32 Accent = IM_COL32(36, 141, 240, 255);
+        static constexpr ImU32 Background = IM_COL32(155, 155, 155, 255);
+        static constexpr ImU32 Accent = IM_COL32(71, 138, 201, 255);
     };
 
     inline ImU32 lerp_color(ImU32 c1, ImU32 c2, float t)
@@ -104,6 +107,8 @@ namespace renderer
 
             ImGui::Text("Fps: %.2f", fps);
 
+            ImGui::PushStyleColor(ImGuiCol_PlotLines, GuiColors::Background);
+            ImGui::BeginDisabled(true);
             // std::deque is not contiguous in memory, thus we need to copy
             // to contigious
             std::vector<float> temp(fpsHistory.begin(), fpsHistory.end());
@@ -118,6 +123,9 @@ namespace renderer
                 ImVec2(100, 40), // graph size
                 sizeof(float) // unnecessary, stride between values
             );
+
+            ImGui::EndDisabled();
+            ImGui::PopStyleColor();
         }
     };
 
@@ -136,7 +144,6 @@ namespace renderer
             // Style setup
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6, 4));
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8, 4));
-            ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.18f, 0.18f, 0.20f, 1.0f));
 
             // Header
             ImGui::SeparatorText("Overview");
@@ -212,7 +219,7 @@ namespace renderer
                         // where next ImGui item will be place
                         ImVec2 position = ImGui::GetCursorScreenPos(); 
 
-                        float width = 450.0f;
+                        float width = 375.0f;
                         float height = 18.0f;
 
                         ImVec2 pagePos = ImGui::GetCursorScreenPos();
@@ -267,8 +274,107 @@ namespace renderer
                 }
             }
 
-            ImGui::PopStyleColor();
             ImGui::PopStyleVar(2);
+        }
+    };
+
+    struct RenderSettingsPanel : public GuiPanel
+    {
+        float& basePointSize;
+        float& clodFactor;
+
+        explicit RenderSettingsPanel(float& basePointSize_, float& clodFactor_)
+            : GuiPanel{ "Settings" }, basePointSize(basePointSize_), clodFactor(clodFactor_)
+        {
+        }
+
+        void ui() override
+        {
+            ImGui::SeparatorText("Rendering");
+            ImGui::SliderFloat("Point size", &basePointSize, 1.0f, 100.0f, "%.1f");
+            ImGui::SliderFloat("Clod", &clodFactor, 0.0f, 0.5f, "%.01f");
+        }
+    };
+
+    struct ThreadPoolPanel : public GuiPanel
+    {
+        core::ThreadPool& threadPool;
+        std::deque<float> utilizationHistory;
+        std::vector<std::deque<float>> threadActivity; // per-thread history
+
+        static constexpr size_t kHistoryLength = 175;
+
+        ThreadPoolPanel(core::ThreadPool& threadPool_)
+            : GuiPanel{ "Thread Pool" }, threadPool(threadPool_)
+        {
+            utilizationHistory.resize(kHistoryLength, 0.0f);
+        }
+
+        void ui() override
+        {
+            const core::ThreadPoolSnapshot& snap = threadPool.snapshot();
+            const size_t threadCount = snap.threads.size();
+
+            if (threadActivity.size() != threadCount)
+            {
+                threadActivity.assign(threadCount, std::deque<float>(kHistoryLength, 0.0f));
+            }
+
+            // Track thread activity
+            for (size_t i = 0; i < threadCount; ++i)
+            {
+                const bool working = snap.threads[i].isWorking;
+                auto& hist = threadActivity[i];
+                hist.pop_front();
+                hist.push_back(working ? 1.0f : 0.0f);
+            }
+
+            // Summary
+            ImGui::SeparatorText("Overview");
+            ImGui::Text("Job queue: %zu", snap.pendingJobs);
+
+            // Activity section
+            ImGui::SeparatorText("Activity");
+
+            const float labelWidth = 25.0f;
+            const float graphHeight = 20.0f;
+            const float spacing = 16.0f;
+
+            for (size_t i = 0; i < threadCount; ++i)
+            {
+                float graphWidth = kHistoryLength;
+
+                // Data prep
+                std::vector<float> temp(threadActivity[i].begin(), threadActivity[i].end());
+                const int window = 20;
+                float recentActivity = 0.0f;
+                if (temp.size() >= window)
+                {
+                    recentActivity = std::accumulate(temp.end() - window, temp.end(), 0.0f) / float(window);
+                }
+
+                // Color interpolation
+                ImU32 lineColor = lerp_color(GuiColors::Background, GuiColors::Accent, recentActivity);
+               
+                ImGui::PushStyleColor(ImGuiCol_PlotLines, lineColor);
+                
+                // NOTE: you can disable ImGui alpha altering inside this function
+                ImGui::BeginDisabled(true);
+
+                // Plot full-width graph
+                ImGui::PlotLines(
+                    std::format("##thread_activity_{}", i).c_str(),
+                    temp.data(),
+                    static_cast<int>(temp.size()),
+                    0,
+                    nullptr,
+                    0.0f,
+                    1.0f,
+                    ImVec2(graphWidth, graphHeight)
+                );
+                ImGui::EndDisabled();
+                ImGui::PopStyleColor();
+            }
         }
     };
 }
