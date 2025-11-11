@@ -1,54 +1,54 @@
 #pragma once
 
-#include "ecs/World.hpp"
-#include "rrc/Registry.hpp"
+#include <string>
+
+#include "ecs/System.hpp"
 #include "core/Frustum.hpp"
 
+#include "app/ecs/System.hpp"
 #include "app/ecs/Components.hpp"
 #include "app/rrc/Representations.hpp"
 
 namespace app
 {
-	class VisibilitySystem
+	class VisibilitySystem : public System
 	{
 	public:
-        VisibilitySystem(ecs::World& world, rrc::Registry& rrc)
-			: world_(world), rrc_(rrc)
-		{
-		}
-
-        void update(const app::CameraState& cameraState)
+        void run(ecs::Services& services, Context& context) override
         {
+            auto& world = services.get<ecs::World>();
+            auto& rrc = services.get<rrc::Registry>();
+
             // Breadth-first traversal to respect spatial hierarchy
             // (early-out when parent culled)
-            world_.traverseBfs(world_.root(),
+            world.traverseBfs(world.root(),
                 [&](ecs::Entity entity)
                 {
                     // Only entities with bounding boxes are considered
-                    if (!world_.hasComponent<WorldBbox>(entity) ||
-                        !world_.hasComponent<Renderable<PointCloud>>(entity))
+                    if (!world.hasComponent<WorldBbox>(entity) ||
+                        !world.hasComponent<Renderable<PointCloud>>(entity))
                     {
                         return true; // continue traversal
                     }
 
-                    auto& worldBbox = world_.getComponent<WorldBbox>(entity);
-                    auto& renderable = world_.getComponent<Renderable<PointCloud>>(entity);
+                    auto& worldBbox = world.getComponent<WorldBbox>(entity);
+                    auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
 
-                    CopcChunk& copcChunk = rrc_.get<CopcChunk>(renderable.geometry);
+                    CopcChunk& copcChunk = rrc.get<CopcChunk>(renderable.geometry);
 
-                    bool visible = testFrustum(cameraState, worldBbox)
-                        && testLod(cameraState, worldBbox, copcChunk.spacing);
+                    bool visible = testFrustum(context.camera, worldBbox)
+                        && testLod(context.camera, worldBbox, copcChunk.spacing);
 
                     // Apply or remove the Visible tag
                     if (visible)
                     {
-                        world_.addComponent<InFrustum>(entity);
-                        world_.addComponent<InLod>(entity);
+                        world.addComponent<InFrustum>(entity);
+                        world.addComponent<InLod>(entity);
                     }
                     else
                     {
-                        world_.removeComponent<InFrustum>(entity);
-                        world_.removeComponent<InLod>(entity);
+                        world.removeComponent<InFrustum>(entity);
+                        world.removeComponent<InLod>(entity);
                     }
 
                     // If outside, skip its children entirely
@@ -74,9 +74,7 @@ namespace app
 
             return projectedSize > 1.0f; // or threshold per LOD level
         }
-
-	private:
-		ecs::World& world_;
-        rrc::Registry& rrc_;
+       
+        std::string name() override { return "Visibility system"; }
 	};
 }

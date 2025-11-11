@@ -2,39 +2,33 @@
 
 #include <glm/glm.hpp>
 
-#include "ecs/World.hpp"
-#include "rrc/Registry.hpp"
-#include "renderer/Allocator.hpp"
-#include "renderer/VramCache.hpp"
-
-#include "app/renderer/Render.hpp"
+#include "app/ecs/System.hpp"
 #include "app/ecs/Components.hpp"
 
 namespace app
 {
-    class FrameBuildSystem
+    class FrameBuildSystem : public System
     {
     public:
-        FrameBuildSystem(ecs::World& world, rrc::Registry& rrc,
-            renderer::Allocator& allocator, renderer::VramCache& vramCache)
-            : world_(world), rrc_(rrc), allocator_(allocator),
-            vramCache_(vramCache)
-        {
-        }
 
-        void update(renderer::FrameInput& frameInput)
+        void run(ecs::Services& services, Context& context) override
         {
+            auto& world = services.get<ecs::World>();
+            auto& rrc = services.get<rrc::Registry>();
+            auto& allocator = services.get<renderer::Allocator>();
+            auto& vramCache = services.get<renderer::VramCache>();
+
             // Cameras
-            world_.forEach<ActiveCamera>(
+            world.forEach<ActiveCamera>(
                 [&](ecs::Entity entity, ActiveCamera& activeCamera)
                 {
-                    rrc_.convert<CameraState, Buffer<Uniform>>(activeCamera.resource, allocator_);
-                    frameInput.camera = rrc_.get<Buffer<Uniform>>(activeCamera.resource);
+                    rrc.convert<CameraState, Buffer<Uniform>>(activeCamera.resource, allocator);
+                    context.frameInput.camera = rrc.get<Buffer<Uniform>>(activeCamera.resource);
                 }
             );
 
 
-            world_.forEach<Renderable<PointCloud>, WorldTransform, InFrustum, InLod>(
+            world.forEach<Renderable<PointCloud>, WorldTransform, InFrustum, InLod>(
                 [&](ecs::Entity entity, Renderable<PointCloud>& renderable, WorldTransform& worldTransform)
                 {
                     //if (world.hasComponent<Culled>(entity))
@@ -42,20 +36,20 @@ namespace app
                     //    return; // skip completely
                     //}
 
-                    rrc_.get<Matrix>(renderable.transform) = worldTransform.matrix;
+                    rrc.get<Matrix>(renderable.transform) = worldTransform.matrix;
 
-                    if (!rrc_.has<Buffer<Storage>>(renderable.transform))
+                    if (!rrc.has<Buffer<Storage>>(renderable.transform))
                     {
-                        rrc_.convert<Matrix, Buffer<Storage>>(renderable.transform, allocator_);
+                        rrc.convert<Matrix, Buffer<Storage>>(renderable.transform, allocator);
                     }
-                    rrc_.convert<Matrix, Buffer<Storage>>(renderable.transform, allocator_);
+                    rrc.convert<Matrix, Buffer<Storage>>(renderable.transform, allocator);
 
 
-                    if (rrc_.has<VramArray<Vertex>>(renderable.geometry))
+                    if (rrc.has<VramArray<Vertex>>(renderable.geometry))
                     {
-                        VramArray<Vertex>& vramArray = rrc_.get<VramArray<Vertex>>(renderable.geometry);
+                        VramArray<Vertex>& vramArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
 
-                        auto segmentOpt = vramCache_.resolve(vramArray.vramId);
+                        auto segmentOpt = vramCache.resolve(vramArray.vramId);
 
                         if (!segmentOpt)
                         {
@@ -63,24 +57,20 @@ namespace app
                         }
 
                         renderer::VramSegment* segment = *segmentOpt;
-                        frameInput.items.push_back(FrameItem{
+                        context.frameInput.items.push_back(FrameItem{
                             segment,
                             vramArray.count,
                             renderable.spacing,
-                            rrc_.get<Buffer<Storage>>(renderable.transform)
+                            rrc.get<Buffer<Storage>>(renderable.transform)
                             });
                     }
 
-                    world_.removeComponent<InFrustum>(entity);
-                    world_.removeComponent<InLod>(entity);
+                    world.removeComponent<InFrustum>(entity);
+                    world.removeComponent<InLod>(entity);
                 }
             );
         }
-
-    private:
-        ecs::World& world_;
-        rrc::Registry& rrc_;
-        renderer::Allocator& allocator_;
-        renderer::VramCache& vramCache_;
+        
+        std::string name() override { return "Frame build system"; }
     };
 }

@@ -9,6 +9,7 @@
 #include "platform/Window.hpp"
 #include "platform/InputMapper.hpp"
 #include "ecs/World.hpp"
+#include "ecs/Dispatcher.hpp"
 #include "ecs/Loop.hpp"
 #include "rrc/Registry.hpp"
 #include "core/Timer.hpp"
@@ -33,16 +34,16 @@
 #include "renderer/ImGuiContext.hpp"
 
 #include "app/Settings.hpp"
+#include "app/ecs/System.hpp"
 #include "app/ecs/systems/TransformSystem.hpp"
 #include "app/ecs/systems/BboxSystem.hpp"
 #include "app/ecs/systems/CameraSyncSystem.hpp"
 #include "app/ecs/systems/CameraControllerSystem.hpp"
 #include "app/ecs/systems/FrameBuildSystem.hpp"
 #include "app/ecs/systems/RenderSystem.hpp"
-#include "app/ecs/systems/StreamTargetSystem.hpp"
+#include "app/ecs/systems/StreamRequestSystem.hpp"
 #include "app/ecs/systems/StreamSystem.hpp"
 #include "app/ecs/systems/CopcSystem.hpp"
-#include "app/ecs/systems/LodSystem.hpp"
 #include "app/ecs/systems/VisibilitySystem.hpp"
 #include "app/renderer/Render.hpp"
 
@@ -102,31 +103,40 @@ namespace app
 		rrc::Registry rrc{};
 
 		ecs::World world{};
+		ecs::Dispatcher dispatcher{};
 
-		ecs::Loop<SystemState> loop{};
-		loop.addSystem<TransformSystem>();
-		loop.addSystem<BboxSystem>();
-		loop.addSystem<CameraSyncSystem>();
+		ecs::Loop<Context> loop{};
 
 		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext,
 			timer, threadPool, vramHeap, loop, settings_.pointSize, settings_.clodFactor);
 
-		CopcSystem copcSystem{ world, rrc, copc };
-		copcSystem.addInstance(core::asset("ljubljana.copc.laz"));
-		//copcSystem.addInstance(core::asset("autzen-classified.copc.laz"));
-		//copcSystem.addInstance(core::asset("4-8-6-8.laz"));
+		// Bind services that will be used in systems
+		loop.addService<ecs::World>(world);
+		loop.addService<ecs::Dispatcher>(dispatcher);
+		loop.addService<rrc::Registry>(rrc);
+		loop.addService<core::InputState>(inputState);
+		loop.addService<core::TaskScheduler>(taskScheduler);
+		loop.addService<core::Copc>(copc);
+		loop.addService<renderer::SwapchainTarget>(swapchainTarget);
+		loop.addService<renderer::Allocator>(allocator);
+		loop.addService<renderer::VramCache>(vramCache);
+		loop.addService<renderer::Renderer>(renderer);
+		loop.addService<renderer::RenderGraph>(renderGraph);
 
-		//CameraSyncSystem cameraSyncSystem{ world, rrc };
-		CameraControllerSystem cameraControllerSystem{ world };
+		// Add systems that will run in loop
+		loop.addSystem<CameraControllerSystem>();
+		loop.addSystem<TransformSystem>();
+		loop.addSystem<BboxSystem>();
+		loop.addSystem<CameraSyncSystem>();
+		loop.addSystem<VisibilitySystem>();
+		loop.addSystem<CopcSystem>();
+		loop.addSystem<StreamRequestSystem>();
+		loop.addSystem<StreamSystem>();
+		loop.addSystem<FrameBuildSystem>();
+		loop.addSystem<RenderSystem>();
 
-		VisibilitySystem visibilitySystem{ world, rrc };
-		LodSystem lodSystem{ world, rrc };
-		
-		StreamTargetSystem streamTargetSystem{ world };
-		StreamSystem streamSystem{ world, rrc, taskScheduler, copc, vramCache };
-
-		FrameBuildSystem frameBuildSystem{ world, rrc, allocator, vramCache };
-		RenderSystem renderSystem{ renderer };
+		dispatcher.enqueue<CopcLoadEvent>(&copc, core::asset("ljubljana.copc.laz"));
+		//dispatcher.trigger(CopcLoadEvent{ &copc, core::asset("autzen-classified.copc.laz") });
 
 		ecs::Entity activeCameraEntity = world.create();
 
@@ -155,53 +165,20 @@ namespace app
 			frameInput.pointSize = settings_.pointSize;
 			frameInput.clodFactor = settings_.clodFactor;
 
-			cameraControllerSystem.update(inputState, dt);
-
-			//transformSystem.update();
-			SystemState systemState{
-				world,
-				rrc,
-				renderer,
-				inputState,
+			Context context{
+				frameInput,
 				rrc.get<app::CameraState>(
 					world.getComponent<ActiveCamera>(activeCameraEntity).resource
 				),
 				dt
 			};
 
-			loop.run(systemState);
-
-			CameraState& cameraState =
-				rrc.get<app::CameraState>(
-					world.getComponent<ActiveCamera>(activeCameraEntity).resource
-				);
-
-			core::time_it("visibility",
-				[&]() {
-					visibilitySystem.update(cameraState); });
-
-			core::time_it("copc",
-				[&]() {
-			copcSystem.update(cameraState); });
-
-			core::time_it("target",
-				[&]() {
-					streamTargetSystem.update(); });
-			core::time_it("stream",
-				[&]() {
-					streamSystem.update(); });
-			
-
-			core::time_it("frame build",
-				[&]() {
-					frameBuildSystem.update(frameInput); });
-			core::time_it("render",
-				[&]() {
-			renderSystem.update(renderGraph, frameInput, swapchainTarget); });
+			loop.run(context);
 
 			inputState.reset();
 		}   
 	}
+
 
 	void App::init()
 	{

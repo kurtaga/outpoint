@@ -112,6 +112,7 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(ProjectD‏ir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)rc/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -130,6 +131,7 @@
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(ProjectD‏ir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)rc/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -139,7 +141,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
+    <ClInclude Include="include\ecs\Dispatcher.hpp" />
     <ClInclude Include="include\ecs\Entity.hpp" />
+    <ClInclude Include="include\ecs\Services.hpp" />
     <ClInclude Include="include\ecs\System.hpp" />
     <ClInclude Include="include\ecs\Loop.hpp" />
     <ClInclude Include="include\ecs\World.hpp" />

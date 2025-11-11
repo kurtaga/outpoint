@@ -27,9 +27,9 @@ namespace app
             }
 
             // === PIE CHART ===
-            ImGui::SeparatorText("Frame Time Distribution");
+            ImGui::SeparatorText("Time distribution");
 
-            const float radius = 80.0f;
+            const float radius = 75.0f;
             const ImVec2 cursor = ImGui::GetCursorScreenPos();
             const ImVec2 center(cursor.x + radius, cursor.y + radius);
             ImDrawList* drawList = ImGui::GetWindowDrawList();
@@ -45,6 +45,10 @@ namespace app
                 IM_COL32(75, 192, 192, 255),
                 IM_COL32(153, 102, 255, 255),
                 IM_COL32(255, 159, 64, 255),
+                IM_COL32(32, 159, 164, 255),
+                IM_COL32(75, 250, 24, 255),
+                IM_COL32(185, 59, 64, 255),
+                IM_COL32(85, 59, 184, 255),
             };
             const int colorCount = IM_ARRAYSIZE(colors);
 

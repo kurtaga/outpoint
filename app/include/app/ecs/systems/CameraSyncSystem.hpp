@@ -1,19 +1,19 @@
 #pragma once
 
-#include "ecs/System.hpp"
-#include "rrc/Registry.hpp"
-
-#include "app/ecs/SystemState.hpp"
+#include "app/ecs/System.hpp"
 #include "app/ecs/Components.hpp"
 
 namespace app
 {
-	class CameraSyncSystem : public ecs::System<SystemState>
+	class CameraSyncSystem : public System
 	{
 	public:
-		void run(SystemState& state) override
+        void run(ecs::Services& services, Context& context) override
 		{
-            state.world.forEach<LocalTransform, WorldTransform, ActiveCamera, CameraParams>(
+            auto& world = services.get<ecs::World>();
+            auto& rrc = services.get<rrc::Registry>();
+
+            world.forEach<LocalTransform, WorldTransform, ActiveCamera, CameraParams>(
                 [&](ecs::Entity entity, LocalTransform& localTransform,
                     WorldTransform& worldTransform, ActiveCamera& activeCamera,
                     CameraParams& params)
@@ -28,7 +28,7 @@ namespace app
                         params.farPlane
                     );
 
-                    auto& cameraState = state.rrc.get<CameraState>(activeCamera.resource);
+                    auto& cameraState = rrc.get<CameraState>(activeCamera.resource);
                     cameraState.view = viewMat;
                     cameraState.proj = projMat;
                     cameraState.viewProjection = projMat * viewMat;
@@ -48,6 +48,6 @@ namespace app
             );
 		}
         
-        std::string name() override { return "CameraSyncSystem"; }
+        std::string name() override { return "Camera sync system"; }
 	};
 }

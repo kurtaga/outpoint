@@ -1,18 +1,18 @@
 #pragma once
 
-#include "ecs/System.hpp"
-#include "ecs/World.hpp"
-
+#include "app/ecs/System.hpp"
 #include "app/ecs/Components.hpp"
 
 namespace app
 {
-	class BboxSystem : public ecs::System<SystemState>
+	class BboxSystem : public System
 	{
 	public:
-		void run(SystemState& state) override
+		void run(ecs::Services& services, Context& context) override
 		{
-			state.world.forEach<LocalBbox, WorldBbox, WorldTransform, DirtyBbox>(
+			auto& world = services.get<ecs::World>();
+
+			world.forEach<LocalBbox, WorldBbox, WorldTransform, DirtyBbox>(
 				[&](ecs::Entity entity, LocalBbox& localBbox, WorldBbox& worldBbox,
 					WorldTransform& worldTransform)
 				{
@@ -21,11 +21,11 @@ namespace app
 					const Matrix& worldMatrix = worldTransform.matrix;
 					worldBbox.bbox.transform(worldMatrix.data);
 
-					state.world.removeComponent<DirtyBbox>(entity);
+					world.removeComponent<DirtyBbox>(entity);
 				}
 			);
 		}
 
-		std::string name() override { return "BboxSystem"; }
+		std::string name() override { return "Bbox system"; }
 	};
 }

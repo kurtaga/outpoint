@@ -54,6 +54,10 @@ namespace renderer
                 return;
             }
 
+            // TODO: this should not be hardcoded, but in
+            // implement() in GuiPassBuilder (encoder.attachColor() or similiar)
+            // which sets a callback of GuiPass.
+           
             // Draw ImGui directly onto the current render target
             wgpu::RenderPassColorAttachment color{};
             color.view = renderTarget.colorTextures()[0].view();

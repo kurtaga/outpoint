@@ -14,38 +14,19 @@
 #include "renderer/GuiPass.hpp"
 #include "renderer/GuiPassBuilder.hpp"
 
-#include "app/renderer/LoopPanel.hpp"
+#include "app/renderer/FrameInput.hpp"
+#include "app/renderer/gui/PerformancePanel.hpp"
+#include "app/renderer/gui/ThreadPoolPanel.hpp"
+#include "app/renderer/gui/LoopPanel.hpp"
+#include "app/renderer/gui/VramPanel.hpp"
+#include "app/renderer/gui/RendererPanel.hpp"
 #include "app/rrc/Resources.hpp"
-
-namespace app
-{
-    struct FrameItem
-    {
-        // TODO: maybe custom Any class, more ergonomic than
-        // std::variant
-        renderer::VramSegment* geometry;
-        size_t count;
-        float spacing;
-        Buffer<renderer::BufferUsage::Storage> transform;
-    };
-}
-
-namespace renderer
-{
-    struct FrameInput
-    {
-        app::Buffer<renderer::BufferUsage::Uniform> camera;
-        std::vector<app::FrameItem> items;
-        float pointSize;
-        float clodFactor;
-    };
-}
 
 namespace app
 {
     renderer::RenderGraph createRenderGraph(renderer::Allocator& allocator,
         renderer::ImGuiContext& imguiContext, core::Timer& timer, core::ThreadPool& threadPool,
-        renderer::VramHeap& vramHeap, ecs::Loop<SystemState>& loop, float& pointSize, float& clodFactor)
+        renderer::VramHeap& vramHeap, ecs::Loop<Context>& loop, float& pointSize, float& clodFactor)
     {
         renderer::RenderGraph graph{};
 
@@ -175,11 +156,11 @@ namespace app
 
        graph.addPass(
             renderer::GuiPassBuilder{ "GuiPass", imguiContext }
-            .addPanel<renderer::PerformancePanel>(timer)
-            .addPanel<renderer::VramPanel>(vramHeap)
-            .addPanel<renderer::RenderSettingsPanel>(pointSize, clodFactor)
-            .addPanel<renderer::ThreadPoolPanel>(threadPool)
-            .addPanel<LoopPanel<SystemState>>(loop)
+            .panel<PerformancePanel>(timer)
+            .panel<VramPanel>(vramHeap)
+            .panel<RendererPanel>(pointSize, clodFactor)
+            .panel<ThreadPoolPanel>(threadPool)
+            .panel<LoopPanel<Context>>(loop)
             .build()
         );
 

@@ -55,91 +55,26 @@ namespace app
     {
     };
 
-
-    // TODO: also no unloading - we only need overwriting?
-    enum class StreamTarget : uint32_t
+    enum class StreamResidency : uint8_t
     {
-        None = 0,
-        Disk = 1 << 0, // TODO: Remote
-        Cpu = 1 << 1,
-        Gpu = 1 << 2
+        None,
+        Disk,
+        Cpu,
+        Gpu
     };
 
-    enum class StreamStatus
+    enum class StreamStatus : uint8_t
     {
-        Idle, // not doing anything, but should start streaming
-        Streaming, // reading from disk or uploading to gpu
-        Ready, // target reached
-        Failed // error state
+        Idle,
+        Loading, // streaming in
+        Evicting, // streaming out
+        Failed
     };
-
-    inline StreamTarget operator|(StreamTarget a, StreamTarget b)
-    {
-        return static_cast<StreamTarget>(static_cast<uint32_t>(a) | static_cast<uint32_t>(b));
-    }
-
-    inline StreamTarget operator&(StreamTarget a, StreamTarget b)
-    {
-        return static_cast<StreamTarget>(
-            static_cast<uint32_t>(a) & static_cast<uint32_t>(b)
-            );
-    }
-
-    inline StreamTarget operator~(StreamTarget a)
-    {
-        return static_cast<StreamTarget>(
-            ~static_cast<uint32_t>(a)
-            );
-    }
-
-    inline StreamTarget& operator|=(StreamTarget& a, StreamTarget b)
-    {
-        a = a | b;
-        return a;
-    }
-
-    inline StreamTarget& operator&=(StreamTarget& a, StreamTarget b)
-    {
-        a = a & b;
-        return a;
-    }
-
-
-    inline bool has_target(StreamTarget value, StreamTarget flag)
-    {
-        return (static_cast<uint32_t>(value) & static_cast<uint32_t>(flag)) != 0;
-    }
 
     struct Streamable
     {
-        StreamTarget target = StreamTarget::None;
-        StreamTarget current = StreamTarget::Disk;
+        StreamResidency residency = StreamResidency::None;
         StreamStatus status = StreamStatus::Idle;
-
-        bool shouldStreamIn(StreamTarget queryTarget) const noexcept
-        {
-            return has_target(target, queryTarget) && !has_target(current, queryTarget);
-        }
-
-        bool shouldStreamOut(StreamTarget queryTarget) const noexcept
-        {
-            return !has_target(target, queryTarget) && has_target(current, queryTarget);
-        }
-
-        bool isIdle() const noexcept
-        {
-            return status == StreamStatus::Idle;
-        }
-
-        bool isStreaming() const noexcept
-        {
-            return status == StreamStatus::Streaming;
-		}
-
-        bool isReady() const noexcept
-        {
-            return status == StreamStatus::Ready;
-        }
     };
 
     template <typename T>

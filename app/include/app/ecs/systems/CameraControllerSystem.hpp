@@ -1,32 +1,27 @@
 #pragma once
 
-#include "ecs/World.hpp"
-#include "rrc/Registry.hpp"
-#include "core/InputState.hpp"
-
+#include "app/ecs/System.hpp"
 #include "app/ecs/Components.hpp"
 
 namespace app
 {
-    class CameraControllerSystem
+    class CameraControllerSystem : public System
     {
     public:
-        CameraControllerSystem(ecs::World& world)
-            : world_(world)
+        void run(ecs::Services& services, Context& context) override
         {
-        }
+            auto& world = services.get<ecs::World>();
+            auto& inputState = services.get<core::InputState>();
 
-        void update(const core::InputState& input, float dt)
-        {
-            world_.forEach<RtsCameraController, LocalTransform>(
+            world.forEach<RtsCameraController, LocalTransform>(
                 [&](ecs::Entity entity, RtsCameraController& controller,
                     LocalTransform& localTransform)
                 {
-                    auto [px, py] = input.pointerPosition();
+                    auto [px, py] = inputState.pointerPosition();
 
                     // Handle Mouse Input
-                    if (input.isPointerButtonPressed(core::MouseButton::Left) ||
-                        input.isPointerButtonPressed(core::MouseButton::Right))
+                    if (inputState.isPointerButtonPressed(core::MouseButton::Left) ||
+                        inputState.isPointerButtonPressed(core::MouseButton::Right))
                     {
                         if (!controller.dragging)
                         {
@@ -42,12 +37,12 @@ namespace app
                         controller.lastPointerY = py;
 
                         // Mouse pan -> velocity in local x/z
-                        if (input.isPointerButtonPressed(core::MouseButton::Left))
+                        if (inputState.isPointerButtonPressed(core::MouseButton::Left))
                         {
                             controller.panVelocity.x += -dx * controller.panSensitivity;
                             controller.panVelocity.z += dy * controller.panSensitivity;
                         }
-                        else if (input.isPointerButtonPressed(core::MouseButton::Right))
+                        else if (inputState.isPointerButtonPressed(core::MouseButton::Right))
                         {
                             // Mouse orbit -> angular velocity
                             controller.orbitVelocity.x += -dx * controller.rotateSensitivity;
@@ -60,7 +55,7 @@ namespace app
                     }
 
                     // Handle Scroll Zoom
-                    auto [scrollX, scrollY] = input.pointerScrollDelta();
+                    auto [scrollX, scrollY] = inputState.pointerScrollDelta();
                     if (scrollY != 0.0)
                     {
                         controller.zoomVelocity += -static_cast<float>(scrollY) * controller.zoomSensitivity;
@@ -69,29 +64,29 @@ namespace app
                     // Handle Keyboard Input
                     glm::vec3 kbMove(0.0f);
 
-                    if (input.isKeyPressed(core::Key::W))
+                    if (inputState.isKeyPressed(core::Key::W))
                         kbMove.z += 1.0f;
-                    if (input.isKeyPressed(core::Key::S))
+                    if (inputState.isKeyPressed(core::Key::S))
                         kbMove.z -= 1.0f;
-                    if (input.isKeyPressed(core::Key::A))
+                    if (inputState.isKeyPressed(core::Key::A))
                         kbMove.x -= 1.0f;
-                    if (input.isKeyPressed(core::Key::D))
+                    if (inputState.isKeyPressed(core::Key::D))
                         kbMove.x += 1.0f;
 
                     if (glm::length(kbMove) > 0.0f)
                     {
                         // Scale by distance so far zoomed out moves faster
-                        controller.panVelocity += glm::normalize(kbMove) * controller.panSpeed * controller.distance * dt;
+                        controller.panVelocity += glm::normalize(kbMove) * controller.panSpeed * controller.distance * (float) context.dt;
                     }
 
-                    if (input.isKeyPressed(core::Key::Q))
-                        controller.orbitVelocity.x += controller.orbitSpeed * dt;
-                    if (input.isKeyPressed(core::Key::E))
-                        controller.orbitVelocity.x -= controller.orbitSpeed * dt;
-                    if (input.isKeyPressed(core::Key::R))
-                        controller.zoomVelocity -= controller.zoomSpeed * dt;
-                    if (input.isKeyPressed(core::Key::F))
-                        controller.zoomVelocity += controller.zoomSpeed * dt;
+                    if (inputState.isKeyPressed(core::Key::Q))
+                        controller.orbitVelocity.x += controller.orbitSpeed * context.dt;
+                    if (inputState.isKeyPressed(core::Key::E))
+                        controller.orbitVelocity.x -= controller.orbitSpeed * context.dt;
+                    if (inputState.isKeyPressed(core::Key::R))
+                        controller.zoomVelocity -= controller.zoomSpeed * context.dt;
+                    if (inputState.isKeyPressed(core::Key::F))
+                        controller.zoomVelocity += controller.zoomSpeed * context.dt;
 
                     // --- Apply Velocities with Damping ---
                     // Orbit
@@ -99,13 +94,13 @@ namespace app
                     controller.pitch += controller.orbitVelocity.y;
                     controller.pitch = glm::clamp(controller.pitch, controller.minPitch, controller.maxPitch);
 
-                    controller.orbitVelocity *= std::exp(-controller.orbitDamping * dt);
+                    controller.orbitVelocity *= std::exp(-controller.orbitDamping * context.dt);
 
                     // Zoom
-                    controller.distance *= (1.0f + controller.zoomVelocity * dt);
+                    controller.distance *= (1.0f + controller.zoomVelocity * context.dt);
                     controller.distance = glm::clamp(controller.distance, controller.minDistance, controller.maxDistance);
 
-                    controller.zoomVelocity *= std::exp(-controller.zoomDamping * dt);
+                    controller.zoomVelocity *= std::exp(-controller.zoomDamping * context.dt);
 
                     // Pan
                     if (glm::length(controller.panVelocity) > 0.0001f)
@@ -122,7 +117,7 @@ namespace app
                         controller.target += right * controller.panVelocity.x;
                         controller.target += forward * controller.panVelocity.z;
 
-                        controller.panVelocity *= std::exp(-controller.panDamping * dt);
+                        controller.panVelocity *= std::exp(-controller.panDamping * context.dt);
                     }
 
                     // --- Compute Camera Transform ---
@@ -139,12 +134,11 @@ namespace app
                         glm::vec3(0, 1, 0)
                     );
 
-                    world_.addComponent<DirtyTransform>(entity);
+                    world.addComponent<DirtyTransform>(entity);
                 }
             );
         }
 
-    private:
-        ecs::World& world_;
+        std::string name() override { return "Camera controller system"; }
     };
 }

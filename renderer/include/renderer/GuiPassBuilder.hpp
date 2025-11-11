@@ -19,7 +19,7 @@ namespace renderer
 
 		template <typename T, typename... Args>
 			requires std::derived_from<T, GuiPanel>
-		GuiPassBuilder& addPanel(Args&&... args)
+		GuiPassBuilder& panel(Args&&... args)
 		{
 			panels_.push_back(std::make_unique<T>(std::forward<Args>(args)...));
 
@@ -28,7 +28,7 @@ namespace renderer
 
 		template <typename T, typename... Args>
 			requires std::derived_from<T, GuiPanel>
-		GuiPassBuilder& addPanel(ImGuiWindowFlags flags, Args&&... args)
+		GuiPassBuilder& panel(ImGuiWindowFlags flags, Args&&... args)
 		{
 			auto panel = std::make_unique<T>(std::forward<Args>(args)...);
 			panel->flags = flags;
@@ -49,6 +49,8 @@ namespace renderer
 
 			return pass;
 		}
+
+		// TODO: implement()
 
 	private:
 		std::string name_;

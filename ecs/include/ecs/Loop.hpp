@@ -1,56 +1,67 @@
 #pragma once
 
 #include <vector>
+#include <string>
 #include <numeric>
 #include <utility>
 #include <memory>
 #include <chrono>
 
 #include "ecs/System.hpp"
+#include "ecs/Dispatcher.hpp"
+#include "ecs/Services.hpp"
 
 namespace ecs
 {
     struct SystemSnapshot
     {
         std::string name;
-        double lastDuration = 0.0; // milliseconds
-        double averageDuration = 0.0; // milliseconds
+        double lastDuration = 0.0; // ms
+        double averageDuration = 0.0; // ms
     };
 
     struct LoopSnapshot
     {
         std::vector<SystemSnapshot> systems;
-        double totalDuration = 0.0; // milliseconds
+        double totalDuration = 0.0; // ms
     };
 
-    template<typename StateT>
+    template<typename ContextT>
     class Loop
     {
     public:
-        template<SystemType<StateT> S, typename... Args>
-        S& addSystem(Args&&... args)
+        template<typename ServiceT>
+        void addService(ServiceT& instance)
         {
-            auto ptr = std::make_unique<S>(std::forward<Args>(args)...);
-            S& ref = *ptr;
-
-            systems_.push_back(std::move(ptr));
-
-            systemSnaps_.push_back(SystemSnapshot{ ref.name(), 0.0, 0.0 });
-
-            return ref;
+            services_.bind(instance);
         }
 
-        void run(StateT& state)
+        template<SystemType<ContextT> SystemT, typename... Args>
+        SystemT& addSystem(Args&&... args)
+        {
+            auto systemPtr = std::make_unique<SystemT>(std::forward<Args>(args)...);
+            SystemT& system = *systemPtr;
+
+            system.init(services_);
+
+            systems_.push_back(std::move(systemPtr));
+
+            systemSnaps_.push_back(SystemSnapshot{ system.name(), 0.0, 0.0 });
+
+            return system;
+        }
+
+        void run(ContextT& context)
         {
             using clock = std::chrono::high_resolution_clock;
 
             const size_t n = systems_.size();
             for (size_t i = 0; i < n; i++)
             {
-                std::unique_ptr<System<StateT>>& system = systems_[i];
+                std::unique_ptr<System<ContextT>>& system = systems_[i];
 
                 auto start = clock::now();
-                system->run(state);
+                system->run(services_, context);
                 auto end = clock::now();
 
                 double duration = std::chrono::duration<double, std::milli>(end - start).count();
@@ -72,8 +83,10 @@ namespace ecs
         }
 
     private:
-        std::vector<std::unique_ptr<System<StateT>>> systems_;
+        std::vector<std::unique_ptr<System<ContextT>>> systems_;
 
         std::vector<SystemSnapshot> systemSnaps_;
+        
+        Services services_;
     };
 }

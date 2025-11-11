@@ -2,19 +2,29 @@
 
 #include <concepts>
 
+// Include services, so derived systems get the include automatically
+#include "ecs/Services.hpp"
+
 namespace ecs
 {
-	template<typename StateT>
+	//class Services;
+
+	template<typename ContextT>
 	class System
 	{
 	public:
 		virtual ~System() = default;
 		
-		virtual void run(StateT& state) = 0;
+		// Default to no-op
+		virtual void init(Services& services)
+		{
+		}
 
-		virtual std::string name() { return "UnknownSystem"; }
+		virtual void run(Services& services, ContextT& context) = 0;
+
+		virtual std::string name() { return "Unnamed System"; }
 	};
 
-	template<typename T, typename StateT>
-	concept SystemType = std::derived_from<T, System<StateT>>;
+	template<typename T, typename ContextT>
+	concept SystemType = std::derived_from<T, System<ContextT>>;
 }

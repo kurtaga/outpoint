@@ -59,16 +59,13 @@
     <ClInclude Include="include\app\ecs\systems\FrameBuildSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\ecs\systems\LodSystem.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\app\ecs\systems\VisibilitySystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\ecs\systems\StreamSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\ecs\systems\StreamTargetSystem.hpp">
+    <ClInclude Include="include\app\ecs\systems\StreamRequestSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\ecs\systems\CameraSyncSystem.hpp">
@@ -77,10 +74,28 @@
     <ClInclude Include="include\app\ecs\systems\CameraControllerSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\ecs\SystemState.hpp">
+    <ClInclude Include="include\app\ecs\System.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\renderer\LoopPanel.hpp">
+    <ClInclude Include="include\app\renderer\gui\LoopPanel.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\renderer\FrameInput.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\renderer\gui\PerformancePanel.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\renderer\gui\VramPanel.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\renderer\gui\RendererPanel.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\renderer\gui\ThreadPoolPanel.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\app\ecs\Events.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

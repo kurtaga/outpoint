@@ -38,6 +38,7 @@ namespace ecs
         World()
         {
             root_ = Entity(ecs_.create());
+            
         }
 
         // Create a new entity in the scene

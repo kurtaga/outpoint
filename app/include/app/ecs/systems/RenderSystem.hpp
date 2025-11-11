@@ -1,30 +1,23 @@
 #pragma once
 
-#include "renderer/Renderer.hpp"
-#include "renderer/SwapchainTarget.hpp"
-
-#include "app/renderer/Render.hpp"
+#include "app/ecs/System.hpp"
 #include "app/ecs/Components.hpp"
 
 namespace app
 {
-    class RenderSystem
+    class RenderSystem : public System
     {
     public:
-        RenderSystem(renderer::Renderer& renderer)
-            : renderer_(renderer)
+        void run(ecs::Services& services, Context& context) override
         {
+            auto& renderer = services.get<renderer::Renderer>();
+            auto& renderGraph = services.get<renderer::RenderGraph>();
+            auto& swapchainTarget = services.get<renderer::SwapchainTarget>();
+
+            renderer.render(renderGraph, context.frameInput, swapchainTarget);
         }
 
-        void update(renderer::RenderGraph& renderGraph,
-            const renderer::FrameInput& frameInput,
-            renderer::SwapchainTarget& swapchainTarget)
-        {
-            renderer_.render(renderGraph, frameInput, swapchainTarget);
-        }
-
-    private:
-        renderer::Renderer& renderer_;
+        std::string name() override { return "Render system"; }
     };
 
 }

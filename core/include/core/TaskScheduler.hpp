@@ -34,7 +34,7 @@ namespace core {
         // Register the main thread continuation to run after
         // the task has completed.
         // TODO: for some reassong here if you put type of Continuation
-        // in template instead of F, it goes through "type-erasure twice) 
+        // in template instead of F, it goes through "type-erasure" twice
         // and it forces the caller to already match the Continuation type?
         template<typename F>
         Task& onComplete(F&& f)
