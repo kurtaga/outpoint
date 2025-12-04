@@ -3,7 +3,6 @@
 #include "rrc/Registry.hpp"
 #include "core/Copc.hpp"
 #include "core/TaskScheduler.hpp"
-
 #include "app/ecs/System.hpp"
 #include "app/ecs/Components.hpp"
 #include "app/ecs/Events.hpp"
@@ -16,27 +15,25 @@ namespace app
 		void init(ecs::Services& services)
 		{
 			auto& dispatcher = services.get<ecs::Dispatcher>();
-
 			dispatcher.subscribe<StreamRequestEvent, &StreamSystem::onStreamRequest>(*this);
-
 			services_ = &services;
 		}
 
 		void run(ecs::Services& services, Context& context) override
 		{
 			auto& dispatcher = services.get<ecs::Dispatcher>();
-
 			dispatcher.dispatch<StreamRequestEvent>();
 		}
 
 		std::string name() override { return "Stream system"; }
 
 	private:
-		void onStreamRequest(const StreamRequestEvent& event)
+		void onStreamRequest(const StreamRequestEvent& e)
 		{
-			// we can’t use services here directly, so we’ll store a pointer in init
 			if (!services_)
+			{
 				return;
+			}
 
 			auto& world = services_->get<ecs::World>();
 			auto& rrc = services_->get<rrc::Registry>();
@@ -45,33 +42,68 @@ namespace app
 			auto& vramCache = services_->get<renderer::VramCache>();
 			auto& dispatcher = services_->get<ecs::Dispatcher>();
 
-			if (!world.hasComponent<Streamable>(event.entity))
+			if (!world.hasComponent<Streamable>(e.entity))
 			{
 				return;
 			}
 
-			auto& streamable = world.getComponent<Streamable>(event.entity);
+			auto& streamable = world.getComponent<Streamable>(e.entity);
 
 			try
 			{
-				switch (event.target)
+				switch (e.type)
 				{
-				case StreamResidency::Cpu:
-					streamToCpu(world, rrc, scheduler, copc, dispatcher, event.entity, streamable);
+				case StreamRequestType::Load:
+					handleLoad(e, world, rrc, scheduler, copc, vramCache, dispatcher, streamable);
 					break;
-
-				case StreamResidency::Gpu:
-					streamToGpu(world, rrc, vramCache, dispatcher, event.entity, streamable);
-					break;
-
-				default:
+				case StreamRequestType::Evict:
+					handleEvict(e, world, rrc, vramCache, dispatcher, streamable);
 					break;
 				}
 			}
+			catch (const std::exception& ex)
+			{
+				streamable.status = StreamStatus::Failed;
+				dispatcher.enqueue<StreamResultEvent>(e.entity, e.from, e.to, StreamResultType::Fail, ex.what());
+			}
 			catch (...)
 			{
-				dispatcher.enqueue<StreamFailedEvent>(event.entity, event.target);
 				streamable.status = StreamStatus::Failed;
+				dispatcher.enqueue<StreamResultEvent>(e.entity, e.from, e.to, StreamResultType::Fail, "Unknown exception");
+			}
+		}
+
+		void handleLoad(const StreamRequestEvent& event,
+			ecs::World& world, rrc::Registry& rrc,
+			core::TaskScheduler& scheduler, core::Copc& copc,
+			renderer::VramCache& vramCache, ecs::Dispatcher& dispatcher,
+			Streamable& streamable)
+		{
+			switch (event.to)
+			{
+			case StreamResidency::Cpu:
+				streamToCpu(world, rrc, scheduler, copc, dispatcher, event.entity, streamable);
+				break;
+			case StreamResidency::Gpu:
+				streamToGpu(world, rrc, vramCache, dispatcher, event.entity, streamable);
+				break;
+			default:
+				break;
+			}
+		}
+
+		void handleEvict(const StreamRequestEvent& event,
+			ecs::World& world, rrc::Registry& rrc,
+			renderer::VramCache& vramCache, ecs::Dispatcher& dispatcher,
+			Streamable& streamable)
+		{
+			switch (event.from)
+			{
+			case StreamResidency::Gpu:
+				evictFromGpu(world, rrc, vramCache, dispatcher, event.entity, streamable);
+				break;
+			default:
+				break;
 			}
 		}
 
@@ -80,48 +112,61 @@ namespace app
 			ecs::Dispatcher& dispatcher, ecs::Entity entity,
 			Streamable& streamable)
 		{
-			streamable.status = StreamStatus::Loading;
-
 			if (!world.hasComponent<Renderable<PointCloud>>(entity))
 				return;
 
 			auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+			streamable.status = StreamStatus::Loading;
 
-			scheduler.run(
-				[&, geom = renderable.geometry]()
-				{
-					rrc.convert<CopcChunk, Vector<Point>>(geom, copc);
-				}
-			)
-			.onComplete(
-				[&, e = entity]()
-				{
-					streamable.residency = StreamResidency::Cpu;
-					streamable.status = StreamStatus::Idle;
-					dispatcher.enqueue<StreamCompletedEvent>(e, StreamResidency::Cpu);
-				}
-			)
-			.onError(
-				[&, e = entity](std::exception_ptr)
-				{
-					streamable.status = StreamStatus::Failed;
-					dispatcher.enqueue<StreamFailedEvent>(e, StreamResidency::Cpu);
-				}
-			);
+			if (rrc.has<CopcChunk>(renderable.geometry))
+			{
+				scheduler.run(
+					[&, geom = renderable.geometry]()
+					{
+						rrc.convert<CopcChunk, Vector<Point>>(geom, copc);
+					})
+					.onComplete([&, e = entity]()
+						{
+							streamable.residency = StreamResidency::Cpu;
+							streamable.status = StreamStatus::Idle;
+							dispatcher.enqueue<StreamResultEvent>(e, StreamResidency::Disk, StreamResidency::Cpu, StreamResultType::Success);
+						})
+					.onError([&, e = entity](std::exception_ptr)
+						{
+							streamable.status = StreamStatus::Failed;
+							dispatcher.enqueue<StreamResultEvent>(e, StreamResidency::Disk, StreamResidency::Cpu, StreamResultType::Fail);
+						});
+			}
+			else if (rrc.has<File<Las>>(renderable.geometry))
+			{
+				scheduler.run(
+					[&, geom = renderable.geometry]()
+					{
+						rrc.convert<File<Las>, Vector<Point>>(geom, core::LasReaderOptions{false, false});
+					})
+					.onComplete([&, e = entity]()
+						{
+							streamable.residency = StreamResidency::Cpu;
+							streamable.status = StreamStatus::Idle;
+							dispatcher.enqueue<StreamResultEvent>(e, StreamResidency::Disk, StreamResidency::Cpu, StreamResultType::Success);
+						})
+					.onError([&, e = entity](std::exception_ptr)
+						{
+							streamable.status = StreamStatus::Failed;
+							dispatcher.enqueue<StreamResultEvent>(e, StreamResidency::Disk, StreamResidency::Cpu, StreamResultType::Fail);
+						});
+			}
 		}
 
 		void streamToGpu(ecs::World& world, rrc::Registry& rrc,
 			renderer::VramCache& vramCache, ecs::Dispatcher& dispatcher,
 			ecs::Entity entity, Streamable& streamable)
 		{
-			streamable.status = StreamStatus::Loading;
-
 			if (!world.hasComponent<Renderable<PointCloud>>(entity))
-			{
 				return;
-			}
 
 			auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+			streamable.status = StreamStatus::Loading;
 
 			rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vramCache);
 
@@ -131,10 +176,28 @@ namespace app
 			streamable.residency = StreamResidency::Gpu;
 			streamable.status = StreamStatus::Idle;
 
-			dispatcher.enqueue<StreamCompletedEvent>(entity, StreamResidency::Gpu);
+			dispatcher.enqueue<StreamResultEvent>(entity, StreamResidency::Cpu, StreamResidency::Gpu, StreamResultType::Success);
+		}
+
+		void evictFromGpu(ecs::World& world, rrc::Registry& rrc,
+			renderer::VramCache& vramCache, ecs::Dispatcher& dispatcher,
+			ecs::Entity entity, Streamable& streamable)
+		{
+			if (!world.hasComponent<Renderable<PointCloud>>(entity))
+				return;
+
+			auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+			streamable.status = StreamStatus::Evicting;
+
+			auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
+			vramCache.unload(gpuArray.vramId);
+
+			streamable.residency = StreamResidency::Cpu;
+			streamable.status = StreamStatus::Idle;
+
+			dispatcher.enqueue<StreamResultEvent>(entity, StreamResidency::Gpu, StreamResidency::Cpu, StreamResultType::Success);
 		}
 
 		ecs::Services* services_ = nullptr;
-
 	};
 }

@@ -118,4 +118,24 @@ namespace renderer
 
 		return Texture{ handle, format, width, height, usage, std::string(label) };
 	}
+
+	Sampler Allocator::createSampler(const wgpu::AddressMode address,
+		wgpu::FilterMode filter, const char* label)
+	{
+		// NOTE: Address mode is about how coordinates outside [0, 1] are handled
+		// for example clamp to edge, repeat, mirror, etc.
+		// Filter mode is about how sampling the texture when it is being
+		// minified or magnified, for example nearest-neigbor, linear, etc.
+
+		wgpu::SamplerDescriptor desc = {};
+		desc.addressModeU = address;
+		desc.addressModeV = address;
+		desc.addressModeW = address;
+		desc.magFilter = filter;
+		desc.minFilter = filter;
+		desc.label = label;
+
+		wgpu::Sampler sampler = device_.handle().CreateSampler(&desc);
+		return Sampler(sampler, label);
+	}
 }

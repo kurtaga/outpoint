@@ -11,9 +11,13 @@ namespace ecs
     public:
 
         Dispatcher() = default;
+
         Dispatcher(const Dispatcher&) = delete;
+
         Dispatcher& operator=(const Dispatcher&) = delete;
+
         Dispatcher(Dispatcher&&) = delete;
+
         Dispatcher& operator=(Dispatcher&&) = delete;
 
         template<typename Event, typename... Args>

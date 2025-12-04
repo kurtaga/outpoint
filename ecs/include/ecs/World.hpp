@@ -9,6 +9,12 @@
 
 namespace ecs
 {
+    template<typename... Ts>
+    struct Exclude
+    {
+        using Types = std::tuple<Ts...>;
+    };
+
     struct Parent
     {
         ecs::Entity entity;
@@ -132,33 +138,25 @@ namespace ecs
         void forEach(Func&& func)
         {
             auto view = ecs_.view<Components...>();
-            for (auto entity : view)
-            {
-                // TODO: understand this better
-                // Build tuple of only the non-empty components
-                auto args = std::tuple_cat(
-                    [&]() {
-                        if constexpr (std::is_empty_v<Components>)
-                        {
-                            return std::tuple<>(); // skip tags
-                        }
-                        else 
-                        {
-                            return std::tuple<Components&>(view.template get<Components>(entity));
-                        }
-                    }()...
-                );
-
-                std::apply(
-                    [&](auto&... unpacked)
-                    {
-                        func(Entity{ entity }, unpacked...);
-                    },
-                    args
-                );
-            }
+            view.each(
+                [&](auto entity, auto&... comps)
+                {
+                    func(Entity{ entity }, comps...);
+                }
+            );
         }
-        
+
+        template<typename... Include, typename... ExcludeT, typename Func>
+        void forEach(Exclude<ExcludeT...>, Func&& func)
+        {
+            auto view = ecs_.view<Include...>(entt::exclude<ExcludeT...>);
+            view.each([&](auto entity, Include&... comps)
+                {
+                    func(Entity{ entity }, comps...);
+                }
+            );
+        }
+
         // Depth-first search (DFS) travelsal — processes
         // each branch fully before moving to siblings.
         // Suitable for hierarchical updates like transform propagation.

@@ -87,11 +87,12 @@ namespace app
 
     struct CameraParams
     {
-        float fov = 90.0f; // vertical fov (fovY)
+        float fovY = 90.0f; // vertical fov (fovY)
         float nearPlane = 0.1f;
         float farPlane = 1000.0f;
-        glm::vec2 viewport{ 0.0f };
-        float aspectRatio = 1.0f;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        //float aspectRatio = 1.0f; // already implied from width/height
     };
 
     // TODO: active camera as a tag, another component for the camera resource

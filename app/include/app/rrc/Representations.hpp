@@ -39,6 +39,7 @@ namespace app
 		core::CopcTilesetId tilesetId;
 		core::CopcKey key;
 		double spacing = 0.0; // TODO: remove, does not belong here
+		size_t pointCount = 0;
 	};
 
 	struct Point
@@ -87,18 +88,45 @@ namespace app
 		size_t count = 0;
 	};
 
-	struct CameraState
+	struct CameraUniform
 	{
-		glm::mat4 view;           // 0–63
-		glm::mat4 proj;           // 64–127
-		glm::mat4 viewProjection; // 128–191
+		uint32_t width;
+		uint32_t height;
+
+		float near;
+		float far;
+
+		float fovY;
+		float pad0_;
+		glm::vec2 focalLength;
+		
+		glm::vec3 position;
+		float _pad1;
+
+		glm::mat4 view;
+		glm::mat4 projection;
+		glm::mat4 viewProjection;
 		glm::mat4 inverseViewProjection;
 
-		glm::vec2 viewport;       // 192–199
-		glm::vec2 focal;          // 200–207
-
-		glm::vec3 translation;    // 208–219, padded to 224
-		float _padding;           // explicit pad to make struct size multiple of 16
+		glm::vec3 forward;
+		float _pad2;
+		glm::vec3 up;
+		float _pad3;
 	};
-	static_assert(sizeof(CameraState) % 16 == 0);
+	static_assert(sizeof(CameraUniform) % 16 == 0);
+
+	//struct CameraUniform
+	//{
+	//	glm::mat4 view;           // 0–63
+	//	glm::mat4 projection;           // 64–127
+	//	glm::mat4 viewProjection; // 128–191
+	//	glm::mat4 inverseViewProjection;
+
+	//	glm::vec2 viewport;       // 192–199
+	//	glm::vec2 focal;          // 200–207
+
+	//	glm::vec3 translation;    // 208–219, padded to 224
+	//	float _padding;           // explicit pad to make struct size multiple of 16
+	//};
+	//static_assert(sizeof(CameraUniform) % 16 == 0);
 }

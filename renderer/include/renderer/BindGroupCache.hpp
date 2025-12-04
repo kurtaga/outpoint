@@ -9,6 +9,7 @@ namespace renderer
     inline size_t hash(wgpu::BindGroupLayout layout,
         const std::vector<wgpu::BindGroupEntry>& entries);
 
+    // TODO: improve bind group cache hashing and API
     class BindGroupCache
     {
     public:

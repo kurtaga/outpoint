@@ -94,4 +94,15 @@ namespace core
 	{
 		return static_cast<float>(bytes) / (1024.0f * 1024.0f);
 	}
+
+	inline static std::string ltrim(const std::string& s)
+	{
+		size_t i = 0;
+		while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i])))
+		{
+			i++;
+		}
+
+		return s.substr(i);
+	}
 }

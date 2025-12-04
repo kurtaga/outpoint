@@ -23,19 +23,42 @@ namespace renderer
 		// Build bind group layouts
 		bindGroupLayouts_.clear();
 		
-		for (auto& bindGroupLayout : desc_.layout.bindGroupLayouts)
+		for (auto& bindGroupLayout : desc_.layout.bindGroups)
 		{
 			std::vector<wgpu::BindGroupLayoutEntry> entries;
-			entries.reserve(bindGroupLayout.bindGroupLayoutEntries.size()); // must reserve to avoid reallocation
+			entries.reserve(bindGroupLayout.entries.size()); // must reserve to avoid reallocation
 			// Fill entries
-			for (auto& entryDesc : bindGroupLayout.bindGroupLayoutEntries)
+			for (auto& layoutEntry : bindGroupLayout.entries)
 			{
 				wgpu::BindGroupLayoutEntry entry{};
-				entry.binding = entryDesc.index;
-				entry.visibility = entryDesc.visibility;
-				entry.buffer.type = entryDesc.type;
-				entry.buffer.hasDynamicOffset = entryDesc.isDynamic;
-				entry.buffer.minBindingSize = 0; // TODO: refine if needed
+				entry.nextInChain = nullptr;
+				entry.binding = layoutEntry.index;
+				entry.visibility = layoutEntry.visibility;
+
+				std::visit(
+					[&](auto const& desc)
+					{
+						using T = std::decay_t<decltype(desc)>;
+
+						if constexpr (std::is_same_v<T, BufferEntryDesc>)
+						{
+							entry.buffer.type = desc.type;
+							entry.buffer.hasDynamicOffset = desc.isDynamic;
+							entry.buffer.minBindingSize = 0; // TODO: refine if you want
+						}
+						else if constexpr (std::is_same_v<T, TextureEntryDesc>)
+						{
+							entry.texture.sampleType = desc.sampleType;
+							entry.texture.viewDimension = desc.viewDimension;
+							entry.texture.multisampled = desc.multisampled;
+						}
+						else if constexpr (std::is_same_v<T, SamplerEntryDesc>)
+						{
+							entry.sampler.type = desc.type;
+						}
+					},
+					layoutEntry.desc
+				);
 
 				entries.push_back(entry);
 			}
@@ -114,8 +137,10 @@ namespace renderer
 		}
 
 		// Depth target
+		bool hasDepth = desc_.depthTarget.has_value();
+
 		wgpu::DepthStencilState wgpuDepthTargetState{};
-		if (desc_.depthTarget)
+		if (hasDepth)
 		{
 			wgpuDepthTargetState.format = desc_.depthTarget->format;
 			wgpuDepthTargetState.depthCompare = desc_.depthTarget->compare;
@@ -140,7 +165,13 @@ namespace renderer
 		wgpuPipelineDesc.primitive.frontFace = desc_.rasterState.frontFace;
 		wgpuPipelineDesc.primitive.cullMode = desc_.rasterState.cullMode;
 		wgpuPipelineDesc.fragment = &wgpuFragmentState;
-		wgpuPipelineDesc.depthStencil = &wgpuDepthTargetState;
+		if (hasDepth)
+		{
+			wgpuPipelineDesc.depthStencil = &wgpuDepthTargetState;
+		}
+		else {
+			wgpuPipelineDesc.depthStencil = nullptr;
+		}
 
 		pipeline_ = device.handle().CreateRenderPipeline(&wgpuPipelineDesc);
 	}

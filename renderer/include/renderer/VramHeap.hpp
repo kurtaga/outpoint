@@ -17,8 +17,8 @@ namespace renderer
 		uint64_t offset = 0;
 		uint64_t size = 0;
 
-		bool isValid() const { return page && true; }
-		//bool isValid() const { return page && size > 0; }
+		bool isValid() const { return page && size > 0; }
+		//bool isValid() const { return page && true; }
 	};
 
 	struct VramRange

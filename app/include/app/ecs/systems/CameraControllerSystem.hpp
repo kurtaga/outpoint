@@ -110,7 +110,8 @@ namespace app
                         glm::vec3 forward = yawRot * glm::vec3(0, 0, -1);
                         glm::vec3 right = yawRot * glm::vec3(1, 0, 0);
 
-                        forward.y = 0.0f; right.y = 0.0f;
+                        forward.y = 0.0f;
+                        right.y = 0.0f;
                         forward = glm::normalize(forward);
                         right = glm::normalize(right);
 

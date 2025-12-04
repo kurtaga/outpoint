@@ -13,6 +13,7 @@ namespace app
 
         void run(ecs::Services& services, Context& context) override
         {
+            auto& settings = services.get<Settings>();
             auto& world = services.get<ecs::World>();
             auto& rrc = services.get<rrc::Registry>();
             auto& allocator = services.get<renderer::Allocator>();
@@ -22,11 +23,10 @@ namespace app
             world.forEach<ActiveCamera>(
                 [&](ecs::Entity entity, ActiveCamera& activeCamera)
                 {
-                    rrc.convert<CameraState, Buffer<Uniform>>(activeCamera.resource, allocator);
-                    context.frameInput.camera = rrc.get<Buffer<Uniform>>(activeCamera.resource);
+                    rrc.convert<CameraUniform, Buffer<Uniform>>(activeCamera.resource, allocator);
+                    context.frameInput.camera = &rrc.get<Buffer<Uniform>>(activeCamera.resource);
                 }
             );
-
 
             world.forEach<Renderable<PointCloud>, WorldTransform, InFrustum, InLod>(
                 [&](ecs::Entity entity, Renderable<PointCloud>& renderable, WorldTransform& worldTransform)
@@ -63,6 +63,7 @@ namespace app
                             renderable.spacing,
                             rrc.get<Buffer<Storage>>(renderable.transform)
                             });
+
                     }
 
                     world.removeComponent<InFrustum>(entity);

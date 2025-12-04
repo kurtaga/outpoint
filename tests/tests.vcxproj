@@ -138,6 +138,8 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\rrc\TestRegistry.cpp" />
+    <ClCompile Include="src\rrc\TestResource.cpp" />
     <ClCompile Include="src\TestAABB.cpp" />
     <ClCompile Include="src\TestVramHeap.cpp" />
   </ItemGroup>

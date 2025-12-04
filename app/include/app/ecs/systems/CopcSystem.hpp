@@ -25,15 +25,17 @@ namespace app
 
         void onCopcLoad(const CopcLoadEvent& event)
         {
+            //auto& copc = services.get<core::Copc>();
+
             size_t tilesetId = event.copc->load(event.path);
             instances_.push_back(CopcInstance{ tilesetId });
         }
 
-        bool lodCheck(double spacing, glm::vec3 tileCenter, const app::CameraState& cam)
+        bool lodCheck(double spacing, glm::vec3 tileCenter, const app::CameraUniform& cam)
         {
-            float dist = glm::distance(tileCenter, cam.translation);
+            float dist = glm::distance(tileCenter, cam.position);
             float pixelSize = spacing / dist; // approximate projected size
-            float projectedSize = pixelSize * cam.focal.y;
+            float projectedSize = pixelSize * cam.focalLength.y;
             //std::cout << dist << ", " << cam.focal.y << ", " << projectedSize << std::endl;
             return projectedSize > 1.0f;          // or threshold per LOD level
         }

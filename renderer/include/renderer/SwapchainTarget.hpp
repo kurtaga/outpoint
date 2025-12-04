@@ -17,8 +17,10 @@ namespace renderer
 	class SwapchainTarget : public RenderTarget
 	{
 	public:
-
-		SwapchainTarget(Surface& surface);
+		SwapchainTarget(Surface& surface)
+			: surface_(surface)
+		{
+		}
 
 		void configure(const Device& device, Allocator& allocator, uint32_t width, uint32_t height,
 			wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm);

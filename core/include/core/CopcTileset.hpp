@@ -126,6 +126,18 @@ namespace core
                 positions, r, g, b, a);
 		}
 
+        CopcEntry& entry(const CopcKey& key)
+        {
+            CopcEntry* entry = hierarchy_.findEntry(key);
+
+            if (!entry)
+            {
+                throw std::runtime_error("No entry for that key");
+            }
+
+            return *entry;
+        }
+
         glm::dvec3 rootCenter() const { return hierarchy_.rootCenter(); }
 
 	private:

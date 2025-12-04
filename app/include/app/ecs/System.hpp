@@ -13,7 +13,7 @@ namespace app
     struct Context
     {
         renderer::FrameInput& frameInput;
-        CameraState& camera;
+        CameraUniform& camera;
         double dt = 0.0;
     };
 

@@ -53,6 +53,7 @@ namespace app
 	{
 		const size_t bytes = sizeof(glm::mat4);
 
+		// TODO: first-time conversion RRC support
 		if (!to.buffer)
 		{
 			to.buffer = allocator.createBuffer(bytes, to.usage);
@@ -60,6 +61,7 @@ namespace app
 
 		allocator.writeBuffer(to.buffer, &from.data, 0, bytes);
 	}
+
 
 	template <renderer::BufferUsage Usage>
 	inline void convert(const Buffer<Usage>& from, Matrix& to,
@@ -71,15 +73,15 @@ namespace app
 	}
 
 	template <renderer::BufferUsage Usage>
-	inline void convert(const CameraState& from, Buffer<Usage>& to,
+	inline void convert(const CameraUniform& from, Buffer<Usage>& to,
 		renderer::Allocator& allocator)
 	{
 		if (!to.buffer)
 		{
-			to.buffer = allocator.createBuffer(sizeof(CameraState), to.usage);
+			to.buffer = allocator.createBuffer(sizeof(CameraUniform), to.usage);
 		}
 
-		allocator.writeBuffer(to.buffer, &from, 0, sizeof(CameraState));
+		allocator.writeBuffer(to.buffer, &from, 0, sizeof(CameraUniform));
 	}
 
 	inline void convert(const File<Las>& from, Vector<Point>& to,

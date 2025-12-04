@@ -73,7 +73,7 @@ namespace core
 			recentlyExpanded_.insert(key);
 		}
 		
-		const core::CopcEntry* findEntry(const CopcKey& key)
+		core::CopcEntry* findEntry(const CopcKey& key)
 		{
 			auto it = entries_.find(key);
 

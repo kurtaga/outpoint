@@ -30,16 +30,17 @@ struct Settings
 	std::string appName = "Outpoint";
 	Version appVersion = { 1, 0, 0 };
 
-	uint32_t width = 1920;
-	uint32_t height = 1080;
+	uint32_t width = 1'920;
+	uint32_t height = 1'080;
 	
 	// Camera settings
 	float fov = 80.0f;
 	float near = 0.1f;
-	float far = 5000.0f;
+	float far = 5'000.0f;
 
 	size_t threadCount = 4; // number of worker threads in thread pool
 
+	size_t maxPointCount = 12'500'000;
 	float pointSize = 50.0f; // cm
 	float clodFactor = 0.2f;
 	

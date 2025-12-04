@@ -3,6 +3,7 @@
 #include <vector>
 #include <cstdint>
 #include <filesystem>
+#include <variant>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -16,28 +17,48 @@ namespace renderer
 		std::string entry;
 	};
 
+	struct BufferEntryDesc
+	{
+		wgpu::BufferBindingType type;
+		bool isDynamic = false;
+	};
+
+	struct TextureEntryDesc
+	{
+		wgpu::TextureSampleType sampleType; // texture format e.g. float, depth, sint, uint
+		wgpu::TextureViewDimension viewDimension = wgpu::TextureViewDimension::e2D;
+		bool multisampled = false; // MSAA or not
+	};
+
+	// Samplers tell how to read textures
+	struct SamplerEntryDesc
+	{
+		wgpu::SamplerBindingType type;
+	};
+
+	using EntryDesc = std::variant<BufferEntryDesc, TextureEntryDesc, SamplerEntryDesc>;
+
 	struct BindGroupLayoutEntry
 	{
 		uint32_t index = 0;
 		wgpu::ShaderStage visibility;
-		wgpu::BufferBindingType type;
-		bool isDynamic = false;
+		EntryDesc desc;
 	};
 
 	struct BindGroupLayout
 	{
 		uint32_t group = 0;
-		std::vector<BindGroupLayoutEntry> bindGroupLayoutEntries;
+		std::vector<BindGroupLayoutEntry> entries;
 	};
 
-	struct Layout
+	struct PipelineLayout
 	{
-		std::vector<BindGroupLayout> bindGroupLayouts;
+		std::vector<BindGroupLayout> bindGroups;
 	};
 
 	struct ComputePipelineDesc
 	{
-		Layout layout;
+		PipelineLayout layout;
 		ShaderSource shader;
 	};
 

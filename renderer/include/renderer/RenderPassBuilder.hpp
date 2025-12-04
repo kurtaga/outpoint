@@ -37,16 +37,56 @@ namespace renderer
 			wgpu::ShaderStage stage, wgpu::BufferBindingType type,
 			bool isDynamic = false)
 		{
-			core::ensure_size(pipelineDesc_.layout.bindGroupLayouts, groupIndex + 1);
+			core::ensure_size(pipelineDesc_.layout.bindGroups, groupIndex + 1);
 
-			auto& bindGroupLayout = pipelineDesc_.layout.bindGroupLayouts[groupIndex];
+			if (isDynamic)
+			{
+				std::monostate;
+			}
+			auto& bindGroupLayout = pipelineDesc_.layout.bindGroups[groupIndex];
 
-			bindGroupLayout.bindGroupLayoutEntries.push_back({
-				.index = index,
-				.visibility = stage,
-				.type = type,
-				.isDynamic = isDynamic
-				});
+			BindGroupLayoutEntry entry{};
+			entry.index = index;
+			entry.visibility = stage;
+			entry.desc = BufferEntryDesc{ type, isDynamic };
+
+			bindGroupLayout.entries.push_back(entry);
+
+			return *this;
+		}
+
+		RenderPassBuilder& layout(uint32_t groupIndex, uint32_t index,
+			wgpu::ShaderStage stage, wgpu::TextureSampleType sampleType,
+			wgpu::TextureViewDimension viewDimension = wgpu::TextureViewDimension::e2D,
+			bool multisampled = false)
+		{
+			core::ensure_size(pipelineDesc_.layout.bindGroups, groupIndex + 1);
+
+			auto& bindGroupLayout = pipelineDesc_.layout.bindGroups[groupIndex];
+
+			BindGroupLayoutEntry entry{};
+			entry.index = index;
+			entry.visibility = stage;
+			entry.desc = TextureEntryDesc{ sampleType, viewDimension, multisampled };
+
+			bindGroupLayout.entries.push_back(entry);
+
+			return *this;
+		}
+
+		RenderPassBuilder& layout(uint32_t groupIndex, uint32_t index,
+			wgpu::ShaderStage stage, wgpu::SamplerBindingType type)
+		{
+			core::ensure_size(pipelineDesc_.layout.bindGroups, groupIndex + 1);
+
+			auto& bindGroupLayout = pipelineDesc_.layout.bindGroups[groupIndex];
+
+			BindGroupLayoutEntry entry{};
+			entry.index = index;
+			entry.visibility = stage;
+			entry.desc = SamplerEntryDesc{ type };
+
+			bindGroupLayout.entries.push_back(entry);
 
 			return *this;
 		}

@@ -26,7 +26,9 @@ namespace app
 {
     renderer::RenderGraph createRenderGraph(renderer::Allocator& allocator,
         renderer::ImGuiContext& imguiContext, core::Timer& timer, core::ThreadPool& threadPool,
-        renderer::VramHeap& vramHeap, ecs::Loop<Context>& loop, float& pointSize, float& clodFactor)
+        renderer::VramHeap& vramHeap, ecs::Loop<Context>& loop,
+        size_t& maxPointCount, float& pointSize, float& clodFactor, renderer::Buffer& pointSizeBuffer,
+        renderer::Buffer& clodFactorBuffer)
     {
         renderer::RenderGraph graph{};
 
@@ -100,28 +102,19 @@ namespace app
                     const renderer::FrameInput& frameInput,
                     renderer::RenderTarget& renderTarget)
                 {
-                    encoder.attachColor(renderTarget.colorTextures()[0], wgpu::LoadOp::Clear);
-
+                    std::vector<renderer::Texture> textures = renderTarget.colorTextures();
+                    encoder.attachColor(textures[0], wgpu::LoadOp::Clear);
                     encoder.attachDepth(renderTarget.depthTexture().value(), wgpu::LoadOp::Clear);
 
                     encoder.begin();
 
-                    renderer::Buffer pointSizeBuffer =
-                        allocator.createBuffer(sizeof(float),
-                            renderer::BufferUsage::Uniform);
-
                     allocator.writeBuffer(pointSizeBuffer, &frameInput.pointSize, sizeof(float));
-
-                    renderer::Buffer clodFactorBuffer =
-                        allocator.createBuffer(sizeof(float),
-                            renderer::BufferUsage::Uniform);
-
+                    
                     allocator.writeBuffer(clodFactorBuffer, &frameInput.clodFactor, sizeof(float));
 
-                    encoder.bind(0, 0, frameInput.camera.buffer);
+                    encoder.bind(0, 0, frameInput.camera->buffer);
                     encoder.bind(0, 1, pointSizeBuffer);
-                    encoder.bind(0, 2, clodFactorBuffer);
-
+                    encoder.bind(0, 2, clodFactorBuffer);   
                     encoder.apply(0);
 
                     for (auto& item : frameInput.items)
@@ -132,11 +125,12 @@ namespace app
 
                         allocator.writeBuffer(spacingBuffer, &item.spacing, sizeof(float));
 
-                     
-
                         encoder.bind(1, 0, item.transform.buffer);
+                        // TODO: line below memory leaks, each new frame, new spacingBuffer is created
+                        // which then doesn't find the bind group in cache which then creates new,
+                        // same for pointSizeBuffer and clodFactorBuffer
                         encoder.bind(1, 1, spacingBuffer);
-                        encoder.apply(1);
+                        encoder.apply(1, false);
 
                         if (item.geometry->isValid())
                         {
@@ -148,17 +142,70 @@ namespace app
                     }
 
                     encoder.end();
+
                 }
             )
 
             .build()
         );
 
-       graph.addPass(
+        graph.addPass(
+            renderer::RenderPassBuilder{ "Fog" }
+
+            .vertexShader(core::asset("shaders/fog.wgsl"), "vs_main")
+            .fragmentShader(core::asset("shaders/fog.wgsl"), "fs_main")
+
+            .layout(0, 0, wgpu::ShaderStage::Fragment, wgpu::BufferBindingType::Uniform)
+            .layout(0, 1, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Depth)
+            .layout(0, 2, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::NonFiltering)
+
+            .colorTarget(0, wgpu::TextureFormat::BGRA8Unorm,
+                wgpu::ColorWriteMask::All, renderer::BlendMode::Blend)
+
+            //.depthTarget(wgpu::TextureFormat::Depth24Plus,
+            //    wgpu::CompareFunction::Less, true)
+
+            .rasterState(wgpu::PrimitiveTopology::TriangleList,
+                wgpu::FrontFace::CCW, wgpu::CullMode::None)
+
+            .implement(
+                [&allocator](renderer::RenderPassEncoder& encoder,
+                    const renderer::FrameInput& frameInput,
+                    renderer::RenderTarget& renderTarget)
+                {
+                    // clear color once here
+                    std::vector<renderer::Texture> textures = renderTarget.colorTextures();
+                    encoder.attachColor(textures[0], wgpu::LoadOp::Load);
+                    //encoder.attachDepth(renderTarget.depthTexture().value(), wgpu::LoadOp::Load);
+
+                    encoder.begin();
+
+                    encoder.bind(0, 0, frameInput.camera->buffer);
+                    encoder.bind(0, 1, *renderTarget.depthTexture());
+
+                    renderer::Sampler depthSampler = allocator.createSampler(
+                        wgpu::AddressMode::ClampToEdge,
+                        wgpu::FilterMode::Nearest,
+                        "Depth"
+                    );
+                    encoder.bind(0, 2, depthSampler);
+                    encoder.apply(0);
+
+                    // fullscreen triangle: 3 verts, 1 instance
+                    encoder.draw(3, 1, 0, 0);
+
+                    encoder.end();
+                }
+            )
+
+            .build()
+        );
+
+        graph.addPass(
             renderer::GuiPassBuilder{ "GuiPass", imguiContext }
             .panel<PerformancePanel>(timer)
             .panel<VramPanel>(vramHeap)
-            .panel<RendererPanel>(pointSize, clodFactor)
+            .panel<RendererPanel>(maxPointCount, pointSize, clodFactor)
             .panel<ThreadPoolPanel>(threadPool)
             .panel<LoopPanel<Context>>(loop)
             .build()

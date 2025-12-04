@@ -14,7 +14,7 @@ namespace app
         renderer::VramSegment* geometry;
         size_t count;
         float spacing;
-        Buffer<renderer::BufferUsage::Storage> transform;
+        Buffer<renderer::BufferUsage::Storage>& transform;
     };
 }
 
@@ -22,7 +22,7 @@ namespace renderer
 {
     struct FrameInput
     {
-        app::Buffer<renderer::BufferUsage::Uniform> camera;
+        app::Buffer<renderer::BufferUsage::Uniform>* camera;
         std::vector<app::FrameItem> items;
         float pointSize;
         float clodFactor;

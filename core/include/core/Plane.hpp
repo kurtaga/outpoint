@@ -9,7 +9,6 @@ namespace core
     class Plane
     {
     public:
-
         Plane() = default;
 
         // Construct from equation ax + by + cz + d = 0
@@ -34,7 +33,7 @@ namespace core
             d_ = -glm::dot(normal_, point);
         }
 
-        float signedDistanceToPoint(const glm::vec3& point) const
+        float signedDistance(const glm::vec3& point) const
         {
             return glm::dot(normal_, point) + d_;
         }

@@ -11,7 +11,7 @@ namespace renderer
     {
         size_t seed = std::hash<void*>{}(layout.Get());
 
-        for (auto& e : entries)
+        for (const wgpu::BindGroupEntry& e : entries)
         {
             // Index
             seed ^= std::hash<uint32_t>{}(e.binding) + 0x9e3779b9 + (seed << 6) + (seed >> 2);
@@ -43,7 +43,6 @@ namespace renderer
         {
             return it->second;
         }
-
         wgpu::BindGroupDescriptor desc{};
         desc.layout = layout;
         desc.entryCount = static_cast<uint32_t>(entries.size());

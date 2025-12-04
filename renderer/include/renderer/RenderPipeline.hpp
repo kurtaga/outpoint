@@ -52,7 +52,7 @@ namespace renderer
 		ShaderSource vertexShader;
 		ShaderSource fragmentShader;
 	
-		Layout layout;
+		PipelineLayout layout;
 		std::vector<VertexBufferLayout> vertexBufferLayouts;
 
 		std::vector<ColorTarget> colorTargets;

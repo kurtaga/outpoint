@@ -19,21 +19,36 @@ namespace app
 			world.forEach<Renderable<PointCloud>, Streamable, InFrustum, InLod>(
 				[&](ecs::Entity entity, Renderable<PointCloud>& renderable, Streamable& streamable)
 				{
-					if (streamable.status != StreamStatus::Idle)
+					if (streamable.status == StreamStatus::Idle)
 					{
-						return; // already streaming
+						const StreamResidency target = decideTarget(streamable);
+
+						if (streamable.residency != target)
+						{
+							dispatcher.enqueue<StreamRequestEvent>(entity,
+								streamable.residency, target, StreamRequestType::Load);
+
+							streamable.status = StreamStatus::Loading;
+						}
 					}
+				}
+			);
 
-					StreamResidency target = decideTarget(streamable);
-
-					if (target == streamable.residency)
+			world.forEach<Renderable<PointCloud>, Streamable>(
+				ecs::Exclude<InFrustum, InLod>{},
+				[&](ecs::Entity entity, Renderable<PointCloud>& renderable,
+					Streamable& streamable)
+				{
+					if (streamable.status == StreamStatus::Idle)
 					{
-						return;
+						if (streamable.residency == StreamResidency::Gpu)
+						{
+							dispatcher.enqueue<StreamRequestEvent>(entity,
+								StreamResidency::Gpu, StreamResidency::Cpu, StreamRequestType::Evict);
+							
+							streamable.status = StreamStatus::Evicting;
+						}
 					}
-
-					dispatcher.enqueue<StreamRequestEvent>(entity, target);
-
-					streamable.status = StreamStatus::Loading;
 				}
 			);
 		}

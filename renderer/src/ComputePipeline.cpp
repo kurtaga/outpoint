@@ -21,21 +21,43 @@ namespace renderer
 
 		// Build bind group layouts
 		bindGroupLayouts_.clear();
-		for (auto& bindGroupLayout: desc_.layout.bindGroupLayouts)
+		for (auto& bindGroupLayout: desc_.layout.bindGroups)
 		{
 			std::vector<wgpu::BindGroupLayoutEntry> entries;
-			entries.reserve(bindGroupLayout.bindGroupLayoutEntries.size());
+			entries.reserve(bindGroupLayout.entries.size());
 			// Fill entries
-			for (auto& bindGroupLayoutEntry : bindGroupLayout.bindGroupLayoutEntries)
+			for (auto& layoutEntry : bindGroupLayout.entries)
 			{
 				wgpu::BindGroupLayoutEntry entry{};
-				entry.binding = bindGroupLayoutEntry.index;
-				entry.visibility = bindGroupLayoutEntry.visibility;
-				entry.buffer.type = bindGroupLayoutEntry.type;
-				entry.buffer.hasDynamicOffset = bindGroupLayoutEntry.isDynamic;
-				entry.buffer.minBindingSize = 0; // TODO: refine if needed
+				entry.nextInChain = nullptr;
+				entry.binding = layoutEntry.index;
+				entry.visibility = layoutEntry.visibility;
 
+				std::visit(
+					[&](auto const& desc)
+					{
+						using T = std::decay_t<decltype(desc)>;
 
+						if constexpr (std::is_same_v<T, BufferEntryDesc>)
+						{
+							entry.buffer.type = desc.type;
+							entry.buffer.hasDynamicOffset = desc.isDynamic;
+							entry.buffer.minBindingSize = 0; // TODO: refine if you want
+						}
+						else if constexpr (std::is_same_v<T, TextureEntryDesc>)
+						{
+							entry.texture.sampleType = desc.sampleType;
+							entry.texture.viewDimension = desc.viewDimension;
+							entry.texture.multisampled = desc.multisampled;
+						}
+						else if constexpr (std::is_same_v<T, SamplerEntryDesc>)
+						{
+							entry.sampler.type = desc.type;
+						}
+					},
+					layoutEntry.desc
+				);
+				
 				entries.push_back(entry);
 			}
 

@@ -15,21 +15,36 @@ namespace app
         std::filesystem::path path;
     };
 
+    enum class StreamRequestType : uint8_t
+    {
+        Load,
+        Evict
+    };
+
     struct StreamRequestEvent
     {
         ecs::Entity entity;
-        StreamResidency target;
+
+        StreamResidency from;
+        StreamResidency to;
+
+        StreamRequestType type;
+    };
+    
+    enum class StreamResultType : uint8_t
+    {
+        Success,
+        Fail
     };
 
-    struct StreamCompletedEvent
+    struct StreamResultEvent
     {
         ecs::Entity entity;
-        StreamResidency target;
-    };
 
-    struct StreamFailedEvent
-    {
-        ecs::Entity entity;
-        StreamResidency target;
+        StreamResidency from;
+        StreamResidency to;
+
+        StreamResultType type;
+        std::string message;
     };
 }

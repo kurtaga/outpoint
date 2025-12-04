@@ -5,49 +5,74 @@
 
 namespace app
 {
-	class CameraSyncSystem : public System
-	{
-	public:
+    class CameraSyncSystem : public System
+    {
+    public:
         void run(ecs::Services& services, Context& context) override
-		{
+        {
             auto& world = services.get<ecs::World>();
             auto& rrc = services.get<rrc::Registry>();
 
             world.forEach<LocalTransform, WorldTransform, ActiveCamera, CameraParams>(
-                [&](ecs::Entity entity, LocalTransform& localTransform,
-                    WorldTransform& worldTransform, ActiveCamera& activeCamera,
-                    CameraParams& params)
+                [&](ecs::Entity, LocalTransform& localTransform, WorldTransform& worldTransform,
+                    ActiveCamera& activeCamera, CameraParams& params)
                 {
-                    glm::mat4 worldMat = worldTransform.matrix.data;
-                    glm::mat4 viewMat = glm::inverse(worldMat);
-
-                    glm::mat4 projMat = glm::perspective(
-                        glm::radians(params.fov),
-                        params.aspectRatio,
-                        params.nearPlane,
-                        params.farPlane
-                    );
-
-                    auto& cameraState = rrc.get<CameraState>(activeCamera.resource);
-                    cameraState.view = viewMat;
-                    cameraState.proj = projMat;
-                    cameraState.viewProjection = projMat * viewMat;
-                    cameraState.inverseViewProjection = glm::inverse(cameraState.viewProjection);
-                    cameraState.viewport = params.viewport;
-                    cameraState.translation = localTransform.trs.translation;
-
-                    // Precompute focal length
-                    float fovy = glm::radians(params.fov);
-                    float fovx = 2.0f * atan(tanf(fovy * 0.5f) * params.aspectRatio);
-
-                    float fx = 0.5f * params.viewport[0] / tanf(fovx * 0.5f);
-                    float fy = 0.5f * params.viewport[1] / tanf(fovy * 0.5f);
-
-                    cameraState.focal = glm::vec2(fx, fy);
+                    syncCamera(rrc, localTransform, worldTransform, activeCamera, params);
                 }
             );
-		}
-        
+        }
+
+        void syncCamera(rrc::Registry& rrc, LocalTransform& localTransform,
+            WorldTransform& worldTransform, ActiveCamera& activeCamera,
+            CameraParams& params)
+        {
+            auto& uniform = rrc.get<CameraUniform>(activeCamera.resource);
+            
+            const float aspectRatio =
+                static_cast<float>(params.width) / static_cast<float>(params.height);
+
+            const glm::mat4 view = glm::inverse(worldTransform.matrix.data);
+            const glm::mat4 projection = glm::perspective(
+                glm::radians(params.fovY),
+                aspectRatio,
+                params.nearPlane,
+                params.farPlane
+            );
+            uniform.near = params.nearPlane;
+            uniform.far = params.farPlane;
+
+            uniform.width = params.width;
+            uniform.height = params.height;
+
+            const float fovY = glm::radians(params.fovY);
+            const float fovX = 2.f * atan(tanf(fovY * 0.5f) * aspectRatio);
+            uniform.fovY = fovY;
+            uniform.focalLength = glm::vec2(
+                0.5f * params.width / tanf(fovX * 0.5f),
+                0.5f * params.height / tanf(fovY * 0.5f));
+
+            uniform.position = localTransform.trs.translation;
+
+            uniform.view = view;
+            uniform.projection = projection;
+            uniform.viewProjection = projection * view;
+            uniform.inverseViewProjection = glm::inverse(uniform.viewProjection);
+
+            // TODO: understand better
+            // Extract basis from world matrix (column-major)
+            const glm::vec3 right =
+                glm::normalize(glm::vec3(worldTransform.matrix.data[0]));
+            const glm::vec3 up =
+                glm::normalize(glm::vec3(worldTransform.matrix.data[1]));
+            // Camera looks along -Z in its local space
+            const glm::vec3 forward =
+                -glm::normalize(glm::vec3(worldTransform.matrix.data[2]));
+
+            uniform.forward = forward;
+            uniform.up = up;
+        }
+
         std::string name() override { return "Camera sync system"; }
-	};
+    };
+
 }

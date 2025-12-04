@@ -1,6 +1,7 @@
 #include "renderer/PipelineCache.hpp"
 
 #include <cstdint>
+#include <variant>
 
 #include "renderer/RenderPipeline.hpp"
 #include "renderer/ComputePipeline.hpp"
@@ -16,16 +17,41 @@ namespace renderer
         core::hash_combine(key, desc.shader.path.string());
         core::hash_combine(key, desc.shader.entry);
 
-        for (auto& group : desc.layout.bindGroupLayouts)
+        for (auto& group : desc.layout.bindGroups)
         {
             core::hash_combine(key, group.group);
 
-            for (auto& e : group.bindGroupLayoutEntries)
+            for (auto& e : group.entries)
             {
                 core::hash_combine(key, e.index);
                 core::hash_combine(key, static_cast<uint32_t>(e.visibility));
-                core::hash_combine(key, static_cast<uint32_t>(e.type));
-                core::hash_combine(key, e.isDynamic);
+
+                std::visit(
+                    [&](auto const& d)
+                    {
+                        using T = std::decay_t<decltype(d)>;
+
+                        if constexpr (std::is_same_v<T, BufferEntryDesc>)
+                        {
+                            core::hash_combine(key, static_cast<uint32_t>(0));
+                            core::hash_combine(key, static_cast<uint32_t>(d.type));
+                            core::hash_combine(key, d.isDynamic);
+                        }
+                        else if constexpr (std::is_same_v<T, TextureEntryDesc>)
+                        {
+                            core::hash_combine(key, static_cast<uint32_t>(1));
+                            core::hash_combine(key, static_cast<uint32_t>(d.sampleType));
+                            core::hash_combine(key, static_cast<uint32_t>(d.viewDimension));
+                            core::hash_combine(key, d.multisampled);
+                        }
+                        else if constexpr (std::is_same_v<T, SamplerEntryDesc>)
+                        {
+                            core::hash_combine(key, static_cast<uint32_t>(2));
+                            core::hash_combine(key, static_cast<uint32_t>(d.type));
+                        }
+                    },
+                    e.desc
+                );
             }
         }
 
@@ -43,16 +69,41 @@ namespace renderer
         core::hash_combine(key, desc.fragmentShader.path.string());
         core::hash_combine(key, desc.fragmentShader.entry);
 
-        for (auto& group : desc.layout.bindGroupLayouts)
+        for (auto& group : desc.layout.bindGroups)
         {
             core::hash_combine(key, group.group);
 
-            for (auto& e : group.bindGroupLayoutEntries)
+            for (auto& e : group.entries)
             {
                 core::hash_combine(key, e.index);
                 core::hash_combine(key, static_cast<uint32_t>(e.visibility));
-                core::hash_combine(key, static_cast<uint32_t>(e.type));
-                core::hash_combine(key, e.isDynamic);
+
+                std::visit(
+                    [&](auto const& d)
+                    {
+                        using T = std::decay_t<decltype(d)>;
+
+                        if constexpr (std::is_same_v<T, BufferEntryDesc>)
+                        {
+                            core::hash_combine(key, static_cast<uint32_t>(0));
+                            core::hash_combine(key, static_cast<uint32_t>(d.type));
+                            core::hash_combine(key, d.isDynamic);
+                        }
+                        else if constexpr (std::is_same_v<T, TextureEntryDesc>)
+                        {
+                            core::hash_combine(key, static_cast<uint32_t>(1));
+                            core::hash_combine(key, static_cast<uint32_t>(d.sampleType));
+                            core::hash_combine(key, static_cast<uint32_t>(d.viewDimension));
+                            core::hash_combine(key, d.multisampled);
+                        }
+                        else if constexpr (std::is_same_v<T, SamplerEntryDesc>)
+                        {
+                            core::hash_combine(key, static_cast<uint32_t>(2));
+                            core::hash_combine(key, static_cast<uint32_t>(d.type));
+                        }
+                    },
+                    e.desc
+                );
             }
         }
 

@@ -72,7 +72,7 @@ namespace core
 
             // If the most positive point is still negative (outside of what is visible)
             // that means the whole box is outside
-            if (plane.signedDistanceToPoint(positive) < 0)
+            if (plane.signedDistance(positive) < 0)
             {
                 return FrustumTest::Outside; // whole box is outside, stop
             }
@@ -84,7 +84,7 @@ namespace core
 
             // If only the negative point is on the outside of the current plane,
             // at best the box is intersecting the frustum
-            if (plane.signedDistanceToPoint(negative) < 0)
+            if (plane.signedDistance(negative) < 0)
             {
                 intersects = true; // continue, as it might be outside in another plane
             }

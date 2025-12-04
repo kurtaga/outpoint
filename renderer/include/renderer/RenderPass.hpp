@@ -82,7 +82,8 @@ namespace renderer
             begun_ = false;
         }
 
-        RenderPassEncoder& bind(uint32_t group, uint32_t binding, const Buffer& buffer)
+        RenderPassEncoder& bind(uint32_t group, uint32_t binding,
+            const Buffer& buffer)
         {
             auto& entries = pendingBindings_[group];
             core::ensure_size(entries, binding + 1);
@@ -97,7 +98,8 @@ namespace renderer
             return *this;
         }
 
-        RenderPassEncoder& bind(uint32_t group, uint32_t binding, const Texture& texture)
+        RenderPassEncoder& bind(uint32_t group, uint32_t binding,
+            const Texture& texture)
         {
             auto& entries = pendingBindings_[group];
             core::ensure_size(entries, binding + 1);
@@ -107,23 +109,60 @@ namespace renderer
             entry.textureView = texture.view();
 
             entries[binding] = entry;
+
             return *this;
         }
 
-        void apply(uint32_t group)
+        RenderPassEncoder& bind(uint32_t group, uint32_t binding,
+            const Sampler& sampler)
+        {
+            auto& entries = pendingBindings_[group];
+            core::ensure_size(entries, binding + 1);
+
+            wgpu::BindGroupEntry entry{};
+            entry.binding = binding;
+            entry.sampler = sampler.handle();
+
+            entries[binding] = entry;
+              
+            return *this;
+        }
+
+        // TODO: deal with this cache issue
+        void apply(uint32_t group, bool useCache = true)
         {
             auto it = pendingBindings_.find(group);
             if (it == pendingBindings_.end())
-            {
                 return;
-            }
 
             auto& entries = it->second;
-            wgpu::BindGroup& bindGroup =
-                device_.bindGroupCache().getOrCreate(pipeline_.bindGroupLayout(group), entries);
 
+            wgpu::BindGroup bindGroup;
+
+            if (useCache)
+            {
+                bindGroup = device_.bindGroupCache().getOrCreate(
+                    pipeline_.bindGroupLayout(group),
+                    entries
+                );
+            }
+            else
+            {
+                wgpu::BindGroupDescriptor desc{};
+                desc.layout = pipeline_.bindGroupLayout(group);
+                desc.entryCount = static_cast<uint32_t>(entries.size());
+                desc.entries = entries.data();
+
+                bindGroup = device_.handle().CreateBindGroup(&desc);
+            }
+
+            if (!bindGroup)
+                throw std::runtime_error("Bind group error");
+
+            // This is ok bindGroup is a value type, copied by reference-count
             handle_.SetBindGroup(group, bindGroup);
         }
+
 
         void setVertices(uint32_t slot, const Buffer& buffer, uint64_t offset = 0, uint64_t size = 0) const
         {

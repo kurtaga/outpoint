@@ -13,11 +13,6 @@
 
 namespace renderer
 {
-	SwapchainTarget::SwapchainTarget(Surface& surface)
-		: surface_(surface)
-	{
-	}
-
 	void SwapchainTarget::configure(const Device& device, Allocator& allocator, uint32_t width,
 		uint32_t height, wgpu::TextureFormat format)
 	{
@@ -34,8 +29,15 @@ namespace renderer
 
 		surface_.handle().Configure(&surfaceConfig_);
 
-		depthTexture_ = allocator.createTexture(width, height,
-			wgpu::TextureFormat::Depth24Plus, wgpu::TextureUsage::RenderAttachment);
+		depthTexture_.emplace(
+			allocator.createTexture(
+				width,
+				height,
+				wgpu::TextureFormat::Depth24Plus,
+				wgpu::TextureUsage::RenderAttachment |
+				wgpu::TextureUsage::TextureBinding
+			)
+		);
 	}
 
 	std::vector<Texture> SwapchainTarget::colorTextures()
@@ -50,16 +52,18 @@ namespace renderer
 		}
 
 		// Build the color target
-		return std::vector<Texture>{
-			{
-				surfaceTexture.texture,
-				surfaceConfig_.format,
-				surfaceConfig_.width,
-				surfaceConfig_.height,
-				surfaceConfig_.usage,
-				"SwapchainColor"
-			}
-		};
+		std::vector<Texture> textures;
+		textures.reserve(1);
+		textures.emplace_back(
+			surfaceTexture.texture,
+			surfaceConfig_.format,
+			surfaceConfig_.width,
+			surfaceConfig_.height,
+			surfaceConfig_.usage,
+			"SwapchainColor"
+		);
+
+		return textures;
 	};
 
 	std::optional<Texture>& SwapchainTarget::depthTexture()

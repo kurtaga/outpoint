@@ -12,13 +12,6 @@
 
 namespace rrc
 {
-	// Fallback converter that triggers in compile time if no specialization is found
-	template<typename From, typename To, typename... Args>
-	void convert(const From&, To&, Args&&...)
-	{
-		static_assert(sizeof(From) == 0, "No converter available for these types and parameters");
-	}
-
 	// Resource type concept
 	template<typename T>
 	concept ResourceType = std::derived_from<T, IResource>;
@@ -56,17 +49,23 @@ namespace rrc
 		explicit operator bool() const { return valid(); }
 	};
 
-	// Hash trait, checks if T has a hash() method that returns size_t
+	// Hash trait, checks if type has a hash() method that returns size_t
 	// TODO: const before T&
 	template <typename Res>
-	concept HasHash = requires(Res & t) {
+	concept HasHash = requires(Res & t)
+	{
 		{ t.hash() } -> std::convertible_to<std::size_t>;
 	};
 
 	template <typename Res, typename Rep>
-	concept HasRep = []<typename... Ts>(std::tuple<Ts...>*) {
+	concept HasRep = []<typename... Ts>(std::tuple<Ts...>*)
+	{
 		return (std::is_same_v<Rep, Ts> || ...);
-	}(static_cast<typename Res::Representations*>(nullptr));
+	}
+	(static_cast<typename Res::Representations*>(nullptr));
+
+	template<typename From, typename To, typename... Args>
+	void convert(const From&, To&, Args&&...);
 
 	class Registry
 	{
@@ -95,9 +94,12 @@ namespace rrc
 				if (it != cache_.end())
 				{
 					// In cache
+
 					return makeHandle<Res>(it->second);
 				}
+
 				// Not in cache
+
 				ResourceId id = nextId_++;
 				cache_[hash] = id; // store in cache
 				storage_[id] = std::move(resource); // store in storage
@@ -140,61 +142,62 @@ namespace rrc
 		template <typename Rep, ResourceType Res>
 		Rep& get(ResourceHandle<Res> handle)
 		{
-			Res* resource = resolveHandle<Res>(handle);
+			Res& resource = resolveHandle<Res>(handle);
 
-			if (resource->has<Rep>())
+			if (resource.has<Rep>())
 			{
-				return resource->get<Rep>();
+				return resource.get<Rep>();
 			}
 
-			return resource->add<Rep>();
+			return resource.add<Rep>();
 		}
 
 		template <typename Rep, ResourceType Res>
 		void remove(ResourceHandle<Res> handle)
 		{
-			Res* resource = resolveHandle<Res>(handle);
+			Res& resource = resolveHandle<Res>(handle);
 
-			if (resource->has<Rep>())
+			if (resource.has<Rep>())
 			{
-				resource->remove<Rep>();
+				resource.remove<Rep>();
 			}
 		}
 
 		template<typename Rep, ResourceType Res>
 		bool has(ResourceHandle<Res> handle) const
 		{
-			Res* resource = resolveHandle<Res>(handle);
-			return resource->has<Rep>();
+			Res& resource = resolveHandle<Res>(handle);
+			return resource.has<Rep>();
 		}
 
+		// TODO: add a parameter to converters as to know when its first created?
+		// Or deal with that in another clever way.
 		template<typename From, typename To, ResourceType Res, typename... Args>
 		void convert(ResourceHandle<Res> handle, Args&&... args)
 		{
-			Res* resource = resolveHandle(handle);
+			Res& resource = resolveHandle(handle);
 
 			using rrc::convert;
 
-			if (!resource->has<To>())
+			if (!resource.has<From>())
 			{
-				resource->add<To>();
+				throw std::runtime_error("Attempting to convert from unexisting representation");
 			}
 
-			To& existing = resource->get<To>();
-			convert(get<From>(handle), existing, std::forward<Args>(args)...);
+			From& from = get<From>(handle);
 
-			//To tmp; // build locally
-			//convert(get<From>(handle), tmp, std::forward<Args>(args)...);
 
-			//if (!resource->has<To>())
-			//{
-			//	// First time, create new representation
-			//	resource->add<To>(std::move(tmp));
-			//}
-			//else {
-			//	// Already exists, overwrite in place
-			//	resource->get<To>() = std::move(tmp);
-			//}
+			// TODO: code below default constructs To, then it is filled by convert.
+			// Must optimize to avoid forcing default construction.
+			// Think about how to do that nicely (e.g. another make() function)
+			if (!resource.has<To>())
+			{
+				resource.add<To>();
+			}
+
+			To& to = resource.get<To>();
+
+			convert(from, to, std::forward<Args>(args)...);
 		}
 
 		template<ResourceType Res>
@@ -210,7 +213,7 @@ namespace rrc
 		}
 
 		template<ResourceType Res>
-		ResourceHandle<Res> castHandle(ResourceHandle<void> handle)
+		ResourceHandle<Res> cast(ResourceHandle<void> handle)
 		{
 			auto it = storage_.find(handle.id);
 			if (it == storage_.end())
@@ -221,7 +224,7 @@ namespace rrc
 			// Check runtime type
 			if (dynamic_cast<Res*>(it->second.get()) == nullptr)
 			{
-				throw std::runtime_error("Resource handle cast mismatch");
+				throw std::runtime_error("Resource handle type mismatch");
 			}
 
 			return makeHandle<Res>(handle.id);
@@ -235,7 +238,7 @@ namespace rrc
 		}
 
 		template <ResourceType Res>
-		Res* resolveHandle(ResourceHandle<Res> handle) const
+		Res& resolveHandle(ResourceHandle<Res> handle) const
 		{
 			auto it = storage_.find(handle.id);
 			if (it == storage_.end())
@@ -243,7 +246,13 @@ namespace rrc
 				throw std::runtime_error("Invalid resource handle");
 			}
 
-			return dynamic_cast<Res*>(it->second.get());
+			Res* ptr = dynamic_cast<Res*>(it->second.get());
+			if (!ptr)
+			{
+				throw std::runtime_error("Resource handle type mismatch");
+			}
+
+			return *ptr;
 		}
 
 		ResourceId nextId_ = 0;

@@ -2,13 +2,17 @@
 
 #include <filesystem>
 #include <string>
+#include <unordered_set>
 
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/Device.hpp"
 
+
 namespace renderer
 {
+	// TODO: introduce <> for engine-defined includes.
+	// For that you need to figure out where to have engine shaders and user-defined ones.
 	class Shader
 	{
 	public:
@@ -24,7 +28,11 @@ namespace renderer
 		wgpu::ShaderModule& module() { return module_; }
 
 	private:
-		std::string readSource(const std::filesystem::path& path);
+		std::string read(const std::filesystem::path& path);
+
+		std::string preprocess(const std::filesystem::path currentPath,
+			const std::string& source, std::unordered_set<std::string>& includeStack,
+			std::unordered_set<std::string>& includedFiles);
 
 		void compile(const std::string& source);
 

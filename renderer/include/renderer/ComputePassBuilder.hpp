@@ -29,27 +29,63 @@ namespace renderer
         ComputePassBuilder& layout(uint32_t groupIndex, uint32_t index,
             wgpu::BufferBindingType type, bool isDynamic = false)
         {
-            core::ensure_size(pipelineDesc_.layout.bindGroupLayouts, groupIndex + 1);
+            core::ensure_size(pipelineDesc_.layout.bindGroups, groupIndex + 1);
 
             if (isDynamic)
             {
                 std::monostate;
             }
-            auto& bindGroupLayout = pipelineDesc_.layout.bindGroupLayouts[groupIndex];
+            auto& bindGroupLayout = pipelineDesc_.layout.bindGroups[groupIndex];
 
-            bindGroupLayout.bindGroupLayoutEntries.push_back({
-                .index = index,
-                .visibility = wgpu::ShaderStage::Compute,
-                .type = type,
-                .isDynamic = isDynamic
-                });
+            BindGroupLayoutEntry entry{};
+            entry.index = index;
+            entry.visibility = wgpu::ShaderStage::Compute;
+            entry.desc = BufferEntryDesc{ type, isDynamic };
+
+            bindGroupLayout.entries.push_back(entry);
 
             return *this;
         }
 
-        ComputePassBuilder& implement(ComputePass::Callback cb)
+        ComputePassBuilder& layout(uint32_t groupIndex, uint32_t index,
+            wgpu::TextureSampleType sampleType,
+            wgpu::TextureViewDimension viewDimension = wgpu::TextureViewDimension::e2D,
+            bool multisampled = false)
         {
-            callback_ = std::move(cb);
+            core::ensure_size(pipelineDesc_.layout.bindGroups, groupIndex + 1);
+
+            auto& bindGroupLayout = pipelineDesc_.layout.bindGroups[groupIndex];
+
+            BindGroupLayoutEntry entry{};
+            entry.index = index;
+            entry.visibility = wgpu::ShaderStage::Compute;
+            entry.desc = TextureEntryDesc{ sampleType, viewDimension, multisampled };
+
+            bindGroupLayout.entries.push_back(entry);
+
+            return *this;
+        }
+
+        ComputePassBuilder& layout(uint32_t groupIndex, uint32_t index,
+            wgpu::SamplerBindingType type)
+        {
+            core::ensure_size(pipelineDesc_.layout.bindGroups, groupIndex + 1);
+
+            auto& bindGroupLayout = pipelineDesc_.layout.bindGroups[groupIndex];
+
+            BindGroupLayoutEntry entry{};
+            entry.index = index;
+            entry.visibility = wgpu::ShaderStage::Compute;
+            entry.desc = SamplerEntryDesc{ type };
+
+            bindGroupLayout.entries.push_back(entry);
+
+            return *this;
+        }
+
+        ComputePassBuilder& implement(ComputePass::Callback callback)
+        {
+            callback_ = std::move(callback);
 
             return *this;
         }

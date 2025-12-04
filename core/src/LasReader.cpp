@@ -143,7 +143,7 @@ namespace core
 		b.clear();
 		a.clear();
 
-		const size_t n = pointCount() / 4;
+		const size_t n = pointCount();
 
 		positions.resize(3 * n);
 		r.resize(n);

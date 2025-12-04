@@ -1,12 +1,4 @@
-struct CameraUniform {
-    view: mat4x4f,
-    proj: mat4x4f,
-    viewProjection: mat4x4f,
-    inverseViewProjection: mat4x4f,
-    viewport: vec2f,
-    focal: vec2f,
-    translation: vec3f,
-}
+#include "uniforms/camera_uniform.wgsl"
 
 struct Transform {
     matrixWorld: mat4x4f,
@@ -56,7 +48,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let worldPosition = (transform.matrixWorld * vec4f(in.position, 1.0)).xyz;
 
     // Distance-based LOD
-    let dist = length(camera.translation - worldPosition);
+    let dist = length(camera.position - worldPosition);
     let targetSpacing = dist * 0.003; // TODO: parameter
 
     // Screen-center falloff
@@ -85,7 +77,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
 
     // Billboard math
     let worldUp = vec3f(0.0, 1.0, 0.0);
-    let pointToCamera = normalize(camera.translation - worldPosition);
+    let pointToCamera = normalize(camera.position - worldPosition);
     let right = normalize(cross(pointToCamera, worldUp));
     let up = cross(right, pointToCamera);
     let scale = basePointSize + dist * clodFactor;

@@ -14,7 +14,7 @@ namespace app
 	{
 	};
 
-	class Camera : public rrc::Resource<CameraState, Buffer<Uniform>>
+	class Camera : public rrc::Resource<CameraUniform, Buffer<Uniform>>
 	{
 	};
 

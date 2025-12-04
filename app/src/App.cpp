@@ -93,6 +93,7 @@ namespace app
 
 		renderer::Renderer renderer{ device, allocator };
 
+		//renderer::VramHeap vramHeap{ allocator, 6 * 1024 * 1024, 6 * 1024 * 1024 };
 		renderer::VramHeap vramHeap{ allocator, 512 * 1024 * 1024, 3024ull * 1024ull * 1024ull };
 		renderer::VramAllocator vramAllocator{ allocator, vramHeap };
 		renderer::VramUploader vramUploader{ vramAllocator };
@@ -107,10 +108,19 @@ namespace app
 
 		ecs::Loop<Context> loop{};
 
+		renderer::Buffer pointSizeBuffer =
+			allocator.createBuffer(sizeof(float),
+				renderer::BufferUsage::Uniform);
+
+		renderer::Buffer clodFactorBuffer =
+			allocator.createBuffer(sizeof(float),
+				renderer::BufferUsage::Uniform);
+
 		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext,
-			timer, threadPool, vramHeap, loop, settings_.pointSize, settings_.clodFactor);
+			timer, threadPool, vramHeap, loop, settings_.maxPointCount, settings_.pointSize, settings_.clodFactor, pointSizeBuffer, clodFactorBuffer);
 
 		// Bind services that will be used in systems
+		loop.addService<Settings>(settings_);
 		loop.addService<ecs::World>(world);
 		loop.addService<ecs::Dispatcher>(dispatcher);
 		loop.addService<rrc::Registry>(rrc);
@@ -135,23 +145,40 @@ namespace app
 		loop.addSystem<FrameBuildSystem>();
 		loop.addSystem<RenderSystem>();
 
-		dispatcher.enqueue<CopcLoadEvent>(&copc, core::asset("ljubljana.copc.laz"));
+		//dispatcher.enqueue<CopcLoadEvent>(&copc, core::asset("ljubljana.copc.laz"));
 		//dispatcher.trigger(CopcLoadEvent{ &copc, core::asset("autzen-classified.copc.laz") });
 
 		ecs::Entity activeCameraEntity = world.create();
 
-		auto camera = rrc.create<Camera, CameraState>();
+		auto camera = rrc.create<Camera, CameraUniform>();
 
 		float aspectRatio =
 			static_cast<float>(settings_.width) / static_cast<float>(settings_.height);
 
 		world.addComponent<ActiveCamera>(activeCameraEntity, camera);
 		// TODO: fov is not working in the shader, also viewport as vec2 - not great  
-		world.addComponent<CameraParams>(activeCameraEntity, settings_.fov, settings_.near, settings_.far,
-			glm::vec2{settings_.width, settings_.height}, aspectRatio);
+		world.addComponent<CameraParams>(activeCameraEntity, settings_.fov,
+			settings_.near, settings_.far, settings_.width, settings_.height);
 		world.addComponent<RtsCameraController>(activeCameraEntity);
 		world.addComponent<LocalTransform>(activeCameraEntity);
 		world.addComponent<WorldTransform>(activeCameraEntity);
+
+		ecs::Entity entity = world.create();
+
+		Trs localTrs;
+		localTrs.scale = glm::vec3{ 200.0f, 200.0f, 200.0f };
+		//auto worldTransform = rrc_.create<Transform, Matrix>();
+		world.addComponent<LocalTransform>(entity, localTrs);
+		world.addComponent<WorldTransform>(entity);
+		world.addComponent<DirtyTransform>(entity);
+		world.addComponent<LocalBbox>(entity);
+		world.addComponent<WorldBbox>(entity);
+		world.addComponent<DirtyBbox>(entity);
+
+		auto geom = rrc.create<PointCloud, File<Las>>(core::asset("pointclouds/planet.las"));
+		auto transformResurce = rrc.create<Transform, Matrix>();
+		world.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce, 100.0f);
+		world.addComponent<Streamable>(entity);
 
 		while (!window.shouldClose())
 		{
@@ -167,7 +194,7 @@ namespace app
 
 			Context context{
 				frameInput,
-				rrc.get<app::CameraState>(
+				rrc.get<app::CameraUniform>(
 					world.getComponent<ActiveCamera>(activeCameraEntity).resource
 				),
 				dt
