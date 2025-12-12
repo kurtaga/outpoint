@@ -28,7 +28,8 @@ namespace app
         renderer::ImGuiContext& imguiContext, core::Timer& timer, core::ThreadPool& threadPool,
         renderer::VramHeap& vramHeap, ecs::Loop<Context>& loop,
         size_t& maxPointCount, float& pointSize, float& clodFactor, renderer::Buffer& pointSizeBuffer,
-        renderer::Buffer& clodFactorBuffer)
+        renderer::Buffer& clodFactorBuffer,
+        renderer::Texture& temporaryColorTexture, renderer::Texture& temporaryDepthTexture)
     {
         renderer::RenderGraph graph{};
 
@@ -59,11 +60,11 @@ namespace app
 
         //            encoder.begin();
 
-        //            encoder.bind(0, 0, frameInput.camera.buffer);
+        //            encoder.bind(0, 0, frameInput.camera->buffer);
         //            encoder.apply(0);
 
         //            // Hardcoded 6 vertices, 1 instance
-        //            //encoder.draw(3, 1, 0, 0);
+        //            encoder.draw(3, 1, 0, 0);
 
         //            encoder.end();
         //        }
@@ -75,8 +76,8 @@ namespace app
         graph.addPass(
             renderer::RenderPassBuilder{ "Render point clouds" }
 
-            .vertexShader(core::asset("shaders/renderPoint.wgsl"), "vs_main")
-            .fragmentShader(core::asset("shaders/renderPoint.wgsl"), "fs_main")
+            .vertexShader(core::asset("shaders/passes/point_cloud_render.wgsl"), "vs_main")
+            .fragmentShader(core::asset("shaders/passes/point_cloud_render.wgsl"), "fs_main")
 
             .layout(0, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::Uniform)
             .layout(0, 1, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::Uniform)
@@ -103,8 +104,8 @@ namespace app
                     renderer::RenderTarget& renderTarget)
                 {
                     std::vector<renderer::Texture> textures = renderTarget.colorTextures();
-                    encoder.attachColor(textures[0], wgpu::LoadOp::Clear);
-                    encoder.attachDepth(renderTarget.depthTexture().value(), wgpu::LoadOp::Clear);
+                    encoder.attachColor(temporaryColorTexture, wgpu::LoadOp::Clear);
+                    encoder.attachDepth(temporaryDepthTexture, wgpu::LoadOp::Clear);
 
                     encoder.begin();
 
@@ -152,15 +153,21 @@ namespace app
         graph.addPass(
             renderer::RenderPassBuilder{ "Fog" }
 
-            .vertexShader(core::asset("shaders/fog.wgsl"), "vs_main")
-            .fragmentShader(core::asset("shaders/fog.wgsl"), "fs_main")
+            .vertexShader(core::asset("shaders/passes/fog.wgsl"), "vs_main")
+            .fragmentShader(core::asset("shaders/passes/fog.wgsl"), "fs_main")
 
             .layout(0, 0, wgpu::ShaderStage::Fragment, wgpu::BufferBindingType::Uniform)
+            
+            // Framebuffer detph
             .layout(0, 1, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Depth)
             .layout(0, 2, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::NonFiltering)
 
+            // Framebuffer color
+            .layout(0, 3, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Float)
+            .layout(0, 4, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::Filtering)
+
             .colorTarget(0, wgpu::TextureFormat::BGRA8Unorm,
-                wgpu::ColorWriteMask::All, renderer::BlendMode::Blend)
+                wgpu::ColorWriteMask::All, renderer::BlendMode::None)
 
             //.depthTarget(wgpu::TextureFormat::Depth24Plus,
             //    wgpu::CompareFunction::Less, true)
@@ -169,7 +176,7 @@ namespace app
                 wgpu::FrontFace::CCW, wgpu::CullMode::None)
 
             .implement(
-                [&allocator](renderer::RenderPassEncoder& encoder,
+                [&](renderer::RenderPassEncoder& encoder,
                     const renderer::FrameInput& frameInput,
                     renderer::RenderTarget& renderTarget)
                 {
@@ -181,7 +188,7 @@ namespace app
                     encoder.begin();
 
                     encoder.bind(0, 0, frameInput.camera->buffer);
-                    encoder.bind(0, 1, *renderTarget.depthTexture());
+                    encoder.bind(0, 1, temporaryDepthTexture);
 
                     renderer::Sampler depthSampler = allocator.createSampler(
                         wgpu::AddressMode::ClampToEdge,
@@ -189,6 +196,16 @@ namespace app
                         "Depth"
                     );
                     encoder.bind(0, 2, depthSampler);
+
+                    encoder.bind(0, 3, temporaryColorTexture);
+
+                    renderer::Sampler colorSampler = allocator.createSampler(
+                        wgpu::AddressMode::ClampToEdge,
+                        wgpu::FilterMode::Nearest,
+                        "Color"
+                    );
+
+                    encoder.bind(0, 4, colorSampler);     // linear sampler
                     encoder.apply(0);
 
                     // fullscreen triangle: 3 verts, 1 instance

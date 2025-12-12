@@ -1,90 +1,138 @@
 #include "volume.wgsl"
 #include "../light/directional_light.wgsl"
+#include "phase.wgsl"
 
 struct MarchResult
 {
     L: vec3f, // accumulated radiance
-    T: f32, // transmittance left
+    T: vec3f, // transmittance left per channel
 };
 
-fn sample_directional_light(light: DirectionalLight, volume: Volume, point: vec3f) -> vec3f
+fn sample_directional_light(light: DirectionalLight, volume: Volume, point: vec3f, number_of_steps: u32) -> vec3f
 {
-    let point_to_light_dir = -light.direction;
+    let ray_to_light = make_ray(point, -light.direction);
 
-    let to_light_ray = make_ray(point, point_to_light_dir);
-
-    let interval = intersect_volume(to_light_ray, volume);
+    let interval = intersect_volume(ray_to_light, volume);
     if (!interval.valid)
     {
         return light.color * light.intensity;
     }
 
-    let distance = interval.end - interval.start;
-    let sigma_t = volume.sigma_a + volume.sigma_s;
+    var tau: vec3f = vec3f(0.0); // optical depth
+    var t: f32 = interval.start;
 
-    let T = exp(-sigma_t * distance);
-
-    let Li = light.color  * light.intensity * T;
-
-    return Li;
-}
-
-fn march(volume: Volume, ray: Ray, t_start: f32, t_end: f32, step_size: f32) -> MarchResult
-{
-    // Total extinction coefficient
-    let sigma_t = volume.sigma_a + volume.sigma_s;
-
-    // Avoid divide-by-zero if medium is vacuum
-    if (sigma_t <= 0.0)
+    let step_size: f32 = (interval.end - interval.start) / f32(number_of_steps);
+    for (var i = 0u; i < number_of_steps; i = i + 1u)
     {
-        return MarchResult(vec3f(0.0, 0.0, 0.0), 1.0);
+        let dt: f32 = min(step_size, interval.end - t);
+        let point: vec3f = ray_point(ray_to_light, t + 0.5 * dt);
+
+        let r = length(point - volume.sphere.center);
+        if (r < RE)
+        {
+            // Light ray hit the planet → no sunlight reaches this point
+            return vec3f(0.0);
+        }
+
+
+        for (var s = 0u; s < volume.substance_count; s = s + 1u)
+        {
+            let substance = volume.substances[s];
+            let rho: f32 = density(substance, point);
+
+            tau += rho * (substance.sigma_a + substance.sigma_s) * dt;
+        }
+
+        t += dt;
     }
 
-    let albedo = volume.sigma_s / sigma_t;   // fraction of extinction that is scattering
+    // Beer–Lambert attenuation
+    let T_light = exp(-tau); // exp() works on vec3f
 
-    var t = t_start;
+    return light.color * light.intensity * T_light;
+}
 
-    var T = 1.0; // transmittance from camera to current point
-    var L = vec3f(0.0); // accumulated radiance
-    
+fn march(volume: Volume, ray: Ray, t_start: f32, t_end: f32, number_of_steps: u32) -> MarchResult
+{
+    var t: f32 = t_start;
+
+    var T: vec3f = vec3f(1.0); // transmittance from camera to current point for each channel
+    var L: vec3f = vec3f(0.0); // accumulated radiance
+
     let lights = array<DirectionalLight, 1>(
-        make_directional_light(vec3f(0.0, 0.0, -1.0), vec3f(1.0, 1.0, 1.0), 100.0),
+        make_directional_light(vec3f(0.0, -1.0, 0.0), vec3f(1.0, 1.0, 1.0), 20.0),
        // make_directional_light(vec3f(1.0, 1.0, 0.0), vec3f(0.8, 0.9, 1.0), 50.0),
         // make_directional_light(vec3f(-1.0, 0.5, -0.5), vec3f(1.0, 0.8, 0.8), 30.0)
     );
 
-    while (t < t_end)
+    let step_size: f32 = (t_end - t_start) / f32(number_of_steps);
+
+    for (var i = 0u; i < number_of_steps; i = i + 1u)
     {
-        if (T <= 1e-3)
+        let dt: f32 = min(step_size, t_end - t);
+
+        let point: vec3f = ray_point(ray, t + 0.5 * dt);
+
+        // Total extinction coefficient (per channel)
+        // Unit is 1 / length (e.g. 1/meter) 
+        // Answers the question: what is the probability that a photon will be removed from current direction?
+        // If particle from different substances can kill or deflect the photon, the probabilities add up
+        var sigma_t: vec3f = vec3f(0.0);
+        for (var s = 0u; s < volume.substance_count; s = s + 1u)
         {
-            // TODO: russian roulette termination
-            break;
+            let substance = volume.substances[s];
+
+            let rho: f32 = density(substance, point);
+
+            sigma_t = sigma_t + rho * (substance.sigma_a + substance.sigma_s);
         }
 
-        let dt = min(step_size, t_end - t);
-
-        let t_mid = t + 0.5 * dt;
-        let point = ray_point(ray, t_mid);
-
-        // TODO: heterogenous for now
-        let sigma_t_at_point = density_at(volume, point) * sigma_t;
-
-        let dT = exp(-sigma_t_at_point * dt); // transmittance over this step
-        let lost = T * (1.0 - dT); // amount of light scattered or absorbed at this point
-        let inscattered = albedo * lost; // amount of light scattered at this point
-
-        for (var i = 0u; i < 1u; i = i + 1u)
+        // If vacuum, skip
+        if (max(sigma_t.x, max(sigma_t.y, sigma_t.z)) <= 0.0)
         {
-            let Li = sample_directional_light(lights[i], volume, point);
+            t += dt;
+            continue;
+        }
 
-            // TODO: for now isotropic phase function
-            let phase = 1.0 / (4.0 * PI);
+        let dT: vec3f = exp(-sigma_t * dt); // Beer's law
+        let lost: vec3f = T * (1.0 - dT); // amount of light scattered or absorbed at this point
+       
+        // Loop through lights
+        for (var l = 0u; l < 1u; l = l + 1u)
+        {
+            let light = lights[l];
+            let Li: vec3f = sample_directional_light(light, volume, point, number_of_steps);
 
-            L += Li * inscattered * phase;
+            let wo = -ray.direction;
+            let wi = -light.direction;
+            let cos_theta = dot(wo, wi);
+
+            // Loop through substances
+            for (var s = 0u; s < volume.substance_count; s = s + 1u)
+            {
+                let substance = volume.substances[s];
+                let rho: f32 = density(substance, point);
+
+                let sigma_s_i: vec3f = rho * substance.sigma_s;
+
+                // Albedo_i(x) = σ_s_i(x) / σ_t(x)
+                let albedo: vec3f = vec3f(
+                    select(0.0, sigma_s_i.x / sigma_t.x,
+                           sigma_t.x > 0.0),
+                    select(0.0, sigma_s_i.y / sigma_t.y,
+                           sigma_t.y > 0.0),
+                    select(0.0, sigma_s_i.z / sigma_t.z,
+                           sigma_t.z > 0.0)
+                );
+
+                let phase_val: f32 =
+                    phase(substance.phase_params, cos_theta);
+
+                L += Li * lost * albedo * phase_val;
+            }
         }
 
         T *= dT; // apply outscattering and absorption
-
         t += dt;
     }
 

@@ -1,14 +1,18 @@
-#include "volumetric/ray.wgsl"
-#include "volumetric/volume.wgsl"
-#include "volumetric/density.wgsl"
-#include "volumetric/integrator.wgsl"
-#include "uniforms/camera_uniform.wgsl"
+#include "../volumetric/ray.wgsl"
+#include "../volumetric/volume.wgsl"
+#include "../volumetric/density.wgsl"
+#include "../volumetric/integrator.wgsl"
+#include "../uniforms/camera_uniform.wgsl"
 
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
 
 @group(0) @binding(1) var depthTexture : texture_depth_2d;
 
 @group(0) @binding(2) var depthSampler : sampler;
+
+@group(0) @binding(3) var colorTexture : texture_2d<f32>;
+
+@group(0) @binding(4) var colorSampler : sampler;
 
 struct VertexInput
 {
@@ -85,6 +89,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
     let uv = pixel / vec2f(f32(camera.width), f32(camera.height));
 
     let sampled_depth = textureSample(depthTexture, depthSampler, uv);
+    let sampled_color = textureSample(colorTexture, colorSampler, uv).rgb;
+
     let depth_world_position = depthToWorldPosition(pixel, sampled_depth,
     vec2<f32>(f32(camera.width), f32(camera.height)), camera.inverseViewProjection);
 
@@ -101,10 +107,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
         cam_pos,
     );
 
-    let sphere_center = vec3f(0.0, 0.0, -3.0);
-    let sphere_radius = 500.0;
+    let sphere_center = vec3f(0.0, 0.0, 0.0);
+    let sphere_radius = RA;
 
-    let volume = make_sphere_volume(sphere_center, sphere_radius, 0.011, 0.00151);
+    let volume = make_sphere(sphere_center, sphere_radius);
 
     let interval = intersect_volume(ray, volume);
 
@@ -119,17 +125,21 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
         // let intensity = clamp(thickness * scale, 0.0, 1.0);
 
         // color = vec3f(intensity);
-        return vec4f(0.0, 0.0, 0.0, 0.0);
+        return vec4f(sampled_color, 1.0);
     }
 
     let t_depth = length(depth_world_position - camera.position);
     let t_end_clamped = min(interval.end, t_depth);
 
 
-if (t_end_clamped <= interval.start) {
-    return vec4f(0.0, 0.0, 0.0, 0.0);
-}
+    if (t_end_clamped <= interval.start)
+    {
+         return vec4f(sampled_color, 1.0);
+    }
 
-let result = march(volume, ray, interval.start, t_end_clamped, 0.51);
-return vec4f(result.L, 1.0 - result.T);
+    let result = march(volume, ray, interval.start, t_end_clamped, 256u);
+
+    let color = result.L + result.T * sampled_color;
+
+    return vec4f(color, 1.0);
 }

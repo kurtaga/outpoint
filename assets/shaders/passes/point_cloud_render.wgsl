@@ -1,4 +1,4 @@
-#include "uniforms/camera_uniform.wgsl"
+#include "../uniforms/camera_uniform.wgsl"
 
 struct Transform {
     matrixWorld: mat4x4f,

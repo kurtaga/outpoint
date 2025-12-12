@@ -116,8 +116,17 @@ namespace app
 			allocator.createBuffer(sizeof(float),
 				renderer::BufferUsage::Uniform);
 
+
+		renderer::Texture temporaryColorTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::BGRA8Unorm,
+			wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+
+		renderer::Texture temporaryDepthTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::Depth24Plus,
+			wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+
 		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext,
-			timer, threadPool, vramHeap, loop, settings_.maxPointCount, settings_.pointSize, settings_.clodFactor, pointSizeBuffer, clodFactorBuffer);
+			timer, threadPool, vramHeap, loop, settings_.maxPointCount, settings_.pointSize, settings_.clodFactor,
+			pointSizeBuffer, clodFactorBuffer,
+			temporaryColorTexture, temporaryDepthTexture);
 
 		// Bind services that will be used in systems
 		loop.addService<Settings>(settings_);
@@ -166,7 +175,7 @@ namespace app
 		ecs::Entity entity = world.create();
 
 		Trs localTrs;
-		localTrs.scale = glm::vec3{ 200.0f, 200.0f, 200.0f };
+		localTrs.scale = glm::vec3{ 6000.0f, 6000.0f, 6000.0f };
 		//auto worldTransform = rrc_.create<Transform, Matrix>();
 		world.addComponent<LocalTransform>(entity, localTrs);
 		world.addComponent<WorldTransform>(entity);

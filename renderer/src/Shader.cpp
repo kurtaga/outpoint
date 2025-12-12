@@ -36,7 +36,7 @@ namespace renderer
 		return { std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>() };
 	}
 
-	// Recursive
+	// Recursive preprocessor for #include directives
 	std::string Shader::preprocess(const std::filesystem::path currentPath, 
 		const std::string& source, std::unordered_set<std::string>& includeStack,
 		std::unordered_set<std::string>& includedFiles)

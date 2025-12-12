@@ -8,7 +8,6 @@
 
 #include "renderer/Device.hpp"
 
-
 namespace renderer
 {
 	// TODO: introduce <> for engine-defined includes.

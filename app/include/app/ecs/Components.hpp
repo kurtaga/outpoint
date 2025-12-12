@@ -121,8 +121,8 @@ namespace app
         // Orbit constraints
         float minPitch = glm::radians(-85.0f);
         float maxPitch = glm::radians(-10.0f);
-        float minDistance = 2.0f;
-        float maxDistance = 2000.0f;
+        float minDistance = 1.0f;
+        float maxDistance = 2000000.0f;
 
         // Internal state...
         glm::vec3 target = glm::vec3(0);
@@ -132,7 +132,7 @@ namespace app
 
         float yaw = 0.0f;
         float pitch = glm::radians(-45.0f);
-        float distance = 1500.0f;
+        float distance = 2000;
         bool dragging = false;
         double lastPointerX = 0.0;
         double lastPointerY = 0.0;
