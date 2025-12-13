@@ -48,6 +48,29 @@ namespace app
 		uint32_t rgba;
 	};
 
+	struct MeshVertex
+	{
+		glm::vec3 position;
+		glm::vec3 normal;
+		//glm::vec2 uv;
+		uint32_t rgba;
+	};
+
+	struct CpuMesh
+	{
+		std::vector<MeshVertex> vertices;
+		std::vector<uint32_t> indices;
+	};
+
+	struct GpuMesh
+	{
+		renderer::VramCacheId verticesVramId;
+		uint32_t verticesCount;
+		
+		renderer::VramCacheId indicesVramId;
+		uint32_t indicesCount;
+	};
+
 	// Cpu representations
 	template <typename T>
 	struct Vector
@@ -100,7 +123,7 @@ namespace app
 		float pad0_;
 		glm::vec2 focalLength;
 		
-		glm::vec3 position;
+		glm::vec3 position;	
 		float _pad1;
 
 		glm::mat4 view;
@@ -114,19 +137,4 @@ namespace app
 		float _pad3;
 	};
 	static_assert(sizeof(CameraUniform) % 16 == 0);
-
-	//struct CameraUniform
-	//{
-	//	glm::mat4 view;           // 0–63
-	//	glm::mat4 projection;           // 64–127
-	//	glm::mat4 viewProjection; // 128–191
-	//	glm::mat4 inverseViewProjection;
-
-	//	glm::vec2 viewport;       // 192–199
-	//	glm::vec2 focal;          // 200–207
-
-	//	glm::vec3 translation;    // 208–219, padded to 224
-	//	float _padding;           // explicit pad to make struct size multiple of 16
-	//};
-	//static_assert(sizeof(CameraUniform) % 16 == 0);
 }

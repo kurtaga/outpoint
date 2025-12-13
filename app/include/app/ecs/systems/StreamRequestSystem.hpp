@@ -51,6 +51,24 @@ namespace app
 					}
 				}
 			);
+
+			world.forEach<Renderable<Mesh>, Streamable>(
+				[&](ecs::Entity entity, Renderable<Mesh>& renderable, Streamable& streamable)
+				{
+					if (streamable.status == StreamStatus::Idle)
+					{
+						const StreamResidency target = decideTarget(streamable);
+
+						if (streamable.residency != target)
+						{
+							dispatcher.enqueue<StreamRequestEvent>(entity,
+								streamable.residency, target, StreamRequestType::Load);
+
+							streamable.status = StreamStatus::Loading;
+						}
+					}
+				}
+			);
 		}
 
 		std::string name() override { return "Stream request system"; }

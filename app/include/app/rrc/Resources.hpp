@@ -8,17 +8,19 @@
 namespace app
 {
 	using enum FileType;
+	using namespace renderer;
 	using enum renderer::BufferUsage;
 
-	class Transform : public rrc::Resource<Trs, Matrix, Buffer<Storage>>
+	class Transform : public rrc::Resource<Trs, Matrix, Buffer<BufferUsage::Storage>>
 	{
 	};
 
-	class Camera : public rrc::Resource<CameraUniform, Buffer<Uniform>>
+	class Camera : public rrc::Resource<CameraUniform, Buffer<BufferUsage::Uniform>>
 	{
 	};
 
-	class PointCloud : public rrc::Resource<File<Las>, CopcChunk, Vector<Point>, VramArray<Vertex>>
+	class PointCloud : public rrc::Resource<File<Las>, CopcChunk,
+		Vector<Point>, VramArray<BufferUsage::Vertex>>
 	{
 	public:
 		std::size_t hash()
@@ -26,6 +28,10 @@ namespace app
 			auto& file = get<File<Las>>();
 			return std::hash<std::string>{}(file.path.string());
 		}
+	};
+
+	class Mesh : public rrc::Resource<CpuMesh, GpuMesh>
+	{
 	};
 }
 

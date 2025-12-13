@@ -20,22 +20,23 @@ namespace core
     class PlyReader
     {
     public:
+        // TODO: refactor
         static void read(const std::filesystem::path& path, PlyReaderOptions& options,
-            size_t& count,
-            std::vector<float>& positions,
-            std::vector<float>& scales,
-            std::vector<float>& rotations,
-            std::vector<float>& opacities,
-            std::vector<float>& sh_dc,
-            std::vector<float>& sh_rest)
+            size_t& count, std::vector<float>& positions, std::vector<float>& scales,
+            std::vector<float>& rotations, std::vector<float>& opacities,
+            std::vector<float>& sh_dc, std::vector<float>& sh_rest)
         {
             std::ifstream ss(path, std::ios::binary);
             if (!ss.is_open())
+            {
                 throw std::runtime_error("Failed to open PLY file: " + path.string());
+            }
 
             tinyply::PlyFile file;
             if (!file.parse_header(ss))
+            {
                 throw std::runtime_error("Invalid PLY header: " + path.string());
+            }
 
             std::shared_ptr<tinyply::PlyData> pos, sca, rot, opa, dc, rest;
 

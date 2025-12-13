@@ -1,5 +1,7 @@
 #include "../constants.wgsl"
 #include "ray.wgsl"
+#include "density.wgsl"
+#include "substance.wgsl"
 #include "phase.wgsl"
 
 struct Plane
@@ -22,17 +24,6 @@ struct Sphere
     radius : f32,
 }
 
-// Substance is some medium (aerosols, water drops) in volume with certain absorption and scattering properties
-struct Substance
-{
-    density_type: u32, // 0 = constant, 1 = height, 2 = noise
-
-    sigma_a: vec3f, // absorption coefficient for each channel
-    sigma_s: vec3f, // scattering coefficient for each channel
-
-    phase_params: PhaseParams,
-}
-
 struct Volume
 {
     geometry_type: u32, // 0 = sphere
@@ -41,41 +32,6 @@ struct Volume
     substance_count: u32,
     substances: array<Substance, 3>,    
 };
-
-
-fn make_sphere(center: vec3f, radius: f32) -> Volume
-{
-    return Volume(
-        0u,                         // geometry_type
-        Sphere(center, radius),     // sphere
-        2u,                         // substance_count
-        array<Substance, 3>(
-            // Substance 0 (Rayleigh)
-            Substance(
-                1u, // density_type = HEIGHT
-                vec3f(0.0), // sigma_a ≈ 0
-                vec3f(5.8e-3, 13.5e-3, 33.1e-3), // sigma_s (βR)
-                PhaseParams(1u, 0.0)
-            ),
-
-            // Substance 1 (Mie)
-            Substance(
-                2u, // density_type = HEIGHT
-                vec3f(4e-3),           // small absorption
-                vec3f(21e-3),           // sigma_s (βM)
-                PhaseParams(2u, 0.76)
-            ),
-
-            // Substance 2 (unused)
-            Substance(
-                0u,
-                vec3f(0.0),
-                vec3f(0.0),
-                PhaseParams(0u, 0.0)
-            )
-        )
-    );
-}
 
 struct Interval
 {

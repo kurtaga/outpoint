@@ -137,7 +137,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
          return vec4f(sampled_color, 1.0);
     }
 
-    let result = march(volume, ray, interval.start, t_end_clamped, 256u);
+    let result = march(volume, ray, interval.start, t_end_clamped, 106u);
 
     let color = result.L + result.T * sampled_color;
 

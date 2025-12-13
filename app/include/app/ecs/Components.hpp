@@ -153,4 +153,12 @@ namespace app
         double lastPointerY = 0.0;
         bool rotating = false;
     };
+
+    struct Planet
+    {
+        glm::dvec3 center; // world-space center (double for precision)
+
+        double radius; // ground radius (RE)
+        double atmosphereRadius; // atmosphere radius (RA)
+    };
 }

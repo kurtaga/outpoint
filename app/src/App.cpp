@@ -116,12 +116,11 @@ namespace app
 			allocator.createBuffer(sizeof(float),
 				renderer::BufferUsage::Uniform);
 
+			renderer::Texture temporaryColorTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::BGRA8Unorm,
+				wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
 
-		renderer::Texture temporaryColorTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::BGRA8Unorm,
-			wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
-
-		renderer::Texture temporaryDepthTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::Depth24Plus,
-			wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
+			renderer::Texture temporaryDepthTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::Depth24Plus,
+				wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding);
 
 		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext,
 			timer, threadPool, vramHeap, loop, settings_.maxPointCount, settings_.pointSize, settings_.clodFactor,
@@ -175,7 +174,7 @@ namespace app
 		ecs::Entity entity = world.create();
 
 		Trs localTrs;
-		localTrs.scale = glm::vec3{ 6000.0f, 6000.0f, 6000.0f };
+		localTrs.scale = glm::vec3{ 632.0f, 632.0f, 632.0f };
 		//auto worldTransform = rrc_.create<Transform, Matrix>();
 		world.addComponent<LocalTransform>(entity, localTrs);
 		world.addComponent<WorldTransform>(entity);
@@ -188,6 +187,60 @@ namespace app
 		auto transformResurce = rrc.create<Transform, Matrix>();
 		world.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce, 100.0f);
 		world.addComponent<Streamable>(entity);
+
+		{
+			ecs::Entity meshEntity = world.create();
+
+			Trs localTrs;
+			localTrs.scale = glm::vec3{ 32.0f, 32.0f, 32.0f };
+			//auto worldTransform = rrc_.create<Transform, Matrix>();
+			world.addComponent<LocalTransform>(meshEntity, localTrs);
+			world.addComponent<WorldTransform>(meshEntity);
+			world.addComponent<DirtyTransform>(meshEntity);
+			world.addComponent<LocalBbox>(meshEntity);
+			world.addComponent<WorldBbox>(meshEntity);
+			world.addComponent<DirtyBbox>(meshEntity);
+
+			CpuMesh cpuMesh{
+				.vertices = {
+					// 0: +Y
+					{{ 0,  1,  0}, { 0,  1,  0}, 0xFFFF0000},
+
+					// 1: -Y
+					{{ 0, -1,  0}, { 0, -1,  0}, 0x00FF00FF},
+
+					// 2: +X
+					{{ 1,  0,  0}, { 1,  0,  0}, 0xFFFFFFFF},
+
+					// 3: -X
+					{{-1,  0,  0}, {-1,  0,  0}, 0xFFFFFFFF},
+
+					// 4: +Z
+					{{ 0,  0,  1}, { 0,  0,  1}, 0xFFFFFFFF},
+
+					// 5: -Z
+					{{ 0,  0, -1}, { 0,  0, -1}, 0xFFFFFFFF},
+				},
+				.indices = {
+					// +Y (top hemisphere)
+					0, 3, 4,
+					0, 4, 2,
+					0, 2, 5,
+					0, 5, 3,
+
+					// -Y (bottom hemisphere)
+					1, 4, 3,
+					1, 2, 4,
+					1, 5, 2,
+					1, 3, 5,
+				}
+			};
+
+			auto meshGeom = rrc.create<Mesh, CpuMesh>(cpuMesh);
+			auto transformResurce = rrc.create<Transform, Matrix>();
+			world.addComponent<Renderable<Mesh>>(meshEntity, meshGeom, transformResurce, 100.0f);
+			world.addComponent<Streamable>(meshEntity, StreamResidency::Cpu);
+		}
 
 		while (!window.shouldClose())
 		{

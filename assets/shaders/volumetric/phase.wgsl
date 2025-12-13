@@ -1,10 +1,5 @@
 #include "../constants.wgsl"
-
-struct PhaseParams
-{
-    phase_type: u32, // 0 = isotropic, 1 = rayleigh, 2 = henvey-greenstein, 3 = schlick
-    g: f32,
-};
+#include "substance.wgsl"
 
 fn phase_isotropic() -> f32
 {

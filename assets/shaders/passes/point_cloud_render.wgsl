@@ -1,14 +1,12 @@
 #include "../uniforms/camera_uniform.wgsl"
-
-struct Transform {
-    matrixWorld: mat4x4f,
-}
+#include "../uniforms/transform_uniform.wgsl"
+#include "../utils.wgsl"
 
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
 @group(0) @binding(1) var<uniform> basePointSize : f32;
 @group(0) @binding(2) var<uniform> clodFactor : f32;
 
-@group(1) @binding(0) var<storage, read> transform : Transform;
+@group(1) @binding(0) var<storage, read> transform : TransformUniform;
 @group(1) @binding(1) var<uniform> spacing : f32;
 
 
@@ -33,13 +31,6 @@ const quadCorners = array<vec2f, 6>(
     vec2f(-0.005,  0.005)
 );
 
-fn unpackColor(c: u32) -> vec4f {
-    let r = f32((c      ) & 0xFFu) / 255.0;
-    let g = f32((c >>  8) & 0xFFu) / 255.0;
-    let b = f32((c >> 16) & 0xFFu) / 255.0;
-    let a = f32((c >> 24) & 0xFFu) / 255.0;
-    return vec4f(r, g, b, a);
-}
 @vertex
 fn vs_main(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
@@ -91,13 +82,14 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let color = mix(vec3f(0.0, 0.2, 1.0), vec3f(1.0, 0.1, 0.0), lodRatio);
      out.color = vec4f(color, 1.0);
 
-    out.color = unpackColor(in.color);
+    out.color = unpack_rgba(in.color);
 
     return out;
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4f {
+fn fs_main(in: VertexOutput) -> @location(0) vec4f
+{
     if (in.visible <= 0.5) {
         discard;
     }

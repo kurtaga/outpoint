@@ -107,6 +107,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;$(SolutionDir)imgui/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\laz-perf\install\include</AdditionalIncludeDirectories>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -124,6 +125,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(Solutiondir)rrc/include;$(SolutionDir)imgui/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\laz-perf\install\include</AdditionalIncludeDirectories>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

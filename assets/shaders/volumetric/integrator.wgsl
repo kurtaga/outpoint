@@ -27,14 +27,6 @@ fn sample_directional_light(light: DirectionalLight, volume: Volume, point: vec3
         let dt: f32 = min(step_size, interval.end - t);
         let point: vec3f = ray_point(ray_to_light, t + 0.5 * dt);
 
-        let r = length(point - volume.sphere.center);
-        if (r < RE)
-        {
-            // Light ray hit the planet → no sunlight reaches this point
-            return vec3f(0.0);
-        }
-
-
         for (var s = 0u; s < volume.substance_count; s = s + 1u)
         {
             let substance = volume.substances[s];
@@ -116,17 +108,14 @@ fn march(volume: Volume, ray: Ray, t_start: f32, t_end: f32, number_of_steps: u3
                 let sigma_s_i: vec3f = rho * substance.sigma_s;
 
                 // Albedo_i(x) = σ_s_i(x) / σ_t(x)
+                // Attention to division by zero
                 let albedo: vec3f = vec3f(
-                    select(0.0, sigma_s_i.x / sigma_t.x,
-                           sigma_t.x > 0.0),
-                    select(0.0, sigma_s_i.y / sigma_t.y,
-                           sigma_t.y > 0.0),
-                    select(0.0, sigma_s_i.z / sigma_t.z,
-                           sigma_t.z > 0.0)
+                    select(0.0, sigma_s_i.x / sigma_t.x, sigma_t.x > 0.0),
+                    select(0.0, sigma_s_i.y / sigma_t.y, sigma_t.y > 0.0),
+                    select(0.0, sigma_s_i.z / sigma_t.z, sigma_t.z > 0.0)
                 );
 
-                let phase_val: f32 =
-                    phase(substance.phase_params, cos_theta);
+                let phase_val: f32 = phase(substance.phase_params, cos_theta);
 
                 L += Li * lost * albedo * phase_val;
             }

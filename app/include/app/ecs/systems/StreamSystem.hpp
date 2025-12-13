@@ -162,21 +162,37 @@ namespace app
 			renderer::VramCache& vramCache, ecs::Dispatcher& dispatcher,
 			ecs::Entity entity, Streamable& streamable)
 		{
-			if (!world.hasComponent<Renderable<PointCloud>>(entity))
-				return;
 
-			auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
-			streamable.status = StreamStatus::Loading;
+			if (world.hasComponent<Renderable<PointCloud>>(entity))
+			{
+				auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+				streamable.status = StreamStatus::Loading;
 
-			rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vramCache);
+				rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.geometry, vramCache);
 
-			auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
-			vramCache.load(gpuArray.vramId);
+				auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.geometry);
+				vramCache.load(gpuArray.vramId);
 
-			streamable.residency = StreamResidency::Gpu;
-			streamable.status = StreamStatus::Idle;
+				streamable.residency = StreamResidency::Gpu;
+				streamable.status = StreamStatus::Idle;
 
-			dispatcher.enqueue<StreamResultEvent>(entity, StreamResidency::Cpu, StreamResidency::Gpu, StreamResultType::Success);
+				dispatcher.enqueue<StreamResultEvent>(entity, StreamResidency::Cpu, StreamResidency::Gpu, StreamResultType::Success);
+			} else if (world.hasComponent<Renderable<Mesh>>(entity))
+			{
+				auto& renderable = world.getComponent<Renderable<Mesh>>(entity);
+				streamable.status = StreamStatus::Loading;
+
+				rrc.convert<CpuMesh, GpuMesh>(renderable.geometry, vramCache);
+
+				auto& gpuArray = rrc.get<GpuMesh>(renderable.geometry);
+				vramCache.load(gpuArray.verticesVramId);
+				vramCache.load(gpuArray.indicesVramId);
+
+				streamable.residency = StreamResidency::Gpu;
+				streamable.status = StreamStatus::Idle;
+
+				dispatcher.enqueue<StreamResultEvent>(entity, StreamResidency::Cpu, StreamResidency::Gpu, StreamResultType::Success);
+			}
 		}
 
 		void evictFromGpu(ecs::World& world, rrc::Registry& rrc,

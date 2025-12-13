@@ -53,12 +53,15 @@ namespace renderer
 		ShaderSource fragmentShader;
 	
 		PipelineLayout layout;
+		// You can have many vertex buffers, for example buffer 0 - positions,
+		// buffer 1 - normals, buffer 2 - colors
 		std::vector<VertexBufferLayout> vertexBufferLayouts;
 
 		std::vector<ColorTarget> colorTargets;
 		std::optional<DepthTarget> depthTarget;
 
 		RasterState rasterState;
+
 	};
 
 	class RenderPipeline

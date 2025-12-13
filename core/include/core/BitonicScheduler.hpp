@@ -13,6 +13,7 @@ namespace core
         uint32_t direction;
     };
 
+    // TODO: comment and refactor
     class BitonicScheduler
     {
     public:

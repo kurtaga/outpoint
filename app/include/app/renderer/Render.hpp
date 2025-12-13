@@ -73,6 +73,75 @@ namespace app
         //    .build()
         //);
 
+       graph.addPass(
+            renderer::RenderPassBuilder{ "Render meshes" }
+
+            .vertexShader(core::asset("shaders/passes/mesh_render.wgsl"), "vs_main")
+            .fragmentShader(core::asset("shaders/passes/mesh_render.wgsl"), "fs_main")
+
+            // Camera
+            .layout(0, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::Uniform)
+
+            // Transform
+            .layout(1, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::ReadOnlyStorage)
+
+            .vertexBuffer(0, wgpu::VertexStepMode::Vertex, sizeof(MeshVertex))
+            .vertexAttribute(0, 0,wgpu::VertexFormat::Float32x3, offsetof(MeshVertex, position))
+            .vertexAttribute(0, 1, wgpu::VertexFormat::Float32x3, offsetof(MeshVertex, normal))
+            .vertexAttribute(0, 2, wgpu::VertexFormat::Uint32, offsetof(MeshVertex, rgba))
+
+            .colorTarget(0, wgpu::TextureFormat::BGRA8Unorm,
+                wgpu::ColorWriteMask::All, renderer::BlendMode::None)
+
+            .depthTarget(wgpu::TextureFormat::Depth24Plus,
+                wgpu::CompareFunction::Less, true)
+
+            .rasterState(
+                wgpu::PrimitiveTopology::TriangleList,
+                wgpu::FrontFace::CCW,
+                wgpu::CullMode::Back
+            )
+
+            .implement(
+                [&](renderer::RenderPassEncoder& encoder,
+                    const renderer::FrameInput& frameInput,
+                    renderer::RenderTarget& renderTarget)
+                {
+                    encoder.attachColor(temporaryColorTexture, wgpu::LoadOp::Clear);
+                    encoder.attachDepth(temporaryDepthTexture, wgpu::LoadOp::Clear);
+
+                    encoder.begin();
+
+                    // Camera
+                    encoder.bind(0, 0, frameInput.camera->buffer);
+                    encoder.apply(0);
+
+                    std::cout << frameInput.meshes.size() << std::endl;
+                    for (auto& item : frameInput.meshes)
+                    {
+                        // Identity transform
+                        encoder.bind(1, 0, item.transform.buffer);
+                        encoder.apply(1, false);
+
+                        // Sphere vertices
+                        encoder.setVertices(0, item.vertices->page->buffer(),
+                            item.vertices->offset, item.vertices->size);
+
+                        encoder.setIndices(item.indices->page->buffer(), wgpu::IndexFormat::Uint32,
+                            item.indices->offset, item.indices->size);
+
+                        encoder.drawIndexed(24); // 24 vertices = 8 triangles
+                    }
+             
+
+                    encoder.end();
+                }
+            )
+
+            .build()
+        );
+
+
         graph.addPass(
             renderer::RenderPassBuilder{ "Render point clouds" }
 
@@ -104,8 +173,8 @@ namespace app
                     renderer::RenderTarget& renderTarget)
                 {
                     std::vector<renderer::Texture> textures = renderTarget.colorTextures();
-                    encoder.attachColor(temporaryColorTexture, wgpu::LoadOp::Clear);
-                    encoder.attachDepth(temporaryDepthTexture, wgpu::LoadOp::Clear);
+                    encoder.attachColor(temporaryColorTexture, wgpu::LoadOp::Load);
+                    encoder.attachDepth(temporaryDepthTexture, wgpu::LoadOp::Load);
 
                     encoder.begin();
 
@@ -151,10 +220,10 @@ namespace app
         );
 
         graph.addPass(
-            renderer::RenderPassBuilder{ "Fog" }
+            renderer::RenderPassBuilder{ "Render atmosphere" }
 
-            .vertexShader(core::asset("shaders/passes/fog.wgsl"), "vs_main")
-            .fragmentShader(core::asset("shaders/passes/fog.wgsl"), "fs_main")
+            .vertexShader(core::asset("shaders/passes/atmosphere.wgsl"), "vs_main")
+            .fragmentShader(core::asset("shaders/passes/atmosphere.wgsl"), "fs_main")
 
             .layout(0, 0, wgpu::ShaderStage::Fragment, wgpu::BufferBindingType::Uniform)
             
@@ -219,12 +288,14 @@ namespace app
         );
 
         graph.addPass(
-            renderer::GuiPassBuilder{ "GuiPass", imguiContext }
+            renderer::GuiPassBuilder{ "Render Gui", imguiContext }
+
             .panel<PerformancePanel>(timer)
             .panel<VramPanel>(vramHeap)
             .panel<RendererPanel>(maxPointCount, pointSize, clodFactor)
             .panel<ThreadPoolPanel>(threadPool)
             .panel<LoopPanel<Context>>(loop)
+
             .build()
         );
 

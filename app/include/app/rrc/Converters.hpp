@@ -156,7 +156,6 @@ namespace app
 		const size_t count = from.data.size();
 		const size_t bytes = count * sizeof(Point);
 
-		//std::cout << "converting to vramcacheentry" << std::endl;
 		to.vramId = vramCache.create(Usage, from.data);
 		to.count = from.data.size();
 		
@@ -170,5 +169,19 @@ namespace app
 	inline void convert(VramArray<Usage>& from, Vector<Point>& to,
 		renderer::VramAllocator& vramAllocator)
 	{
+	}
+
+	inline void convert(const CpuMesh& from, GpuMesh& to,
+		renderer::VramCache& vramCache)
+	{
+		to.verticesVramId = vramCache.create(BufferUsage::Vertex, from.vertices);
+		to.verticesCount = from.vertices.size();
+
+		to.indicesVramId = vramCache.create(BufferUsage::Index, from.indices);
+		to.indicesCount = from.indices.size();
+
+		// Converter to VramCache is just about creating VramCacheEntry
+		// and getting its VramCacheId. The actual loading to Vram is done
+		// lazily when needed.
 	}
 }

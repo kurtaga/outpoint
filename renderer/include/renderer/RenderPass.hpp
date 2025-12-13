@@ -164,20 +164,45 @@ namespace renderer
         }
 
 
-        void setVertices(uint32_t slot, const Buffer& buffer, uint64_t offset = 0, uint64_t size = 0) const
+        void setVertices(uint32_t slot, const Buffer& buffer,
+            uint64_t offset, uint64_t size) const
         {
             handle_.SetVertexBuffer(slot, buffer.handle(), offset, size);
         }
 
-        //void setVertices(uint32_t slot, const VramSegment& segment) const
-        //{
-        //    handle_.SetVertexBuffer(slot, segment.page->buffer().handle(), segment.offset, segment.size);
-        //}
+        void setIndices(const Buffer& buffer, wgpu::IndexFormat format,
+            uint64_t offset, uint64_t size) const
+        {
+            handle_.SetIndexBuffer(buffer.handle(), format, offset, size);
+        }
 
+        // Non-indexed draw
+        // finalVertexId = firstVertex + vertexId
+        // finalInstanceId = firstInstance + instanceId
+        // Example:
+        // firstVertex = 6, vertexCount = 3, uses vertices [6,7,8]
+        // firstInstance = 2, instanceCount = 2, uses instances [2,3]
         void draw(uint32_t vertexCount, uint32_t instanceCount = 1,
             uint32_t firstVertex = 0, uint32_t firstInstance = 0) const
         {
             handle_.Draw(vertexCount, instanceCount, firstVertex, firstInstance);
+        }
+
+        // Indexed draw
+        // finalIndex = indexBuffer[firstIndex + index]
+        // vertexId = finalIndex + baseVertex
+        // instanceId = firstInstance + instanceId
+        // Example:
+        // indexBuffer = [0,1,2,2,1,3]
+        // firstIndex = 3, indexCount = 3, indices [2,1,3]
+        // baseVertex = 100, vertices [102,101,103]
+        // firstInstance = 1, instanceCount = 2, instances [1,2]
+        void drawIndexed(uint32_t indexCount, uint32_t instanceCount = 1,
+            uint32_t firstIndex = 0, int32_t baseVertex = 0,
+            uint32_t firstInstance = 0) const
+        {
+            handle_.DrawIndexed(indexCount, instanceCount, firstIndex,
+                baseVertex, firstInstance);
         }
 
     private:

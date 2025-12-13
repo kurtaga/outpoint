@@ -14,6 +14,7 @@ namespace core
     void BitonicScheduler::generate()
     {
         stages_.clear();
+
         for (uint32_t k = 2; k <= elementCount_; k <<= 1)
         {
             for (uint32_t j = k >> 1; j > 0; j >>= 1)
@@ -26,10 +27,12 @@ namespace core
     std::vector<std::byte> BitonicScheduler::serialize() const
     {
         std::vector<std::byte> blob(size());
+
         for (size_t i = 0; i < stages_.size(); ++i)
         {
             std::memcpy(blob.data() + i * stageStride_, &stages_[i], sizeof(BitonicStage));
         }
+
         return blob;
     }
 
