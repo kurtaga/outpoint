@@ -117,8 +117,7 @@ namespace app
             auto geom = rrc.create<PointCloud, CopcChunk>(
                 instance.tilesetId, node.key(), node.spacing);
             auto transformResurce = rrc.create<Transform, Matrix>();
-            world.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce,
-                static_cast<float>(node.spacing));
+            world.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce);
             world.addComponent<Streamable>(entity);
 
             return entity;

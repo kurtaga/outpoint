@@ -14,7 +14,7 @@ namespace app
             auto& renderGraph = services.get<renderer::RenderGraph>();
             auto& swapchainTarget = services.get<renderer::SwapchainTarget>();
 
-            renderer.render(renderGraph, context.frameInput, swapchainTarget);
+            renderer.render(renderGraph, context.submission, swapchainTarget);
         }
 
         std::string name() override { return "Render system"; }

@@ -87,6 +87,9 @@ namespace renderer
 			wgpu::TextureFormat format, wgpu::TextureUsage usage,
 			const char* label = "");
 
+		void writeTexture(Texture& texture, const void* pixels, uint32_t width,
+			uint32_t height, uint32_t bytesPerPixel = 4);
+
 		Sampler createSampler(const wgpu::AddressMode address,
 			wgpu::FilterMode filter, const char* label = "");
 

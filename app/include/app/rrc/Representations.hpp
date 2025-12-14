@@ -10,6 +10,7 @@
 #include "renderer/Buffer.hpp"
 #include "renderer/VramCache.hpp"
 #include "core/Copc.hpp"
+#include "core/GltfReader.hpp"
 
 namespace app
 {
@@ -52,14 +53,17 @@ namespace app
 	{
 		glm::vec3 position;
 		glm::vec3 normal;
-		//glm::vec2 uv;
-		uint32_t rgba;
+		glm::vec2 uv;
+		uint32_t rgba; // fallback
 	};
 
 	struct CpuMesh
 	{
 		std::vector<MeshVertex> vertices;
 		std::vector<uint32_t> indices;
+
+		core::GltfImage image;
+		core::GltfSampler sampler;
 	};
 
 	struct GpuMesh
@@ -69,6 +73,9 @@ namespace app
 		
 		renderer::VramCacheId indicesVramId;
 		uint32_t indicesCount;
+
+		renderer::Texture texture;
+		renderer::Sampler sampler;
 	};
 
 	// Cpu representations

@@ -119,6 +119,29 @@ namespace renderer
 		return Texture{ handle, format, width, height, usage, std::string(label) };
 	}
 
+	void Allocator::writeTexture(Texture& texture, const void* pixels, uint32_t width,
+		uint32_t height, uint32_t bytesPerPixel)
+	{
+		wgpu::TexelCopyTextureInfo dst{};
+		dst.texture = texture.handle();
+		dst.mipLevel = 0;
+		dst.origin = { 0, 0, 0 };
+		dst.aspect = wgpu::TextureAspect::All;
+
+		wgpu::TexelCopyBufferLayout src{};
+		src.offset = 0;
+		src.bytesPerRow = width * bytesPerPixel;
+		src.rowsPerImage = height;
+
+		wgpu::Extent3D size{};
+		size.width = width;
+		size.height = height;
+		size.depthOrArrayLayers = 1;
+
+		device_.queue().WriteTexture(&dst, pixels, width * height * bytesPerPixel,
+			&src, &size);
+	}
+
 	Sampler Allocator::createSampler(const wgpu::AddressMode address,
 		wgpu::FilterMode filter, const char* label)
 	{

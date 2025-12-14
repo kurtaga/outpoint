@@ -32,7 +32,7 @@
     <ClInclude Include="include\app\ecs\Components.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\renderer\Render.hpp">
+    <ClInclude Include="include\app\renderer\RenderGraph.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\rrc\Representations.hpp">
@@ -56,7 +56,7 @@
     <ClInclude Include="include\app\ecs\systems\RenderSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\ecs\systems\FrameBuildSystem.hpp">
+    <ClInclude Include="include\app\ecs\systems\RenderSubmissionSystem.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\ecs\systems\VisibilitySystem.hpp">
@@ -80,7 +80,7 @@
     <ClInclude Include="include\app\renderer\gui\LoopPanel.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\app\renderer\FrameInput.hpp">
+    <ClInclude Include="include\app\renderer\RenderSubmission.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\app\renderer\gui\PerformancePanel.hpp">

@@ -1,7 +1,7 @@
 #include "../light/directional_light.wgsl"
 #include "volume.wgsl"
 
-const RA = 642f; // Atmosphere radius (meters)
+const RA = 692f; // Atmosphere radius (meters)
 const RE = 636f; // Earth radius (meters)
 
 const HR : f32 = 8f; // Rayleigh scale height (meters)

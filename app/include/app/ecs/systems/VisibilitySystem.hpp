@@ -41,9 +41,9 @@ namespace app
                     bool visible = false;
                     size_t pointCount = 0;
 
-                    if (rrc.has<CopcChunk>(renderable.geometry))
+                    if (rrc.has<CopcChunk>(renderable.resource))
                     {
-                        CopcChunk& copcChunk = rrc.get<CopcChunk>(renderable.geometry);
+                        CopcChunk& copcChunk = rrc.get<CopcChunk>(renderable.resource);
 
                         visible = testFrustum(context.camera, worldBbox)
                             && testLod(context.camera, worldBbox, copcChunk.spacing);
@@ -51,7 +51,7 @@ namespace app
                         core::CopcEntry& entry = copc.tileset(copcChunk.tilesetId).entry(copcChunk.key);
                         pointCount = entry.pointCount;
 
-                    } else if (rrc.has<File<Las>>(renderable.geometry))
+                    } else if (rrc.has<File<Las>>(renderable.resource))
                     {
                         visible = testFrustum(context.camera, worldBbox);
 

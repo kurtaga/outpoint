@@ -171,17 +171,72 @@ namespace app
 	{
 	}
 
-	inline void convert(const CpuMesh& from, GpuMesh& to,
-		renderer::VramCache& vramCache)
+	static wgpu::FilterMode toFilter(int gltfFilter)
 	{
+		switch (gltfFilter)
+		{
+		case 9728: return wgpu::FilterMode::Nearest;
+		case 9729: return wgpu::FilterMode::Linear;
+		default:   return wgpu::FilterMode::Linear;
+		}
+	}
+
+	static wgpu::AddressMode toAddress(int gltfWrap)
+	{
+		switch (gltfWrap)
+		{
+		case 10497: return wgpu::AddressMode::Repeat;
+		case 33071: return wgpu::AddressMode::ClampToEdge;
+		case 33648: return wgpu::AddressMode::MirrorRepeat;
+		default:    return wgpu::AddressMode::Repeat;
+		}
+	}
+
+	inline void convert(const CpuMesh& from, GpuMesh& to,
+		renderer::VramCache& vramCache, renderer::Allocator& allocator)
+	{
+		// Converter to VramCache is just about creating VramCacheEntry
+		// and getting its VramCacheId. The actual loading to Vram is done
+		// lazily when needed.
 		to.verticesVramId = vramCache.create(BufferUsage::Vertex, from.vertices);
 		to.verticesCount = from.vertices.size();
 
 		to.indicesVramId = vramCache.create(BufferUsage::Index, from.indices);
 		to.indicesCount = from.indices.size();
 
-		// Converter to VramCache is just about creating VramCacheEntry
-		// and getting its VramCacheId. The actual loading to Vram is done
-		// lazily when needed.
+		// ---- Texture (optional but supported) ----
+		if (!from.image.pixels.empty())
+		{
+			// Create GPU texture
+			to.texture = allocator.createTexture(
+				from.image.width,
+				from.image.height,
+				wgpu::TextureFormat::RGBA8Unorm,
+				wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst,
+				"MeshTexture"
+			);
+
+			// Upload pixels
+			allocator.writeTexture(
+				to.texture,
+				from.image.pixels.data(),
+				static_cast<uint32_t>(from.image.width),
+				static_cast<uint32_t>(from.image.height),
+				4 // RGBA8
+			);
+
+			//// Create sampler
+			to.sampler = allocator.createSampler(
+				toAddress(from.sampler.wrapS),
+				toFilter(from.sampler.minFilter),
+				"MeshSampler"
+			);
+		}
+		else
+		{
+			// Optional: default white texture or null handles
+			to.texture = {};
+			to.sampler = {};
+		}
 	}
 }

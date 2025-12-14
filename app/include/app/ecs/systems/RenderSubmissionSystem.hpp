@@ -7,7 +7,7 @@
 
 namespace app
 {
-    class FrameBuildSystem : public System
+    class RenderSubmissionSystem : public System
     {
     public:
 
@@ -24,7 +24,7 @@ namespace app
                 [&](ecs::Entity entity, ActiveCamera& activeCamera)
                 {
                     rrc.convert<CameraUniform, Buffer<BufferUsage::Uniform>>(activeCamera.resource, allocator);
-                    context.frameInput.camera = &rrc.get<Buffer<BufferUsage::Uniform>>(activeCamera.resource);
+                    context.submission.camera = &rrc.get<Buffer<BufferUsage::Uniform>>(activeCamera.resource);
                 }
             );
 
@@ -46,10 +46,10 @@ namespace app
                     rrc.convert<Matrix, Buffer<BufferUsage::Storage>>(renderable.transform, allocator);
 
 
-                    if (rrc.has<VramArray<BufferUsage::Vertex>>(renderable.geometry))
+                    if (rrc.has<VramArray<BufferUsage::Vertex>>(renderable.resource))
                     {
                         VramArray<BufferUsage::Vertex>& vramArray =
-                            rrc.get<VramArray<BufferUsage::Vertex>>(renderable.geometry);
+                            rrc.get<VramArray<BufferUsage::Vertex>>(renderable.resource);
 
                         auto segmentOpt = vramCache.resolve(vramArray.vramId);
 
@@ -58,11 +58,14 @@ namespace app
                             return;
                         }
 
+                        float spacing = rrc.has<CopcChunk>(renderable.resource) ?
+                            rrc.get<CopcChunk>(renderable.resource).spacing : 1.0;
+
                         renderer::VramSegment* segment = *segmentOpt;
-                        context.frameInput.items.push_back(FrameItem{
+                        context.submission.point.draws.push_back(PointDraw{
                             segment,
                             vramArray.count,
-                            renderable.spacing,
+                            spacing,
                             rrc.get<Buffer<BufferUsage::Storage>>(renderable.transform)
                             });
 
@@ -86,9 +89,9 @@ namespace app
                     rrc.convert<Matrix, Buffer<BufferUsage::Storage>>(renderable.transform, allocator);
 
 
-                    if (rrc.has<GpuMesh>(renderable.geometry))
+                    if (rrc.has<GpuMesh>(renderable.resource))
                     {
-                        GpuMesh& gpuMesh = rrc.get<GpuMesh>(renderable.geometry);
+                        GpuMesh& gpuMesh = rrc.get<GpuMesh>(renderable.resource);
 
                         auto verticesSegmentOpt = vramCache.resolve(gpuMesh.verticesVramId);
                         auto indicesSegmentOpt = vramCache.resolve(gpuMesh.indicesVramId);
@@ -100,10 +103,12 @@ namespace app
 
                         renderer::VramSegment* verticesSegment = *verticesSegmentOpt;
                         renderer::VramSegment* indicesSegment = *indicesSegmentOpt;
-                        context.frameInput.meshes.push_back(MeshItem{
+                        context.submission.mesh.draws.push_back(MeshDraw{
                             verticesSegment,
                             indicesSegment,
                             gpuMesh.indicesCount,
+                            gpuMesh.texture,
+                            gpuMesh.sampler,
                             rrc.get<Buffer<BufferUsage::Storage>>(renderable.transform)
                             });
 

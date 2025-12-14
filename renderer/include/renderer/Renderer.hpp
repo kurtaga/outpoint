@@ -11,14 +11,14 @@ namespace renderer
 	class Allocator;
 	class RenderGraph;
 	class RenderTarget;
-	struct FrameInput; // user defines input struct
+	struct RenderSubmission; // user defines input struct
 
 	class Renderer
 	{
 	public:
 		Renderer(Device& device, Allocator& allocator);
 
-		void render(RenderGraph& renderGraph, const FrameInput& frameInput,
+		void render(RenderGraph& renderGraph, const RenderSubmission& submission,
 			RenderTarget& renderTarget);
 
 	private:

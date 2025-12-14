@@ -7,36 +7,49 @@
 
 namespace app
 {
-    struct FrameItem
+    struct PointDraw
     {
-        // TODO: maybe custom Any class, more ergonomic than
-        // std::variant
-        renderer::VramSegment* geometry;
+        renderer::VramSegment* points;
         size_t count;
+
         float spacing;
+
         Buffer<renderer::BufferUsage::Storage>& transform;
     };
+
+    struct PointSubmission
+    {
+        std::vector<PointDraw> draws;
+
+        float pointSize;
+        float clodFactor;
+    };
     
-    struct MeshItem
+    struct MeshDraw
     {
         renderer::VramSegment* vertices;
         renderer::VramSegment* indices;
         size_t count;
 
+        renderer::Texture& texture;
+        renderer::Sampler& sampler;
+
         Buffer<renderer::BufferUsage::Storage>& transform;
+    };
+
+    struct MeshSubmission
+    {
+        std::vector<MeshDraw> draws;
     };
 }
 
 namespace renderer
 {
-    struct FrameInput
+    struct RenderSubmission
     {
         app::Buffer<renderer::BufferUsage::Uniform>* camera;
 
-        std::vector<app::FrameItem> items;
-        std::vector<app::MeshItem> meshes;
-
-        float pointSize;
-        float clodFactor;
+        app::PointSubmission point;
+        app::MeshSubmission mesh;
     };
 }

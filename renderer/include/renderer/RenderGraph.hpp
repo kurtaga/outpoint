@@ -12,7 +12,7 @@ namespace renderer
 {
     class Device;
     class Allocator;
-    class FrameInput;
+    struct RenderSubmission;
 
     enum class ArtifactKind
     {
@@ -58,9 +58,8 @@ namespace renderer
         {
         }
 
-        void execute(const renderer::FrameInput& frameInput,
-            renderer::RenderTarget& renderTarget, renderer::Device& device,
-            renderer::Allocator& allocator)
+        void execute(const RenderSubmission& submission, RenderTarget& renderTarget,
+            Device& device, Allocator& allocator)
         {
             // One encoder for the whole frame
             wgpu::CommandEncoderDescriptor encoderDesc{};
@@ -69,7 +68,7 @@ namespace renderer
             for (auto& pass : passes_)
             {
                 // Execute the pass
-                pass->execute(commandEncoder, frameInput, renderTarget,
+                pass->execute(commandEncoder, submission, renderTarget,
                     device, allocator);
             }
 

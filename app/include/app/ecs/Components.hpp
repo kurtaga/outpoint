@@ -80,9 +80,9 @@ namespace app
     template <typename T>
     struct Renderable
     {
-        rrc::ResourceHandle<T> geometry;
+        rrc::ResourceHandle<T> resource; // point cloud or mesh or ...
+
         rrc::ResourceHandle<Transform> transform;
-        float spacing = 1.0;
     };
 
     struct CameraParams
@@ -136,29 +136,5 @@ namespace app
         bool dragging = false;
         double lastPointerX = 0.0;
         double lastPointerY = 0.0;
-    };
-
-    struct FlyCameraController
-    {
-        // Tuning
-        float speed = 1.0f;
-        float sensitivity = 0.01f;
-
-        // Orientation
-        float yaw = 0.0f;
-        float pitch = 0.0f;
-
-        // Input state
-        double lastPointerX = 0.0;
-        double lastPointerY = 0.0;
-        bool rotating = false;
-    };
-
-    struct Planet
-    {
-        glm::dvec3 center; // world-space center (double for precision)
-
-        double radius; // ground radius (RE)
-        double atmosphereRadius; // atmosphere radius (RA)
     };
 }

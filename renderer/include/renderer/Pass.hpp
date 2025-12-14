@@ -12,7 +12,7 @@
 
 namespace renderer
 {
-	struct FrameInput;
+	struct RenderSubmission;
 	class RenderTarget;
 	struct RenderPassAttachments;
 
@@ -28,7 +28,7 @@ namespace renderer
 		virtual ~Pass() = default;
 
 		virtual void execute(wgpu::CommandEncoder encoder,
-			const FrameInput& frameInput, RenderTarget& renderTarget,
+			const RenderSubmission& submission, RenderTarget& renderTarget,
 			Device& device, Allocator& allocator) = 0;
 
 			

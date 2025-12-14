@@ -179,6 +179,7 @@
     <ClCompile Include="src\AABB.cpp" />
     <ClCompile Include="src\BitonicScheduler.cpp" />
     <ClCompile Include="src\Frustum.cpp" />
+    <ClCompile Include="src\GltfReader.cpp" />
     <ClCompile Include="src\InputState.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
     <ClCompile Include="src\PlyReader.cpp" />

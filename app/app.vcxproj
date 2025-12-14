@@ -143,13 +143,13 @@
     <ClInclude Include="include\app\App.hpp" />
     <ClInclude Include="include\app\ecs\Events.hpp" />
     <ClInclude Include="include\app\ecs\System.hpp" />
-    <ClInclude Include="include\app\renderer\FrameInput.hpp" />
+    <ClInclude Include="include\app\renderer\RenderSubmission.hpp" />
     <ClInclude Include="include\app\renderer\gui\LoopPanel.hpp" />
     <ClInclude Include="include\app\renderer\gui\PerformancePanel.hpp" />
     <ClInclude Include="include\app\renderer\gui\RendererPanel.hpp" />
     <ClInclude Include="include\app\renderer\gui\ThreadPoolPanel.hpp" />
     <ClInclude Include="include\app\renderer\gui\VramPanel.hpp" />
-    <ClInclude Include="include\app\renderer\Render.hpp" />
+    <ClInclude Include="include\app\renderer\RenderGraph.hpp" />
     <ClInclude Include="include\app\rrc\Converters.hpp" />
     <ClInclude Include="include\app\rrc\Representations.hpp" />
     <ClInclude Include="include\app\rrc\Resources.hpp" />
@@ -158,7 +158,7 @@
     <ClInclude Include="include\app\ecs\systems\CameraControllerSystem.hpp" />
     <ClInclude Include="include\app\ecs\systems\CameraSyncSystem.hpp" />
     <ClInclude Include="include\app\ecs\systems\CopcSystem.hpp" />
-    <ClInclude Include="include\app\ecs\systems\FrameBuildSystem.hpp" />
+    <ClInclude Include="include\app\ecs\systems\RenderSubmissionSystem.hpp" />
     <ClInclude Include="include\app\ecs\systems\RenderSystem.hpp" />
     <ClInclude Include="include\app\ecs\systems\StreamSystem.hpp" />
     <ClInclude Include="include\app\ecs\systems\StreamRequestSystem.hpp" />

@@ -19,8 +19,8 @@ namespace renderer
     {
 	}
 
-    void Renderer::render(RenderGraph& graph, const FrameInput& frameInput, RenderTarget& renderTarget)
+    void Renderer::render(RenderGraph& graph, const RenderSubmission& submission, RenderTarget& renderTarget)
     {
-        graph.execute(frameInput, renderTarget, device_, allocator_);
+        graph.execute(submission, renderTarget, device_, allocator_);
     }
 }

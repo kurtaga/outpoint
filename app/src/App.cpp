@@ -39,17 +39,20 @@
 #include "app/ecs/systems/BboxSystem.hpp"
 #include "app/ecs/systems/CameraSyncSystem.hpp"
 #include "app/ecs/systems/CameraControllerSystem.hpp"
-#include "app/ecs/systems/FrameBuildSystem.hpp"
+#include "app/ecs/systems/RenderSubmissionSystem.hpp"
 #include "app/ecs/systems/RenderSystem.hpp"
 #include "app/ecs/systems/StreamRequestSystem.hpp"
 #include "app/ecs/systems/StreamSystem.hpp"
 #include "app/ecs/systems/CopcSystem.hpp"
 #include "app/ecs/systems/VisibilitySystem.hpp"
-#include "app/renderer/Render.hpp"
+#include "app/renderer/RenderGraph.hpp"
+#include "app/renderer/RenderSubmission.hpp"
 
 #include <webgpu/webgpu_cpp.h>
 
 #include "core/AABB.hpp"
+
+#include "core/GltfReader.hpp"
 
 namespace app
 {
@@ -57,6 +60,89 @@ namespace app
 		: settings_(settings)
 	{
 		init();
+	}
+
+	static CpuMesh toCpuMesh(const core::GltfPrimitive& prim,
+		const core::GltfAsset& asset)
+	{
+		CpuMesh out;
+
+		// -----------------------------
+		// Vertices
+		// -----------------------------
+		const size_t count = prim.positions.size();
+		out.vertices.resize(count);
+
+		for (size_t i = 0; i < count; ++i)
+		{
+			MeshVertex v{};
+
+			v.position = prim.positions[i] * 0.1f; // scale down
+
+			if (i < prim.normals.size())
+				v.normal = prim.normals[i];
+			else
+				v.normal = glm::vec3(0.0f, 1.0f, 0.0f);
+			
+			if (i < prim.uvs.size())
+				v.uv = prim.uvs[i];
+			else
+				v.uv = glm::vec2(0.0f);
+
+			if (i < prim.colors.size())
+			{
+				const glm::vec4 c = prim.colors[i];
+				v.rgba = core::pack_rgba8(
+					uint8_t(c.r * 255.0f),
+					uint8_t(c.g * 255.0f),
+					uint8_t(c.b * 255.0f),
+					uint8_t(c.a * 255.0f)
+				);
+			}
+			else
+			{
+				v.rgba = 0xFFFFFFFF;
+			}
+
+			out.vertices[i] = v;
+		}
+
+		// -----------------------------
+		// Indices
+		// -----------------------------
+		out.indices = prim.indices;
+
+		// -----------------------------
+		// Texture + sampler (HARD COPY)
+		// -----------------------------
+		if (prim.materialIndex >= 0)
+		{
+			const auto& mat = asset.materials[prim.materialIndex];
+
+			if (mat.baseColorTexture >= 0)
+			{
+				const auto& tex = asset.textures[mat.baseColorTexture];
+
+				// copy image
+				out.image = asset.images[tex.imageIndex];
+
+				// copy sampler
+				if (tex.samplerIndex >= 0)
+					out.sampler = asset.samplers[tex.samplerIndex];
+				else
+				{
+					// default sampler
+					out.sampler = {
+						.minFilter = /* linear */ 9729,
+						.magFilter = /* linear */ 9729,
+						.wrapS = /* repeat */ 10497,
+						.wrapT = /* repeat */ 10497,
+					};
+				}
+			}
+		}
+
+		return out;
 	}
 
 	void App::run()
@@ -150,7 +236,7 @@ namespace app
 		loop.addSystem<CopcSystem>();
 		loop.addSystem<StreamRequestSystem>();
 		loop.addSystem<StreamSystem>();
-		loop.addSystem<FrameBuildSystem>();
+		loop.addSystem<RenderSubmissionSystem>();
 		loop.addSystem<RenderSystem>();
 
 		//dispatcher.enqueue<CopcLoadEvent>(&copc, core::asset("ljubljana.copc.laz"));
@@ -183,63 +269,45 @@ namespace app
 		world.addComponent<WorldBbox>(entity);
 		world.addComponent<DirtyBbox>(entity);
 
-		auto geom = rrc.create<PointCloud, File<Las>>(core::asset("pointclouds/planet.las"));
-		auto transformResurce = rrc.create<Transform, Matrix>();
-		world.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce, 100.0f);
-		world.addComponent<Streamable>(entity);
+		//auto geom = rrc.create<PointCloud, File<Las>>(core::asset("pointclouds/planet.las"));
+		//auto transformResurce = rrc.create<Transform, Matrix>();
+		//world.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce, 100.0f);
+		//world.addComponent<Streamable>(entity);
 
+		auto gltfAsset =
+			core::GltfReader::read(core::asset("meshes/earth.glb"));
+
+		for (const auto& gltfMesh : gltfAsset.meshes)
 		{
-			ecs::Entity meshEntity = world.create();
+			for (const auto& prim : gltfMesh.primitives)
+			{
+				ecs::Entity meshEntity = world.create();
 
-			Trs localTrs;
-			localTrs.scale = glm::vec3{ 32.0f, 32.0f, 32.0f };
-			//auto worldTransform = rrc_.create<Transform, Matrix>();
-			world.addComponent<LocalTransform>(meshEntity, localTrs);
-			world.addComponent<WorldTransform>(meshEntity);
-			world.addComponent<DirtyTransform>(meshEntity);
-			world.addComponent<LocalBbox>(meshEntity);
-			world.addComponent<WorldBbox>(meshEntity);
-			world.addComponent<DirtyBbox>(meshEntity);
+				// --- Transform ---
+				Trs localTrs;
+				localTrs.scale = glm::vec3{ 12.8f }; // same as before
+				world.addComponent<LocalTransform>(meshEntity, localTrs);
+				world.addComponent<WorldTransform>(meshEntity);
+				world.addComponent<DirtyTransform>(meshEntity);
 
-			CpuMesh cpuMesh{
-				.vertices = {
-					// 0: +Y
-					{{ 0,  1,  0}, { 0,  1,  0}, 0xFFFF0000},
+				// --- BBox ---
+				world.addComponent<LocalBbox>(meshEntity);
+				world.addComponent<WorldBbox>(meshEntity);
+				world.addComponent<DirtyBbox>(meshEntity);
 
-					// 1: -Y
-					{{ 0, -1,  0}, { 0, -1,  0}, 0x00FF00FF},
+				// --- Geometry ---
+				CpuMesh cpuMesh = toCpuMesh(prim, gltfAsset);
 
-					// 2: +X
-					{{ 1,  0,  0}, { 1,  0,  0}, 0xFFFFFFFF},
+				auto meshGeom = rrc.create<Mesh, CpuMesh>(cpuMesh);
+				auto transformResource = rrc.create<Transform, Matrix>();
 
-					// 3: -X
-					{{-1,  0,  0}, {-1,  0,  0}, 0xFFFFFFFF},
+				world.addComponent<Renderable<Mesh>>(
+					meshEntity,
+					meshGeom,
+					transformResource);
 
-					// 4: +Z
-					{{ 0,  0,  1}, { 0,  0,  1}, 0xFFFFFFFF},
-
-					// 5: -Z
-					{{ 0,  0, -1}, { 0,  0, -1}, 0xFFFFFFFF},
-				},
-				.indices = {
-					// +Y (top hemisphere)
-					0, 3, 4,
-					0, 4, 2,
-					0, 2, 5,
-					0, 5, 3,
-
-					// -Y (bottom hemisphere)
-					1, 4, 3,
-					1, 2, 4,
-					1, 5, 2,
-					1, 3, 5,
-				}
-			};
-
-			auto meshGeom = rrc.create<Mesh, CpuMesh>(cpuMesh);
-			auto transformResurce = rrc.create<Transform, Matrix>();
-			world.addComponent<Renderable<Mesh>>(meshEntity, meshGeom, transformResurce, 100.0f);
-			world.addComponent<Streamable>(meshEntity, StreamResidency::Cpu);
+				world.addComponent<Streamable>(meshEntity, StreamResidency::Cpu);
+			}
 		}
 
 		while (!window.shouldClose())
@@ -250,12 +318,12 @@ namespace app
 
 			taskScheduler.pollTasks();
 
-			renderer::FrameInput frameInput{};
-			frameInput.pointSize = settings_.pointSize;
-			frameInput.clodFactor = settings_.clodFactor;
+			renderer::RenderSubmission submission{};
+			submission.point.pointSize = settings_.pointSize;
+			submission.point.clodFactor = settings_.clodFactor;
 
 			Context context{
-				frameInput,
+				submission,
 				rrc.get<app::CameraUniform>(
 					world.getComponent<ActiveCamera>(activeCameraEntity).resource
 				),
@@ -272,6 +340,6 @@ namespace app
 	void App::init()
 	{
 		std::cout << "App name: " << settings_.appName << std::endl;
-		std::cout << "App version: " << std::string(settings_.appVersion) << std::endl;	
+		std::cout << "App version: " << std::string(settings_.appVersion) << std::endl;
 	}
 }

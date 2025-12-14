@@ -14,7 +14,7 @@
 #include "renderer/GuiPass.hpp"
 #include "renderer/GuiPassBuilder.hpp"
 
-#include "app/renderer/FrameInput.hpp"
+#include "app/renderer/RenderSubmission.hpp"
 #include "app/renderer/gui/PerformancePanel.hpp"
 #include "app/renderer/gui/ThreadPoolPanel.hpp"
 #include "app/renderer/gui/LoopPanel.hpp"
@@ -32,48 +32,8 @@ namespace app
         renderer::Texture& temporaryColorTexture, renderer::Texture& temporaryDepthTexture)
     {
         renderer::RenderGraph graph{};
-
-        //graph.addPass(
-        //    renderer::RenderPassBuilder{ "Render axis gizmo" }
-
-        //    .vertexShader(core::asset("shaders/axisGizmo.wgsl"), "vs_main")
-        //    .fragmentShader(core::asset("shaders/axisGizmo.wgsl"), "fs_main")
-
-        //    .layout(0, 0, wgpu::ShaderStage::Fragment, wgpu::BufferBindingType::Uniform)
-
-        //    .colorTarget(0, wgpu::TextureFormat::BGRA8Unorm,
-        //        wgpu::ColorWriteMask::All, renderer::BlendMode::None)
-
-        //    .depthTarget(wgpu::TextureFormat::Depth24Plus,
-        //        wgpu::CompareFunction::Less, true)
-
-        //    .rasterState(wgpu::PrimitiveTopology::TriangleList,
-        //        wgpu::FrontFace::CCW, wgpu::CullMode::None)
-
-        //    .implement(
-        //        [](renderer::RenderPassEncoder& encoder,
-        //            const renderer::FrameInput& frameInput,
-        //            renderer::RenderTarget& renderTarget)
-        //        {
-        //            encoder.attachColor(renderTarget.colorTextures()[0], wgpu::LoadOp::Clear);
-        //            encoder.attachDepth(renderTarget.depthTexture().value(), wgpu::LoadOp::Clear);
-
-        //            encoder.begin();
-
-        //            encoder.bind(0, 0, frameInput.camera->buffer);
-        //            encoder.apply(0);
-
-        //            // Hardcoded 6 vertices, 1 instance
-        //            encoder.draw(3, 1, 0, 0);
-
-        //            encoder.end();
-        //        }
-        //    )
-
-        //    .build()
-        //);
-
-       graph.addPass(
+        
+        graph.addPass(
             renderer::RenderPassBuilder{ "Render meshes" }
 
             .vertexShader(core::asset("shaders/passes/mesh_render.wgsl"), "vs_main")
@@ -85,10 +45,14 @@ namespace app
             // Transform
             .layout(1, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::ReadOnlyStorage)
 
+           .layout(2, 0, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Float)
+           .layout(2, 1, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::Filtering)
+
             .vertexBuffer(0, wgpu::VertexStepMode::Vertex, sizeof(MeshVertex))
             .vertexAttribute(0, 0,wgpu::VertexFormat::Float32x3, offsetof(MeshVertex, position))
             .vertexAttribute(0, 1, wgpu::VertexFormat::Float32x3, offsetof(MeshVertex, normal))
-            .vertexAttribute(0, 2, wgpu::VertexFormat::Uint32, offsetof(MeshVertex, rgba))
+            .vertexAttribute(0, 2, wgpu::VertexFormat::Float32x2, offsetof(MeshVertex, uv))
+            .vertexAttribute(0, 3, wgpu::VertexFormat::Uint32, offsetof(MeshVertex, rgba))
 
             .colorTarget(0, wgpu::TextureFormat::BGRA8Unorm,
                 wgpu::ColorWriteMask::All, renderer::BlendMode::None)
@@ -104,7 +68,7 @@ namespace app
 
             .implement(
                 [&](renderer::RenderPassEncoder& encoder,
-                    const renderer::FrameInput& frameInput,
+                    const renderer::RenderSubmission& submission,
                     renderer::RenderTarget& renderTarget)
                 {
                     encoder.attachColor(temporaryColorTexture, wgpu::LoadOp::Clear);
@@ -113,15 +77,18 @@ namespace app
                     encoder.begin();
 
                     // Camera
-                    encoder.bind(0, 0, frameInput.camera->buffer);
+                    encoder.bind(0, 0, submission.camera->buffer);
                     encoder.apply(0);
 
-                    std::cout << frameInput.meshes.size() << std::endl;
-                    for (auto& item : frameInput.meshes)
+                    for (auto& item : submission.mesh.draws)
                     {
                         // Identity transform
                         encoder.bind(1, 0, item.transform.buffer);
                         encoder.apply(1, false);
+
+                        encoder.bind(2, 0, item.texture);
+                        encoder.bind(2, 1, item.sampler);
+                        encoder.apply(2, false);
 
                         // Sphere vertices
                         encoder.setVertices(0, item.vertices->page->buffer(),
@@ -130,7 +97,7 @@ namespace app
                         encoder.setIndices(item.indices->page->buffer(), wgpu::IndexFormat::Uint32,
                             item.indices->offset, item.indices->size);
 
-                        encoder.drawIndexed(24); // 24 vertices = 8 triangles
+                        encoder.drawIndexed(static_cast<uint32_t>(item.count));
                     }
              
 
@@ -169,7 +136,7 @@ namespace app
 
             .implement(
                 [&](renderer::RenderPassEncoder& encoder,
-                    const renderer::FrameInput& frameInput,
+                    const renderer::RenderSubmission& submission,
                     renderer::RenderTarget& renderTarget)
                 {
                     std::vector<renderer::Texture> textures = renderTarget.colorTextures();
@@ -178,16 +145,16 @@ namespace app
 
                     encoder.begin();
 
-                    allocator.writeBuffer(pointSizeBuffer, &frameInput.pointSize, sizeof(float));
+                    allocator.writeBuffer(pointSizeBuffer, &submission.point.pointSize, sizeof(float));
                     
-                    allocator.writeBuffer(clodFactorBuffer, &frameInput.clodFactor, sizeof(float));
+                    allocator.writeBuffer(clodFactorBuffer, &submission.point.clodFactor, sizeof(float));
 
-                    encoder.bind(0, 0, frameInput.camera->buffer);
+                    encoder.bind(0, 0, submission.camera->buffer);
                     encoder.bind(0, 1, pointSizeBuffer);
                     encoder.bind(0, 2, clodFactorBuffer);   
                     encoder.apply(0);
 
-                    for (auto& item : frameInput.items)
+                    for (auto& item : submission.point.draws)
                     {
                         renderer::Buffer spacingBuffer =
                             allocator.createBuffer(sizeof(float),
@@ -202,10 +169,10 @@ namespace app
                         encoder.bind(1, 1, spacingBuffer);
                         encoder.apply(1, false);
 
-                        if (item.geometry->isValid())
+                        if (item.points->isValid())
                         {
-                            encoder.setVertices(0, item.geometry->page->buffer(),
-                                item.geometry->offset, item.geometry->size);
+                            encoder.setVertices(0, item.points->page->buffer(),
+                                item.points->offset, item.points->size);
                         }
 
                         encoder.draw(6, item.count, 0, 0);
@@ -246,7 +213,7 @@ namespace app
 
             .implement(
                 [&](renderer::RenderPassEncoder& encoder,
-                    const renderer::FrameInput& frameInput,
+                    const renderer::RenderSubmission& submission,
                     renderer::RenderTarget& renderTarget)
                 {
                     // clear color once here
@@ -256,7 +223,7 @@ namespace app
 
                     encoder.begin();
 
-                    encoder.bind(0, 0, frameInput.camera->buffer);
+                    encoder.bind(0, 0, submission.camera->buffer);
                     encoder.bind(0, 1, temporaryDepthTexture);
 
                     renderer::Sampler depthSampler = allocator.createSampler(
