@@ -11,6 +11,11 @@ namespace renderer
 {
 	class VramPage;
 
+	// Note: VramSegment is a "pointer" to a segment in a certain buffer (page).
+	// It can be copied around and acts as a handle. 
+	// VramSegment is a non-owning view into VRAM.
+	// Lifetime and uniqueness are enforced by higher-level systems (e.g. VramCache).
+	// Double free protection is intentionally not handled at this layer.
 	struct VramSegment
 	{
 		VramPage* page = nullptr;
@@ -18,9 +23,9 @@ namespace renderer
 		uint64_t size = 0;
 
 		bool isValid() const { return page && size > 0; }
-		//bool isValid() const { return page && true; }
 	};
 
+	// Free ranges
 	struct VramRange
 	{
 		uint64_t offset = 0;
@@ -38,7 +43,7 @@ namespace renderer
 		float utilization = 0.0f;
 
 		uint64_t largestFreeRange = 0;
-		float fragmentation = 0.0f; // 1 - (largestFreeBlock / totalFreeBytes)
+		float fragmentation = 0.0f; // 1 - (largestFreeBlock / totalFree)
 
 		std::vector<VramRange> freeRanges;
 	};
@@ -49,7 +54,7 @@ namespace renderer
 		VramPage(Allocator& allocator, size_t index, BufferUsage usage, uint64_t pageSize);
 
 		std::optional<VramSegment> allocate(uint64_t size, uint64_t alignment = 256);
-		void free(VramSegment& segment);
+		void free(const VramSegment& segment); // freeing does not mutate the segment
 
 		uint64_t totalBytes() const;
 		uint64_t usedBytes() const;
@@ -124,7 +129,6 @@ namespace renderer
 		Allocator& allocator_;
 
 		BufferUsage poolUsage_;
-
 		std::vector<std::unique_ptr<VramPage>> pages_;
 	};
 
@@ -153,7 +157,7 @@ namespace renderer
 		}
 
 		std::optional<VramSegment> allocate(BufferUsage usage, uint64_t size);
-		void free(VramSegment& segment);
+		void free(const VramSegment& segment);
 
 		uint64_t totalBytes() const;
 		uint64_t usedBytes() const;

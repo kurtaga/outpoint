@@ -9,12 +9,6 @@
 
 namespace renderer
 {
-    struct SamplerDesc
-    {
-        wgpu::AddressMode address;
-        wgpu::FilterMode filter;
-    };
-
     inline size_t hash(SamplerDesc& desc)
     {
         size_t seed = 0;
@@ -24,8 +18,8 @@ namespace renderer
                 seed ^= v + 0x9e3779b97f4a7c15ull + (seed << 6) + (seed >> 2);
             };
 
-        hashCombine(static_cast<size_t>(desc.address));
-        hashCombine(static_cast<size_t>(desc.filter));
+        hashCombine(static_cast<size_t>(desc.addressMode));
+        hashCombine(static_cast<size_t>(desc.filterMode));
 
         return seed;
     }
@@ -48,11 +42,8 @@ namespace renderer
                 return it->second;
             }
 
-            Sampler sampler = allocator_.createSampler(
-                desc.address,
-                desc.filter,
-                "Sampler"
-            );
+            Sampler sampler = allocator_.createSampler({ desc.addressMode,
+                desc.filterMode, "Sampler" });
 
             auto [insertIt, inserted] = cache_.emplace(key, std::move(sampler));
 

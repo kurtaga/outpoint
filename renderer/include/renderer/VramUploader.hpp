@@ -5,22 +5,36 @@
 
 namespace renderer
 {
+	struct VramDeleter
+	{
+		// Must be a pointer, not reference so the VramHandle is moveable
+		VramAllocator* allocator = nullptr;
+
+		void operator()(const VramSegment& segment) const
+		{
+			if (allocator && segment.isValid())
+			{
+				allocator->free(segment);
+			}
+		}
+	};
+
 	// RAII wrapper around VramSegment
 	struct VramHandle
 	{
-		// Must be a pointer, not reference so its moveable
-		VramAllocator* vramAllocator = nullptr;
+		//VramAllocator* vramAllocator = nullptr;
+		VramDeleter deleter;
 		VramSegment segment;
 
 		VramHandle() = default;
 		VramHandle(VramAllocator& vramAllocator_, VramSegment segment_)
-			: vramAllocator(&vramAllocator_), segment(segment_)
+			: segment(segment_), deleter(&vramAllocator_)
 		{
 		}
 
 		~VramHandle();
 
-		// NOTE: copying a VramHandle would duplicate ownership of the same GPU segment.
+		// NOTE: copying a VramHandle would duplicate ownership of the same segment.
 		// That would cause double frees and undefined behavior, so we delete copying.
 		
 		// Disable copy constructor
@@ -53,7 +67,7 @@ namespace renderer
 		VramHandle& operator=(VramHandle&& other) noexcept;
 
 		// Getters
-		VramSegment& get() { return segment; }
+		//VramSegment& get() { return segment; }
 		const VramSegment& get() const { return segment; }
 	};
 
@@ -67,8 +81,8 @@ namespace renderer
 		{
 		}
 
-		//template <typename T>
-		std::optional<VramHandle> upload(BufferUsage usage, const void* data, size_t size);
+		// Create handle and allocate and write data to vram
+		std::optional<VramHandle> upload(BufferUsage usage, std::span<const std::byte> data);
 
 		void reclaim();
 

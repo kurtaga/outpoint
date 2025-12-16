@@ -94,11 +94,11 @@ namespace app
                         encoder.apply(2, false);
 
                         // Sphere vertices
-                        encoder.setVertices(0, item.vertices->page->buffer(),
-                            item.vertices->offset, item.vertices->size);
+                        encoder.setVertices(0, item.vertices.page->buffer(),
+                            item.vertices.offset, item.vertices.size);
 
-                        encoder.setIndices(item.indices->page->buffer(), wgpu::IndexFormat::Uint32,
-                            item.indices->offset, item.indices->size);
+                        encoder.setIndices(item.indices.page->buffer(), wgpu::IndexFormat::Uint32,
+                            item.indices.offset, item.indices.size);
 
                         encoder.drawIndexed(static_cast<uint32_t>(item.count));
                     }
@@ -148,9 +148,9 @@ namespace app
 
                     encoder.begin();
 
-                    allocator.writeBuffer(pointSizeBuffer, &submission.point.pointSize, sizeof(float));
+                    allocator.writeBuffer(pointSizeBuffer, submission.point.pointSize);
                     
-                    allocator.writeBuffer(clodFactorBuffer, &submission.point.clodFactor, sizeof(float));
+                    allocator.writeBuffer(clodFactorBuffer, submission.point.clodFactor);
 
                     encoder.bind(0, 0, submission.camera->buffer);
                     encoder.bind(0, 1, pointSizeBuffer);
@@ -160,10 +160,10 @@ namespace app
                     for (auto& item : submission.point.draws)
                     {
                         renderer::Buffer spacingBuffer =
-                            allocator.createBuffer(sizeof(float),
-                                renderer::BufferUsage::Uniform);
+                            allocator.createBuffer({ sizeof(float),
+                                renderer::BufferUsage::Uniform });
 
-                        allocator.writeBuffer(spacingBuffer, &item.spacing, sizeof(float));
+                        allocator.writeBuffer(spacingBuffer, item.spacing);
 
                         encoder.bind(1, 0, item.transform.buffer);
                         // TODO: line below memory leaks, each new frame, new spacingBuffer is created
@@ -172,10 +172,10 @@ namespace app
                         encoder.bind(1, 1, spacingBuffer);
                         encoder.apply(1, false);
 
-                        if (item.points->isValid())
+                        if (item.points.isValid())
                         {
-                            encoder.setVertices(0, item.points->page->buffer(),
-                                item.points->offset, item.points->size);
+                            encoder.setVertices(0, item.points.page->buffer(),
+                                item.points.offset, item.points.size);
                         }
 
                         encoder.draw(6, item.count, 0, 0);
@@ -229,20 +229,20 @@ namespace app
                     encoder.bind(0, 0, submission.camera->buffer);
                     encoder.bind(0, 1, temporaryDepthTexture);
 
-                    renderer::Sampler depthSampler = allocator.createSampler(
+                    renderer::Sampler depthSampler = allocator.createSampler({
                         wgpu::AddressMode::ClampToEdge,
                         wgpu::FilterMode::Nearest,
                         "Depth"
-                    );
+                        });
                     encoder.bind(0, 2, depthSampler);
 
                     encoder.bind(0, 3, temporaryColorTexture);
 
-                    renderer::Sampler colorSampler = allocator.createSampler(
+                    renderer::Sampler colorSampler = allocator.createSampler({
                         wgpu::AddressMode::ClampToEdge,
                         wgpu::FilterMode::Nearest,
                         "Color"
-                    );
+                        });
 
                     encoder.bind(0, 4, colorSampler);     // linear sampler
                     encoder.apply(0);

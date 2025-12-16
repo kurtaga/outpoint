@@ -9,17 +9,14 @@ namespace renderer
 {
 	VramHandle::~VramHandle()
 	{
-		if (segment.isValid())
-		{
-			vramAllocator->free(segment);
-		}
+		deleter(segment);
 	}
 
 	VramHandle::VramHandle(VramHandle&& other) noexcept
-		: vramAllocator(other.vramAllocator), segment(other.segment)
+		: segment(other.segment), deleter(other.deleter)
 	{
-		other.vramAllocator = nullptr;
 		other.segment = {};
+		other.deleter.allocator = nullptr;
 	}
 
 	VramHandle& VramHandle::operator=(VramHandle&& other) noexcept
@@ -27,24 +24,21 @@ namespace renderer
 		if (this != &other)
 		{
 			// Free old allocation if any
-			if (segment.isValid() && vramAllocator)
-			{
-				vramAllocator->free(segment);
-			}
+			deleter(segment);
 
-			vramAllocator = other.vramAllocator;
 			segment = other.segment;
+			deleter = other.deleter;
 
-			other.vramAllocator = nullptr;
 			other.segment = {};
+			other.deleter.allocator = nullptr;
 		}
 
 		return *this;
 	}
 
-	std::optional<VramHandle> VramUploader::upload(BufferUsage usage, const void* data, size_t size)
+	std::optional<VramHandle> VramUploader::upload(BufferUsage usage, std::span<const std::byte> data)
 	{
-		std::optional<VramSegment> segmentOpt = vramAllocator_.allocate(usage, size);
+		std::optional<VramSegment> segmentOpt = vramAllocator_.allocate(usage, data.size_bytes());
 
 		if (!segmentOpt.has_value())
 		{
@@ -52,7 +46,7 @@ namespace renderer
 		}
 
 		VramHandle handle{ vramAllocator_, segmentOpt.value() };
-		vramAllocator_.write(handle.get(), data, size);
+		vramAllocator_.write(handle.get(), data);
 
 		return handle;
 	}

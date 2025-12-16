@@ -11,7 +11,7 @@ namespace renderer
 		return heap_.allocate(usage, size);
 	}
 
-	void VramAllocator::free(VramSegment& segment)
+	void VramAllocator::free(const VramSegment& segment)
 	{
 		if (!segment.isValid())
 		{
@@ -22,14 +22,14 @@ namespace renderer
 		heap_.free(segment);
 	}
 
-	void VramAllocator::write(VramSegment& segment, const void* data, uint64_t size)
+	void VramAllocator::write(const VramSegment& segment, std::span<const std::byte> data)
 	{
 		if (!segment.isValid())
 		{
 			throw std::runtime_error("Attempted to write to an invalid VramSegment.");
 		}
 
-		allocator_.writeBuffer(segment.page->buffer(), data, segment.offset, size);
+		allocator_.writeBuffer(segment.page->buffer(), segment.offset, data);
 	}
 
 	void VramAllocator::reclaim()

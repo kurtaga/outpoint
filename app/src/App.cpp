@@ -115,18 +115,26 @@ namespace app
 		ecs::Loop<Context> loop{};
 
 		renderer::Buffer pointSizeBuffer =
-			allocator.createBuffer(sizeof(float),
-				renderer::BufferUsage::Uniform);
+			allocator.createBuffer({ sizeof(float),
+				renderer::BufferUsage::Uniform });
 
 		renderer::Buffer clodFactorBuffer =
-			allocator.createBuffer(sizeof(float),
-				renderer::BufferUsage::Uniform);
+			allocator.createBuffer({ sizeof(float),
+				renderer::BufferUsage::Uniform });
 
-		renderer::Texture temporaryColorTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::BGRA8Unorm,
-			renderer::TextureUsage::RenderTarget);
+		renderer::Texture temporaryColorTexture = allocator.createTexture({
+			.width = settings_.width,
+			.height = settings_.height,
+			.format = wgpu::TextureFormat::BGRA8Unorm,
+			.usage = renderer::TextureUsage::RenderTarget
+			});
 
-		renderer::Texture temporaryDepthTexture = allocator.createTexture(settings_.width, settings_.height, wgpu::TextureFormat::Depth24Plus,
-			renderer::TextureUsage::DepthTarget);
+		renderer::Texture temporaryDepthTexture = allocator.createTexture({
+			.width = settings_.width,
+			.height = settings_.height,
+			.format = wgpu::TextureFormat::Depth24Plus,
+			.usage = renderer::TextureUsage::DepthTarget
+			});
 
 		renderer::RenderGraph renderGraph = createRenderGraph(allocator, imguiContext,
 			timer, threadPool, vramHeap, loop, settings_.maxPointCount, settings_.pointSize, settings_.clodFactor,
@@ -161,8 +169,8 @@ namespace app
 		loop.addSystem<RenderSubmissionSystem>();
 		loop.addSystem<RenderSystem>();
 
-		dispatcher.enqueue<CopcLoadEvent>(&copc, core::asset("ljubljana.copc.laz"));
-		//dispatcher.trigger(CopcLoadEvent{ &copc, core::asset("autzen-classified.copc.laz") });
+		//dispatcher.enqueue<CopcLoadEvent>(&copc, core::asset("ljubljana.copc.laz"));
+		dispatcher.trigger(CopcLoadEvent{ &copc, core::asset("autzen-classified.copc.laz") });
 
 		ecs::Entity activeCameraEntity = world.create();
 
@@ -191,10 +199,10 @@ namespace app
 		world.addComponent<WorldBbox>(entity);
 		world.addComponent<DirtyBbox>(entity);
 
-		auto geom = rrc.create<Points, File<Las>>(core::asset("pointclouds/planet.las"));
-		auto transformResurce = rrc.create<Transform, Matrix4>();
+		//auto geom = rrc.create<Points, File<Las>>(core::asset("pointclouds/planet.las"));
+		/*auto transformResurce = rrc.create<Transform, Matrix4>();
 		world.addComponent<PointCloud>(entity, geom, transformResurce);
-		world.addComponent<Streamable>(entity);
+		world.addComponent<Streamable>(entity);*/
 
 		dispatcher.enqueue<GltfImportEvent>(core::asset("meshes/earth.glb"));
 

@@ -19,8 +19,8 @@ namespace app
 	{
 	};
 
-	class Points : public rrc::Resource<File<Las>, CopcChunk,
-		Vector<Point>, VramArray<BufferUsage::Vertex>>
+	class Points : public rrc::Resource<File<Las>, CopcChunk, Vector<Point>,
+		VramArray<BufferUsage::Vertex>>
 	{
 	public:
 		std::size_t hash()

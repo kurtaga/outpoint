@@ -7,7 +7,7 @@ namespace renderer
 {
 	VramPage::VramPage(Allocator& allocator, size_t index, BufferUsage usage, uint64_t pageSize)
 		: allocator_(allocator), pageIndex_(index), pageUsage_(usage), pageSize_(pageSize),
-		buffer_(allocator.createBuffer(pageSize, usage))
+		buffer_(allocator.createBuffer({ pageSize, usage }))
 	{
 		freeRanges_.push_back(VramRange{ 0, pageSize });
 	}
@@ -76,7 +76,7 @@ namespace renderer
 		return std::nullopt;
 	}
 
-	void VramPage::free(VramSegment& segment)
+	void VramPage::free(const VramSegment& segment)
 	{
 		if (!segment.isValid())
 		{
@@ -141,9 +141,9 @@ namespace renderer
 		}
 
 		// Invalidate the segment
-		segment.page = nullptr;
-		segment.offset = 0;
-		segment.size = 0;
+		//segment.page = nullptr;
+		//segment.offset = 0;
+		//segment.size = 0;
 	}
 
 	bool VramPage::isEmpty() const noexcept
@@ -402,7 +402,7 @@ namespace renderer
 		return segment;
 	}
 
-	void VramHeap::free(VramSegment& segment)
+	void VramHeap::free(const VramSegment& segment)
 	{
 		if (!segment.isValid())
 		{

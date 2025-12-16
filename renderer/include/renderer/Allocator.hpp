@@ -1,7 +1,9 @@
 #pragma once
 
-#include <webgpu/webgpu_cpp.h>
 #include <type_traits>
+#include <span>
+
+#include <webgpu/webgpu_cpp.h>
 
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
@@ -16,16 +18,29 @@ namespace renderer
 	{
 	public:
 		Allocator(WgpuContext& wgpu, Device& device);
+
 		~Allocator() = default;
 
-		Buffer createBuffer(uint64_t size, BufferUsage usage, const char* label = nullptr);
+		Buffer createBuffer(BufferDesc desc);
 
-		// TODO: queue.WriteBuffer goes through implementation-managed staging path under the hood, thus
-		// research manual staging for optimization.
-		void writeBuffer(Buffer& dst, const void* data, uint64_t size);
-		void writeBuffer(Buffer& dst, const void* data, uint64_t offset, uint64_t size);
+		// TODO: queue.WriteBuffer goes through implementation-managed 
+		// staging path under the hood, thus research manual staging for optimization.
+
+		// Single value
+		template <typename T>
+			requires std::is_trivially_copyable_v<T>
+		void writeBuffer(Buffer& dst, const T& value)
+		{
+			writeBuffer(dst, 0, std::as_bytes(std::span<const T>(&value, 1)));
+		}
+
+		void writeBuffer(Buffer& dst, std::span<const std::byte> data);
+		void writeBuffer(Buffer& dst, uint64_t offset, std::span<const std::byte> data);
+
+
 		void copyBuffer(Buffer& src, Buffer& dst);
-		void copyBuffer(Buffer& src, uint64_t srcOffset, Buffer& dst, uint64_t dstOffset, uint64_t size);
+		void copyBuffer(Buffer& src, uint64_t srcOffset, Buffer& dst,
+			uint64_t dstOffset, uint64_t size);
 
 
 		// Read into a single type
@@ -83,16 +98,11 @@ namespace renderer
 			std::memcpy(dst.data(), raw.data(), raw.size());
 		}
 
-		// TODO: use string views for labels everywhere
-		Texture createTexture(uint32_t width, uint32_t height,
-			wgpu::TextureFormat format, TextureUsage usage,
-			std::string_view = "");
+		Texture createTexture(TextureDesc desc);
 
-		void writeTexture(Texture& texture, const void* pixels, uint32_t width,
-			uint32_t height, uint32_t bytesPerPixel = 4);
+		void writeTexture(Texture& texture, const void* data);
 
-		Sampler createSampler(const wgpu::AddressMode address,
-			wgpu::FilterMode filter, const char* label = "");
+		Sampler createSampler(SamplerDesc desc);
 
 	private:
 		std::vector<uint8_t> readMappedBuffer(Buffer& mappedSrc, uint64_t offset,

@@ -31,12 +31,12 @@ namespace renderer
 		surface_.handle().Configure(&surfaceConfig_);
 
 		depthTexture_.emplace(
-			allocator.createTexture(
-				width,
-				height,
-				wgpu::TextureFormat::Depth24Plus,
-				TextureUsage::DepthTarget
-			)
+			allocator.createTexture({
+				.width = width,
+				.height = height,
+				.format = wgpu::TextureFormat::Depth24Plus,
+				.usage = TextureUsage::DepthTarget
+				})
 		);
 	}
 
@@ -56,11 +56,13 @@ namespace renderer
 		textures.reserve(1);
 		textures.emplace_back(
 			surfaceTexture.texture,
-			surfaceConfig_.format,
-			surfaceConfig_.width,
-			surfaceConfig_.height,
-			TextureUsage::Swapchain,
-			"SwapchainColor"
+			TextureDesc{
+				.width = surfaceConfig_.width,
+				.height = surfaceConfig_.height,
+				.format = surfaceConfig_.format,
+				.usage = TextureUsage::Swapchain,
+				.label = "SwapchainColor"
+			}
 		);
 
 		return textures;

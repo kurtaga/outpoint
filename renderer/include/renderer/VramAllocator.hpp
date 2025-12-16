@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 
 #include "renderer/Buffer.hpp"
 #include "renderer/Allocator.hpp"
@@ -19,12 +20,12 @@ namespace renderer
 
 		std::optional<VramSegment> allocate(BufferUsage usage, uint64_t size);
 
-		void free(VramSegment& segment);
+		void free(const VramSegment& segment);
 
-		void write(VramSegment& segment, const void* data, uint64_t size);
+		void write(const VramSegment& segment, std::span<const std::byte> data);
 
 		template <typename T>
-		std::vector<T> read(VramSegment& segment)
+		std::vector<T> read(const VramSegment& segment)
 		{
 			if (!segment.isValid())
 			{
@@ -32,7 +33,7 @@ namespace renderer
 			}
 
 			std::vector<T> out;
-			allocator_.readBuffer(segment->page->buffer(), out, segment->offset, segment->size);
+			allocator_.readBuffer(segment.page->buffer(), out, segment->offset, segment->size);
 
 			return out;
 		}

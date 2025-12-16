@@ -9,7 +9,7 @@ namespace app
 {
     struct PointDraw
     {
-        renderer::VramSegment* points;
+        renderer::VramSegment points;
         size_t count;
 
         float spacing;
@@ -27,8 +27,8 @@ namespace app
     
     struct MeshDraw
     {
-        renderer::VramSegment* vertices;
-        renderer::VramSegment* indices;
+        renderer::VramSegment vertices;
+        renderer::VramSegment indices;
         size_t count;
 
         renderer::Texture* texture;

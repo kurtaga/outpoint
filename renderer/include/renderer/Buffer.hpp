@@ -24,13 +24,23 @@ namespace renderer
 
 	const char* to_string(BufferUsage usage);
 
+
+	struct BufferDesc
+	{
+		// Bytes, also Dawn uses uint64_t for all GPU buffer
+		// sizes and offsets (not size_t)
+		uint64_t size = 0;
+		BufferUsage usage = BufferUsage::None;
+		std::string label = "";
+	};
+
 	class Buffer
 	{
 	public:
 		Buffer() = default;
 
-		Buffer(wgpu::Buffer handle, uint64_t size, BufferUsage usage, std::string label = {})
-			: handle_(handle), size_(size), usage_(usage), label_(std::move(label))
+		Buffer(wgpu::Buffer handle, BufferDesc desc)
+			: handle_(handle), desc_(std::move(desc))
 		{
 		}
 
@@ -49,13 +59,9 @@ namespace renderer
 
 		// Move constructor
 		Buffer(Buffer&& other) noexcept
-			: handle_(other.handle_),
-			size_(other.size_),
-			usage_(other.usage_),
-			label_(std::move(other.label_))
+			: handle_(other.handle_), desc_(std::move(other.desc_))
 		{
 			other.handle_ = nullptr;
-			other.size_ = 0;
 		}
 
 		// Move assignment
@@ -63,39 +69,37 @@ namespace renderer
 		{
 			if (this != &other)
 			{
+				// Release currently owned resource
+				handle_ = nullptr;
+
+				// Steal other's state
 				handle_ = other.handle_;
-				size_ = other.size_;
-				usage_ = other.usage_;
-				label_ = std::move(other.label_);
+				desc_ = std::move(other.desc_);
 
+				// Leave other in valid empty state
 				other.handle_ = nullptr;
-				other.size_ = 0;
 			}
-
 			return *this;
 		}
 
 		explicit operator bool() const { return static_cast<bool>(handle_); }
 
-		bool canCopyTo()  const { return (to_wgpu(usage_) & wgpu::BufferUsage::CopyDst) != 0; }
-		bool canCopyFrom()  const { return (to_wgpu(usage_) & wgpu::BufferUsage::CopySrc) != 0; }
-		bool canWrite() const { return (to_wgpu(usage_) & wgpu::BufferUsage::MapWrite) != 0; }
-		bool canRead() const { return (to_wgpu(usage_) & wgpu::BufferUsage::MapRead) != 0; }
+		bool canCopyTo()  const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::CopyDst) != 0; }
+		bool canCopyFrom()  const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::CopySrc) != 0; }
+		bool canWrite() const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::MapWrite) != 0; }
+		bool canRead() const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::MapRead) != 0; }
 
 		// Getters
 		wgpu::Buffer& handle() { return handle_; }
 		const wgpu::Buffer& handle() const { return handle_; }
-		uint64_t size() const { return size_; }
-		BufferUsage usage() const { return usage_; }
-		std::string& label() { return label_; }
-		const std::string& label() const { return label_; }
+		uint64_t size() const { return desc_.size; }
+		BufferUsage usage() const { return desc_.usage; }
+		std::string& label() { return desc_.label; }
+		const std::string& label() const { return desc_.label; }
 		
 	private:
-		wgpu::Buffer handle_{};
-		// Bytes, also Dawn uses uint64_t for all GPU buffer
-		// sizes and offsets (not size_t)
-		uint64_t size_ = 0;
-		BufferUsage usage_ = BufferUsage::None;
-		std::string label_;
+		wgpu::Buffer handle_;
+		
+		BufferDesc desc_;
 	};
 }

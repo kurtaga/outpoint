@@ -72,7 +72,7 @@ namespace app
                         float spacing = rrc.has<CopcChunk>(renderable.points) ?
                             rrc.get<CopcChunk>(renderable.points).spacing : 100.0;
 
-                        renderer::VramSegment* segment = *segmentOpt;
+                        renderer::VramSegment segment = *segmentOpt;
                         context.submission.point.draws.push_back(PointDraw{
                             segment,
                             vramArray.count,
@@ -128,8 +128,8 @@ namespace app
 
                     Sampler& sampler = samplerCache.getOrCreate(renderable.samplerDesc);
 
-                    renderer::VramSegment* verticesSegment = *verticesSegmentOpt;
-                    renderer::VramSegment* indicesSegment = *indicesSegmentOpt;
+                    renderer::VramSegment verticesSegment = *verticesSegmentOpt;
+                    renderer::VramSegment indicesSegment = *indicesSegmentOpt;
                     context.submission.mesh.draws.push_back(MeshDraw{
                         verticesSegment,
                         indicesSegment,

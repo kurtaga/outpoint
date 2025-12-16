@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <limits>
+#include <span> // already includes <cstddef> for std::byte
 
 #include "renderer/Buffer.hpp"
 #include "renderer/VramUploader.hpp"
@@ -10,62 +11,41 @@ namespace renderer
 {
 	using VramCacheId = size_t;
 
-	struct IVramCacheEntry
+	struct VramCacheEntry
 	{
-		VramCacheId id = std::numeric_limits<size_t>::max();
-		BufferUsage usage;
+		VramCacheId id = std::numeric_limits<VramCacheId>::max();
+		BufferUsage usage{};
 		std::optional<VramHandle> handle;
 
-		virtual ~IVramCacheEntry() = default;
+		// VramCacheEntry does not own CPU data.
+		// The CPU data referenced by the span (pointer) must outlive
+		// the cache entry. Otherwise we get dangling pointers.
+		std::span<const std::byte> cpuData;
 
-		IVramCacheEntry(VramCacheId id_, BufferUsage usage_)
-			: id(id_), usage(usage_)
+		VramCacheEntry(VramCacheId id_, BufferUsage usage_,
+			std::span<const std::byte> data_) noexcept
+			: id(id_) , usage(usage_) , cpuData(data_)
 		{
 		}
 
 		// Disable copy constructor
-		IVramCacheEntry(const IVramCacheEntry&) = delete;
-		
+		VramCacheEntry(const VramCacheEntry&) = delete;
+
 		// Disable copy assignment
-		IVramCacheEntry& operator=(const IVramCacheEntry&) = delete;
+		VramCacheEntry& operator=(const VramCacheEntry&) = delete;
 
 		// Allow move constructor
-		IVramCacheEntry(IVramCacheEntry&&) noexcept = default;
-		
+		VramCacheEntry(VramCacheEntry&&) noexcept = default;
+
 		// Allow move assgiment
-		IVramCacheEntry& operator=(IVramCacheEntry&&) noexcept = default;
+		VramCacheEntry& operator=(VramCacheEntry&&) noexcept = default;
 
 		// Accessors
 		bool isValid() const noexcept;
-		bool isResident();
+		bool isResident() const noexcept;
 
-		// Virtual accessors
-		virtual const void* data()  const noexcept = 0;
-		virtual size_t dataSize() const noexcept = 0; // byte size
-	};
-
-	template <typename T>
-	struct VramCacheEntry : IVramCacheEntry
-	{
-		// TODO: shared_ptr? What if the reference becomes dangling?
-		const std::vector<T>& cpuData;
-
-		VramCacheEntry(VramCacheId id_, BufferUsage usage_,
-			const std::vector<T>& data_)
-			: IVramCacheEntry(id_, usage_), cpuData(data_)
-		{
-		}
-
-		// Accessors
-		const void* data() const noexcept
-		{
-			return cpuData.data();
-		}
-
-		size_t dataSize() const noexcept
-		{
-			return cpuData.size() * sizeof(T);
-		}
+		// Getters
+		std::span<const std::byte> data() const noexcept { return cpuData; }
 	};
 
 	class VramCache
@@ -79,16 +59,12 @@ namespace renderer
 		template <typename T>
 		VramCacheId create(BufferUsage usage, const std::vector<T>& data)
 		{
-			VramCacheId id = nextId_++;
-
-			auto entry = std::make_unique<VramCacheEntry<T>>(id, usage, data);
-
-			cache_[id] = std::move(entry);
-
-			return id; 
+			return create(usage, std::as_bytes(std::span<const T>(data)));
 		}
 
-		std::optional<VramSegment*> resolve(VramCacheId id) const;
+		VramCacheId create(BufferUsage usage, std::span<const std::byte> data);
+
+		std::optional<VramSegment> resolve(VramCacheId id) const;
 
 		void load(VramCacheId id);
 		void unload(VramCacheId id);
@@ -103,7 +79,7 @@ namespace renderer
 
 		VramUploader& vramUploader_;
 
-		std::unordered_map<VramCacheId, std::unique_ptr<IVramCacheEntry>> cache_;
+		std::unordered_map<VramCacheId, std::unique_ptr<VramCacheEntry>> cache_;
 
 		VramCacheId nextId_ = 1;
 
@@ -113,7 +89,6 @@ namespace renderer
 			// its predecessor and successor. We use it because it allows O(1)
 			// insertions, removals, and move operations (via splice), which
 			// enables fast reordering (which we use for lru).
-			// Loaded list is separate for each buffer usage.
 			std::list<VramCacheId> list;
 		
 			// Fast hash map for lookup by resource key (e.g., asset name or Id).

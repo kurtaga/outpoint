@@ -45,16 +45,52 @@ namespace renderer
         }
     }
 
+    static uint32_t bytes_per_pixel(wgpu::TextureFormat format)
+    {
+        switch (format)
+        {
+        case wgpu::TextureFormat::RGBA8Unorm:
+        case wgpu::TextureFormat::RGBA8UnormSrgb:
+            return 4;
+
+        case wgpu::TextureFormat::R8Unorm:
+            return 1;
+
+        case wgpu::TextureFormat::RG8Unorm:
+            return 2;
+
+        case wgpu::TextureFormat::R32Float:
+            return 4;
+
+        case wgpu::TextureFormat::RGBA32Float:
+            return 16;
+
+        default:
+            throw std::runtime_error("Unsupported texture format for WriteTexture");
+        }
+    }
+
+    struct TextureDesc
+    {
+        uint32_t width = 1;
+        uint32_t height = 1;
+        uint32_t depth = 1; // depth or layers
+        wgpu::TextureDimension dimension = wgpu::TextureDimension::e2D;
+        wgpu::TextureFormat format;
+        TextureUsage usage;
+        //uint32_t mipLevels = 1;
+        //uint32_t sampleCount = 1;
+        std::string label;
+    };
+
     // TODO: differentiate between 2D and 3D textures
     class Texture
     {
     public:
         Texture() = default;
 
-        Texture(wgpu::Texture handle, wgpu::TextureFormat format, uint32_t width, uint32_t height,
-            TextureUsage usage, std::string label = {})
-            : handle_(handle), format_(format), width_(width), height_(height),
-            usage_(usage), label_(std::move(label))
+        Texture(wgpu::Texture handle, TextureDesc desc)
+            : handle_(handle), desc_(std::move(desc))
         {
         }
 
@@ -66,8 +102,7 @@ namespace renderer
 
         // Move constructor
         Texture(Texture&& other) noexcept
-            : handle_(other.handle_), format_(other.format_), width_(other.width_),
-            height_(other.height_), usage_(other.usage_), label_(std::move(other.label_))
+            : handle_(other.handle_), desc_(other.desc_)
         {
             other.handle_ = nullptr; // so its destructor won’t destroy
         }
@@ -77,17 +112,14 @@ namespace renderer
         {
             if (this != &other)
             {
-                destroy(); // destroy the one being overriden
+                //destroy(); // destroy the one being overriden
 
                 handle_ = other.handle_;
-                format_ = other.format_;
-                width_ = other.width_;
-                height_ = other.height_;
-                usage_ = other.usage_;
-                label_ = std::move(other.label_);
+                desc_ = other.desc_;
 
                 other.handle_ = nullptr;
             }
+
             return *this;
         }
 
@@ -102,7 +134,7 @@ namespace renderer
         {
             if (handle_)
             {
-                //handle_.Destroy(); // GPU resource release
+                //handle_.Destroy(); // Gpu release
                 handle_ = nullptr;
             }
         }
@@ -117,22 +149,17 @@ namespace renderer
         // Getters
         wgpu::Texture& handle() { return handle_; }
         const wgpu::Texture& handle() const { return handle_; }
-
-        wgpu::TextureFormat format() const { return format_; }
-        //wgpu::Extent3D size() const { return size_; }
-        uint32_t width() const { return width_; }
-        uint32_t height() const { return height_; }
-        TextureUsage usage() const { return usage_; }
-
-        std::string& label() { return label_; }
-        const std::string& label() const { return label_; }
+        uint32_t width()  const { return desc_.width; }
+        uint32_t height() const { return desc_.height; }
+        uint32_t depth() const { return desc_.depth; }
+        wgpu::TextureFormat format() const { return desc_.format; }
+        TextureUsage usage() const { return desc_.usage; }
+        wgpu::TextureDimension dimension() const { return desc_.dimension; }
+        const std::string& label() const { return desc_.label; }
 
     private:
         wgpu::Texture handle_{};
-        wgpu::TextureFormat format_ = wgpu::TextureFormat::Undefined;
-        uint32_t width_;
-        uint32_t height_;
-        TextureUsage usage_ = TextureUsage::None;
-        std::string label_;
+
+        TextureDesc desc_;
     };
 }

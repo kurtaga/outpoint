@@ -17,35 +17,36 @@ namespace renderer
 	{
 	}
 
-	Buffer Allocator::createBuffer(uint64_t size, BufferUsage usage, const char* label)
+	Buffer Allocator::createBuffer(BufferDesc desc)
 	{
-		wgpu::BufferDescriptor desc{};
-		desc.size = size;
-		desc.usage = to_wgpu(usage);
-		desc.mappedAtCreation = false; // false implies buffer is created in GPU-only memory (VRAM)
-		desc.label = label;
+		wgpu::BufferDescriptor wgpuDesc{};
+		wgpuDesc.size = desc.size;
+		wgpuDesc.usage = to_wgpu(desc.usage);
+		wgpuDesc.mappedAtCreation = false; // false implies buffer is created in GPU-only memory (VRAM)
+		wgpuDesc.label = desc.label.empty() ? desc.label.c_str() : nullptr;
 
-		wgpu::Buffer handle = device_.handle().CreateBuffer(&desc);
+		wgpu::Buffer handle = device_.handle().CreateBuffer(&wgpuDesc);
 		if (!handle)
 		{
 			throw std::runtime_error("WGPUDriver buffer creation failed!");
 		}
 
-		return Buffer{ handle, size, usage, label ? std::string(label) : std::string{} };
+		return Buffer{ handle, std::move(desc) };
 	}
 	
-	void Allocator::writeBuffer(Buffer& dst, const void* data, uint64_t size)
+
+	void Allocator::writeBuffer(Buffer& dst, std::span<const std::byte> data)
 	{
-		writeBuffer(dst, data, 0, size);
+		writeBuffer(dst, 0, data);
 	}
 
-	void Allocator::writeBuffer(Buffer& dst, const void* data, uint64_t offset, uint64_t size)
+	void Allocator::writeBuffer(Buffer& dst, uint64_t offset, std::span<const std::byte> data)
 	{
 		// Goes through the staging RAM buffer first, 
 		// then copied to VRAM device buffer under the hood or 
 		// if a target buffer is already on RAM then it just writes there, 
 		// basically takes care of everything under the hood
-		device_.queue().WriteBuffer(dst.handle(), offset, data, size); // size in bytes
+		device_.queue().WriteBuffer(dst.handle(), offset, data.data(), data.size_bytes()); // size in bytes
 	}
 
 	void Allocator::copyBuffer(Buffer& src, Buffer& dst)
@@ -98,32 +99,36 @@ namespace renderer
 		return out;
 	}
 
-	// TODO: add 3D texture support, probably have to create TextureDesc and use that
-	// both here and in Texture class
-	Texture Allocator::createTexture(uint32_t width, uint32_t height, wgpu::TextureFormat format,
-		TextureUsage usage, std::string_view label)
+	Texture Allocator::createTexture(TextureDesc desc)
 	{
-		wgpu::TextureDescriptor desc{};
-		desc.size = { width, height, 1 };
-		desc.format = format;
-		desc.usage = to_wgpu(usage);
-		desc.mipLevelCount = 1;
-		desc.sampleCount = 1;
-		desc.dimension = wgpu::TextureDimension::e2D;
-		desc.label = label.empty() ? nullptr : label.data();
+		wgpu::TextureDescriptor wgpuDesc{};
+		wgpuDesc.size = { desc.width, desc.height, desc.depth };
+		wgpuDesc.format = desc.format;
+		wgpuDesc.usage = to_wgpu(desc.usage);
+		wgpuDesc.mipLevelCount = 1;
+		wgpuDesc.sampleCount = 1;
+		wgpuDesc.dimension = desc.dimension;
+		wgpuDesc.label = desc.label.empty() ? nullptr : desc.label.c_str();
 
-		wgpu::Texture handle = device_.handle().CreateTexture(&desc);
+		wgpu::Texture handle = device_.handle().CreateTexture(&wgpuDesc);
 		if (!handle)
 		{
 			throw std::runtime_error("WGPUDriver texture creation failed!");
 		}
 
-		return Texture{ handle, format, width, height, usage, std::string(label) };
+		return Texture{ handle, std::move(desc)};
 	}
 
-	void Allocator::writeTexture(Texture& texture, const void* pixels, uint32_t width,
-		uint32_t height, uint32_t bytesPerPixel)
+	// Currently has 3 constraints:
+	// - writes full textures,
+	// - mip level 0
+	// - uncompressed formats
+	void Allocator::writeTexture(Texture& texture, const void* data)
 	{
+		const uint32_t bpp = bytes_per_pixel(texture.format());
+		const uint32_t bytesPerRow = texture.width() * bpp;
+		const uint32_t totalSize = bytesPerRow * texture.height() * texture.depth();
+
 		wgpu::TexelCopyTextureInfo dst{};
 		dst.texture = texture.handle();
 		dst.mipLevel = 0;
@@ -132,35 +137,40 @@ namespace renderer
 
 		wgpu::TexelCopyBufferLayout src{};
 		src.offset = 0;
-		src.bytesPerRow = width * bytesPerPixel;
-		src.rowsPerImage = height;
+		src.bytesPerRow = bytesPerRow;
+		src.rowsPerImage = texture.height();
 
 		wgpu::Extent3D size{};
-		size.width = width;
-		size.height = height;
-		size.depthOrArrayLayers = 1;
+		size.width = texture.width();
+		size.height = texture.height();
+		size.depthOrArrayLayers = texture.depth();
 
-		device_.queue().WriteTexture(&dst, pixels, width * height * bytesPerPixel,
-			&src, &size);
+		device_.queue().WriteTexture(
+			&dst,
+			data,
+			totalSize,
+			&src,
+			&size
+		);
 	}
 
-	Sampler Allocator::createSampler(const wgpu::AddressMode address,
-		wgpu::FilterMode filter, const char* label)
+	Sampler Allocator::createSampler(SamplerDesc desc)
 	{
 		// NOTE: Address mode is about how coordinates outside [0, 1] are handled
 		// for example clamp to edge, repeat, mirror, etc.
 		// Filter mode is about how sampling the texture when it is being
 		// minified or magnified, for example nearest-neigbor, linear, etc.
 
-		wgpu::SamplerDescriptor desc = {};
-		desc.addressModeU = address;
-		desc.addressModeV = address;
-		desc.addressModeW = address;
-		desc.magFilter = filter;
-		desc.minFilter = filter;
-		desc.label = label;
+		wgpu::SamplerDescriptor wgpuDesc = {};
+		wgpuDesc.addressModeU = desc.addressMode;
+		wgpuDesc.addressModeV = desc.addressMode;
+		wgpuDesc.addressModeW = desc.addressMode;
+		wgpuDesc.magFilter = desc.filterMode;
+		wgpuDesc.minFilter = desc.filterMode;
+		wgpuDesc.label = desc.label.c_str();
 
-		wgpu::Sampler sampler = device_.handle().CreateSampler(&desc);
-		return Sampler(sampler, label);
+		wgpu::Sampler sampler = device_.handle().CreateSampler(&wgpuDesc);
+
+		return Sampler(sampler, std::move(desc));
 	}
 }

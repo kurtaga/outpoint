@@ -8,17 +8,28 @@
 
 namespace renderer
 {
-	bool IVramCacheEntry::isValid() const noexcept
+	bool VramCacheEntry::isValid() const noexcept
 	{
 		return id != std::numeric_limits<size_t>::max();
 	}
 
-	bool IVramCacheEntry::isResident()
+	bool VramCacheEntry::isResident() const noexcept
 	{
 		return handle.has_value() && handle.value().segment.isValid();
 	}
 
-	std::optional<VramSegment*> VramCache::resolve(VramCacheId id) const
+	VramCacheId VramCache::create(BufferUsage usage, std::span<const std::byte> data)
+	{
+		VramCacheId id = nextId_++;
+
+		auto entry = std::make_unique<VramCacheEntry>(id, usage, data);
+
+		cache_[id] = std::move(entry);
+
+		return id;
+	}
+
+	std::optional<VramSegment> VramCache::resolve(VramCacheId id) const
 	{
 		auto it = cache_.find(id);
 		if (it == cache_.end())
@@ -26,13 +37,13 @@ namespace renderer
 			return std::nullopt;
 		}
 
-		IVramCacheEntry& entry = *it->second;
+		VramCacheEntry& entry = *it->second;
 		if (!entry.isResident())
 		{
 			return std::nullopt;
 		}
 
-		return &entry.handle->segment;
+		return entry.handle->segment;
 	}
 
 	void VramCache::load(VramCacheId id)
@@ -40,19 +51,19 @@ namespace renderer
 		auto it = cache_.find(id);
 		if (it == cache_.end())
 		{
-			assert("VramCache does not contain that VramCacheId. It is invalid.");
+			assert(false && "VramCache does not contain that VramCacheId. It is invalid.");
 		}
 
-		IVramCacheEntry& entry = *it->second;
+		VramCacheEntry& entry = *it->second;
 
 		if (!entry.isResident())
 		{
-			entry.handle = vramUploader_.upload(entry.usage, entry.data(), entry.dataSize());
+			entry.handle = vramUploader_.upload(entry.usage, entry.data());
 
 			while (!entry.isResident())
 			{
 				evict(entry.usage);
-				entry.handle = vramUploader_.upload(entry.usage, entry.data(), entry.dataSize());
+				entry.handle = vramUploader_.upload(entry.usage, entry.data());
 				vramUploader_.reclaim(); // reclaim empty pages
 			}
 
@@ -72,7 +83,7 @@ namespace renderer
 			assert(false && "VramCache does not contain that VramCacheId. It is invalid.");
 		}
 
-		IVramCacheEntry& entry = *it->second;
+		VramCacheEntry& entry = *it->second;
 
 
 		if (entry.isResident())

@@ -56,10 +56,10 @@ namespace app
 		// TODO: first-time conversion RRC support
 		if (!to.buffer)
 		{
-			to.buffer = allocator.createBuffer(bytes, to.usage);
+			to.buffer = allocator.createBuffer({ bytes, to.usage });
 		}
 
-		allocator.writeBuffer(to.buffer, &from.data, 0, bytes);
+		allocator.writeBuffer(to.buffer, from.data);
 	}
 
 
@@ -78,10 +78,10 @@ namespace app
 	{
 		if (!to.buffer)
 		{
-			to.buffer = allocator.createBuffer(sizeof(CameraUniform), to.usage);
+			to.buffer = allocator.createBuffer({ sizeof(CameraUniform), to.usage });
 		}
 
-		allocator.writeBuffer(to.buffer, &from, 0, sizeof(CameraUniform));
+		allocator.writeBuffer(to.buffer, from);
 	}
 
 	inline void convert(const File<Las>& from, Vector<Point>& to,
@@ -280,16 +280,17 @@ namespace app
 
 		if (!to.texture)
 		{
-			to.texture = allocator.createTexture(from.width, from.height,
-				wgpu::TextureFormat::RGBA8Unorm, Usage);
+			to.texture = allocator.createTexture({
+				.width = from.width,
+				.height = from.height,
+				.format = wgpu::TextureFormat::RGBA8Unorm,
+				.usage = Usage
+				});
 		}
 
 		allocator.writeTexture(
 			to.texture,
-			from.data.data(),
-			from.width,
-			from.height,
-			4 // RGBA8
+			from.data.data()
 		);
 	}
 }
