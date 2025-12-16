@@ -23,7 +23,7 @@ namespace app
 
     struct WorldTransform
     {
-        Matrix matrix;
+        Matrix4 matrix;
         //bool isDirty = true;
     };
 
@@ -77,10 +77,29 @@ namespace app
         StreamStatus status = StreamStatus::Idle;
     };
 
-    template <typename T>
-    struct Renderable
+    //template <typename T>
+    //struct Renderable
+    //{
+    //    rrc::ResourceHandle<T> resource; // point cloud or mesh or ...
+
+    //    rrc::ResourceHandle<Transform> transform;
+    //};
+
+    struct PointCloud
     {
-        rrc::ResourceHandle<T> resource; // point cloud or mesh or ...
+        rrc::ResourceHandle<Points> points;
+
+        rrc::ResourceHandle<Transform> transform;
+    };
+
+    struct MeshModel
+    {
+        rrc::ResourceHandle<Vertices> vertices;
+        rrc::ResourceHandle<Indices> indices;
+
+        rrc::ResourceHandle<Image> texture;
+
+        renderer::SamplerDesc samplerDesc;
 
         rrc::ResourceHandle<Transform> transform;
     };

@@ -50,8 +50,13 @@ namespace renderer
 
         wgpu::BindGroup bindGroup = device_.handle().CreateBindGroup(&desc);
 
-        cache_[key] = bindGroup;
+        // TODO: deep dive why the commented out version is worse
+        /*cache_[key] = std::move(bindGroup);
 
-        return cache_[key];
+        return cache_[key];*/
+
+        auto [it, inserted] = cache_.emplace(key, std::move(bindGroup));
+
+        return it->second;
     }
 }

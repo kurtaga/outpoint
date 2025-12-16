@@ -14,7 +14,7 @@ namespace app
     {
         renderer::RenderSubmission& submission;
         CameraUniform& camera;
-        double dt = 0.0;
+        double dt = 0.0; // delta time
     };
 
     using System = ecs::System<Context>;

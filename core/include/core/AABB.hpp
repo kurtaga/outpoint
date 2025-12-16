@@ -17,6 +17,8 @@ namespace core
 		AABB();
 		AABB(const glm::vec3& min, const glm::vec3& max);
 
+		void invalidate();
+
 		void transform(const glm::mat4& matrix);
 		
 		void include(const glm::vec3& point); // grow the box so it includes a point

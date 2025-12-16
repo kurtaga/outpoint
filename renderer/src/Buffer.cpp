@@ -4,7 +4,7 @@
 
 namespace renderer
 {
-	wgpu::BufferUsage to_wgpu_usage(BufferUsage usage)
+	wgpu::BufferUsage to_wgpu(BufferUsage usage)
 	{
 		switch (usage)
 		{

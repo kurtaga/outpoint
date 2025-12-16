@@ -31,7 +31,7 @@ namespace app
         renderer::VramSegment* indices;
         size_t count;
 
-        renderer::Texture& texture;
+        renderer::Texture* texture;
         renderer::Sampler& sampler;
 
         Buffer<renderer::BufferUsage::Storage>& transform;

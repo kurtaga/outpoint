@@ -9,6 +9,12 @@
 
 namespace app
 {
+    struct GltfImportEvent
+    {
+        std::filesystem::path path;
+        ecs::Entity parent;
+    };
+
     struct CopcLoadEvent
     {
         core::Copc* copc;

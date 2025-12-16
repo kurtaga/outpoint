@@ -83,9 +83,10 @@ namespace renderer
 			std::memcpy(dst.data(), raw.data(), raw.size());
 		}
 
+		// TODO: use string views for labels everywhere
 		Texture createTexture(uint32_t width, uint32_t height,
-			wgpu::TextureFormat format, wgpu::TextureUsage usage,
-			const char* label = "");
+			wgpu::TextureFormat format, TextureUsage usage,
+			std::string_view = "");
 
 		void writeTexture(Texture& texture, const void* pixels, uint32_t width,
 			uint32_t height, uint32_t bytesPerPixel = 4);

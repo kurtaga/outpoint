@@ -19,7 +19,7 @@ namespace app
 				[&](ecs::Entity dirtyRootEntity, LocalTransform& localTransform,
 					WorldTransform& worldTransform)
 				{
-					Matrix parentMatrix = Matrix::identity();
+					Matrix4 parentMatrix = Matrix4::identity();
 
 					if (world.hasComponent<ecs::Parent>(dirtyRootEntity))
 					{
@@ -37,24 +37,32 @@ namespace app
 
 		// TODO: recursion is not cache friendly, flatten it
 		void updateDirtySubTree(ecs::World& world, ecs::Entity& entity,
-			const Matrix& parentMatrix)
+			const Matrix4& parentMatrix)
 		{
-			LocalTransform& localTransform = world.getComponent<LocalTransform>(entity);
-			WorldTransform& worldTransform = world.getComponent<WorldTransform>(entity);
+			Matrix4 currentMatrix = parentMatrix;
 
-			Matrix localMatrix;
-			convert(localTransform.trs, localMatrix);
+			if (world.hasComponent<LocalTransform>(entity) &&
+				world.hasComponent<WorldTransform>(entity))
+			{
+				LocalTransform& localTransform = world.getComponent<LocalTransform>(entity);
+				WorldTransform& worldTransform = world.getComponent<WorldTransform>(entity);
 
-			worldTransform.matrix = parentMatrix * localMatrix;
+				Matrix4 localMatrix;
+				convert(localTransform.trs, localMatrix);
 
-			world.removeComponent<DirtyTransform>(entity);
+				worldTransform.matrix = parentMatrix * localMatrix;
+				
+				currentMatrix = worldTransform.matrix;
+
+				world.removeComponent<DirtyTransform>(entity);
+			}
 
 			if (world.hasComponent<ecs::Children>(entity))
 			{
 				ecs::Children& children = world.getComponent<ecs::Children>(entity);
 				for (ecs::Entity child : children.entities)
 				{
-					updateDirtySubTree(world, child, worldTransform.matrix);
+					updateDirtySubTree(world, child, currentMatrix);
 				}
 			}
 		}

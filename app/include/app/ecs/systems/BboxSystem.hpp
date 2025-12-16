@@ -18,7 +18,7 @@ namespace app
 				{
 					worldBbox.bbox = localBbox.bbox;
 				
-					const Matrix& worldMatrix = worldTransform.matrix;
+					const Matrix4& worldMatrix = worldTransform.matrix;
 					worldBbox.bbox.transform(worldMatrix.data);
 
 					world.removeComponent<DirtyBbox>(entity);

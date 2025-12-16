@@ -23,7 +23,8 @@ namespace renderer
 		surfaceConfig_.format = format;
 		surfaceConfig_.width = width_;
 		surfaceConfig_.height = height_;
-		surfaceConfig_.usage = wgpu::TextureUsage::RenderAttachment;
+		// TODO: understand why can we here specify usage, isn't usage "hardcoded" for swapchain
+		surfaceConfig_.usage = to_wgpu(TextureUsage::Swapchain);
 		surfaceConfig_.presentMode = wgpu::PresentMode::Fifo;
 		surfaceConfig_.alphaMode = wgpu::CompositeAlphaMode::Auto;
 
@@ -34,8 +35,7 @@ namespace renderer
 				width,
 				height,
 				wgpu::TextureFormat::Depth24Plus,
-				wgpu::TextureUsage::RenderAttachment |
-				wgpu::TextureUsage::TextureBinding
+				TextureUsage::DepthTarget
 			)
 		);
 	}
@@ -59,7 +59,7 @@ namespace renderer
 			surfaceConfig_.format,
 			surfaceConfig_.width,
 			surfaceConfig_.height,
-			surfaceConfig_.usage,
+			TextureUsage::Swapchain,
 			"SwapchainColor"
 		);
 

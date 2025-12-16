@@ -69,7 +69,7 @@ namespace renderer
 		auto it = cache_.find(id);
 		if (it == cache_.end())
 		{
-			assert("VramCache does not contain that VramCacheId. It is invalid.");
+			assert(false && "VramCache does not contain that VramCacheId. It is invalid.");
 		}
 
 		IVramCacheEntry& entry = *it->second;

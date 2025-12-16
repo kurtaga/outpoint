@@ -98,5 +98,8 @@
     <ClInclude Include="include\app\ecs\Events.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\app\ecs\systems\GltfImportSystem.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

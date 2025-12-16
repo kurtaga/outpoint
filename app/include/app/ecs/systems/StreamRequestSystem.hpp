@@ -16,8 +16,8 @@ namespace app
 			auto& world = services.get<ecs::World>();
 			auto& dispatcher = services.get<ecs::Dispatcher>();
 
-			world.forEach<Renderable<PointCloud>, Streamable, InFrustum, InLod>(
-				[&](ecs::Entity entity, Renderable<PointCloud>& renderable, Streamable& streamable)
+			world.forEach<PointCloud, Streamable, InFrustum, InLod>(
+				[&](ecs::Entity entity, PointCloud& renderable, Streamable& streamable)
 				{
 					if (streamable.status == StreamStatus::Idle)
 					{
@@ -34,9 +34,9 @@ namespace app
 				}
 			);
 
-			world.forEach<Renderable<PointCloud>, Streamable>(
+			world.forEach<PointCloud, Streamable>(
 				ecs::Exclude<InFrustum, InLod>{},
-				[&](ecs::Entity entity, Renderable<PointCloud>& renderable,
+				[&](ecs::Entity entity, PointCloud& renderable,
 					Streamable& streamable)
 				{
 					if (streamable.status == StreamStatus::Idle)
@@ -52,8 +52,8 @@ namespace app
 				}
 			);
 
-			world.forEach<Renderable<Mesh>, Streamable>(
-				[&](ecs::Entity entity, Renderable<Mesh>& renderable, Streamable& streamable)
+			world.forEach<MeshModel, Streamable>(
+				[&](ecs::Entity entity, MeshModel& renderable, Streamable& streamable)
 				{
 					if (streamable.status == StreamStatus::Idle)
 					{
@@ -61,6 +61,7 @@ namespace app
 
 						if (streamable.residency != target)
 						{
+
 							dispatcher.enqueue<StreamRequestEvent>(entity,
 								streamable.residency, target, StreamRequestType::Load);
 

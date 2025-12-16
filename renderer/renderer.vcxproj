@@ -160,6 +160,7 @@
     <ClInclude Include="include\renderer\RenderPassBuilder.hpp" />
     <ClInclude Include="include\renderer\RenderPipeline.hpp" />
     <ClInclude Include="include\renderer\Sampler.hpp" />
+    <ClInclude Include="include\renderer\SamplerCache.hpp" />
     <ClInclude Include="include\renderer\Surface.hpp" />
     <ClInclude Include="include\renderer\VramUploader.hpp" />
     <ClInclude Include="include\renderer\VramAllocator.hpp" />

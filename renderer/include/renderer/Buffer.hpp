@@ -20,7 +20,7 @@ namespace renderer
 		Index
 	};
 
-	wgpu::BufferUsage to_wgpu_usage(BufferUsage usage);
+	wgpu::BufferUsage to_wgpu(BufferUsage usage);
 
 	const char* to_string(BufferUsage usage);
 
@@ -77,10 +77,10 @@ namespace renderer
 
 		explicit operator bool() const { return static_cast<bool>(handle_); }
 
-		bool canCopyTo()  const { return (to_wgpu_usage(usage_) & wgpu::BufferUsage::CopyDst) != 0; }
-		bool canCopyFrom()  const { return (to_wgpu_usage(usage_) & wgpu::BufferUsage::CopySrc) != 0; }
-		bool canWrite() const { return (to_wgpu_usage(usage_) & wgpu::BufferUsage::MapWrite) != 0; }
-		bool canRead() const { return (to_wgpu_usage(usage_) & wgpu::BufferUsage::MapRead) != 0; }
+		bool canCopyTo()  const { return (to_wgpu(usage_) & wgpu::BufferUsage::CopyDst) != 0; }
+		bool canCopyFrom()  const { return (to_wgpu(usage_) & wgpu::BufferUsage::CopySrc) != 0; }
+		bool canWrite() const { return (to_wgpu(usage_) & wgpu::BufferUsage::MapWrite) != 0; }
+		bool canRead() const { return (to_wgpu(usage_) & wgpu::BufferUsage::MapRead) != 0; }
 
 		// Getters
 		wgpu::Buffer& handle() { return handle_; }

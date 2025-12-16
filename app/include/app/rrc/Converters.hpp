@@ -10,7 +10,7 @@
 
 namespace app
 {
-	inline void convert(const Trs& from, Matrix& to)
+	inline void convert(const Trs& from, Matrix4& to)
 	{
 		to.data =
 			glm::translate(glm::mat4(1.0f), from.translation) *
@@ -18,7 +18,7 @@ namespace app
 			glm::scale(glm::mat4(1.0f), from.scale);
 	}
 
-	inline void convert(const Matrix& from, Trs& to)
+	inline void convert(const Matrix4& from, Trs& to)
 	{
 		// Extract translation directly from the matrix
 		to.translation = glm::vec3(from.data[3]);
@@ -48,7 +48,7 @@ namespace app
 	}
 
 	template <renderer::BufferUsage Usage>
-	inline void convert(const Matrix& from, Buffer<Usage>& to,
+	inline void convert(const Matrix4& from, Buffer<Usage>& to,
 		renderer::Allocator& allocator)
 	{
 		const size_t bytes = sizeof(glm::mat4);
@@ -64,7 +64,7 @@ namespace app
 
 
 	template <renderer::BufferUsage Usage>
-	inline void convert(const Buffer<Usage>& from, Matrix& to,
+	inline void convert(const Buffer<Usage>& from, Matrix4& to,
 		renderer::Allocator& allocator)
 	{
 		glm::mat4 data;
@@ -192,51 +192,104 @@ namespace app
 		}
 	}
 
-	inline void convert(const CpuMesh& from, GpuMesh& to,
-		renderer::VramCache& vramCache, renderer::Allocator& allocator)
+	//inline void convert(const CpuMesh& from, GpuMesh& to,
+	//	renderer::VramCache& vramCache, renderer::Allocator& allocator)
+	//{
+	//	// Converter to VramCache is just about creating VramCacheEntry
+	//	// and getting its VramCacheId. The actual loading to Vram is done
+	//	// lazily when needed.
+	//	to.verticesVramId = vramCache.create(BufferUsage::Vertex, from.vertices);
+	//	to.verticesCount = from.vertices.size();
+
+	//	to.indicesVramId = vramCache.create(BufferUsage::Index, from.indices);
+	//	to.indicesCount = from.indices.size();
+
+	//	to.sampler = allocator.createSampler(
+	//		toAddress(from.sampler.wrapS),
+	//		toFilter(from.sampler.minFilter),
+	//		"MeshSampler"
+	//	);
+	//	
+	//	//// ---- Texture (optional but supported) ----
+	//	//if (!from.image.pixels.empty())
+	//	//{
+	//	//	// Create GPU texture
+	//	//	to.texture = allocator.createTexture(
+	//	//		from.image.width,
+	//	//		from.image.height,
+	//	//		wgpu::TextureFormat::RGBA8Unorm,
+	//	//		TextureUsage::Binding,
+	//	//		"MeshTexture"
+	//	//	);
+
+	//	//	// Upload pixels
+	//	//	allocator.writeTexture(
+	//	//		to.texture,
+	//	//		from.image.pixels.data(),
+	//	//		static_cast<uint32_t>(from.image.width),
+	//	//		static_cast<uint32_t>(from.image.height),
+	//	//		4 // RGBA8
+	//	//	);
+
+	//	//	//// Create sampler
+	//	//	to.sampler = allocator.createSampler(
+	//	//		toAddress(from.sampler.wrapS),
+	//	//		toFilter(from.sampler.minFilter),
+	//	//		"MeshSampler"
+	//	//	);
+	//	//}
+	//	//else
+	//	//{
+	//	//	// Optional: default white texture or null handles
+	//	//	//to.texture = {};
+	//	//	to.sampler = {};
+	//	//}
+	//}
+
+	inline void convert(const Vector<MeshVertex>& from, VramArray<BufferUsage::Vertex>& to,
+		renderer::VramCache& vramCache)
 	{
-		// Converter to VramCache is just about creating VramCacheEntry
-		// and getting its VramCacheId. The actual loading to Vram is done
-		// lazily when needed.
-		to.verticesVramId = vramCache.create(BufferUsage::Vertex, from.vertices);
-		to.verticesCount = from.vertices.size();
-
-		to.indicesVramId = vramCache.create(BufferUsage::Index, from.indices);
-		to.indicesCount = from.indices.size();
-
-		// ---- Texture (optional but supported) ----
-		if (!from.image.pixels.empty())
+		if (from.data.empty())
 		{
-			// Create GPU texture
-			to.texture = allocator.createTexture(
-				from.image.width,
-				from.image.height,
-				wgpu::TextureFormat::RGBA8Unorm,
-				wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst,
-				"MeshTexture"
-			);
-
-			// Upload pixels
-			allocator.writeTexture(
-				to.texture,
-				from.image.pixels.data(),
-				static_cast<uint32_t>(from.image.width),
-				static_cast<uint32_t>(from.image.height),
-				4 // RGBA8
-			);
-
-			//// Create sampler
-			to.sampler = allocator.createSampler(
-				toAddress(from.sampler.wrapS),
-				toFilter(from.sampler.minFilter),
-				"MeshSampler"
-			);
+			return;
 		}
-		else
+
+		to.vramId = vramCache.create(BufferUsage::Vertex, from.data);
+		to.count = from.data.size();
+	}
+
+	inline void convert(const Vector<uint32_t>& from, VramArray<BufferUsage::Index>& to,
+		renderer::VramCache& vramCache)
+	{
+		if (from.data.empty())
 		{
-			// Optional: default white texture or null handles
-			to.texture = {};
-			to.sampler = {};
+			return;
 		}
+
+		to.vramId = vramCache.create(BufferUsage::Index, from.data);
+		to.count = from.data.size();
+	}
+
+	template<renderer::TextureUsage Usage>
+	inline void convert(const Pixels& from, Texture<Usage>& to, renderer::Allocator& allocator)
+	{
+		if (from.data.empty())
+		{
+			return;
+		}
+
+		if (!to.texture)
+		{
+			to.texture = allocator.createTexture(from.width, from.height,
+				wgpu::TextureFormat::RGBA8Unorm, Usage);
+		}
+
+		allocator.writeTexture(
+			to.texture,
+			from.data.data(),
+			from.width,
+			from.height,
+			4 // RGBA8
+		);
 	}
 }

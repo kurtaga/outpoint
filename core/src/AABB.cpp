@@ -7,14 +7,20 @@
 namespace core
 {
     AABB::AABB()
-        : min(glm::vec3(std::numeric_limits<float>::max())),
-        max(glm::vec3(std::numeric_limits<float>::lowest()))
     {
+        invalidate();
     }
 
     AABB::AABB(const glm::vec3& min, const glm::vec3& max)
         : min(min), max(max)
     {
+    }
+
+    void AABB::invalidate()
+    {
+        min = glm::vec3(std::numeric_limits<float>::max());
+        // lowest() is most negative, while min() is smallest positive
+        max = glm::vec3(std::numeric_limits<float>::lowest());
     }
 
     void AABB::transform(const glm::mat4& matrix)

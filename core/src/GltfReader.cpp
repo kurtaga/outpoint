@@ -7,187 +7,295 @@
 
 namespace core
 {
-    static const unsigned char* getBufferData(const tinygltf::Model& model,
+    // Get raw pointer to accessor data
+    static const unsigned char* accessor_data(const tinygltf::Model& model,
         const tinygltf::Accessor& accessor)
     {
-        const auto& bufferView = model.bufferViews[accessor.bufferView];
-        const auto& buffer = model.buffers[bufferView.buffer];
+        const tinygltf::BufferView& view = model.bufferViews.at(accessor.bufferView);
 
-        return buffer.data.data() + bufferView.byteOffset + accessor.byteOffset;
+        const tinygltf::Buffer& buffer = model.buffers.at(view.buffer);
+
+        return buffer.data.data() + view.byteOffset + accessor.byteOffset;
+    }
+
+    static void init_gltf_bounds(glm::vec3& min, glm::vec3& max)
+    {
+        min = glm::vec3(std::numeric_limits<float>::max());
+        max = glm::vec3(std::numeric_limits<float>::lowest());
+    }
+
+    static void expand_gltf_bounds(glm::vec3& min, glm::vec3& max,
+        const glm::vec3& position)
+    {
+        min = glm::min(min, position);
+        max = glm::max(max, position);
     }
 
     GltfAsset GltfReader::read(const std::filesystem::path& path)
     {
         tinygltf::TinyGLTF loader;
         tinygltf::Model model;
-        std::string err, warn;
+        std::string error;
+        std::string warning;
 
-        bool ok = false;
+        bool success = false;
         if (path.extension() == ".glb")
-            ok = loader.LoadBinaryFromFile(&model, &err, &warn, path.string());
+        {
+            success = loader.LoadBinaryFromFile(&model, &error, &warning,
+                path.string());
+        }
         else
-            ok = loader.LoadASCIIFromFile(&model, &err, &warn, path.string());
+        {
+            success = loader.LoadASCIIFromFile(&model, &error, &warning,
+                path.string());
+        }
 
-        if (!warn.empty())
-            std::fprintf(stderr, "glTF warning: %s\n", warn.c_str());
+        if (!warning.empty())
+        {
+            std::fprintf(stderr, "glTF warning: %s\n", warning.c_str());
+        }
 
-        if (!ok)
-            throw std::runtime_error("Failed to load glTF: " + err);
+        if (!success)
+        {
+            throw std::runtime_error("Failed to load glTF: " + error);
+        }
 
         GltfAsset asset;
 
-        // images
+        // Images
         asset.images.reserve(model.images.size());
-        for (const auto& img : model.images)
+        for (const tinygltf::Image& image : model.images)
         {
-            GltfImage out{};
-            out.width = img.width;
-            out.height = img.height;
-            out.components = img.component;
-            out.pixels = img.image; // already RGBA8 if loaded via stb
-            asset.images.push_back(std::move(out));
+            GltfImage outImage;
+            outImage.width = image.width;
+            outImage.height = image.height;
+            outImage.channels = image.component;
+            outImage.pixels = image.image; // already decoded by stb
+
+            asset.images.push_back(std::move(outImage));
         }
 
-        // samplers
+        // Samplers
         asset.samplers.reserve(model.samplers.size());
-        for (const auto& s : model.samplers)
+        for (const tinygltf::Sampler& sampler : model.samplers)
         {
-            asset.samplers.push_back({
-                s.minFilter,
-                s.magFilter,
-                s.wrapS,
-                s.wrapT
+            asset.samplers.push_back(GltfSampler{
+                sampler.minFilter,
+                sampler.magFilter,
+                sampler.wrapS,
+                sampler.wrapT
                 });
         }
 
-        // textures
+        // Textures
         asset.textures.reserve(model.textures.size());
-        for (const auto& t : model.textures)
+        for (const tinygltf::Texture& texture : model.textures)
         {
-            asset.textures.push_back({
-                t.source,
-                t.sampler
+            asset.textures.push_back(GltfTexture{
+                texture.source,
+                texture.sampler
                 });
         }
 
-
-        // materials
+        // Materials (PBR metallic-roughness)
         asset.materials.reserve(model.materials.size());
-        for (const auto& m : model.materials)
+        for (const tinygltf::Material& m : model.materials)
         {
-            GltfMaterial mat;
+            GltfMaterial material;
 
             const auto& pbr = m.pbrMetallicRoughness;
 
-            mat.baseColorFactor = glm::vec4(
+            material.baseColorFactor = glm::vec4(
                 pbr.baseColorFactor[0],
                 pbr.baseColorFactor[1],
                 pbr.baseColorFactor[2],
                 pbr.baseColorFactor[3]);
 
-            mat.baseColorTexture =
-                pbr.baseColorTexture.index >= 0
-                ? pbr.baseColorTexture.index
-                : -1;
+            material.baseColorTexture = pbr.baseColorTexture.index;
 
-            mat.metallic = static_cast<float>(pbr.metallicFactor);
-            mat.roughness = static_cast<float>(pbr.roughnessFactor);
+            material.normalTexture = m.normalTexture.index;
 
-            mat.normalTexture =
-                m.normalTexture.index >= 0
-                ? m.normalTexture.index
-                : -1;
+            material.metallicRoughnessTexture = pbr.metallicRoughnessTexture.index;
 
-            mat.metallicRoughnessTexture =
-                pbr.metallicRoughnessTexture.index >= 0
-                ? pbr.metallicRoughnessTexture.index
-                : -1;
+            material.metallic = float(pbr.metallicFactor);
+            material.roughness = float(pbr.roughnessFactor);
 
-            asset.materials.push_back(mat);
+            asset.materials.push_back(material);
         }
 
-        // meshes
+        // Meshes & primitives
         asset.meshes.reserve(model.meshes.size());
-
-        for (const auto& mesh : model.meshes)
+        for (const tinygltf::Mesh& mesh : model.meshes)
         {
             GltfMesh outMesh;
+            init_gltf_bounds(outMesh.bboxMin, outMesh.bboxMax);
 
-            for (const auto& prim : mesh.primitives)
+            for (const tinygltf::Primitive& primitive : mesh.primitives)
             {
-                GltfPrimitive outPrim;
+                GltfPrimitive outPrimitive;
+                init_gltf_bounds(outPrimitive.bboxMin, outPrimitive.bboxMax);
 
-                auto posIt = prim.attributes.find("POSITION");
-                if (posIt == prim.attributes.end())
-                    throw std::runtime_error("Primitive missing POSITION");
+                // Position (required)
+                auto posIt = primitive.attributes.find("POSITION");
+                if (posIt == primitive.attributes.end())
+                {
+                    throw std::runtime_error("glTF primitive missing POSITION");
+                }
 
-                const auto& posAcc = model.accessors[posIt->second];
-                const float* posData =
-                    reinterpret_cast<const float*>(getBufferData(model, posAcc));
+                const tinygltf::Accessor& posAcc = model.accessors.at(posIt->second);
 
-                outPrim.positions.resize(posAcc.count);
-                std::memcpy(outPrim.positions.data(),
-                    posData,
+                // Reinterpret cast does not alter memory,
+                // only the type it interprets this memory as
+                const float* posData = reinterpret_cast<const float*>(
+                        accessor_data(model, posAcc)
+                    );
+
+                outPrimitive.positions.resize(posAcc.count);
+                std::memcpy(outPrimitive.positions.data(), posData,
                     posAcc.count * sizeof(glm::vec3));
 
-                if (auto it = prim.attributes.find("NORMAL");
-                    it != prim.attributes.end())
+                // Bounds from accessor if available
+                if (posAcc.minValues.size() == 3 &&
+                    posAcc.maxValues.size() == 3)
                 {
-                    const auto& acc = model.accessors[it->second];
-                    const float* data =
-                        reinterpret_cast<const float*>(getBufferData(model, acc));
+                    outPrimitive.bboxMin = glm::vec3(
+                        float(posAcc.minValues[0]),
+                        float(posAcc.minValues[1]),
+                        float(posAcc.minValues[2]));
 
-                    outPrim.normals.resize(acc.count);
-                    std::memcpy(outPrim.normals.data(),
-                        data,
+                    outPrimitive.bboxMax = glm::vec3(
+                        float(posAcc.maxValues[0]),
+                        float(posAcc.maxValues[1]),
+                        float(posAcc.maxValues[2]));
+                }
+                else
+                {
+                    for (const glm::vec3& position : outPrimitive.positions)
+                    {
+                        expand_gltf_bounds(outPrimitive.bboxMin, outPrimitive.bboxMax, position);
+                    }
+                }
+
+                // Normal (optional)
+                if (auto it = primitive.attributes.find("NORMAL");
+                    it != primitive.attributes.end())
+                {
+                    const auto& acc = model.accessors.at(it->second);
+                    const float* data =
+                        reinterpret_cast<const float*>(
+                            accessor_data(model, acc));
+
+                    outPrimitive.normals.resize(acc.count);
+                    std::memcpy(outPrimitive.normals.data(), data,
                         acc.count * sizeof(glm::vec3));
                 }
 
-                if (auto it = prim.attributes.find("TEXCOORD_0");
-                    it != prim.attributes.end())
+                // Uv (optional)
+                if (auto it = primitive.attributes.find("TEXCOORD_0");
+                    it != primitive.attributes.end())
                 {
-                    const auto& acc = model.accessors[it->second];
+                    const auto& acc = model.accessors.at(it->second);
                     const float* data =
-                        reinterpret_cast<const float*>(getBufferData(model, acc));
+                        reinterpret_cast<const float*>(
+                            accessor_data(model, acc));
 
-                    outPrim.uvs.resize(acc.count);
-                    std::memcpy(outPrim.uvs.data(),
-                        data,
+                    outPrimitive.uvs.resize(acc.count);
+                    std::memcpy(outPrimitive.uvs.data(), data,
                         acc.count * sizeof(glm::vec2));
                 }
 
-                if (prim.indices >= 0)
+                // Indices (optional)
+                if (primitive.indices >= 0)
                 {
-                    const auto& acc = model.accessors[prim.indices];
-                    const unsigned char* data = getBufferData(model, acc);
+                    const auto& acc = model.accessors.at(primitive.indices);
 
-                    outPrim.indices.resize(acc.count);
+                    const unsigned char* data = accessor_data(model, acc);
 
-                    if (acc.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT)
+                    outPrimitive.indices.resize(acc.count);
+
+                    if (acc.componentType ==
+                        TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT)
                     {
-                        const uint16_t* src =
-                            reinterpret_cast<const uint16_t*>(data);
+                        const uint16_t* src = reinterpret_cast<const uint16_t*>(data);
                         for (size_t i = 0; i < acc.count; ++i)
-                            outPrim.indices[i] = src[i];
+                        {
+                            outPrimitive.indices[i] = src[i];
+                        }
                     }
-                    else if (acc.componentType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT)
+                    else if (acc.componentType ==
+                        TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT)
                     {
-                        std::memcpy(outPrim.indices.data(),
-                            data,
+                        std::memcpy(outPrimitive.indices.data(), data,
                             acc.count * sizeof(uint32_t));
                     }
                     else
                     {
-                        throw std::runtime_error("Unsupported index type");
+                        throw std::runtime_error("Unsupported glTF index type");
                     }
                 }
 
-                outPrim.materialIndex = prim.material;
-                outMesh.primitives.push_back(std::move(outPrim));
+                outPrimitive.materialIndex = primitive.material;
+                outMesh.primitives.push_back(std::move(outPrimitive));
+            }
+
+            // Expand mesh bounds from primitives
+            for (const auto& p : outMesh.primitives)
+            {
+                expand_gltf_bounds(outMesh.bboxMin, outMesh.bboxMax, p.bboxMin);
+                expand_gltf_bounds(outMesh.bboxMin, outMesh.bboxMax, p.bboxMax);
             }
 
             asset.meshes.push_back(std::move(outMesh));
         }
+
+        // Nodes
+        asset.nodes.reserve(model.nodes.size());
+        for (const tinygltf::Node& node : model.nodes)
+        {
+            GltfNode outNode;
+            outNode.children = node.children;
+            outNode.meshIndex = node.mesh;
+
+            if (!node.translation.empty())
+            {
+                outNode.translation = glm::vec3(float(node.translation[0]),
+                    float(node.translation[1]), float(node.translation[2]));
+            }
+
+            if (!node.rotation.empty())
+            {
+                outNode.rotation = glm::quat(float(node.rotation[3]),
+                    float(node.rotation[0]), float(node.rotation[1]),
+                    float(node.rotation[2]));
+            }
+
+            if (!node.scale.empty())
+            {
+                outNode.scale = glm::vec3(float(node.scale[0]),
+                    float(node.scale[1]), float(node.scale[2]));
+            }
+
+            if (!node.matrix.empty())
+            {
+                glm::mat4 m(1.0f);
+                for (int i = 0; i < 16; ++i)
+                {
+                    m[i / 4][i % 4] = float(node.matrix[i]);
+                }
+                outNode.matrix = m;
+            }
+
+            asset.nodes.push_back(std::move(outNode));
+        }
+
+        // Scenes
+        asset.scenes.reserve(model.scenes.size());
+        for (const tinygltf::Scene& scene : model.scenes)
+        {
+            asset.scenes.push_back({ scene.nodes });
+        }
+
+        asset.defaultScene = model.defaultScene;
 
         return asset;
     }

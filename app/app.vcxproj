@@ -142,6 +142,7 @@
   <ItemGroup>
     <ClInclude Include="include\app\App.hpp" />
     <ClInclude Include="include\app\ecs\Events.hpp" />
+    <ClInclude Include="include\app\ecs\systems\GltfImportSystem.hpp" />
     <ClInclude Include="include\app\ecs\System.hpp" />
     <ClInclude Include="include\app\renderer\RenderSubmission.hpp" />
     <ClInclude Include="include\app\renderer\gui\LoopPanel.hpp" />

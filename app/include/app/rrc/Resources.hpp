@@ -11,7 +11,7 @@ namespace app
 	using namespace renderer;
 	using enum renderer::BufferUsage;
 
-	class Transform : public rrc::Resource<Trs, Matrix, Buffer<BufferUsage::Storage>>
+	class Transform : public rrc::Resource<Trs, Matrix4, Buffer<BufferUsage::Storage>>
 	{
 	};
 
@@ -19,7 +19,7 @@ namespace app
 	{
 	};
 
-	class PointCloud : public rrc::Resource<File<Las>, CopcChunk,
+	class Points : public rrc::Resource<File<Las>, CopcChunk,
 		Vector<Point>, VramArray<BufferUsage::Vertex>>
 	{
 	public:
@@ -30,7 +30,15 @@ namespace app
 		}
 	};
 
-	class Mesh : public rrc::Resource<CpuMesh, GpuMesh>
+	class Indices : public rrc::Resource<Vector<uint32_t>, VramArray<BufferUsage::Index>>
+	{
+	};
+
+	class Vertices : public rrc::Resource<Vector<MeshVertex>, VramArray<BufferUsage::Vertex>>
+	{
+	};
+
+	class Image : public rrc::Resource<Pixels, Texture<TextureUsage::Binding>>
 	{
 	};
 }
@@ -40,7 +48,7 @@ namespace rrc
 	using namespace app;
 
 	template<>
-	struct ResourcePolicy<PointCloud>
+	struct ResourcePolicy<Points>
 	{
 		using cache = No; // TODO: set to yes and add reference counting to streaming system
 	};

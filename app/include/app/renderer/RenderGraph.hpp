@@ -80,13 +80,16 @@ namespace app
                     encoder.bind(0, 0, submission.camera->buffer);
                     encoder.apply(0);
 
+                    std::cout << "rendering meshes: " << submission.mesh.draws.size() << std::endl;
                     for (auto& item : submission.mesh.draws)
                     {
                         // Identity transform
                         encoder.bind(1, 0, item.transform.buffer);
                         encoder.apply(1, false);
-
-                        encoder.bind(2, 0, item.texture);
+                        
+                        // TODO: if no texture, you bind some default texture, binding must exist
+                        // I guess we create default 1x1 pixels white texture and basic sampler
+                        encoder.bind(2, 0, *item.texture);
                         encoder.bind(2, 1, item.sampler);
                         encoder.apply(2, false);
 

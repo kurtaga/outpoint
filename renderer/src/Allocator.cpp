@@ -21,7 +21,7 @@ namespace renderer
 	{
 		wgpu::BufferDescriptor desc{};
 		desc.size = size;
-		desc.usage = to_wgpu_usage(usage);
+		desc.usage = to_wgpu(usage);
 		desc.mappedAtCreation = false; // false implies buffer is created in GPU-only memory (VRAM)
 		desc.label = label;
 
@@ -98,17 +98,19 @@ namespace renderer
 		return out;
 	}
 
+	// TODO: add 3D texture support, probably have to create TextureDesc and use that
+	// both here and in Texture class
 	Texture Allocator::createTexture(uint32_t width, uint32_t height, wgpu::TextureFormat format,
-		wgpu::TextureUsage usage, const char* label)
+		TextureUsage usage, std::string_view label)
 	{
 		wgpu::TextureDescriptor desc{};
 		desc.size = { width, height, 1 };
 		desc.format = format;
-		desc.usage = usage;
+		desc.usage = to_wgpu(usage);
 		desc.mipLevelCount = 1;
 		desc.sampleCount = 1;
 		desc.dimension = wgpu::TextureDimension::e2D;
-		desc.label = label;
+		desc.label = label.empty() ? nullptr : label.data();
 
 		wgpu::Texture handle = device_.handle().CreateTexture(&desc);
 		if (!handle)

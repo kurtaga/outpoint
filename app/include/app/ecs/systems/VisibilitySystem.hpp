@@ -30,20 +30,20 @@ namespace app
                 {
                     // Only entities with bounding boxes are considered
                     if (!world.hasComponent<WorldBbox>(entity) ||
-                        !world.hasComponent<Renderable<PointCloud>>(entity))
+                        !world.hasComponent<PointCloud>(entity))
                     {
                         return true; // continue traversal
                     }
 
                     auto& worldBbox = world.getComponent<WorldBbox>(entity);
-                    auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+                    auto& renderable = world.getComponent<PointCloud>(entity);
 
                     bool visible = false;
                     size_t pointCount = 0;
 
-                    if (rrc.has<CopcChunk>(renderable.resource))
+                    if (rrc.has<CopcChunk>(renderable.points))
                     {
-                        CopcChunk& copcChunk = rrc.get<CopcChunk>(renderable.resource);
+                        CopcChunk& copcChunk = rrc.get<CopcChunk>(renderable.points);
 
                         visible = testFrustum(context.camera, worldBbox)
                             && testLod(context.camera, worldBbox, copcChunk.spacing);
@@ -51,7 +51,7 @@ namespace app
                         core::CopcEntry& entry = copc.tileset(copcChunk.tilesetId).entry(copcChunk.key);
                         pointCount = entry.pointCount;
 
-                    } else if (rrc.has<File<Las>>(renderable.resource))
+                    } else if (rrc.has<File<Las>>(renderable.points))
                     {
                         visible = testFrustum(context.camera, worldBbox);
 

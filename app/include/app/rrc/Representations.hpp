@@ -35,11 +35,33 @@ namespace app
 		core::AABB bbox;
 	}; 
 
+	enum class PixelFormat
+	{
+		None = 0,
+
+		// Unsigned normalized
+		R8Unorm,
+		Rg8Unorm,
+		Rgb8Unorm,
+		Rgba8Unorm
+	};
+
+	struct Pixels
+	{
+		uint32_t width;
+		uint32_t height;
+
+		PixelFormat format = PixelFormat::None;
+
+		std::vector<uint8_t> data;
+	};
+
 	struct CopcChunk
 	{
 		core::CopcTilesetId tilesetId;
 		core::CopcKey key;
-		double spacing = 0.0; // TODO: remove, does not belong here
+
+		double spacing = 0.0; // TODO: remove, does this belong here? - i think it does
 		size_t pointCount = 0;
 	};
 
@@ -57,26 +79,33 @@ namespace app
 		uint32_t rgba; // fallback
 	};
 
-	struct CpuMesh
+	struct CameraUniform
 	{
-		std::vector<MeshVertex> vertices;
-		std::vector<uint32_t> indices;
+		uint32_t width;
+		uint32_t height;
 
-		core::GltfImage image;
-		core::GltfSampler sampler;
+		float near;
+		float far;
+
+		float fovY;
+		float pad0_;
+		glm::vec2 focalLength;
+
+		glm::vec3 position;
+		float _pad1;
+
+		glm::mat4 view;
+		glm::mat4 projection;
+		glm::mat4 viewProjection;
+		glm::mat4 inverseViewProjection;
+
+		glm::vec3 forward;
+		float _pad2;
+		glm::vec3 up;
+		float _pad3;
 	};
+	static_assert(sizeof(CameraUniform) % 16 == 0);
 
-	struct GpuMesh
-	{
-		renderer::VramCacheId verticesVramId;
-		uint32_t verticesCount;
-		
-		renderer::VramCacheId indicesVramId;
-		uint32_t indicesCount;
-
-		renderer::Texture texture;
-		renderer::Sampler sampler;
-	};
 
 	// Cpu representations
 	template <typename T>
@@ -92,13 +121,13 @@ namespace app
 		glm::vec3 scale{ 1.0f };
 	};
 
-	struct Matrix
+	struct Matrix4
 	{
 		glm::mat4 data{ 1.0f };
 
-		static Matrix identity() { return Matrix(); }
+		static Matrix4 identity() { return Matrix4(); }
 
-		Matrix operator*(const Matrix& rhs) const { return { data * rhs.data }; }
+		Matrix4 operator*(const Matrix4& rhs) const { return { data * rhs.data }; }
 	};
 
 	// Gpu representations
@@ -109,6 +138,13 @@ namespace app
 		renderer::BufferUsage usage = Usage;
 	};
 
+	template<renderer::TextureUsage Usage>
+	struct Texture
+	{
+		renderer::Texture texture;
+		renderer::TextureUsage usage = Usage;
+	};
+
 	template <renderer::BufferUsage Usage>
 	struct VramArray
 	{
@@ -117,31 +153,4 @@ namespace app
 
 		size_t count = 0;
 	};
-
-	struct CameraUniform
-	{
-		uint32_t width;
-		uint32_t height;
-
-		float near;
-		float far;
-
-		float fovY;
-		float pad0_;
-		glm::vec2 focalLength;
-		
-		glm::vec3 position;	
-		float _pad1;
-
-		glm::mat4 view;
-		glm::mat4 projection;
-		glm::mat4 viewProjection;
-		glm::mat4 inverseViewProjection;
-
-		glm::vec3 forward;
-		float _pad2;
-		glm::vec3 up;
-		float _pad3;
-	};
-	static_assert(sizeof(CameraUniform) % 16 == 0);
 }

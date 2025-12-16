@@ -63,7 +63,7 @@ namespace app
                         Trs t = computeCopcTransform(copc.tileset(instance.tilesetId));
                         core::AABB worldBbox = page.bbox;
 
-                        Matrix tt;
+                        Matrix4 tt;
                         convert(t, tt);
 
                         worldBbox.transform(tt.data);
@@ -106,7 +106,7 @@ namespace app
             if (node.key().depth == 0)
                 localTrs = computeCopcTransform(tileset);
 
-            //auto worldTransform = rrc_.create<Transform, Matrix>();
+            //auto worldTransform = rrc_.create<Transform, Matrix4>();
             world.addComponent<LocalTransform>(entity, localTrs);
             world.addComponent<WorldTransform>(entity);
             world.addComponent<DirtyTransform>(entity);
@@ -114,10 +114,10 @@ namespace app
             world.addComponent<WorldBbox>(entity);
             world.addComponent<DirtyBbox>(entity);
 
-            auto geom = rrc.create<PointCloud, CopcChunk>(
+            auto geom = rrc.create<Points, CopcChunk>(
                 instance.tilesetId, node.key(), node.spacing);
-            auto transformResurce = rrc.create<Transform, Matrix>();
-            world.addComponent<Renderable<PointCloud>>(entity, geom, transformResurce);
+            auto transformResurce = rrc.create<Transform, Matrix4>();
+            world.addComponent<PointCloud>(entity, geom, transformResurce);
             world.addComponent<Streamable>(entity);
 
             return entity;
@@ -139,7 +139,7 @@ namespace app
             base = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 2500.0f, 0.0f)) * base;
 
             Trs finalTrs;
-            convert(Matrix{ base }, finalTrs);
+            convert(Matrix4{ base }, finalTrs);
 
             return finalTrs;
             //return base;

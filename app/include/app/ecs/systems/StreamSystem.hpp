@@ -65,6 +65,8 @@ namespace app
 			}
 			catch (const std::exception& ex)
 			{
+				std::cerr << "EXCEPTION: " << ex.what() << std::endl;
+
 				streamable.status = StreamStatus::Failed;
 				dispatcher.enqueue<StreamResultEvent>(e.entity, e.from, e.to, StreamResultType::Fail, ex.what());
 			}
@@ -114,16 +116,16 @@ namespace app
 			ecs::Dispatcher& dispatcher, ecs::Entity entity,
 			Streamable& streamable)
 		{
-			if (!world.hasComponent<Renderable<PointCloud>>(entity))
+			if (!world.hasComponent<PointCloud>(entity))
 				return;
 
-			auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+			auto& renderable = world.getComponent<PointCloud>(entity);
 			streamable.status = StreamStatus::Loading;
 
-			if (rrc.has<CopcChunk>(renderable.resource))
+			if (rrc.has<CopcChunk>(renderable.points))
 			{
 				scheduler.run(
-					[&, geom = renderable.resource]()
+					[&, geom = renderable.points]()
 					{
 						rrc.convert<CopcChunk, Vector<Point>>(geom, copc);
 					})
@@ -139,10 +141,10 @@ namespace app
 							dispatcher.enqueue<StreamResultEvent>(e, StreamResidency::Disk, StreamResidency::Cpu, StreamResultType::Fail);
 						});
 			}
-			else if (rrc.has<File<Las>>(renderable.resource))
+			else if (rrc.has<File<Las>>(renderable.points))
 			{
 				scheduler.run(
-					[&, geom = renderable.resource]()
+					[&, geom = renderable.points]()
 					{
 						rrc.convert<File<Las>, Vector<Point>>(geom, core::LasReaderOptions{false, false});
 					})
@@ -165,30 +167,34 @@ namespace app
 			ecs::Entity entity, Streamable& streamable)
 		{
 
-			if (world.hasComponent<Renderable<PointCloud>>(entity))
+			if (world.hasComponent<PointCloud>(entity))
 			{
-				auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+				auto& renderable = world.getComponent<PointCloud>(entity);
 				streamable.status = StreamStatus::Loading;
 
-				rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.resource, vramCache);
+				rrc.convert<Vector<Point>, VramArray<Vertex>>(renderable.points, vramCache);
 
-				auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.resource);
+				auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.points);
 				vramCache.load(gpuArray.vramId);
 
 				streamable.residency = StreamResidency::Gpu;
 				streamable.status = StreamStatus::Idle;
 
 				dispatcher.enqueue<StreamResultEvent>(entity, StreamResidency::Cpu, StreamResidency::Gpu, StreamResultType::Success);
-			} else if (world.hasComponent<Renderable<Mesh>>(entity))
+			} else if (world.hasComponent<MeshModel>(entity))
 			{
-				auto& renderable = world.getComponent<Renderable<Mesh>>(entity);
+				auto& renderable = world.getComponent<MeshModel>(entity);
 				streamable.status = StreamStatus::Loading;
 
-				rrc.convert<CpuMesh, GpuMesh>(renderable.resource, vramCache, allocator);
+				rrc.convert<Vector<MeshVertex>, VramArray<BufferUsage::Vertex>>(renderable.vertices, vramCache);
+				rrc.convert<Vector<uint32_t>, VramArray<BufferUsage::Index>>(renderable.indices, vramCache);
+				rrc.convert<Pixels, Texture<TextureUsage::Binding>>(renderable.texture, allocator);
 
-				auto& gpuArray = rrc.get<GpuMesh>(renderable.resource);
-				vramCache.load(gpuArray.verticesVramId);
-				vramCache.load(gpuArray.indicesVramId);
+				auto& vertices = rrc.get<VramArray<BufferUsage::Vertex>>(renderable.vertices);
+				vramCache.load(vertices.vramId);
+
+				auto& indices = rrc.get<VramArray<BufferUsage::Index>>(renderable.indices);
+				vramCache.load(indices.vramId);
 
 				streamable.residency = StreamResidency::Gpu;
 				streamable.status = StreamStatus::Idle;
@@ -201,13 +207,13 @@ namespace app
 			renderer::VramCache& vramCache, ecs::Dispatcher& dispatcher,
 			ecs::Entity entity, Streamable& streamable)
 		{
-			if (!world.hasComponent<Renderable<PointCloud>>(entity))
+			if (!world.hasComponent<PointCloud>(entity))
 				return;
 
-			auto& renderable = world.getComponent<Renderable<PointCloud>>(entity);
+			auto& renderable = world.getComponent<PointCloud>(entity);
 			streamable.status = StreamStatus::Evicting;
 
-			auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.resource);
+			auto& gpuArray = rrc.get<VramArray<Vertex>>(renderable.points);
 			vramCache.unload(gpuArray.vramId);
 
 			streamable.residency = StreamResidency::Cpu;
