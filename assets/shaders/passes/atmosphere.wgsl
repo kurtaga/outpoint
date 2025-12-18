@@ -74,6 +74,41 @@ fn depthToWorldPosition(
     return world4.xyz / world4.w;
 }
 
+fn depthToViewZ(depth: f32, near: f32, far: f32) -> f32
+{
+    // ZO projection
+    return (near * far) / (far - depth * (far - near));
+}
+
+fn linearizeDepth(depth: f32, near: f32, far: f32) -> f32 {
+    return (near * far) / (far - depth * (far - near));
+}
+
+
+fn march_absorption(ray: Ray, t_start: f32, t_end: f32) -> f32
+{
+    // Constant absorption coefficient
+    let sigma_a: f32 = 0.004;
+
+    // Fixed step length (IMPORTANT)
+    let step_size: f32 = 2.0;
+    let steps = u32(ceil((t_end - t_start) / step_size));
+
+    var t = t_start;
+    var optical_depth: f32 = 0.0;
+
+    for (var i = 0u; i < steps; i = i + 1u)
+    {
+        let dt = min(step_size, t_end - t);
+        optical_depth += sigma_a * dt;
+        t += dt;
+    }
+
+    // Beer–Lambert law
+    let T = exp(-optical_depth);
+
+    return T;
+}
 
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4f
@@ -81,21 +116,21 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
     // Pixel represents the center of the pixel
     // NOTE: in.position is already the center of the pixel
     // TODO: check if above is true
-    let pixel = in.position.xy;
+    let pixel = floor(in.position.xy)+ vec2f(0.5);
 
     let uv = pixel / vec2f(f32(camera.width), f32(camera.height));
 
-    let sampled_depth = textureSample(depthTexture, depthSampler, uv);
     let sampled_color = textureSample(colorTexture, colorSampler, uv).rgb;
 
-    let depth_world_position = depthToWorldPosition(pixel, sampled_depth,
-    vec2<f32>(f32(camera.width), f32(camera.height)), camera.inverseViewProjection);
+    let ray = make_camera_ray_sibaku(pixel, camera.width, camera.height,
+        camera.inverse_proj, camera.inverse_view);
 
-    let ray = make_camera_ray(pixel, camera.width, camera.height,
-        camera.inverseViewProjection, camera.position);
+    let earth_center_world = vec3f(0.0);
+    let earth_center_local = earth_center_world - camera.position;
 
-    let earth: Sphere = make_earth(vec3f(0));
-    let atmosphere: Volume = make_atmosphere(vec3f(0));
+    let earth: Sphere = make_earth(earth_center_local);
+    let atmosphere: Volume = make_atmosphere(earth_center_local);
+
     let sun: DirectionalLight = make_sun();
 
     let interval = intersect_atmosphere(ray, atmosphere, earth);
@@ -105,15 +140,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
         return vec4f(sampled_color, 1.0);
     }
 
-    let t_depth = length(depth_world_position - camera.position);
-    let t_end_clamped = min(interval.end, t_depth);
-
-    if (t_end_clamped <= interval.start)
-    {
-         return vec4f(sampled_color, 1.0);
-    }
-
-    let result = march_atmosphere(atmosphere, earth, sun, ray, interval.start, t_end_clamped, 106u);
+    let result = march_atmosphere(atmosphere, earth, sun, ray, interval.start, interval.end, 106u);
 
     let color = result.L + result.T * sampled_color;
 

@@ -16,7 +16,14 @@ fn phase_rayleigh(cosTheta: f32) -> f32
 fn phase_henyey_greenstein(cosTheta: f32, g: f32) -> f32
 {
     let g2 = g * g;
-    let denom = 1.0 + g2 - 2.0 * g * cosTheta;
+    // This "+" in between lost you 2 hours of debugging - it was "-" before.
+    // There are two conventions.
+    // If wi and wo both point away from the scattering point (PBRT convention),
+    // then the correct form is:
+    // denom = 1 + g^2 + 2 g cosTheta
+    // If wi points toward the point (traditional physics convention), use:
+    // denom = 1 + g^2 - 2 g cosTheta
+    let denom = 1.0 + g2 + 2.0 * g * cosTheta;
 
     return (1.0 - g2) / (4.0 * PI * pow(denom, 1.5));
 }

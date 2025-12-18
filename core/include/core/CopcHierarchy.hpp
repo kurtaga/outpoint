@@ -22,15 +22,16 @@ namespace core
 		X1_Y1_Z1 = 7
 	};
 
-	inline CopcKey makeRootKey()
+	inline CopcKey make_root_key()
 	{
 		return CopcKey{ 0, 0, 0, 0 };
 	}
 
-	inline CopcKey makeChildKey(const CopcKey& parent, CopcOctant octant) noexcept
+	inline CopcKey make_child_key(const CopcKey& parent, CopcOctant octant) noexcept
 	{
 		const uint8_t dir = static_cast<uint8_t>(octant);
-		return {
+
+		return CopcKey{
 			parent.depth + 1,
 			(parent.x << 1) | (dir & 1),
 			(parent.y << 1) | ((dir >> 1) & 1),
@@ -93,7 +94,7 @@ namespace core
 			out.reserve(8);
 			for (int i = 0; i < 8; i++)
 			{
-				const auto childKey = makeChildKey(parent, static_cast<CopcOctant>(i));
+				const auto childKey = make_child_key(parent, static_cast<CopcOctant>(i));
 				if (entries_.find(childKey) != entries_.end())
 				{
 					out.push_back(childKey);
@@ -199,14 +200,13 @@ namespace core
 		std::unordered_set<CopcKey> pendingExpansion() { return pendingExpansion_; }
 
 	private:
-
 		// Root node values
 		glm::dvec3 rootCenter_;
 		double rootHalfSize_;
 		double rootSpacing_;
 
-		std::unordered_set<CopcKey> pendingExpansion_; // pages to be expanded yet
-		std::unordered_set<CopcKey> recentlyExpanded_; // roots of the expanded subtree
+		std::unordered_set<CopcKey> pendingExpansion_; // pages to be expanded
+		std::unordered_set<CopcKey> recentlyExpanded_; // roots of the expanded subtrees
 
 		// TODO: think about flat_hash_map optimization
 		std::unordered_map<CopcKey, CopcEntry> entries_;

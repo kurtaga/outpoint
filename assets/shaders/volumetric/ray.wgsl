@@ -9,8 +9,8 @@ fn make_ray(origin: vec3<f32>, direction: vec3<f32>) -> Ray
     return Ray(origin, normalize(direction));
 }
 
-// Depricated
-fn make_camera_ray_depricated(pixel: vec2<f32>, camera_width: u32, camera_height: u32,
+// Deprecated
+fn make_camera_ray_deprecated(pixel: vec2<f32>, camera_width: u32, camera_height: u32,
     camera_position: vec3<f32>, camera_forward: vec3<f32>, camera_up: vec3<f32>,
     fov_y: f32) -> Ray
 {
@@ -60,9 +60,11 @@ fn make_camera_ray_depricated(pixel: vec2<f32>, camera_width: u32, camera_height
 
     let dir = pixel_position - camera_position;
 
-    return make_ray(camera_position, dir);
+    return make_ray(vec3f(0), dir);
 }
 
+// Make a ray from camera through a pixel
+// The ray is in camera-relative space
 fn make_camera_ray(pixel: vec2<f32>, camera_width: u32, camera_height: u32,
     inverse_view_projection: mat4x4<f32>, camera_position: vec3<f32>) -> Ray
 {
@@ -83,8 +85,34 @@ fn make_camera_ray(pixel: vec2<f32>, camera_width: u32, camera_height: u32,
 
     let direction = normalize(world_far - world_near);
 
-    return make_ray(camera_position, direction);
+    return make_ray(vec3f(0), direction);
+    // return make_ray(world_near - camera.position, direction);
+    // No longer ray is dependent on camera position
+    // return make_ray(camera_position, direction);
 }
+
+fn make_camera_ray_sibaku(pixel: vec2<f32>, camera_width: u32, camera_height: u32,
+    inverse_projection: mat4x4<f32>, inverse_view: mat4x4<f32>) -> Ray
+{
+    let px = floor(pixel) + vec2f(0.5);
+
+    // pixel -> NDC
+    let ndc_x = (px.x / f32(camera_width)) * 2.0 - 1.0;
+    let ndc_y = 1.0 - (px.y / f32(camera_height)) * 2.0;
+
+    // NDC direction (ZO depth: z = 0 is near)
+    let ndc = vec4f(ndc_x, ndc_y, 0.0, 1.0);
+
+    // inverse projection -> view-space direction
+    var dir_view = inverse_projection * ndc;
+    dir_view.w = 0.0; // THIS IS THE KEY
+
+    // view -> world
+    let dir_world = (inverse_view * dir_view).xyz;
+
+    return make_ray(vec3f(0.0), dir_world);
+}
+
 
 fn ray_point(ray: Ray, t: f32) -> vec3<f32>
 {

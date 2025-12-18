@@ -45,8 +45,8 @@ namespace app
             // Transform
             .layout(1, 0, wgpu::ShaderStage::Vertex, wgpu::BufferBindingType::ReadOnlyStorage)
 
-           .layout(2, 0, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Float)
-           .layout(2, 1, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::Filtering)
+            .layout(2, 0, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Float)
+            .layout(2, 1, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::Filtering)
 
             .vertexBuffer(0, wgpu::VertexStepMode::Vertex, sizeof(MeshVertex))
             .vertexAttribute(0, 0,wgpu::VertexFormat::Float32x3, offsetof(MeshVertex, position))
@@ -80,7 +80,7 @@ namespace app
                     encoder.bind(0, 0, submission.camera->buffer);
                     encoder.apply(0);
 
-                    std::cout << "rendering meshes: " << submission.mesh.draws.size() << std::endl;
+                    //std::cout << "rendering meshes: " << submission.mesh.draws.size() << std::endl;
                     for (auto& item : submission.mesh.draws)
                     {
                         // Identity transform

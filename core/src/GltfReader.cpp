@@ -175,6 +175,17 @@ namespace core
                         expand_gltf_bounds(outPrimitive.bboxMin, outPrimitive.bboxMax, position);
                     }
                 }
+                // TODO: delete, this is a hack to normalize models for testing
+                glm::vec3 extent = outPrimitive.bboxMax - outPrimitive.bboxMin;
+                glm::vec3 center = (outPrimitive.bboxMin + outPrimitive.bboxMax) * 0.5f;
+
+                for (glm::vec3& position : outPrimitive.positions)
+                {
+
+                    position.x = (position.x - center.x) / extent.x;
+                    position.y = (position.y - center.y) / extent.y;
+                    position.z = (position.z - center.z) / extent.z;
+                }
 
                 // Normal (optional)
                 if (auto it = primitive.attributes.find("NORMAL");

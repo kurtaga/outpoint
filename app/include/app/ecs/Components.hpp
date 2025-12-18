@@ -108,7 +108,7 @@ namespace app
     {
         float fovY = 90.0f; // vertical fov (fovY)
         float nearPlane = 0.1f;
-        float farPlane = 1000.0f;
+        float farPlane = 10.0f;
         uint32_t width = 0;
         uint32_t height = 0;
         //float aspectRatio = 1.0f; // already implied from width/height
@@ -143,15 +143,17 @@ namespace app
         float minDistance = 1.0f;
         float maxDistance = 2000000.0f;
 
-        // Internal state...
-        glm::vec3 target = glm::vec3(0);
+        // Internal state
+        //glm::vec3 target = glm::vec3(0, 0, 6360);
+        glm::vec3 target = glm::vec3(0, 0, 0);
         glm::vec3 panVelocity = glm::vec3(0);
         glm::vec2 orbitVelocity = glm::vec2(0);
         float zoomVelocity = 0.0f;
 
         float yaw = 0.0f;
-        float pitch = glm::radians(-45.0f);
-        float distance = 2000;
+        float pitch = glm::radians(-0.0f);
+        //float pitch = glm::radians(-45.0f);
+        float distance = 1000.0f;
         bool dragging = false;
         double lastPointerX = 0.0;
         double lastPointerY = 0.0;

@@ -69,6 +69,10 @@ namespace core
     private:
         std::string normalize(const std::filesystem::path& path)
         {
+            // TODO: this goes through filesystem, may be slow
+            // and also dangerous and less portable?
+            // Use lexically_normal instead?
+            
             // Canonical path, the one true, fully resolved absolute path.
             // Weakly canonical does not require full path.
             // For example ./apple/../test to /test

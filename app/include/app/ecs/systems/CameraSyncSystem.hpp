@@ -32,12 +32,17 @@ namespace app
                 static_cast<float>(params.width) / static_cast<float>(params.height);
 
             const glm::mat4 view = glm::inverse(worldTransform.matrix.data);
-            const glm::mat4 projection = glm::perspective(
+            // WebGPU requires NDC Z value to be in range [0, 1]
+            const glm::mat4 projection = glm::perspectiveRH_ZO(
                 glm::radians(params.fovY),
                 aspectRatio,
                 params.nearPlane,
                 params.farPlane
             );
+            glm::vec4 p_view(0.0f, 0.0f, -params.nearPlane, 1.0f);
+            glm::vec4 p_clip = projection * p_view;
+
+			//std::cout << "Camera near plane in clip space: " << p_clip.z / p_clip.w << std::endl;
             uniform.near = params.nearPlane;
             uniform.far = params.farPlane;
 
@@ -54,7 +59,9 @@ namespace app
             uniform.position = localTransform.trs.translation;
 
             uniform.view = view;
+            uniform.inverse_view = glm::inverse(view);
             uniform.projection = projection;
+            uniform.inverse_projection = glm::inverse(projection);
             uniform.viewProjection = projection * view;
             uniform.inverseViewProjection = glm::inverse(uniform.viewProjection);
 

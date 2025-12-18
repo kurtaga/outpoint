@@ -148,7 +148,7 @@ namespace core
             std::vector<CopcEntry> entries;
             reader_.readPage(info.rootPageOffset, info.rootPageSize, entries);
 
-            hierarchy_.expand(makeRootKey(), entries);
+            hierarchy_.expand(make_root_key(), entries);
         }
 
         // Expand specific node, if it is a page

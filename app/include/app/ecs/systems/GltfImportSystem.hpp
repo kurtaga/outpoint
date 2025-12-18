@@ -81,9 +81,10 @@ namespace app
 
             // Transform
             Trs local{};
-            local.translation = node.translation;
+            local.translation = glm::vec3(0);
             local.rotation = node.rotation;
-            local.scale = node.scale;
+            //local.scale = node.scale;
+            local.scale = glm::vec3(6360 * 2);
 
             world.addComponent<LocalTransform>(entity, local);
             world.addComponent<WorldTransform>(entity);

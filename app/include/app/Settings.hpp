@@ -36,7 +36,7 @@ struct Settings
 	// Camera settings
 	float fov = 80.0f;
 	float near = 0.1f;
-	float far = 150000.0f;
+	float far = 100050.0f;
 
 	size_t threadCount = 4; // number of worker threads in thread pool
 

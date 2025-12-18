@@ -1,11 +1,11 @@
 #include "../light/directional_light.wgsl"
 #include "volume.wgsl"
 
-const RA = 692f; // Atmosphere radius (meters)
-const RE = 636f; // Earth radius (meters)
+const RE = 6360; // Earth radius (meters)
+const RA = 6420; // Atmosphere radius (meters)
 
-const HR : f32 = 8f; // Rayleigh scale height (meters)
-const HM : f32 = 1.2f; // Mie scale height (meters)
+const HR : f32 = 7.994f; // Rayleigh scale height (meters)
+const HM : f32 = 1.200f; // Mie scale height (meters)
 
 fn make_earth(center: vec3f) -> Sphere
 {
@@ -31,7 +31,7 @@ fn make_atmosphere(center: vec3f) -> Volume
                 DensityParams(HM),
                 vec3f(4e-3),
                 vec3f(21e-3),
-                PhaseParams(2u, 0.76)
+                PhaseParams(2u, 0.98)
             ),
             Substance(
                 0u,
@@ -46,7 +46,7 @@ fn make_atmosphere(center: vec3f) -> Volume
 
 fn make_sun() -> DirectionalLight
 {
-    return DirectionalLight(vec3f(0.0, -1.0, 0.0), vec3f(1.0, 1.0, 1.0), 20.0);
+    return DirectionalLight(normalize(vec3f(0.0, -1.0, 0.0)), vec3f(1.0, 1.0, 1.0), 10.0);
 }
 
 fn intersect_atmosphere(ray: Ray, atmosphere: Volume, earth: Sphere) -> Interval
@@ -78,12 +78,14 @@ fn calculate_height(earth: Sphere, point: vec3f) -> f32
     return distance - earth.radius;
 }
 
-fn sample_sun(sun: DirectionalLight, atmosphere: Volume, earth: Sphere, ray: Ray, t_start: f32, t_end: f32, number_of_steps: u32) -> vec3f
+fn sample_sun(sun: DirectionalLight, atmosphere: Volume, earth: Sphere, ray: Ray, t_start: f32, t_end: f32, deleted: u32) -> vec3f
 {
     var tau: vec3f = vec3f(0.0); // optical depth
     var t: f32 = t_start;
 
-    let step_size: f32 = (t_end - t_start) / f32(number_of_steps);
+    let step_size = 20.0f;
+    let number_of_steps = u32(ceil((t_end - t_start) / step_size));
+    // let step_size: f32 = (t_end - t_start) / f32(number_of_steps);
     for (var i = 0u; i < number_of_steps; i = i + 1u)
     {
         let dt: f32 = min(step_size, t_end - t);
@@ -158,7 +160,7 @@ fn march_atmosphere(atmosphere: Volume, earth: Sphere, sun: DirectionalLight, ra
        
         let sun_ray: Ray = Ray(point, -sun.direction);
 
-        let sun_ray_earth_interval: Interval = intersect_sphere(ray, earth);
+        let sun_ray_earth_interval: Interval = intersect_sphere(sun_ray, earth);
 
         if (sun_ray_earth_interval.valid)
         {
@@ -167,7 +169,7 @@ fn march_atmosphere(atmosphere: Volume, earth: Sphere, sun: DirectionalLight, ra
             continue;
         }
 
-        let sun_ray_atmosphere_interval: Interval = intersect_atmosphere(ray, atmosphere, earth);
+        let sun_ray_atmosphere_interval: Interval = intersect_atmosphere(sun_ray, atmosphere, earth);
 
         if (!sun_ray_atmosphere_interval.valid)
         {
@@ -180,7 +182,7 @@ fn march_atmosphere(atmosphere: Volume, earth: Sphere, sun: DirectionalLight, ra
         sun_ray_atmosphere_interval.end, number_of_steps);
 
         let wo = -ray.direction;
-        let wi = -sun.direction;
+        let wi = sun_ray.direction;
         let cos_theta = dot(wo, wi);
 
         // Loop through substances

@@ -18,6 +18,7 @@
 #include "core/Copc.hpp"
 #include "core/Utils.hpp"
 #include "core/TaskScheduler.hpp"
+#include "tiles/TilesetJsonReader.hpp"
 #include "renderer/WgpuContext.hpp"
 #include "renderer/Surface.hpp"
 #include "renderer/Device.hpp"
@@ -52,10 +53,6 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "core/AABB.hpp"
-
-#include "core/GltfReader.hpp"
-
 namespace app
 {
 	App::App(Settings settings)
@@ -66,6 +63,10 @@ namespace app
 
 	void App::run()
 	{
+		tiles::TilesetJsonReader tilesetReader{ core::asset("tilesets/demo")};
+		tiles::Tileset tileset = tilesetReader.load("tileset.json");
+		std::cout << "error: " << tileset.geometricError << std::endl;
+
 		core::Timer timer{};
 
 		core::InputState inputState{};

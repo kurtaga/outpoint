@@ -97,7 +97,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
     let cam_pos     = camera.position;
     let cam_forward = camera.forward;
     let cam_up      = camera.up;
-    let fov_y       = camera.fovY;
+    let fov_y       = camera.fov_y;
 
     let ray = make_camera_ray(
         pixel,

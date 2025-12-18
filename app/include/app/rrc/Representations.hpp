@@ -95,7 +95,9 @@ namespace app
 		float _pad1;
 
 		glm::mat4 view;
+		glm::mat4 inverse_view;
 		glm::mat4 projection;
+		glm::mat4 inverse_projection;
 		glm::mat4 viewProjection;
 		glm::mat4 inverseViewProjection;
 
