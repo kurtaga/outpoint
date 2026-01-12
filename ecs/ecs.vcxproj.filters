@@ -30,13 +30,16 @@
     <ClInclude Include="include\ecs\System.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\ecs\Loop.hpp">
+    <ClInclude Include="include\ecs\Stage.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\ecs\Dispatcher.hpp">
+    <ClInclude Include="include\ecs\Schedule.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\ecs\Services.hpp">
+    <ClInclude Include="include\ecs\Events.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ecs\EntityHash.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

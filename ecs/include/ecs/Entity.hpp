@@ -1,31 +1,49 @@
 #pragma once
 
+#include <cstdint>
+#include <compare>
+
 #include <entt/entt.hpp>
 
 namespace ecs
 {
-    class Entity
+
+// Lightweight entity handle.
+// Wraps entt::entity to avoid leaking EnTT types through most of the codebase.
+class Entity
+{
+public:
+    // Constructs a null/invalid handle.
+    constexpr Entity() = default;
+
+    explicit constexpr Entity(entt::entity handle) noexcept : handle_(handle) {}
+
+    // Only checks for a non-null handle. It does not guarantee the entity
+    // is still alive in a particular registry. Use World::alive() for that.
+    [[nodiscard]] constexpr bool isValid() const noexcept { return handle_ != entt::null; }
+
+    [[nodiscard]] constexpr entt::entity handle() const noexcept { return handle_; }
+
+    // For debugging / logging only, do not persist or use for gameplay logic.
+    [[nodiscard]] constexpr std::uint32_t id() const noexcept
     {
-    public:
-        friend class Scene;
+        return entt::to_integral(handle_);
+    }
 
-        Entity() = default;
+    // Explicit conversion prevents unintended implicit conversions, while still allowing
+    // "contextual bool" use (if/while/for/! etc.).
+    [[nodiscard]] explicit constexpr operator bool() const noexcept { return isValid(); }
 
-        explicit Entity(entt::entity handle)
-            : handle_(handle)
-        {
-        }
+    // These are not defined by default.
+    // By defining these two we get all comparisons.
+    constexpr bool operator==(const Entity&) const noexcept = default;
+    constexpr auto operator<=>(const Entity&) const noexcept = default;
 
-        operator bool() const { return handle_ != entt::null; }
-        operator entt::entity() const { return handle_; }
+private:
+    entt::entity handle_{ entt::null };
+};
 
-        // Accessors
-        bool isValid() const { return handle_ != entt::null; }
+// Named null sentinel for readability.
+inline constexpr Entity NullEntity{};
 
-        // Getters
-        const entt::entity handle() const { return handle_; }
-
-    private:
-        entt::entity handle_{ entt::null };
-    };
-}
+} // namespace ecs

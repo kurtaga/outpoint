@@ -1,30 +1,57 @@
 #pragma once
 
 #include <concepts>
-
-// Include services, so derived systems get the include automatically
-#include "ecs/Services.hpp"
+#include <string_view>
 
 namespace ecs
 {
-	//class Services;
 
-	template<typename ContextT>
-	class System
-	{
-	public:
-		virtual ~System() = default;
-		
-		// Default to no-op
-		virtual void init(Services& services)
-		{
-		}
+class World;
+class Events;
 
-		virtual void run(Services& services, ContextT& context) = 0;
+// Per-frame execution context passed to systems.
+// Bundles shared ECS services to keep system APIs stable as new inputs are added.
+struct SystemContext
+{
+    World& world;
+    Events& events;
+};
 
-		virtual std::string name() { return "Unnamed System"; }
-	};
+// Base class for systems executed by a Schedule.
+// Systems typically operate on entities/components and may also interact with
+// global services (events, resources, etc.).
+// Lifecycle:
+// - init(): optional, called once after the system is added to a schedule,
+// - run():  required, called every frame,
+// - shutdown(): optional, called before the system is destroyed.
+class System
+{
+public:
+    virtual ~System() = default;
 
-	template<typename T, typename ContextT>
-	concept SystemType = std::derived_from<T, System<ContextT>>;
-}
+    // Optional initialization step.
+    // Use for event subscriptions, caching queries, or allocating persistent state.
+    virtual void init(SystemContext&)
+    {
+    }
+
+    // Per-frame update.
+    virtual void run(SystemContext&) = 0;
+
+    // Optional teardown step.
+    // Use to unsubscribe from events or release resources that require the World/Events to still exist.
+    virtual void shutdown(SystemContext&)
+    {
+    }
+
+    // Debug/system name used for profiling and logging.
+    virtual std::string_view name() const noexcept
+    {
+        return "Unnamed System";
+    }
+};
+
+template<typename T>
+concept SystemType = std::derived_from<T, System>;
+
+} // namespace ecs

@@ -141,11 +141,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
-    <ClInclude Include="include\ecs\Dispatcher.hpp" />
     <ClInclude Include="include\ecs\Entity.hpp" />
-    <ClInclude Include="include\ecs\Services.hpp" />
+    <ClInclude Include="include\ecs\EntityHash.hpp" />
+    <ClInclude Include="include\ecs\Events.hpp" />
+    <ClInclude Include="include\ecs\Schedule.hpp" />
+    <ClInclude Include="include\ecs\Stage.hpp" />
     <ClInclude Include="include\ecs\System.hpp" />
-    <ClInclude Include="include\ecs\Loop.hpp" />
     <ClInclude Include="include\ecs\World.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
