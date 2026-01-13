@@ -1,10 +1,3 @@
-// scene.cpp : Defines the functions for the static library.
-//
-
-#include "pch.h"
-#include "framework.h"
-
-// TODO: This is an example of a library function
-void fnscene()
-{
-}
+// Some tools expect at least one translation unit (TU)
+// in a project.
+#include "ecs/World.hpp"
