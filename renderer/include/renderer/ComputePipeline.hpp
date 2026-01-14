@@ -1,97 +1,50 @@
 #pragma once
 
+#include <string>
 #include <vector>
-#include <cstdint>
-#include <filesystem>
-#include <variant>
 
 #include <webgpu/webgpu_cpp.h>
 
 namespace renderer
 {
-	class Device;
 
-	struct ShaderSource
-	{
-		std::filesystem::path path;
-		std::string entry;
-	};
+class ShaderModule;
 
-	struct BufferEntryDesc
-	{
-		wgpu::BufferBindingType type;
-		bool isDynamic = false;
-	};
+// Compute pipeline descriptor.
+// Much simpler than render pipelines - just shader and layout.
+struct ComputePipelineDesc
+{
+	const ShaderModule* module = nullptr;
+	std::string entryPoint = "main";
+	std::string label;
+};
 
-	struct TextureEntryDesc
-	{
-		wgpu::TextureSampleType sampleType; // texture format e.g. float, depth, sint, uint
-		wgpu::TextureViewDimension viewDimension = wgpu::TextureViewDimension::e2D;
-		bool multisampled = false; // MSAA or not
-	};
+// Thin wrapper around wgpu::ComputePipeline.
+// Created via Device::createComputePipeline().
+class ComputePipeline
+{
+public:
+	ComputePipeline() = default;
+	ComputePipeline(wgpu::ComputePipeline handle, std::string label);
+	~ComputePipeline();
 
-	// Samplers tell how to read textures
-	struct SamplerEntryDesc
-	{
-		wgpu::SamplerBindingType type;
-	};
+	// Non-copyable.
+	ComputePipeline(const ComputePipeline& other) = delete;
+	ComputePipeline& operator=(const ComputePipeline& other) = delete;
 
-	using EntryDesc = std::variant<BufferEntryDesc, TextureEntryDesc, SamplerEntryDesc>;
+	// Moveable.
+	ComputePipeline(ComputePipeline&& other) noexcept;
+	ComputePipeline& operator=(ComputePipeline&& other) noexcept;
 
-	struct BindGroupLayoutEntry
-	{
-		uint32_t index = 0;
-		wgpu::ShaderStage visibility;
-		EntryDesc desc;
-	};
+	explicit operator bool() const { return static_cast<bool>(pipeline_); }
 
-	struct BindGroupLayout
-	{
-		uint32_t group = 0;
-		std::vector<BindGroupLayoutEntry> entries;
-	};
+	[[nodiscard]] wgpu::ComputePipeline& handle() { return pipeline_; }
+	[[nodiscard]] const wgpu::ComputePipeline& handle() const { return pipeline_; }
+	[[nodiscard]] const std::string& label() const { return label_; }
 
-	struct PipelineLayout
-	{
-		std::vector<BindGroupLayout> bindGroups;
-	};
+private:
+	wgpu::ComputePipeline pipeline_;
+	std::string label_;
+};
 
-	struct ComputePipelineDesc
-	{
-		PipelineLayout layout;
-		ShaderSource shader;
-	};
-
-	class ComputePipeline
-	{
-	public:
-		ComputePipeline(const ComputePipelineDesc& desc, Device& device);
-
-		// No copies
-		ComputePipeline(const ComputePipeline&) = delete;
-		ComputePipeline& operator=(const ComputePipeline&) = delete;
-
-		// Allow moves
-		ComputePipeline(ComputePipeline&&) = default;
-		ComputePipeline& operator=(ComputePipeline&&) = default;
-
-		// Build
-		void build(Device& device);
-
-		// Accessors
-		wgpu::BindGroupLayout bindGroupLayout(uint32_t index) const;
-
-		// Getters
-		const ComputePipelineDesc& desc() const { return desc_; }
-		const wgpu::ComputePipeline& handle() const { return pipeline_; }
-		const wgpu::PipelineLayout& layout() const { return layout_; }
-
-	private:
-		ComputePipelineDesc desc_;
-
-		wgpu::ComputePipeline pipeline_;
-		
-		wgpu::PipelineLayout layout_;
-		std::vector<wgpu::BindGroupLayout> bindGroupLayouts_;
-	};
-}
+} // namespace renderer

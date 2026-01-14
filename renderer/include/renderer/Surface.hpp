@@ -1,53 +1,38 @@
 #pragma once
 
-#include <stdexcept>
-#include <iostream>
-
 #include <webgpu/webgpu_cpp.h>
 
 namespace renderer
 {
-    class Surface {
-    public:
 
-        // Raw handle constructor
-        explicit Surface(wgpu::Surface handle)
-            : handle_(handle)
-        {
-            if (!handle_)
-            {
-                throw std::runtime_error("Invalid WebGPU surface handle");
-            }
-        }
+struct WindowHandle
+{
+    void* window;
+    void* display;
+};
 
-        // Win32-specific constructor
-        Surface(const wgpu::Instance& instance, void* hwnd, void* hinstance)
-        {
-            wgpu::SurfaceSourceWindowsHWND hwndDesc{};
-            hwndDesc.hwnd = hwnd;
-            hwndDesc.hinstance = hinstance;
+class Surface
+{
+public:
+    Surface(wgpu::Instance& instance, WindowHandle window);
+    ~Surface() = default;
 
-            wgpu::SurfaceDescriptor surfaceDesc{};
-            surfaceDesc.nextInChain = reinterpret_cast<wgpu::ChainedStruct*>(&hwndDesc);
+    // Non-copyable.
+    Surface(const Surface&) = delete;
+    Surface& operator=(const Surface&) = delete;
 
-            handle_ = instance.CreateSurface(&surfaceDesc);
-            if (!handle_)
-            {
-                throw std::runtime_error("Failed to create WebGPU surface");
-            }
+    // Moveable.
+    Surface(Surface&&) noexcept = default;
+    Surface& operator=(Surface&&) noexcept = default;
 
-            std::cout << "Created WebGPU surface (" << handle_.Get()
-                << ") for HWND: " << hwnd << std::endl;
-        }
+    [[nodiscard]] bool isValid() const noexcept { return static_cast<bool>(surface_); }
+    [[nodiscard]] explicit operator bool() const noexcept { return isValid(); }
 
-        explicit operator bool() const { return static_cast<bool>(handle_); }
+    [[nodiscard]] wgpu::Surface& handle() noexcept { return surface_; }
+    [[nodiscard]] const wgpu::Surface& handle() const noexcept { return surface_; }
 
-        // Getters
-        wgpu::Surface& handle() { return handle_; }
-        const wgpu::Surface& handle() const { return handle_; }
+private:
+    wgpu::Surface surface_;
+};
 
-    private:
-        wgpu::Surface handle_;
-    };
-
-}
+} // namespace renderer

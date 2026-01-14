@@ -1,105 +1,112 @@
 #pragma once
 
-#include <iostream>
 #include <cstdint>
 #include <string>
-#include <vector>
 
 #include <webgpu/webgpu_cpp.h>
 
 namespace renderer
 {
-	enum class BufferUsage
+
+// Buffer usage that wraps wgpu::BufferUsage flags.
+// Each usage implies the necessary flags for common operations.
+enum class BufferUsage : uint8_t
+{
+	Upload, // staging buffer for CPU to GPU uploads
+	Readback, // staging buffer for GPU back to CPU readback
+	Uniform, // uniform buffer for shader constants
+	Storage, // storage buffer for compute read/write
+	Vertex, // vertex buffer
+	Index, // index buffer
+};
+
+constexpr wgpu::BufferUsage to_wgpu(BufferUsage usage)
+{
+	switch (usage)
 	{
-		None,
-		Upload,
-		Readback,
-		Uniform,
-		Storage,
-		Vertex,
-		Index
-	};
-
-	wgpu::BufferUsage to_wgpu(BufferUsage usage);
-
-	const char* to_string(BufferUsage usage);
-
-
-	struct BufferDesc
-	{
-		// Bytes, also Dawn uses uint64_t for all GPU buffer
-		// sizes and offsets (not size_t)
-		uint64_t size = 0;
-		BufferUsage usage = BufferUsage::None;
-		std::string label = "";
-	};
-
-	class Buffer
-	{
-	public:
-		Buffer() = default;
-
-		Buffer(wgpu::Buffer handle, BufferDesc desc)
-			: handle_(handle), desc_(std::move(desc))
-		{
-		}
-
-		~Buffer()
-		{
-			// Drops the reference, GPU memory freed,
-			// when internal refcount hits zero
-			handle_ = nullptr;
-		}
-
-		// Delete copy
-		Buffer(const Buffer&) = delete;
-
-		// Delete copy assignment
-		Buffer& operator=(const Buffer&) = delete;
-
-		// Move constructor
-		Buffer(Buffer&& other) noexcept
-			: handle_(other.handle_), desc_(std::move(other.desc_))
-		{
-			other.handle_ = nullptr;
-		}
-
-		// Move assignment
-		Buffer& operator=(Buffer&& other) noexcept
-		{
-			if (this != &other)
-			{
-				// Release currently owned resource
-				handle_ = nullptr;
-
-				// Steal other's state
-				handle_ = other.handle_;
-				desc_ = std::move(other.desc_);
-
-				// Leave other in valid empty state
-				other.handle_ = nullptr;
-			}
-			return *this;
-		}
-
-		explicit operator bool() const { return static_cast<bool>(handle_); }
-
-		bool canCopyTo()  const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::CopyDst) != 0; }
-		bool canCopyFrom()  const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::CopySrc) != 0; }
-		bool canWrite() const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::MapWrite) != 0; }
-		bool canRead() const { return (to_wgpu(desc_.usage) & wgpu::BufferUsage::MapRead) != 0; }
-
-		// Getters
-		wgpu::Buffer& handle() { return handle_; }
-		const wgpu::Buffer& handle() const { return handle_; }
-		uint64_t size() const { return desc_.size; }
-		BufferUsage usage() const { return desc_.usage; }
-		std::string& label() { return desc_.label; }
-		const std::string& label() const { return desc_.label; }
-		
-	private:
-		wgpu::Buffer handle_;
-		
-		BufferDesc desc_;
-	};
+	case BufferUsage::Upload:
+		return wgpu::BufferUsage::MapWrite | wgpu::BufferUsage::CopySrc;
+	case BufferUsage::Readback:
+		return wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
+	case BufferUsage::Uniform:
+		return wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+	case BufferUsage::Storage:
+		return wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
+	case BufferUsage::Vertex:
+		return wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst;
+	case BufferUsage::Index:
+		return wgpu::BufferUsage::Index | wgpu::BufferUsage::CopyDst;
+	default:
+		return wgpu::BufferUsage::None;
+	}
 }
+
+constexpr const char* to_string(BufferUsage usage)
+{
+	switch (usage)
+	{
+	case BufferUsage::Upload:
+		return "Upload";
+	case BufferUsage::Readback:
+		return "Readback";
+	case BufferUsage::Uniform:
+		return "Uniform";
+	case BufferUsage::Storage:
+		return "Storage";
+	case BufferUsage::Vertex:
+		return "Vertex";
+	case BufferUsage::Index:
+		return "Index";
+	default:
+		return "Unknown";
+	}
+}
+
+struct BufferDesc
+{
+	uint64_t size = 0;
+	BufferUsage usage = BufferUsage::Uniform;
+	std::string label = {};
+};
+
+// Thin wrapper around wgpu::Buffer.
+// Created by Device::createBuffer(), not directly.
+class Buffer
+{
+public:
+	Buffer() = default;
+	Buffer(wgpu::Buffer handle, const BufferDesc& desc);
+	~Buffer();
+
+	// Non-copyable.
+	Buffer(const Buffer& other) = delete;
+	Buffer& operator=(const Buffer& other) = delete;
+
+	// Moveable.
+	Buffer(Buffer&& other) noexcept;
+	Buffer& operator=(Buffer&& other) noexcept;
+
+	// Validity check.
+	explicit operator bool() const { return static_cast<bool>(buffer_); }
+
+	// Capability queries.
+	bool canMapWrite() const { return usage_ == BufferUsage::Upload; }
+	bool canMapRead() const { return usage_ == BufferUsage::Readback; }
+	bool canCopyTo() const { return (to_wgpu(usage_) & wgpu::BufferUsage::CopyDst) != 0; }
+	bool canCopyFrom() const { return (to_wgpu(usage_) & wgpu::BufferUsage::CopySrc) != 0; }
+
+	// Getters.
+	wgpu::Buffer& handle() { return buffer_; }
+	const wgpu::Buffer& handle() const { return buffer_; }
+	uint64_t size() const { return size_; }
+	BufferUsage usage() const { return usage_; }
+	const std::string& label() const { return label_; }
+
+private:
+	wgpu::Buffer buffer_;
+	uint64_t size_ = 0;
+	BufferUsage usage_ = BufferUsage::Uniform;
+	std::string label_;
+};
+
+} // namespace renderer

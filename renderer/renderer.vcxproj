@@ -42,13 +42,13 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -144,37 +144,36 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="framework.h" />
-    <ClInclude Include="include\renderer\BindGroupCache.hpp" />
-    <ClInclude Include="include\renderer\ComputePass.hpp" />
-    <ClInclude Include="include\renderer\ComputePassBuilder.hpp" />
-    <ClInclude Include="include\renderer\ComputePipeline.hpp" />
-    <ClInclude Include="include\renderer\GuiPassBuilder.hpp" />
-    <ClInclude Include="include\renderer\GuiPanel.hpp" />
-    <ClInclude Include="include\renderer\ImGuiContext.hpp" />
-    <ClInclude Include="include\renderer\GuiPass.hpp" />
-    <ClInclude Include="include\renderer\Pass.hpp" />
-    <ClInclude Include="include\renderer\PipelineCache.hpp" />
-    <ClInclude Include="include\renderer\Renderer.hpp" />
-    <ClInclude Include="include\renderer\RenderGraph.hpp" />
-    <ClInclude Include="include\renderer\RenderPass.hpp" />
-    <ClInclude Include="include\renderer\RenderPassBuilder.hpp" />
-    <ClInclude Include="include\renderer\RenderPipeline.hpp" />
-    <ClInclude Include="include\renderer\Sampler.hpp" />
-    <ClInclude Include="include\renderer\SamplerCache.hpp" />
-    <ClInclude Include="include\renderer\Surface.hpp" />
-    <ClInclude Include="include\renderer\VramUploader.hpp" />
-    <ClInclude Include="include\renderer\VramAllocator.hpp" />
-    <ClInclude Include="include\renderer\VramCache.hpp" />
-    <ClInclude Include="include\renderer\VramHeap.hpp" />
-    <ClInclude Include="include\renderer\WgpuUtils.hpp" />
     <ClInclude Include="include\renderer\Buffer.hpp" />
-    <ClInclude Include="include\renderer\Device.hpp" />
-    <ClInclude Include="include\renderer\Allocator.hpp" />
-    <ClInclude Include="include\renderer\RenderTarget.hpp" />
-    <ClInclude Include="include\renderer\Shader.hpp" />
-    <ClInclude Include="include\renderer\SwapchainTarget.hpp" />
     <ClInclude Include="include\renderer\Texture.hpp" />
-    <ClInclude Include="include\renderer\WgpuContext.hpp" />
+    <ClInclude Include="include\renderer\Sampler.hpp" />
+    <ClInclude Include="include\renderer\BindGroup.hpp" />
+    <ClInclude Include="include\renderer\BindGroupLayout.hpp" />
+    <ClInclude Include="include\renderer\ShaderModule.hpp" />
+    <ClInclude Include="include\renderer\PipelineLayout.hpp" />
+    <ClInclude Include="include\renderer\RenderPipeline.hpp" />
+    <ClInclude Include="include\renderer\ComputePipeline.hpp" />
+    <ClInclude Include="include\renderer\graph\ComputePass.hpp" />
+    <ClInclude Include="include\renderer\graph\ComputePassBuilder.hpp" />
+    <ClInclude Include="include\renderer\graph\GuiPass.hpp" />
+    <ClInclude Include="include\renderer\graph\GuiPassBuilder.hpp" />
+    <ClInclude Include="include\renderer\graph\Pass.hpp" />
+    <ClInclude Include="include\renderer\graph\RenderPass.hpp" />
+    <ClInclude Include="include\renderer\graph\RenderPassBuilder.hpp" />
+    <ClInclude Include="include\renderer\gui\GuiPanel.hpp" />
+    <ClInclude Include="include\renderer\gui\ImGuiContext.hpp" />
+    <ClInclude Include="include\renderer\buffer\BufferArena.hpp" />
+    <ClInclude Include="include\renderer\buffer\BufferPage.hpp" />
+    <ClInclude Include="include\renderer\buffer\BufferPool.hpp" />
+    <ClInclude Include="include\renderer\graph\RenderGraph.hpp" />
+    <ClInclude Include="include\renderer\BufferAllocation.hpp" />
+    <ClInclude Include="include\renderer\BufferAllocator.hpp" />
+    <ClInclude Include="include\renderer\Surface.hpp" />
+    <ClInclude Include="include\renderer\target\RenderTarget.hpp" />
+    <ClInclude Include="include\renderer\target\SwapchainTarget.hpp" />
+    <ClInclude Include="include\renderer\WgpuInstance.hpp" />
+    <ClInclude Include="include\renderer\Device.hpp" />
+    <ClInclude Include="include\renderer\WgpuAsync.hpp" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -185,21 +184,23 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="renderer.cpp" />
-    <ClCompile Include="src\Allocator.cpp" />
-    <ClCompile Include="src\BindGroupCache.cpp" />
     <ClCompile Include="src\Buffer.cpp" />
+    <ClCompile Include="src\Texture.cpp" />
+    <ClCompile Include="src\Sampler.cpp" />
+    <ClCompile Include="src\BindGroup.cpp" />
+    <ClCompile Include="src\BindGroupLayout.cpp" />
+    <ClCompile Include="src\ShaderModule.cpp" />
+    <ClCompile Include="src\PipelineLayout.cpp" />
+    <ClCompile Include="src\RenderPipeline.cpp" />
     <ClCompile Include="src\ComputePipeline.cpp" />
     <ClCompile Include="src\Device.cpp" />
-    <ClCompile Include="src\PipelineCache.cpp" />
-    <ClCompile Include="src\Renderer.cpp" />
-    <ClCompile Include="src\RenderPipeline.cpp" />
-    <ClCompile Include="src\Shader.cpp" />
-    <ClCompile Include="src\SwapchainTarget.cpp" />
-    <ClCompile Include="src\VramAllocator.cpp" />
-    <ClCompile Include="src\VramCache.cpp" />
-    <ClCompile Include="src\VramHeap.cpp" />
-    <ClCompile Include="src\VramUploader.cpp" />
-    <ClCompile Include="src\WgpuContext.cpp" />
+    <ClCompile Include="src\BufferAllocation.cpp" />
+    <ClCompile Include="src\buffer\BufferArena.cpp" />
+    <ClCompile Include="src\buffer\BufferPage.cpp" />
+    <ClCompile Include="src\buffer\BufferPool.cpp" />
+    <ClCompile Include="src\BufferAllocator.cpp" />
+    <ClCompile Include="src\Surface.cpp" />
+    <ClCompile Include="src\WgpuInstance.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="shaders\compute.wgsl" />

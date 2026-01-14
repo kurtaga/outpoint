@@ -1,99 +1,185 @@
 #pragma once
 
-#include <vector>
-#include <optional>
 #include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "renderer/ComputePipeline.hpp"
-
 namespace renderer
 {
-	class Device;
 
-	enum class BlendMode
-	{
-		None, // Doesn't multiple RGB with alpha (opaque)
-		Blend, // Multiplies RGB with alpha
-		Premultiplied, // RGB is multiplied with alpha in the shader
-	};
+class ShaderModule;
 
-	struct ColorTarget
-	{
-		wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
-		wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
-		BlendMode blendMode = BlendMode::None;
-	};
+// Vertex attribute within a buffer.
+struct VertexAttribute
+{
+	uint32_t shaderLocation;          // @location(N) in shader
+	wgpu::VertexFormat format;        // Float32x3, Float32x2, etc.
+	uint64_t offset;                  // byte offset within vertex
+};
 
-	struct DepthTarget
-	{
-		wgpu::TextureFormat format = wgpu::TextureFormat::Depth24Plus;
-		wgpu::CompareFunction compare = wgpu::CompareFunction::Less;
-		bool write = true;
-	};
+// Layout of a single vertex buffer.
+struct VertexBufferLayout
+{
+	uint64_t stride; // bytes per vertex
+	std::vector<VertexAttribute> attributes;
+	wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
+};
 
-	struct VertexBufferLayout
-	{
-		std::vector<wgpu::VertexAttribute> attributes;
-		uint64_t stride = 0;
-		wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
-	};
+// Vertex shader stage.
+struct VertexState
+{
+	const ShaderModule* module = nullptr;
+	std::string entryPoint = "vs_main";
+	std::vector<VertexBufferLayout> buffers;
+};
 
-	struct RasterState
-	{
-		wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
-		wgpu::FrontFace frontFace = wgpu::FrontFace::CCW;
-		wgpu::CullMode cullMode = wgpu::CullMode::None;
-	};
+// Blend component (for color or alpha).
+struct BlendComponent
+{
+	wgpu::BlendOperation operation = wgpu::BlendOperation::Add;
+	wgpu::BlendFactor srcFactor = wgpu::BlendFactor::One;
+	wgpu::BlendFactor dstFactor = wgpu::BlendFactor::Zero;
+};
 
-	struct RenderPipelineDesc
-	{
-		ShaderSource vertexShader;
-		ShaderSource fragmentShader;
-	
-		PipelineLayout layout;
-		// You can have many vertex buffers, for example buffer 0 - positions,
-		// buffer 1 - normals, buffer 2 - colors
-		std::vector<VertexBufferLayout> vertexBufferLayouts;
+// Full blend state for a color target.
+struct BlendState
+{
+	BlendComponent color;
+	BlendComponent alpha;
+};
 
-		std::vector<ColorTarget> colorTargets;
-		std::optional<DepthTarget> depthTarget;
+// Common blend presets.
+namespace blend
+{
 
-		RasterState rasterState;
-
-	};
-
-	class RenderPipeline
-	{
-	public:
-		RenderPipeline(const RenderPipelineDesc& desc, Device& device);
-
-		// No copies
-		RenderPipeline(const RenderPipeline&) = delete;
-		RenderPipeline& operator=(const RenderPipeline&) = delete;
-
-		// Allow moves
-		RenderPipeline(RenderPipeline&&) = default;
-		RenderPipeline& operator=(RenderPipeline&&) = default;
-
-		// Build
-		void build(Device& device);
-
-		// Accessors
-		wgpu::BindGroupLayout bindGroupLayout(uint32_t index) const;
-
-		// Getters
-		const RenderPipelineDesc& desc() const { return desc_; }
-		const wgpu::RenderPipeline& handle() const { return pipeline_; }
-		const wgpu::PipelineLayout& layout() const { return layout_; }
-
-	private:
-		RenderPipelineDesc desc_;
-
-		wgpu::RenderPipeline pipeline_;
-
-		wgpu::PipelineLayout layout_;
-		std::vector<wgpu::BindGroupLayout> bindGroupLayouts_;
+inline BlendState alpha_blend()
+{
+	return {
+		.color = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::SrcAlpha,
+			.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
+		},
+		.alpha = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::One,
+			.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
+		}
 	};
 }
+
+inline BlendState additive()
+{
+	return {
+		.color = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::One,
+			.dstFactor = wgpu::BlendFactor::One,
+		},
+		.alpha = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::One,
+			.dstFactor = wgpu::BlendFactor::One,
+		}
+	};
+}
+
+inline BlendState premultiplied_alpha()
+{
+	return {
+		.color = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::One,
+			.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
+		},
+		.alpha = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::One,
+			.dstFactor = wgpu::BlendFactor::OneMinusSrcAlpha,
+		}
+	};
+}
+
+} // namespace blend
+
+// Single color attachment output.
+struct ColorTargetState
+{
+	wgpu::TextureFormat format;
+	std::optional<BlendState> blend = std::nullopt;
+	wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
+};
+
+// Fragment shader stage (technically optional - depth only passes).
+struct FragmentState
+{
+	const ShaderModule* module = nullptr;
+	std::string entryPoint = "fs_main";
+	std::vector<ColorTargetState> targets;
+};
+
+// Depth/stencil configuration.
+struct DepthStencilState
+{
+	wgpu::TextureFormat format;
+	bool depthWriteEnabled = true;
+	wgpu::CompareFunction depthCompare = wgpu::CompareFunction::Less;
+	// Stencil ops can be added if needed.
+};
+
+// Full render pipeline descriptor.
+struct RenderPipelineDesc
+{
+	// Required.
+	VertexState vertex;
+
+	// Optional (omit for depth-only passes like shadow maps).
+	std::optional<FragmentState> fragment;
+
+	// Primitive assembly.
+	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
+	wgpu::CullMode cullMode = wgpu::CullMode::None;
+	wgpu::FrontFace frontFace = wgpu::FrontFace::CCW;
+
+	// Optional depth/stencil.
+	std::optional<DepthStencilState> depthStencil;
+
+	// Multisampling.
+	uint32_t sampleCount = 1;
+
+	std::string label;
+};
+
+// Thin wrapper around wgpu::RenderPipeline.
+// Created via Device::createRenderPipeline().
+class RenderPipeline
+{
+public:
+	RenderPipeline() = default;
+	RenderPipeline(wgpu::RenderPipeline handle, std::string label);
+	~RenderPipeline();
+
+	// Non-copyable.
+	RenderPipeline(const RenderPipeline& other) = delete;
+	RenderPipeline& operator=(const RenderPipeline& other) = delete;
+
+	// Moveable.
+	RenderPipeline(RenderPipeline&& other) noexcept;
+	RenderPipeline& operator=(RenderPipeline&& other) noexcept;
+
+	explicit operator bool() const { return static_cast<bool>(pipeline_); }
+
+	// Getters
+	[[nodiscard]] wgpu::RenderPipeline& handle() { return pipeline_; }
+	[[nodiscard]] const wgpu::RenderPipeline& handle() const { return pipeline_; }
+	[[nodiscard]] const std::string& label() const { return label_; }
+
+private:
+	wgpu::RenderPipeline pipeline_;
+	std::string label_;
+};
+
+} // namespace renderer

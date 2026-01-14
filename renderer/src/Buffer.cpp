@@ -1,50 +1,44 @@
 #include "renderer/Buffer.hpp"
 
-#include <webgpu/webgpu_cpp.h>
-
 namespace renderer
 {
-	wgpu::BufferUsage to_wgpu(BufferUsage usage)
-	{
-		switch (usage)
-		{
-		case BufferUsage::Upload:
-			return wgpu::BufferUsage::CopySrc | wgpu::BufferUsage::MapWrite;
-		case BufferUsage::Readback:
-			return wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
-		case BufferUsage::Uniform:
-			return wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
-		case BufferUsage::Storage:
-			return wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
-		case BufferUsage::Vertex:
-			return wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
-		case BufferUsage::Index:
-			return wgpu::BufferUsage::Index | wgpu::BufferUsage::CopyDst;
-		default:
-			return wgpu::BufferUsage::None;
-		}
-	}
 
-	const char* to_string(BufferUsage usage)
-	{
-		switch (usage)
-		{
-		case BufferUsage::None:
-			return "None";
-		case BufferUsage::Upload:
-			return "Upload";
-		case BufferUsage::Readback:
-			return "Readback";
-		case BufferUsage::Uniform:
-			return "Uniform";
-		case BufferUsage::Storage:
-			return "Storage";
-		case BufferUsage::Vertex:
-			return "Vertex";
-		case BufferUsage::Index:
-			return "Index";
-		default:
-			return "Unknown";
-		}
-	}
+Buffer::Buffer(wgpu::Buffer handle, const BufferDesc& desc)
+	: buffer_(std::move(handle))
+	, size_(desc.size)
+	, usage_(desc.usage)
+	, label_(desc.label)
+{
 }
+
+Buffer::~Buffer()
+{
+	buffer_ = nullptr;
+}
+
+Buffer::Buffer(Buffer&& other) noexcept
+	: buffer_(std::move(other.buffer_))
+	, size_(other.size_)
+	, usage_(other.usage_)
+	, label_(std::move(other.label_))
+{
+	other.buffer_ = nullptr;
+	other.size_ = 0;
+}
+
+Buffer& Buffer::operator=(Buffer&& other) noexcept
+{
+	if (this != &other)
+	{
+		buffer_ = std::move(other.buffer_);
+		size_ = other.size_;
+		usage_ = other.usage_;
+		label_ = std::move(other.label_);
+
+		other.buffer_ = nullptr;
+		other.size_ = 0;
+	}
+	return *this;
+}
+
+} // namespace renderer
