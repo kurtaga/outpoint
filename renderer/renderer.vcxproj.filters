@@ -21,43 +21,10 @@
     <ClInclude Include="pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\graph\RenderGraph.hpp">
+    <ClInclude Include="include\renderer\RenderGraph.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\Device.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\target\SwapchainTarget.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\target\RenderTarget.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\gui\ImGuiContext.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\gui\GuiPanel.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\graph\RenderPassBuilder.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\graph\RenderPass.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\graph\Pass.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\graph\GuiPassBuilder.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\graph\GuiPass.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\graph\ComputePassBuilder.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="include\renderer\graph\ComputePass.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\WgpuInstance.hpp">
@@ -72,13 +39,13 @@
     <ClInclude Include="include\renderer\Surface.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\buffer\BufferArena.hpp">
+    <ClInclude Include="include\renderer\detail\BufferArena.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\buffer\BufferPage.hpp">
+    <ClInclude Include="include\renderer\detail\BufferPage.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\buffer\BufferPool.hpp">
+    <ClInclude Include="include\renderer\detail\BufferPool.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\BufferAllocation.hpp">
@@ -111,6 +78,9 @@
     <ClInclude Include="include\renderer\ComputePipeline.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="include\renderer\ImGuiBackend.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="renderer.cpp">
@@ -125,6 +95,9 @@
     <ClCompile Include="src\Surface.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\RenderGraph.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\Device.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -134,13 +107,13 @@
     <ClCompile Include="src\BufferAllocation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\buffer\BufferArena.cpp">
+    <ClCompile Include="src\detail\BufferArena.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\buffer\BufferPage.cpp">
+    <ClCompile Include="src\detail\BufferPage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\buffer\BufferPool.cpp">
+    <ClCompile Include="src\detail\BufferPool.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\BufferAllocator.cpp">
@@ -168,6 +141,9 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\ComputePipeline.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ImGuiBackend.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

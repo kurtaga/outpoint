@@ -9,6 +9,9 @@
 namespace renderer
 {
 
+namespace async
+{
+
 // TODO: document and improve these functions.
 
 // Instance based await.
@@ -172,5 +175,7 @@ inline Result wgpu_await(wgpu::Device& device,
 
     return state.result;
 }
+
+} // namespace async
 
 } // namespace renderer

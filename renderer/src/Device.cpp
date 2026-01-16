@@ -95,7 +95,7 @@ std::vector<uint8_t> Device::readBuffer(Buffer& src, uint64_t offset, uint64_t s
 	}
 
 	// Use wgpu_await to block until mapping completes.
-	wgpu_await<wgpu::MapAsyncStatus>(
+	async::wgpu_await<wgpu::MapAsyncStatus>(
 		device_,
 		[&](auto callback, void* userdata)
 		{
@@ -438,7 +438,7 @@ void Device::requestAdapter(WgpuInstance& instance, const Surface* compatibleSur
 	// TODO: understand better.
 	// wgpu_await<Result, Status> blocks until the async operation completes.
 	// It calls instance.ProcessEvents() in a loop until the callback fires.
-	adapter_ = wgpu_await<wgpu::Adapter, wgpu::RequestAdapterStatus>(
+	adapter_ = async::wgpu_await<wgpu::Adapter, wgpu::RequestAdapterStatus>(
 		instance.handle(),
 		[&](auto callback, void* userdata)
 		{
@@ -490,7 +490,7 @@ void Device::requestDevice(WgpuInstance& instance, const DeviceDesc& desc)
 	);
 
 	// Request device asynchronously, block until done.
-	device_ = wgpu_await<wgpu::Device, wgpu::RequestDeviceStatus>(
+	device_ = async::wgpu_await<wgpu::Device, wgpu::RequestDeviceStatus>(
 		instance.handle(),
 		[&](auto callback, void* userdata)
 		{

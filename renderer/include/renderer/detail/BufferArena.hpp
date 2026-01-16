@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "renderer/buffer/BufferPool.hpp"
+#include "renderer/detail/BufferPool.hpp"
 
 namespace renderer
 {

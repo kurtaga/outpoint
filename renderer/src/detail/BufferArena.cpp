@@ -1,4 +1,4 @@
-#include "renderer/buffer/BufferArena.hpp"
+#include "renderer/detail/BufferArena.hpp"
 
 #include <algorithm>
 

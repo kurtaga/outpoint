@@ -145,6 +145,7 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\renderer\Buffer.hpp" />
+    <ClInclude Include="include\renderer\ImGuiBackend.hpp" />
     <ClInclude Include="include\renderer\Texture.hpp" />
     <ClInclude Include="include\renderer\Sampler.hpp" />
     <ClInclude Include="include\renderer\BindGroup.hpp" />
@@ -153,24 +154,13 @@
     <ClInclude Include="include\renderer\PipelineLayout.hpp" />
     <ClInclude Include="include\renderer\RenderPipeline.hpp" />
     <ClInclude Include="include\renderer\ComputePipeline.hpp" />
-    <ClInclude Include="include\renderer\graph\ComputePass.hpp" />
-    <ClInclude Include="include\renderer\graph\ComputePassBuilder.hpp" />
-    <ClInclude Include="include\renderer\graph\GuiPass.hpp" />
-    <ClInclude Include="include\renderer\graph\GuiPassBuilder.hpp" />
-    <ClInclude Include="include\renderer\graph\Pass.hpp" />
-    <ClInclude Include="include\renderer\graph\RenderPass.hpp" />
-    <ClInclude Include="include\renderer\graph\RenderPassBuilder.hpp" />
-    <ClInclude Include="include\renderer\gui\GuiPanel.hpp" />
-    <ClInclude Include="include\renderer\gui\ImGuiContext.hpp" />
-    <ClInclude Include="include\renderer\buffer\BufferArena.hpp" />
-    <ClInclude Include="include\renderer\buffer\BufferPage.hpp" />
-    <ClInclude Include="include\renderer\buffer\BufferPool.hpp" />
-    <ClInclude Include="include\renderer\graph\RenderGraph.hpp" />
+    <ClInclude Include="include\renderer\detail\BufferArena.hpp" />
+    <ClInclude Include="include\renderer\detail\BufferPage.hpp" />
+    <ClInclude Include="include\renderer\detail\BufferPool.hpp" />
+    <ClInclude Include="include\renderer\RenderGraph.hpp" />
     <ClInclude Include="include\renderer\BufferAllocation.hpp" />
     <ClInclude Include="include\renderer\BufferAllocator.hpp" />
     <ClInclude Include="include\renderer\Surface.hpp" />
-    <ClInclude Include="include\renderer\target\RenderTarget.hpp" />
-    <ClInclude Include="include\renderer\target\SwapchainTarget.hpp" />
     <ClInclude Include="include\renderer\WgpuInstance.hpp" />
     <ClInclude Include="include\renderer\Device.hpp" />
     <ClInclude Include="include\renderer\WgpuAsync.hpp" />
@@ -185,6 +175,7 @@
     </ClCompile>
     <ClCompile Include="renderer.cpp" />
     <ClCompile Include="src\Buffer.cpp" />
+    <ClCompile Include="src\ImGuiBackend.cpp" />
     <ClCompile Include="src\Texture.cpp" />
     <ClCompile Include="src\Sampler.cpp" />
     <ClCompile Include="src\BindGroup.cpp" />
@@ -195,12 +186,13 @@
     <ClCompile Include="src\ComputePipeline.cpp" />
     <ClCompile Include="src\Device.cpp" />
     <ClCompile Include="src\BufferAllocation.cpp" />
-    <ClCompile Include="src\buffer\BufferArena.cpp" />
-    <ClCompile Include="src\buffer\BufferPage.cpp" />
-    <ClCompile Include="src\buffer\BufferPool.cpp" />
+    <ClCompile Include="src\detail\BufferArena.cpp" />
+    <ClCompile Include="src\detail\BufferPage.cpp" />
+    <ClCompile Include="src\detail\BufferPool.cpp" />
     <ClCompile Include="src\BufferAllocator.cpp" />
     <ClCompile Include="src\Surface.cpp" />
     <ClCompile Include="src\WgpuInstance.cpp" />
+    <ClCompile Include="src\RenderGraph.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="shaders\compute.wgsl" />

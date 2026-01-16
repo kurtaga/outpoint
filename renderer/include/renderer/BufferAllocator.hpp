@@ -5,7 +5,7 @@
 #include <span>
 
 #include "renderer/Buffer.hpp"
-#include "renderer/buffer/BufferArena.hpp"
+#include "renderer/detail/BufferArena.hpp"
 #include "renderer/BufferAllocation.hpp"
 
 namespace renderer

@@ -1,4 +1,4 @@
-#include "renderer/buffer/BufferPage.hpp"
+#include "renderer/detail/BufferPage.hpp"
 
 #include <algorithm>
 #include <cassert>

@@ -3,6 +3,9 @@
 #include <stdexcept>
 #include <iostream>
 
+#include "renderer/Device.hpp"
+#include "renderer/WgpuInstance.hpp"
+
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -10,29 +13,87 @@
 namespace renderer
 {
 
-Surface::Surface(wgpu::Instance& instance, WindowHandle window)
+Surface::Surface(WgpuInstance& instance, WindowHandle window)
 {
 #ifdef _WIN32
-    // hwnd: Windows handle to a window.
-    // hinstance: Windows handle to the application instance.
-    wgpu::SurfaceSourceWindowsHWND hwndDesc{};
-    hwndDesc.hwnd = window.window;
-    hwndDesc.hinstance = window.display;
+	wgpu::SurfaceSourceWindowsHWND hwndDesc{};
+	hwndDesc.hwnd = window.window;
+	hwndDesc.hinstance = window.display;
 
-    wgpu::SurfaceDescriptor desc{};
-    desc.nextInChain = reinterpret_cast<wgpu::ChainedStruct*>(&hwndDesc);
+	wgpu::SurfaceDescriptor desc{};
+	desc.nextInChain = &hwndDesc;
 
-    surface_ = instance.CreateSurface(&desc);
-    if (!surface_)
-    {
-        throw std::runtime_error("Failed to create WebGPU surface");
-    }
+	surface_ = instance.handle().CreateSurface(&desc);
+	if (!surface_)
+	{
+		throw std::runtime_error("Failed to create WebGPU surface");
+	}
 #else
-    throw std::runtime_error("Unsupported platform");
+	throw std::runtime_error("Unsupported platform for Surface creation");
 #endif
 
-    std::cout << "Created WebGPU surface (" << surface_.Get()
-        << ") for window: " << window.window << std::endl;
+	std::cout << "Created WebGPU surface for window: " << window.window << std::endl;
+}
+
+void Surface::configure(Device& device, const SurfaceConfig& config)
+{
+	if (config.width == 0 || config.height == 0)
+	{
+		throw std::runtime_error("Surface dimensions can not be 0");
+	}
+
+	config_ = config;
+
+	// Configure the swapchain. This sets up the texture format, size, and present mode.
+	wgpu::SurfaceConfiguration wgpuConfig{};
+	wgpuConfig.device = device.handle();
+	wgpuConfig.format = config.format;
+	wgpuConfig.width = config.width;
+	wgpuConfig.height = config.height;
+	wgpuConfig.presentMode = config.presentMode;
+	// alphaMode: whether the window is treated as solid or transparent.
+	wgpuConfig.alphaMode = wgpu::CompositeAlphaMode::Opaque;
+	wgpuConfig.usage = wgpu::TextureUsage::RenderAttachment;
+
+	surface_.Configure(&wgpuConfig);
+	configured_ = true;
+
+	std::cout << "Configured surface: " << config.width << "x" << config.height
+		<< " format=" << static_cast<int>(config.format) << std::endl;
+}
+
+void Surface::resize(Device& device, uint32_t width, uint32_t height)
+{
+	// Reconfigure with new dimensions, keeping other settings.
+	config_.width = width;
+	config_.height = height;
+	configure(device, config_);
+}
+
+wgpu::TextureView Surface::acquireTextureView()
+{
+	if (!configured_)
+	{
+		throw std::runtime_error("Surface must be configured before acquireTexture()");
+	}
+
+	// Get the next texture from the swapchain.
+	wgpu::SurfaceTexture surfaceTexture;
+	surface_.GetCurrentTexture(&surfaceTexture);
+
+	if (surfaceTexture.status != wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal &&
+		surfaceTexture.status != wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal)
+	{
+		throw std::runtime_error("Failed to acquire swapchain texture");
+	}
+
+	// Create a view for rendering. The texture itself is owned by the swapchain.
+	return surfaceTexture.texture.CreateView();
+}
+
+void Surface::present()
+{
+	surface_.Present();
 }
 
 } // namespace renderer

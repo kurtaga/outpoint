@@ -1,6 +1,6 @@
 #pragma once
 
-#include "renderer/buffer/BufferPage.hpp"
+#include "renderer/detail/BufferPage.hpp"
 
 namespace renderer
 {

@@ -5,7 +5,7 @@
 #include <vector>
 #include <optional>
 
-#include "renderer/buffer/BufferPage.hpp"
+#include "renderer/detail/BufferPage.hpp"
 
 namespace renderer
 {

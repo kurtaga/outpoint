@@ -1,4 +1,4 @@
-#include "renderer/buffer/BufferPool.hpp"
+#include "renderer/detail/BufferPool.hpp"
 
 #include <algorithm>
 
