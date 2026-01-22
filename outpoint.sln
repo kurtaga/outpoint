@@ -33,7 +33,9 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "tests", "tests\tests.vcxpro
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "imgui", "imgui\imgui.vcxproj", "{C19398F8-8D44-466F-A4D2-5CA8E1B7DCA4}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "tiles", "tiles\tiles.vcxproj", "{98A3EC9B-A287-437D-AB21-FACC35C912B2}"
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "tiles3d", "tiles3d\tiles3d.vcxproj", "{98A3EC9B-A287-437D-AB21-FACC35C912B2}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "engine", "engine\engine.vcxproj", "{93AB54AB-9F41-48AB-BAF5-29986F9476DB}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -123,6 +125,14 @@ Global
 		{98A3EC9B-A287-437D-AB21-FACC35C912B2}.Release|x64.Build.0 = Release|x64
 		{98A3EC9B-A287-437D-AB21-FACC35C912B2}.Release|x86.ActiveCfg = Release|Win32
 		{98A3EC9B-A287-437D-AB21-FACC35C912B2}.Release|x86.Build.0 = Release|Win32
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Debug|x64.ActiveCfg = Debug|x64
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Debug|x64.Build.0 = Debug|x64
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Debug|x86.ActiveCfg = Debug|Win32
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Debug|x86.Build.0 = Debug|Win32
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Release|x64.ActiveCfg = Release|x64
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Release|x64.Build.0 = Release|x64
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Release|x86.ActiveCfg = Release|Win32
+		{93AB54AB-9F41-48AB-BAF5-29986F9476DB}.Release|x86.Build.0 = Release|Win32
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -42,7 +42,7 @@ Buffer Device::createBuffer(const BufferDesc& desc)
 	// mappedAtCreation:
 	// - false means buffer is created in GPU-only memory,
 	// - true, buffer starts CPU-mapped for initial data upload.
-	wgpuDesc.mappedAtCreation = false;
+	wgpuDesc.mappedAtCreation = desc.mappedAtCreation;
 
 	wgpu::Buffer handle = device_.CreateBuffer(&wgpuDesc);
 	if (!handle)

@@ -140,10 +140,6 @@
     <ClCompile Include="src\ecs\TestEvents.cpp" />
     <ClCompile Include="src\ecs\TestSchedule.cpp" />
     <ClCompile Include="src\ecs\TestWorld.cpp" />
-    <ClCompile Include="src\rrc\TestRegistry.cpp" />
-    <ClCompile Include="src\rrc\TestResource.cpp" />
-    <ClCompile Include="src\TestAABB.cpp" />
-    <ClCompile Include="src\TestVramHeap.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

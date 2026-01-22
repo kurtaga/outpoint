@@ -25,11 +25,61 @@ struct Children
     std::vector<Entity> entities{};
 };
 
-// Helper tag for exclusion in queries.
-// Example:
-// world.each<Pos, Vel>(Exclude<Disabled>{}, [](Entity e, Pos& p, Vel& v) { ... });
-template<typename... Ts>
-struct Exclude {};
+// Wrapper around EnTT view that yields Entity handles and provides fast component access.
+// Must be defined at namespace scope to allow template member functions.
+template<typename EnttView>
+class EntityView
+{
+public:
+    explicit EntityView(EnttView view) : inner_(view) {}
+
+    struct Iterator
+    {
+        typename EnttView::iterator it;
+
+        Entity operator*() const
+        {
+            return Entity{ *it };
+        }
+
+        Iterator& operator++()
+        {
+            ++it;
+            return *this;
+        }
+
+        bool operator!=(const Iterator& other) const
+        {
+            return it != other.it;
+        }
+    };
+
+    Iterator begin() const
+    {
+        return { inner_.begin() };
+    }
+
+    Iterator end() const
+    {
+        return { inner_.end() };
+    }
+
+    // Fast component access using cached storage.
+    template<typename T>
+    T& get(Entity entity)
+    {
+        return inner_.template get<T>(entity.handle());
+    }
+
+    template<typename T>
+    const T& get(Entity entity) const
+    {
+        return inner_.template get<T>(entity.handle());
+    }
+
+private:
+    EnttView inner_;
+};
 
 // ECS container that handles entities + components + resources.
 // World owns an EnTT registry and provides a (typed) facade.
@@ -193,28 +243,33 @@ public:
 
     // Iteration
 
-    // Iterates entities that have all specified components.
-    // Callback signature: void(Entity, Components&...)
-    template<typename... Components, typename Func>
-    void each(Func&& func)
+    // Returns an iterable view of entities with the specified components.
+    // Use with range-for. Call view.get<T>(entity) to access components.
+    // Example:
+    //   auto view = world.view<Transform, Camera, ActiveCamera>();
+    //   for (auto entity : view) {
+    //       auto& t = view.get<Transform>(entity);
+    //       auto& c = view.get<Camera>(entity);
+    //   }
+    template<typename... Components>
+    [[nodiscard]] auto view()
     {
-        auto view = registry_.view<Components...>();
-
-        for (auto enttEntity : view)
-        {
-            func(Entity{ enttEntity }, view.template get<Components>(enttEntity)...);
-        }
+        auto enttView = registry_.view<Components...>();
+        return EntityView<decltype(enttView)>{ enttView };
     }
 
-    // Iterates with an exclusion filter.
-    template<typename... Components, typename... Excluded, typename Func>
-    void each(Exclude<Excluded...>, Func&& func)
+    // Fills output vector with all entities that have the specified components.
+    // Clears the vector first. Use this in hot paths to avoid allocation churn.
+    template<typename... Components>
+    void entities(std::vector<Entity>& out)
     {
-        auto view = registry_.view<Components...>(entt::exclude<Excluded...>);
+        out.clear();
+        auto v = registry_.view<Components...>();
+        out.reserve(v.size_hint());
 
-        for (auto enttEntity : view)
+        for (auto enttEntity : v)
         {
-            func(Entity{ enttEntity }, view.template get<Components>(enttEntity)...);
+            out.push_back(Entity{ enttEntity });
         }
     }
 
@@ -288,7 +343,7 @@ public:
     // Resources
    
     template<typename T, typename... Args>
-    T& addResource(Args&&... args)
+    T& emplaceResource(Args&&... args)
     {
         return registry_.ctx().emplace<T>(std::forward<Args>(args)...);
     }

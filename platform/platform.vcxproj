@@ -144,18 +144,18 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="include\platform\GlfwContext.hpp" />
-    <ClInclude Include="include\platform\GlfwInputMapper.hpp" />
+    <ClInclude Include="include\platform\detail\GlfwInputMapper.hpp" />
     <ClInclude Include="include\platform\InputCodes.hpp" />
     <ClInclude Include="include\platform\InputState.hpp" />
-    <ClInclude Include="include\platform\KeyboardState.hpp" />
-    <ClInclude Include="include\platform\PointerState.hpp" />
+    <ClInclude Include="include\platform\detail\KeyboardState.hpp" />
+    <ClInclude Include="include\platform\detail\PointerState.hpp" />
     <ClInclude Include="include\platform\Window.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\GlfwContext.cpp" />
-    <ClCompile Include="src\GlfwInputMapper.cpp" />
-    <ClCompile Include="src\KeyboardState.cpp" />
-    <ClCompile Include="src\PointerState.cpp" />
+    <ClCompile Include="src\detail\GlfwInputMapper.cpp" />
+    <ClCompile Include="src\detail\KeyboardState.cpp" />
+    <ClCompile Include="src\detail\PointerState.cpp" />
     <ClCompile Include="src\Window.cpp" />
   </ItemGroup>
   <ItemGroup>

@@ -8,6 +8,26 @@
 namespace renderer
 {
 
+ResourceHandle RenderGraph::createTexture(const std::string& name, const TextureDesc& desc)
+{
+	uint32_t index = static_cast<uint32_t>(textures_.size());
+	uint32_t generation = nextGeneration_++;
+
+	textures_.push_back({
+		.name = name,
+		.desc = desc,
+		.generation = generation,
+		.imported = false,
+		.importedView = nullptr,
+		.ownedTexture = {}  // Created lazily in ensureTexturesCreated().
+		});
+
+	std::cout << "RenderGraph: created texture '" << name << "' [" << index << "] "
+		<< desc.width << "x" << desc.height << std::endl;
+
+	return { index, generation };
+}
+
 ResourceHandle RenderGraph::importTexture(const std::string& name)
 {
 	uint32_t index = static_cast<uint32_t>(textures_.size());
@@ -23,26 +43,6 @@ ResourceHandle RenderGraph::importTexture(const std::string& name)
 	});
 
 	std::cout << "RenderGraph: imported texture '" << name << "' [" << index << "]" << std::endl;
-
-	return { index, generation };
-}
-
-ResourceHandle RenderGraph::createTexture(const std::string& name, const TextureDesc& desc)
-{
-	uint32_t index = static_cast<uint32_t>(textures_.size());
-	uint32_t generation = nextGeneration_++;
-
-	textures_.push_back({
-		.name = name,
-		.desc = desc,
-		.generation = generation,
-		.imported = false,
-		.importedView = nullptr,
-		.ownedTexture = {}  // Created lazily in ensureTexturesCreated().
-	});
-
-	std::cout << "RenderGraph: created texture '" << name << "' [" << index << "] "
-		<< desc.width << "x" << desc.height << std::endl;
 
 	return { index, generation };
 }
@@ -99,7 +99,8 @@ void RenderGraph::clearPasses()
 	passOrder_.clear();
 }
 
-void RenderGraph::execute()
+void RenderGraph::executeImpl(const void* frameData, const std::type_info* frameType,
+                              const ExecuteOptions& options)
 {
 	// Ensure graph-owned textures exist.
 	ensureTexturesCreated();
@@ -128,7 +129,8 @@ void RenderGraph::execute()
 
 				wgpu::RenderPassColorAttachment wgpuAttachment{};
 				wgpuAttachment.view = view;
-				wgpuAttachment.loadOp = attachment.loadOp;
+				// Apply override if set, otherwise use the pass's configured load op.
+				wgpuAttachment.loadOp = options.colorLoadOverride.value_or(attachment.loadOp);
 				wgpuAttachment.storeOp = attachment.storeOp;
 				wgpuAttachment.clearValue = attachment.clearValue;
 
@@ -159,7 +161,8 @@ void RenderGraph::execute()
 				const auto& da = *desc.depthAttachment;
 				wgpu::RenderPassDepthStencilAttachment wgpuDepth{};
 				wgpuDepth.view = getTextureView(da.texture);
-				wgpuDepth.depthLoadOp = da.loadOp;
+				// Apply override if set, otherwise use the pass's configured load op.
+				wgpuDepth.depthLoadOp = options.depthLoadOverride.value_or(da.loadOp);
 				wgpuDepth.depthStoreOp = da.storeOp;
 				wgpuDepth.depthClearValue = da.clearValue;
 				wgpuDepth.depthReadOnly = false;
@@ -190,8 +193,27 @@ void RenderGraph::execute()
 
 			wgpu::RenderPassEncoder passEncoder = encoder.BeginRenderPass(&passDesc);
 
-			// Call user callback.
-			RenderPassContext ctx{ passEncoder, width, height };
+			// Auto-set viewport and scissor if provided.
+			if (options.viewport)
+			{
+				const auto& vp = *options.viewport;
+				passEncoder.SetViewport(vp.x, vp.y, vp.width, vp.height, 0.0f, 1.0f);
+				passEncoder.SetScissorRect(
+					static_cast<uint32_t>(vp.x),
+					static_cast<uint32_t>(vp.y),
+					static_cast<uint32_t>(vp.width),
+					static_cast<uint32_t>(vp.height)
+				);
+			}
+
+			// Build context with frame data.
+			RenderPassContext ctx;
+			ctx.encoder = passEncoder;
+			ctx.width = width;
+			ctx.height = height;
+			ctx.frameData_ = frameData;
+			ctx.frameType_ = frameType;
+
 			passData.callback(ctx);
 
 			// End pass.
@@ -206,7 +228,12 @@ void RenderGraph::execute()
 
 			wgpu::ComputePassEncoder passEncoder = encoder.BeginComputePass(&passDesc);
 
-			ComputePassContext ctx{ passEncoder };
+			// Build context with frame data.
+			ComputePassContext ctx;
+			ctx.encoder = passEncoder;
+			ctx.frameData_ = frameData;
+			ctx.frameType_ = frameType;
+
 			passData.callback(ctx);
 
 			passEncoder.End();

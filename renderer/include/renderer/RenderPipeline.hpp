@@ -24,8 +24,8 @@ struct VertexAttribute
 struct VertexBufferLayout
 {
 	uint64_t stride; // bytes per vertex
-	std::vector<VertexAttribute> attributes;
 	wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
+	std::vector<VertexAttribute> attributes;
 };
 
 // Vertex shader stage.

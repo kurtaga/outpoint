@@ -31,16 +31,16 @@ public:
 
     // Optional initialization step.
     // Use for event subscriptions, caching queries, or allocating persistent state.
-    virtual void init(SystemContext&)
+    virtual void init(SystemContext& context)
     {
     }
 
     // Per-frame update.
-    virtual void run(SystemContext&) = 0;
+    virtual void run(SystemContext& context) = 0;
 
     // Optional teardown step.
     // Use to unsubscribe from events or release resources that require the World/Events to still exist.
-    virtual void shutdown(SystemContext&)
+    virtual void shutdown(SystemContext& context)
     {
     }
 

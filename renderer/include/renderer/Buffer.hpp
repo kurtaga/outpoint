@@ -66,6 +66,7 @@ struct BufferDesc
 {
 	uint64_t size = 0;
 	BufferUsage usage = BufferUsage::Uniform;
+	bool mappedAtCreation = false;
 	std::string label = {};
 };
 
@@ -76,6 +77,9 @@ class Buffer
 public:
 	Buffer() = default;
 	Buffer(wgpu::Buffer handle, const BufferDesc& desc);
+	// Releases the underlying wgpu::Buffer handle (RAII).
+	// GPU memory is freed once all references are released and
+	// the GPU is finished using it.
 	~Buffer();
 
 	// Non-copyable.

@@ -54,4 +54,14 @@ namespace core
 
         return frames / accumulatedTime;
     }
+
+    float Timer::lastDelta() const
+    {
+        if (frameTimes_.empty())
+        {
+            return 0.0f;
+        }
+
+        return frameTimes_.back();
+    }
 }

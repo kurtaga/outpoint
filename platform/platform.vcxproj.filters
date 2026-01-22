@@ -18,10 +18,10 @@
     <ClInclude Include="include\platform\Window.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\platform\PointerState.hpp">
+    <ClInclude Include="include\platform\detail\PointerState.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\platform\KeyboardState.hpp">
+    <ClInclude Include="include\platform\detail\KeyboardState.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\platform\InputState.hpp">
@@ -33,7 +33,7 @@
     <ClInclude Include="include\platform\GlfwContext.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\platform\GlfwInputMapper.hpp">
+    <ClInclude Include="include\platform\detail\GlfwInputMapper.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -41,13 +41,13 @@
     <ClCompile Include="src\Window.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\PointerState.cpp">
+    <ClCompile Include="src\detail\PointerState.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\KeyboardState.cpp">
+    <ClCompile Include="src\detail\KeyboardState.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\GlfwInputMapper.cpp">
+    <ClCompile Include="src\detail\GlfwInputMapper.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\GlfwContext.cpp">

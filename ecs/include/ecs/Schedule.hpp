@@ -55,6 +55,9 @@ struct ScheduleMetrics
 
 #endif
 
+// TODO: use entt::organizer that builds DAG, then you can execute
+// in parallel inside stages.
+
 // Schedule manages system execution order.
 // Systems are grouped into stages, and stages run in order.
 class Schedule

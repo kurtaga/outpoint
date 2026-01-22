@@ -22,7 +22,9 @@ struct SurfaceConfig
 {
 	uint32_t width = 0;
 	uint32_t height = 0;
+	// TODO: query surface capabilities and pick the supported format.
 	wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
+	// TODO: research other present modes (such as Immediate and Mailbox - lower latency?).
 	wgpu::PresentMode presentMode = wgpu::PresentMode::Fifo; // VSync on.
 };
 

@@ -35,7 +35,7 @@ std::optional<BufferSegment> BufferArena::allocate(BufferUsage usage, uint64_t s
 	}
 
 	// Create a new page.
-	Buffer buffer = device_.createBuffer({ newPageSizeBytes, usage, "BufferArenaPage" });
+	Buffer buffer = device_.createBuffer({ newPageSizeBytes, usage, false, "BufferArenaPage" });
 	pool.addPage(std::move(buffer));
 	capacityBytes_ += newPageSizeBytes;
 

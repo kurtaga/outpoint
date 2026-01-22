@@ -56,16 +56,16 @@ public:
     Window& operator=(Window&& other) noexcept;
 
     // Frame lifecycle
-    /// Call at start of frame, updates input state deltas.
+    // Call at start of frame, updates input state deltas.
     void beginFrame();
 
-    /// Call after beginFrame(), processes pending window/input events.
+    // Call after beginFrame(), processes pending window/input events.
     void pollEvents();
 
-    /// Check if window should close
+    // Check if window should close
     [[nodiscard]] bool shouldClose() const noexcept;
 
-    /// Request window to close
+    // Request window to close
     void close() noexcept;
 
     // Setters
@@ -83,7 +83,6 @@ public:
     // Native handles
     [[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
     [[nodiscard]] GLFWwindow* glfw() noexcept;
-
 
 private:
     void setupCallbacks();

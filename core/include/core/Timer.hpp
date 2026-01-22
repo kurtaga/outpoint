@@ -15,7 +15,10 @@ namespace core
 
         float fps(float duration = 1.0f) const;
 
+        float lastDelta() const;
+
     private:
+        // Timestamp of last tick.
         std::chrono::high_resolution_clock::time_point last_;
 
         std::deque<float> frameTimes_; // history of frame times

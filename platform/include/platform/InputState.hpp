@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <utility>
 
+#include "platform/detail/KeyboardState.hpp"
+#include "platform/detail/PointerState.hpp"
 #include "platform/InputCodes.hpp"
-#include "platform/KeyboardState.hpp"
-#include "platform/PointerState.hpp"
 
 namespace platform
 {

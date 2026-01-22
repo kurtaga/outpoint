@@ -50,7 +50,10 @@ namespace bgl
 {
 // Uniform buffer binding.
 // Uniforms are small, read-only, and frequently updated (camera, time, etc.).
-// GPUs cache these aggressively - fastest buffer access in shaders.
+// GPUs cache these aggressively (fastest buffer access in shaders).
+// minBindingSize: minimum byte size guaranteed to the shader for this binding.
+// Used for validation (prevents binding too-small ranges), including with
+// dynamic offsets.
 // hasDynamicOffset: allows passing a runtime offset when setting the bind
 // group, which is useful for batching  multiple objects' uniforms in one buffer,
 // then use dynamic offset to select which object's data to use.
@@ -59,6 +62,7 @@ inline wgpu::BindGroupLayoutEntry uniform(uint32_t binding,
 	bool hasDynamicOffset = false)
 {
 	wgpu::BindGroupLayoutEntry entry{};
+
 	entry.binding = binding;
 	entry.visibility = visibility;
 	entry.buffer.type = wgpu::BufferBindingType::Uniform;
@@ -75,7 +79,7 @@ inline wgpu::BindGroupLayoutEntry uniform(uint32_t binding,
 // the buffer to be bound to multiple shader stages simultaneously.
 inline wgpu::BindGroupLayoutEntry storage(uint32_t binding,
 	wgpu::ShaderStage visibility, uint64_t minBindingSize = 0,
-	bool hasDynamicOffset = false, bool readOnly = false)
+	bool readOnly = false, bool hasDynamicOffset = false)
 {
 	wgpu::BindGroupLayoutEntry entry{};
 	entry.binding = binding;
@@ -93,11 +97,10 @@ inline wgpu::BindGroupLayoutEntry storage(uint32_t binding,
 // Samplers define *how* to read a texture: filtering, edge wrapping, etc.
 // Separate from textures so you can mix-and-match (one texture, many samplers
 // or many textures, one sampler).
-//
 // Types:
-//   Filtering     - interpolation enabled (most common)
-//   NonFiltering  - no interpolation (integer textures, exact pixel reads)
-//   Comparison    - returns 0/1 based on depth comparison (shadow mapping)
+// - Filtering: interpolation enabled (most common)
+// - NonFiltering: no interpolation (integer textures, exact pixel reads)
+// - Comparison: returns 0/1 based on depth comparison (shadow mapping)
 inline wgpu::BindGroupLayoutEntry sampler(
 	uint32_t binding,
 	wgpu::ShaderStage visibility,

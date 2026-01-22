@@ -136,10 +136,10 @@ const quadCorners = array<vec2f, 6>(
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> VertexOutput {
-    let logicalIndex  = index / 6;
-    let vertexInQuad  = index % 6;
-    let sortedIndex   = indices[logicalIndex];   // indirection
-    let gaussian      = &gaussians[sortedIndex];
+    let logicalIndex = index / 6;
+    let vertexInQuad = index % 6;
+    let sortedIndex = indices[logicalIndex];   // indirection
+    let gaussian = &gaussians[sortedIndex];
 
     var viewPosition = camera.view * transform.matrixWorld * vec4f((*gaussian).position, 1);
 
@@ -169,12 +169,12 @@ let R_world = mat4x4f(
     let eigenvectors = calculateEigenVectors(cov2DMatrix);
 
     let maxLambda = 20.0; // clamp in pixels
-let l1 = min(eigenvalues.x, maxLambda);
-let l2 = min(eigenvalues.y, maxLambda);
+    let l1 = min(eigenvalues.x, maxLambda);
+    let l2 = min(eigenvalues.y, maxLambda);
 
-// scale basis vectors with clamped eigenvalues
-let basisVector1 = normalize(eigenvectors[0]) * sqrt(l1);
-let basisVector2 = normalize(eigenvectors[1]) * sqrt(l2);
+    // scale basis vectors with clamped eigenvalues
+    let basisVector1 = normalize(eigenvectors[0]) * sqrt(l1);
+    let basisVector2 = normalize(eigenvectors[1]) * sqrt(l2);
 
     let offset = (quadCorners[vertexInQuad].x * basisVector1 + quadCorners[vertexInQuad].y * basisVector2);
 

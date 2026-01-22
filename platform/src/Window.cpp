@@ -11,7 +11,7 @@
 
 #include <GLFW/glfw3native.h>
 
-#include "platform/GlfwInputMapper.hpp"
+#include "platform/detail/GlfwInputMapper.hpp"
 
 namespace platform
 {

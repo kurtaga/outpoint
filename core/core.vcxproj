@@ -42,13 +42,13 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>StaticLibrary</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v143</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
     <WholeProgramOptimization>true</WholeProgramOptimization>
     <CharacterSet>Unicode</CharacterSet>
   </PropertyGroup>
@@ -154,9 +154,10 @@
     <ClInclude Include="include\core\DG.hpp" />
     <ClInclude Include="include\core\Frustum.hpp" />
     <ClInclude Include="include\core\GltfReader.hpp" />
-    <ClInclude Include="include\core\InputState.hpp" />
-    <ClInclude Include="include\core\InputCodes.hpp" />
     <ClInclude Include="include\core\LasReader.hpp" />
+    <ClInclude Include="include\core\Matrix4.hpp" />
+    <ClInclude Include="include\core\Projection.hpp" />
+    <ClInclude Include="include\core\Rect.hpp" />
     <ClInclude Include="include\core\ThreadQueue.hpp" />
     <ClInclude Include="include\core\Plane.hpp" />
     <ClInclude Include="include\core\PlyReader.hpp" />
@@ -164,6 +165,7 @@
     <ClInclude Include="include\core\SplatReader.hpp" />
     <ClInclude Include="include\core\ThreadPool.hpp" />
     <ClInclude Include="include\core\Timer.hpp" />
+    <ClInclude Include="include\core\Trs.hpp" />
     <ClInclude Include="include\core\Units.hpp" />
     <ClInclude Include="include\core\Utils.hpp" />
     <ClInclude Include="pch.h" />
@@ -180,7 +182,6 @@
     <ClCompile Include="src\BitonicScheduler.cpp" />
     <ClCompile Include="src\Frustum.cpp" />
     <ClCompile Include="src\GltfReader.cpp" />
-    <ClCompile Include="src\InputState.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
     <ClCompile Include="src\PlyReader.cpp" />
     <ClCompile Include="src\SplatReader.cpp" />
