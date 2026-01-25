@@ -155,7 +155,7 @@
     <ClInclude Include="include\core\Frustum.hpp" />
     <ClInclude Include="include\core\GltfReader.hpp" />
     <ClInclude Include="include\core\LasReader.hpp" />
-    <ClInclude Include="include\core\Matrix4.hpp" />
+    <ClInclude Include="include\core\Matrix.hpp" />
     <ClInclude Include="include\core\Projection.hpp" />
     <ClInclude Include="include\core\Rect.hpp" />
     <ClInclude Include="include\core\ThreadQueue.hpp" />

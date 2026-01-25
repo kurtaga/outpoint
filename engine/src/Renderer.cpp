@@ -201,11 +201,14 @@ void Renderer::render(const View& view, const DrawList& drawList,
 	depthTexture_.resize(target.width, target.height);
 
 	// Upload per-frame uniform.
+	// Camera position is (0,0,0) for rendering because objects are camera-relative.
+	// (view.position contains ECEF coords for Tileset LOD but not for rendering)
+	glm::mat4 viewMatrix = glm::mat4(glm::transpose(view.rotation)); // inverse of rotation
 	PerFrameData perFrameData{
-		.viewMatrix = view.view,
+		.viewMatrix = viewMatrix,
 		.projectionMatrix = view.projection,
-		.viewProjectionMatrix = view.projection * view.view,
-		.cameraPosition = view.position
+		.viewProjectionMatrix = view.projection * viewMatrix,
+		.cameraPosition = glm::vec3(0.0f)
 	};
 	device_->writeBuffer(perFrameBuffer_, 0,
 		std::as_bytes(std::span{ &perFrameData, 1 }));

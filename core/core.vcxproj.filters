@@ -81,7 +81,7 @@
     <ClInclude Include="include\core\GltfReader.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\core\Matrix4.hpp">
+    <ClInclude Include="include\core\Matrix.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\core\Trs.hpp">

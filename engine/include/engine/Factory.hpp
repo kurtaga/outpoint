@@ -10,46 +10,49 @@
 #include "engine/components/PointCloud.hpp"
 #include "engine/components/Hidden.hpp"
 
-namespace engine
+namespace engine::factory
 {
 
 // Creates an entity with Transform and PointCloud components.
-// Points are stored as instance data for instanced rendering.
+// transform: ECEF transform (double precision for camera-relative rendering)
 // If hidden is true, also adds a Hidden tag (useful for tiles3d visibility sync).
 inline ecs::Entity createPointCloud(
-    renderer::Device& device,
-    ecs::World& world,
-    std::span<const Point> points,
-    glm::dmat4& transform,
-    ecs::Entity parent = ecs::NullEntity,
-    bool hidden = false)
+	renderer::Device& device,
+	ecs::World& world,
+	std::span<const Point> points,
+	const glm::dmat4& transform,
+	ecs::Entity parent = ecs::NullEntity,
+	bool hidden = false)
 {
-    if (points.empty())
-    {
-        return ecs::NullEntity;
-    }
+	if (points.empty())
+	{
+		return ecs::NullEntity;
+	}
 
-    // Store points directly - instancing handles the quad expansion
-    auto instanceBuffer = device.createBuffer({
-        .size = points.size() * sizeof(Point),
-        .usage = renderer::BufferUsage::Vertex,
-        .label = "PointCloudInstanceBuffer"
-    });
-    device.writeBuffer(instanceBuffer, 0, std::as_bytes(std::span{ points }));
+	auto instanceBuffer = device.createBuffer({
+		.size = points.size() * sizeof(Point),
+		.usage = renderer::BufferUsage::Vertex,
+		.label = "PointCloudInstanceBuffer"
+	});
+	device.writeBuffer(static_cast<renderer::BufferSpan>(instanceBuffer),
+		std::as_bytes(std::span{ points }));
 
-    auto entity = world.create(parent);
-    world.emplace<Transform>(entity, core::Matrix4{ glm::mat4{ transform } });
-    world.emplace<PointCloud>(entity, PointCloud{
-        .vertexBuffer = std::move(instanceBuffer),
-        .count = static_cast<uint32_t>(points.size()),
-    });
+	auto entity = world.create(parent);
 
-    if (hidden)
-    {
-        world.emplace<Hidden>(entity);
-    }
+	// Transform: ECEF position (double precision)
+	world.emplace<Transform>(entity, core::Matrix4d{ transform });
 
-    return entity;
+	world.emplace<PointCloud>(entity, PointCloud{
+		.vertexBuffer = std::move(instanceBuffer),
+		.count = static_cast<uint32_t>(points.size()),
+	});
+
+	if (hidden)
+	{
+		world.emplace<Hidden>(entity);
+	}
+
+	return entity;
 }
 
-} // namespace engine
+} // namespace engine::factory

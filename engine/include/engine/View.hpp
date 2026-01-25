@@ -1,7 +1,6 @@
 #pragma once
 
 #include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
 
 #include "core/Rect.hpp"
 #include "core/Frustum.hpp"
@@ -9,18 +8,17 @@
 namespace engine
 {
 
-// Computed view data for rendering.
+// Camera state. Raw components, consumers compute what they need.
 struct View
 {
-	glm::vec3 position{ 0.0f };
+	glm::dvec3 position{ 0.0 };
 
-	glm::mat4 view{ 1.0f };
+	glm::mat3 rotation{ 1.0f };
+
 	glm::mat4 projection{ 1.0f };
-	glm::mat4 viewProjection{ 1.0f };
-
-	core::Frustum frustum;
 
 	core::Rect viewport;
+	core::Frustum frustum;
 };
 
 } // namespace engine

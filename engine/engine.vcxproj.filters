@@ -48,7 +48,10 @@
     <ClInclude Include="include\engine\Engine.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\engine\systems\OrbitCameraSystem.hpp">
+    <ClInclude Include="include\engine\Query.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\engine\Systems.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\engine\components\Camera.hpp">
@@ -78,9 +81,6 @@
     <ClInclude Include="include\engine\DrawList.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\engine\Extract.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\engine\Factory.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -107,10 +107,7 @@
     <ClCompile Include="src\Renderer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\Extract.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\systems\OrbitCameraSystem.cpp">
+    <ClCompile Include="src\Query.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\BindGroupSet.cpp">

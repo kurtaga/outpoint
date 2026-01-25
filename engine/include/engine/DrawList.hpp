@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <vector>
 
-#include "core/Matrix4.hpp"
+#include "core/Matrix.hpp"
 
 namespace renderer
 {
@@ -20,7 +20,7 @@ struct PointCloudDrawItem
 	const renderer::Buffer* vertexBuffer = nullptr;
 	uint32_t count = 0;
 
-	core::Matrix4 worldMatrix{ 1.0 };
+	core::Matrix4f worldMatrix{ 1.0 };
 };
 
 // Flat list of things to draw. No view info - just drawables.

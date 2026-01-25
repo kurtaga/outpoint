@@ -5,6 +5,8 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "renderer/BufferSpan.hpp"
+
 namespace renderer
 {
 
@@ -92,6 +94,10 @@ public:
 
 	// Validity check.
 	explicit operator bool() const { return static_cast<bool>(buffer_); }
+
+	// Explicit conversion only.
+	// Span of the whole buffer.
+	explicit operator BufferSpan() { return { this, 0, size_ }; }
 
 	// Capability queries.
 	bool canMapWrite() const { return usage_ == BufferUsage::Upload; }

@@ -8,17 +8,20 @@
 
 namespace ecs { class World; }
 
-namespace engine::extract
+namespace engine::query
 {
 
-// Build View from camera entity's Transform and Camera components.
+// Build View from camera entity's Transform + OrbitCameraController.
 [[nodiscard]] View view(ecs::World& world, ecs::Entity cameraEntity);
 
 // Extract all drawables visible from the given view.
-// TODO: Frustum culling against view frustum.
+// Computes camera-relative positions (Transform - view.position).
 [[nodiscard]] DrawList drawList(ecs::World& world, const View& view);
 
-// Get all camera entities (entities with Transform + Camera).
+// Get all entities with Transform + Camera + ActiveCamera.
 [[nodiscard]] std::vector<ecs::Entity> activeCameras(ecs::World& world);
 
-} // namespace engine::extract
+// Get views for all active cameras.
+[[nodiscard]] std::vector<View> activeViews(ecs::World& world);
+
+} // namespace engine::query

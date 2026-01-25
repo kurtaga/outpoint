@@ -1,55 +1,60 @@
 #pragma once
 
-#include "core/Matrix4.hpp"
-#include "core/Trs.hpp"
+#include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include "core/Matrix.hpp"
 
 namespace engine
 {
 
+// World-space transform in double precision.
+// Used for absolute positions (e.g., ECEF coordinates) that exceed float precision.
 struct Transform
 {
-    core::Matrix4 matrix;
+	core::Matrix4d matrix;
 
-    Transform() = default;
+	Transform() = default;
 
-    explicit Transform(const core::Matrix4& matrix_)
-        : matrix(matrix_)
-    {
-    }
+	explicit Transform(const core::Matrix4d& m)
+		: matrix(m)
+	{
+	}
 
-    explicit Transform(const core::Trs& trs)
-        : matrix(trs.toMatrix())
-    {
-    }
+	explicit Transform(const glm::dmat4& m)
+		: matrix(m)
+	{
+	}
 
-    [[nodiscard]] glm::vec3 position() const
-    {
-        return glm::vec3(matrix.data[3]);
-    }
+	[[nodiscard]] glm::dvec3 position() const
+	{
+		return glm::dvec3(matrix.data[3]);
+	}
 
-    [[nodiscard]] glm::quat rotation() const
-    {
-        return glm::quat_cast(glm::mat3(matrix.data));
-    }
+	[[nodiscard]] glm::dquat rotation() const
+	{
+		return glm::quat_cast(glm::dmat3(matrix.data));
+	}
 
-    [[nodiscard]] glm::vec3 forward() const
-    {
-        return -glm::normalize(glm::vec3(matrix.data[2]));
-    }
+	[[nodiscard]] glm::dmat3 rotationMatrix() const
+	{
+		return glm::dmat3(matrix.data);
+	}
 
-    [[nodiscard]] glm::vec3 right() const
-    {
-        return glm::normalize(glm::vec3(matrix.data[0]));
-    }
+	[[nodiscard]] glm::dvec3 forward() const
+	{
+		return -glm::normalize(glm::dvec3(matrix.data[2]));
+	}
 
-    [[nodiscard]] glm::vec3 up() const
-    {
-        return glm::normalize(glm::vec3(matrix.data[1]));
-    }
+	[[nodiscard]] glm::dvec3 right() const
+	{
+		return glm::normalize(glm::dvec3(matrix.data[0]));
+	}
+
+	[[nodiscard]] glm::dvec3 up() const
+	{
+		return glm::normalize(glm::dvec3(matrix.data[1]));
+	}
 };
-
-using LocalTransform = Transform;
-
-using WorldTransform = Transform;
 
 } // namespace engine

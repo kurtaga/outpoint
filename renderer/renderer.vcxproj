@@ -145,6 +145,7 @@
   <ItemGroup>
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\renderer\Buffer.hpp" />
+    <ClInclude Include="include\renderer\BufferSpan.hpp" />
     <ClInclude Include="include\renderer\ImGuiBackend.hpp" />
     <ClInclude Include="include\renderer\Texture.hpp" />
     <ClInclude Include="include\renderer\Sampler.hpp" />

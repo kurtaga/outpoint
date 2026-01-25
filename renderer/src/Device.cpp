@@ -53,7 +53,8 @@ Buffer Device::createBuffer(const BufferDesc& desc)
 	return Buffer(std::move(handle), desc);
 }
 
-void Device::writeBuffer(Buffer& dst, uint64_t offset, std::span<const std::byte> data)
+void Device::writeBuffer(Buffer& dst, uint64_t offset,
+	std::span<const std::byte> data)
 {
 	// queue_.WriteBuffer() handles staging internally:
 	// 1. allocates internal staging buffer,
@@ -61,6 +62,19 @@ void Device::writeBuffer(Buffer& dst, uint64_t offset, std::span<const std::byte
 	// 3. enqueues GPU copy from staging to dst.
 	// Convenient but not optimal for large/frequent uploads.
 	queue_.WriteBuffer(dst.handle(), offset, data.data(), data.size_bytes());
+}
+
+void Device::writeBuffer(BufferSpan dst, std::span<const std::byte> data)
+{
+	assert(data.size_bytes() <= dst.sizeBytes);
+
+	// queue_.WriteBuffer() handles staging internally:
+	// 1. allocates internal staging buffer,
+	// 2. copies data to staging,
+	// 3. enqueues GPU copy from staging to dst.
+	// Convenient but not optimal for large/frequent uploads.
+	queue_.WriteBuffer(dst.buffer->handle(), dst.offsetBytes, data.data(),
+		data.size_bytes());
 }
 
 void Device::copyBuffer(const Buffer& src, uint64_t srcOffset,

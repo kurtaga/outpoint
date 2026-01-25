@@ -30,7 +30,6 @@ struct RendererConfig
 };
 
 // Renders a single view at a time.
-// Multi-view support is handled by calling render() multiple times with clear=false.
 class Renderer
 {
 public:
@@ -41,7 +40,7 @@ public:
 	Renderer(const Renderer&) = delete;
 	Renderer& operator=(const Renderer&) = delete;
 
-	// Non-moveable (due to lamda capturing 'this' in render graph).
+	// Non-moveable (due to lamda capturing "this" in render graph).
 	Renderer(Renderer&&) = delete;
 	Renderer& operator=(Renderer&&) = delete;
 
@@ -49,6 +48,7 @@ public:
 	// clear:
 	// - true: to clear the color/depth buffers (first view).
 	// - false: to preserve previous content (additional views).
+	// Multi-view support handled by calling with clear=false.
 	void render(const View& view, const DrawList& drawList,
 		const RenderTarget& target, bool clear = true);
 

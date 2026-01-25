@@ -35,6 +35,7 @@ public:
 	[[nodiscard]] std::optional<BufferAllocation> allocate(BufferUsage usage,
 		uint64_t sizeBytes);
 
+	// TODO: remove, go through device.
 	// Write to an existing allocation.
 	void write(const BufferAllocation& allocation, std::span<const std::byte> data);
 

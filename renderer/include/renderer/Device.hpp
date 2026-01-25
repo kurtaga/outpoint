@@ -71,6 +71,8 @@ public:
 
 	void writeBuffer(Buffer& dst, uint64_t offset, std::span<const std::byte> data);
 
+	void writeBuffer(BufferSpan dst, std::span<const std::byte> data);
+
 	void copyBuffer(const Buffer& src, uint64_t srcOffset, Buffer& dst,
 		uint64_t dstOffset, uint64_t size);
 

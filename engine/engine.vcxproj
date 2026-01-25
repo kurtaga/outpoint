@@ -151,12 +151,12 @@
     <ClInclude Include="include\engine\DynamicBuffer.hpp" />
     <ClInclude Include="include\engine\DrawList.hpp" />
     <ClInclude Include="include\engine\Engine.hpp" />
-    <ClInclude Include="include\engine\Extract.hpp" />
+    <ClInclude Include="include\engine\Query.hpp" />
+    <ClInclude Include="include\engine\Systems.hpp" />
     <ClInclude Include="include\engine\Factory.hpp" />
     <ClInclude Include="include\engine\ResizableTexture.hpp" />
     <ClInclude Include="include\engine\RenderTarget.hpp" />
     <ClInclude Include="include\engine\Renderer.hpp" />
-    <ClInclude Include="include\engine\systems\OrbitCameraSystem.hpp" />
     <ClInclude Include="include\engine\representations\CpuValue.hpp" />
     <ClInclude Include="include\engine\representations\GpuArray.hpp" />
     <ClInclude Include="include\engine\resources\Camera.hpp" />
@@ -173,10 +173,9 @@
   <ItemGroup>
     <ClCompile Include="src\BindGroupSet.cpp" />
     <ClCompile Include="src\Engine.cpp" />
-    <ClCompile Include="src\Extract.cpp" />
+    <ClCompile Include="src\Query.cpp" />
     <ClCompile Include="src\Renderer.cpp" />
     <ClCompile Include="src\ResizableTexture.cpp" />
-    <ClCompile Include="src\systems\OrbitCameraSystem.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\core.vcxproj">

@@ -8,8 +8,8 @@ namespace engine
 // Orbit camera controller component.
 struct OrbitCameraController
 {
-	// State
-	glm::vec3 target{ 0.0f };
+	// State (target in double precision for ECEF coordinates)
+	glm::dvec3 target{ 0.0 };
 	float yaw = 0.0f;
 	float pitch = glm::radians(-0.0f);
 	float distance = -10.0f;

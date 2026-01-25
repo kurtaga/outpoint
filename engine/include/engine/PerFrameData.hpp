@@ -5,6 +5,7 @@
 namespace engine
 {
 
+// TODO: rename to PerViewData.
 struct PerFrameData
 {
 	glm::mat4 viewMatrix{ 1.0f };

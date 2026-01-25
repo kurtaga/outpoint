@@ -1,6 +1,7 @@
 #pragma once
 
 #include "renderer/detail/BufferPage.hpp"
+#include "renderer/BufferSpan.hpp"
 
 namespace renderer
 {
@@ -28,6 +29,19 @@ public:
 	BufferAllocation& operator=(BufferAllocation&& other) noexcept;
 
 	[[nodiscard]] bool isValid() const noexcept;
+
+	// Validity check.
+	explicit operator bool() const
+	{
+		return isValid();
+	}
+
+	// Explicit conversion only.
+	explicit operator BufferSpan()
+	{
+		return BufferSpan{ &segment_.page->buffer(), segment_.offsetBytes,
+			segment_.sizeBytes };
+	}
 
 	// Access underlying buffer for GPU binding.
 	[[nodiscard]] Buffer& buffer();

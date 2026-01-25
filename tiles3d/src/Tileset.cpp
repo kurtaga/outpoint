@@ -28,8 +28,8 @@
 #include "engine/View.hpp"
 #include "engine/components/Hidden.hpp"
 #include "engine/components/PointCloud.hpp"
-#include "tiles3d/TaskProcessor.hpp"
-#include "tiles3d/PrepareResources.hpp"
+#include "tiles3d/detail/TaskProcessor.hpp"
+#include "tiles3d/detail/PrepareResources.hpp"
 
 namespace tiles3d
 {
@@ -37,7 +37,7 @@ namespace tiles3d
 // Mirror of TileMainResource from PrepareResources.cpp
 struct TileRenderResource
 {
-    ecs::Entity entity;
+    std::vector<ecs::Entity> entities;
 };
 
 struct Tileset::Impl
@@ -60,7 +60,7 @@ Tileset::Tileset(const TilesetDesc& desc, renderer::Device& device,
     auto taskProcessor = std::make_shared<TaskProcessor>(threadPool);
 
     auto logger = spdlog::stdout_color_mt("cesium");
-    logger->set_level(spdlog::level::warn);  // trace/debug is very slow!
+    logger->set_level(spdlog::level::warn);
 
     Cesium3DTilesSelection::TilesetExternals externals{
         .pAssetAccessor = std::make_shared<CesiumCurl::CurlAssetAccessor>(),
@@ -76,12 +76,8 @@ Tileset::Tileset(const TilesetDesc& desc, renderer::Device& device,
     options.maximumScreenSpaceError = 16.0;
     options.preloadAncestors = true;
     options.preloadSiblings = true;
-    // Limit concurrent loads to reduce main thread stutter from buffer creation
     options.maximumSimultaneousTileLoads = 8;
-    // Limit main thread work per frame (milliseconds)
     options.mainThreadLoadingTimeLimit = 5.0;
-    // Cached means its not visible right now, if we put this very low, it will reupload
-    // every time we revisit those tiles, if its high then probably they will stay cached.
     options.maximumCachedBytes = 512LL * 1024 * 1024;
 
     impl_->cesium = std::make_unique<Cesium3DTilesSelection::Tileset>(
@@ -136,19 +132,16 @@ TilesetUpdateResult Tileset::update(std::span<const engine::View> views)
 
     for (const auto& view : views)
     {
-        // Convert camera from Y-up to Z-up: (x, y, z) -> (x, -z, y)
-        glm::dvec3 camYup = glm::dvec3(view.position);
-        glm::dvec3 camZup(camYup.x, -camYup.z, camYup.y);
-        glm::dvec3 position = camZup + impl_->worldOffset;
+        // Convert camera from engine Y-up to cesium Z-up.
+        // Transform: (x, y, z) -> (x, -z, y)
+        glm::dvec3 position(view.position.x, -view.position.z, view.position.y);
 
-        // Extract direction from view matrix ROWS (not columns)
-        // For a lookAt view matrix: forward = -row2, up = row1
-        glm::dvec3 forwardYup = -glm::normalize(glm::dvec3(
-            view.view[0][2], view.view[1][2], view.view[2][2]));
-        glm::dvec3 upYup = glm::normalize(glm::dvec3(
-            view.view[0][1], view.view[1][1], view.view[2][1]));
+        // Extract direction from rotation matrix columns (Y-up)
+        // Column 2 is -forward in our convention
+        glm::dvec3 forwardYup = -glm::normalize(glm::dvec3(view.rotation[2]));
+        glm::dvec3 upYup = glm::normalize(glm::dvec3(view.rotation[1]));
 
-        // Convert direction/up from Y-up to Z-up
+        // Convert direction/up from Y-up to Z-up: (x, y, z) -> (x, -z, y)
         glm::dvec3 forward(forwardYup.x, -forwardYup.z, forwardYup.y);
         glm::dvec3 up(upYup.x, -upYup.z, upYup.y);
 
@@ -176,7 +169,7 @@ TilesetUpdateResult Tileset::update(std::span<const engine::View> views)
                   << " tiles: " << result.tilesToRenderThisFrame.size() << "\n";
     }
 
-    // Visibility sync
+    // Visibility sync - collect all visible entity IDs
     std::unordered_set<uint32_t> visible;
     for (const auto& tile : result.tilesToRenderThisFrame)
     {
@@ -184,7 +177,10 @@ TilesetUpdateResult Tileset::update(std::span<const engine::View> views)
         {
             if (auto* res = static_cast<TileRenderResource*>(content->getRenderResources()))
             {
-                visible.insert(res->entity.id());
+                for (auto entity : res->entities)
+                {
+                    visible.insert(entity.id());
+                }
             }
         }
     }
