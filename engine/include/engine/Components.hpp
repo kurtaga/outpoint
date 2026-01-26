@@ -129,4 +129,48 @@ struct PointCloud
 // Used by tiles3d for visibility sync with cesium-native's LOD system.
 struct Hidden {};
 
+// Globe camera controller - orbits around target with radial up.
+// Like OrbitCameraController but up = normalize(cameraPosition) for globe rendering.
+struct GlobeCameraController
+{
+	// Target point in ECEF (double precision for globe coordinates).
+	glm::dvec3 target{ 0.0 };
+
+	// Orbit angles.
+	float yaw = 0.0f;
+	float pitch = glm::radians(-45.0f);  // Looking down at 45 degrees
+
+	// Distance from target.
+	double distance = 1000.0;
+
+	// Mouse sensitivity.
+	float panSensitivity = 0.002f;
+	float orbitSensitivity = 0.005f;
+	float zoomSensitivity = 0.1f;
+
+	// Keyboard speeds.
+	float panSpeed = 1.0f;
+	float orbitSpeed = 1.5f;
+	float zoomSpeed = 2.0f;
+
+	// Constraints.
+	float minPitch = glm::radians(-89.0f);
+	float maxPitch = glm::radians(-1.0f);
+	double minDistance = 10.0;
+	double maxDistance = 50000000.0;
+
+	// Damping.
+	float damping = 8.0f;
+
+	// Velocities (internal).
+	glm::vec2 panVelocity{ 0.0f };
+	glm::vec2 orbitVelocity{ 0.0f };
+	float zoomVelocity = 0.0f;
+
+	// Input state (internal).
+	bool dragging = false;
+	double lastPointerX = 0.0;
+	double lastPointerY = 0.0;
+};
+
 } // namespace engine

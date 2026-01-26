@@ -1,16 +1,29 @@
 #pragma once
 
-// System functions that operate on the ECS world.
+namespace ecs
+{
 
-namespace ecs { class World; }
-namespace platform { class InputState; }
+class World;
 
+} // namespace ecs
+
+namespace platform
+{
+
+class InputState;
+
+} // namespace platform
+
+// Systems operate on ECS world.
 namespace engine::system
 {
 
 // Updates OrbitCameraController from input.
 // Writes camera position to Transform.
-// Rotation is stored in controller (yaw, pitch) and read during view extraction.
 void orbit_camera(ecs::World& world, const platform::InputState& input, float dt);
+
+// Updates GlobeCameraController from input.
+// Orbits around Earth center with radial up vector.
+void globe_camera(ecs::World& world, const platform::InputState& input, float dt);
 
 } // namespace engine::system

@@ -27,6 +27,9 @@ View view(ecs::World& world, ecs::Entity cameraEntity)
 
 	out.viewport = camera.viewport;
 
+	out.near = camera.near;
+	out.far = camera.far;
+
 	glm::mat4 viewMatrix = glm::mat4(glm::transpose(out.rotation));
 	out.frustum = core::Frustum::fromViewProjection(out.projection * viewMatrix);
 

@@ -19,6 +19,9 @@ struct View
 	core::Rect viewport;
 
 	core::Frustum frustum;
+
+	float near = 0.1f;
+	float far = 10000.0f;
 };
 
 } // namespace engine

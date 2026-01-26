@@ -1,28 +1,23 @@
-// Simple point cloud shader.
-// Renders points as camera-facing billboard quads using instancing.
-
-// Per-view data (group 0) - bound once per view
-struct PerViewData {
-    viewMatrix: mat4x4f,
-    projectionMatrix: mat4x4f,
-    viewProjectionMatrix: mat4x4f,
-    cameraPosition: vec3f,
-}
-
-// Per-draw data (group 1) - bound per object
-struct PerDrawData {
-    worldMatrix: mat4x4f,
-}
+#include "../uniforms/per_view_data.wgsl"
+#include "../uniforms/per_draw_data.wgsl"
 
 @group(0) @binding(0) var<uniform> perView: PerViewData;
 @group(1) @binding(0) var<uniform> perDraw: PerDrawData;
 
+// Hardcoded quad vertices - no vertex buffer needed.
+const QUAD_CORNERS = array<vec2f, 6>(
+    vec2f(-1.0, -1.0),
+    vec2f( 1.0, -1.0),
+    vec2f(-1.0,  1.0),
+    vec2f( 1.0, -1.0),
+    vec2f( 1.0,  1.0),
+    vec2f(-1.0,  1.0),
+);
+
 struct VertexInput {
-    // Per-vertex (quad corner)
-    @location(0) corner: vec2f,
     // Per-instance (point data)
-    @location(1) position: vec3f,
-    @location(2) color: u32,
+    @location(0) position: vec3f,
+    @location(1) color: u32,
 }
 
 struct VertexOutput {
@@ -39,21 +34,24 @@ fn unpackRgba(c: u32) -> vec4f {
 }
 
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
+fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
+
+    // Get quad corner from hardcoded array
+    let corner = QUAD_CORNERS[vertexIndex % 6];
 
     // Transform point to world space
     let worldPosition = (perDraw.worldMatrix * vec4f(in.position, 1.0)).xyz;
 
-    // Billboard: camera-facing quad in world space
-    let toCamera = normalize(perView.cameraPosition - worldPosition);
-    let worldUp = vec3f(0.0, 1.0, 0.0);
-    let right = normalize(cross(worldUp, toCamera));
+    // Billboard: view-aligned quad (all billboards face camera direction)
+    // In camera-relative space, camera is at origin, so we use -forward.
+    let toCamera = -perView.forward;
+    let right = normalize(cross(perView.up, toCamera));
     let up = cross(toCamera, right);
 
     // Point size
     let pointSize = 0.75;
-    let offset = (right * in.corner.x + up * in.corner.y) * pointSize;
+    let offset = (right * corner.x + up * corner.y) * pointSize;
     let finalWorldPosition = worldPosition + offset;
 
     // Project to clip space

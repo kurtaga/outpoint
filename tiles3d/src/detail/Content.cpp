@@ -17,6 +17,7 @@
 #include <CesiumGltf/Model.h>
 #include <CesiumGltf/MeshPrimitive.h>
 #include <CesiumGltf/Accessor.h>
+#include <CesiumGltfContent/GltfUtilities.h>
 
 #include "core/Utils.hpp"
 #include "engine/Coordinates.hpp"
@@ -161,12 +162,17 @@ std::vector<engine::Point> extract_points(const CesiumGltf::Model& model,
 namespace content
 {
 
-std::vector<PrimitiveRenderData> load(const CesiumGltf::Model& model, const glm::dmat4& jsonMatrixZUp)
+std::vector<PrimitiveRenderData> load(const CesiumGltf::Model& model, const glm::dmat4& tileTransform)
 {
     std::vector<PrimitiveRenderData> out;
 
-    // NOTE: cesium-native sets nodeMatrix = Z_UP_TO_Y_UP for
-    // .pnts files (glTF spec Y-up compliance).
+    // TODO: understand better CESIUM_RTC extension and
+    // how it is applied here.
+    glm::dmat4 rootTransform = CesiumGltfContent::GltfUtilities::
+        applyRtcCenter(model, tileTransform);
+
+    rootTransform = CesiumGltfContent::GltfUtilities::
+        applyGltfUpAxisTransform(model, rootTransform);
 
     gltf::traverse_primitives(model,
         [&](const CesiumGltf::MeshPrimitive& primitive, const glm::dmat4& nodeMatrix)
@@ -178,15 +184,17 @@ std::vector<PrimitiveRenderData> load(const CesiumGltf::Model& model, const glm:
                 {
                     using namespace engine::coords;
 
-                    glm::dmat4 nodeZUp = Y_UP_TO_Z_UP * nodeMatrix;
-                    glm::dmat4 worldZUp = jsonMatrixZUp * nodeZUp;
+                    // fullTransform (Z-up ECEF) = rootTransform * nodeTransform
+                    glm::dmat4 worldZUp = rootTransform * nodeMatrix;
+
+                    // Convert to Y-up for our engine.
                     glm::dmat4 worldYUp = Z_UP_TO_Y_UP * worldZUp;
 
-                    out.push_back({ worldYUp, std::move(points)});
+                    out.push_back({ worldYUp, std::move(points) });
                 }
             }
-            // Future: else if (is_gaussian_splat(primitive)) { ... }
-        });
+        }
+    );
 
     return out;
 }

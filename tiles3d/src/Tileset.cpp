@@ -112,7 +112,7 @@ Tileset::Tileset(const TilesetDesc& desc, renderer::Device& device,
     auto taskProcessor = std::make_shared<TaskProcessor>(threadPool);
 
     auto logger = spdlog::stdout_color_mt("cesium");
-    logger->set_level(spdlog::level::warn);
+    logger->set_level(spdlog::level::trace);
 
     Cesium3DTilesSelection::TilesetExternals externals{
         .pAssetAccessor = std::make_shared<CesiumCurl::CurlAssetAccessor>(),

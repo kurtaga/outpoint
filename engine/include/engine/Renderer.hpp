@@ -8,6 +8,8 @@
 #include "renderer/Buffer.hpp"
 #include "engine/detail/ResizableTexture.hpp"
 #include "engine/detail/BindGroupSet.hpp"
+#include "engine/detail/DynamicBuffer.hpp"
+#include "engine/PerDrawData.hpp"
 
 namespace renderer
 {
@@ -66,13 +68,12 @@ private:
 	renderer::Buffer perViewBuffer_;
 	BindGroupSet perViewGroupSet_;
 
-	renderer::Buffer perDrawBuffer_;
+	DynamicBuffer<PerDrawData> perDrawBuffer_;
 	BindGroupSet perDrawGroupSet_;
 
 	// Point cloud pipeline
 	renderer::ShaderModule pointCloudShader_;
 	renderer::RenderPipeline pointCloudPipeline_;
-	renderer::Buffer quadVertexBuffer_;  // Shared quad for billboard instancing
 };
 
 } // namespace engine

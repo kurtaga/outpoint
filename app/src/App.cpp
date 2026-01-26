@@ -34,7 +34,7 @@ void App::run()
 	// Create engine.
 	engine::Engine engine{ window };
 
-	// Engine services.
+	// Store engine services.
 	renderer::Device& device = engine.device();
 	ecs::World& world = engine.world();
 
@@ -50,30 +50,41 @@ void App::run()
 	world.emplace<engine::Camera>(camera, engine::Camera{
 		.viewport = { 0, 0, window.width(), window.height() }
 		});
-	world.emplace<engine::OrbitCameraController>(camera, engine::OrbitCameraController{
-		.distance = 10.0f
+	world.emplace<engine::GlobeCameraController>(camera,
+		engine::GlobeCameraController{
+			.distance = 1000.0
 		});
 	world.emplace<engine::ActiveCamera>(camera);
 
 	// Load 3D Tiles tileset.
-	tiles3d::Tileset tileset{
-		tiles3d::TilesetDesc{
-			.ion = tiles3d::IonSource{
-				.assetId = 4224725,
-				.accessToken =
-					"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-					"eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2Uz"
-					"MzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9."
-					"4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA"
-			}
-		},
-		device, world, engine.threadPool()
+	tiles3d::TilesetDesc webTilesetDesc{
+		.url =
+			"https://3d.oslandia.com/"
+			"3dtiles/eglise_saint_blaise_arles/tileset.json"
 	};
+
+	tiles3d::TilesetDesc ionTilesetDesc{
+		.ion = tiles3d::IonSource{
+			.assetId = 4224725,
+			.accessToken =
+				"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+				"eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2Uz"
+				"MzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9."
+				"4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA"
+		}
+	};
+
+	tiles3d::Tileset tileset{ ionTilesetDesc, device, world,
+		engine.threadPool() };
 
 	tileset.onRootLoaded(
 		[&](const glm::dvec3 center)
 		{
-			world.get<engine::OrbitCameraController>(camera).target = center;
+			std::cout << "Moved camera to tileset center at: (" << center.x <<
+				", " << center.y << ", " << center.z << ")" << std::endl;
+			auto& ctrl = world.get<engine::GlobeCameraController>(camera);
+			// Set camera target to tileset center.
+			ctrl.target = center;
 		}
 	);
 
@@ -83,8 +94,8 @@ void App::run()
 		engine.pollEvents();
 		float dt = engine.tick();
 
-		// Systems
-		engine::system::orbit_camera(world, window.input(), dt);
+		// Run systems.
+		engine::system::globe_camera(world, window.input(), dt);
 
 		// Query views from active cameras.
 		std::vector<engine::View> views = engine::query::active_views(world);
