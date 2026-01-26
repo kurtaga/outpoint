@@ -1,8 +1,8 @@
 // Simple point cloud shader.
 // Renders points as camera-facing billboard quads using instancing.
 
-// Per-frame data (group 0) - bound once per view
-struct PerFrameData {
+// Per-view data (group 0) - bound once per view
+struct PerViewData {
     viewMatrix: mat4x4f,
     projectionMatrix: mat4x4f,
     viewProjectionMatrix: mat4x4f,
@@ -14,7 +14,7 @@ struct PerDrawData {
     modelMatrix: mat4x4f,
 }
 
-@group(0) @binding(0) var<uniform> perFrame: PerFrameData;
+@group(0) @binding(0) var<uniform> perView: PerViewData;
 @group(1) @binding(0) var<uniform> perDraw: PerDrawData;
 
 struct VertexInput {
@@ -46,7 +46,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let worldPosition = (perDraw.modelMatrix * vec4f(in.position, 1.0)).xyz;
 
     // Billboard: camera-facing quad in world space
-    let toCamera = normalize(perFrame.cameraPosition - worldPosition);
+    let toCamera = normalize(perView.cameraPosition - worldPosition);
     let worldUp = vec3f(0.0, 1.0, 0.0);
     let right = normalize(cross(worldUp, toCamera));
     let up = cross(toCamera, right);
@@ -57,7 +57,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let finalWorldPosition = worldPosition + offset;
 
     // Project to clip space
-    out.position = perFrame.viewProjectionMatrix * vec4f(finalWorldPosition, 1.0);
+    out.position = perView.viewProjectionMatrix * vec4f(finalWorldPosition, 1.0);
     out.color = unpackRgba(in.color);
 
     return out;

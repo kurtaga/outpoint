@@ -1,6 +1,10 @@
 #pragma once
 
+#include <set>
+
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
+
+#include "ecs/Entity.hpp"
 
 namespace renderer
 {
@@ -10,8 +14,8 @@ class Device;
 } // namespace renderer
 
 namespace ecs
-{ 
-    
+{
+
 class World;
 
 } // namespace ecs
@@ -19,11 +23,12 @@ class World;
 namespace tiles3d
 {
 
-class PrepareResources final : 
+class PrepareResources final :
     public Cesium3DTilesSelection::IPrepareRendererResources
 {
 public:
-    PrepareResources(renderer::Device& device, ecs::World& world);
+    PrepareResources(renderer::Device& device, ecs::World& world,
+        std::set<ecs::Entity>& managedEntities);
 
     // Raster overlays (not supported)
     void* prepareRasterInLoadThread(CesiumGltf::ImageAsset& image,
@@ -65,6 +70,7 @@ public:
 private:
     renderer::Device* device_;
     ecs::World* world_;
+    std::set<ecs::Entity>* managedEntities_;
 };
 
 } // namespace tiles3d

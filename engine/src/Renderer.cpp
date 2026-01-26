@@ -8,7 +8,7 @@
 #include "engine/DrawList.hpp"
 #include "engine/View.hpp"
 #include "engine/RenderTarget.hpp"
-#include "engine/PerFrameData.hpp"
+#include "engine/PerViewData.hpp"
 #include "engine/PerDrawData.hpp"
 
 namespace engine
@@ -29,17 +29,17 @@ Renderer::Renderer(renderer::Device& device, const RendererConfig& config)
 		.usage = renderer::TextureUsage::RenderTarget,
 		.label = "DepthTexture"
 	})
-	, perFrameBuffer_(device.createBuffer({
-		.size = sizeof(PerFrameData),
+	, perViewBuffer_(device.createBuffer({
+		.size = sizeof(PerViewData),
 		.usage = renderer::BufferUsage::Uniform,
-		.label = "PerFrameBuffer"
+		.label = "PerViewBuffer"
 		}))
-	, perFrameGroupSet_(device, {
+	, perViewGroupSet_(device, {
 		.entries = {
 			renderer::bgl::uniform(0, wgpu::ShaderStage::Vertex,
-				sizeof(PerFrameData), false)
+				sizeof(PerViewData), false)
 		},
-		.label = "PerFrameLayout"
+		.label = "PerViewLayout"
 		})
 	, perDrawBuffer_(device.createBuffer({
 		.size = sizeof(PerDrawData),
@@ -55,11 +55,11 @@ Renderer::Renderer(renderer::Device& device, const RendererConfig& config)
 		})
 {
 	// Build bind group with the uniform buffer.
-	perFrameGroupSet_.build({
+	perViewGroupSet_.build({
 		.entries = {
-			renderer::bg::buffer(0, perFrameBuffer_, 0, sizeof(PerFrameData))
+			renderer::bg::buffer(0, perViewBuffer_, 0, sizeof(PerViewData))
 		},
-		.label = "PerFrameGroup"
+		.label = "PerViewGroup"
 	});
 
 	perDrawGroupSet_.build({
@@ -91,7 +91,7 @@ Renderer::Renderer(renderer::Device& device, const RendererConfig& config)
 	pointCloudShader_ = device.createShaderModule({ shaderSource, "PointCloudShader" });
 
 	auto pipelineLayout = device.createPipelineLayout({
-		.bindGroupLayouts = { perFrameGroupSet_.layout().handle(), perDrawGroupSet_.layout().handle() },
+		.bindGroupLayouts = { perViewGroupSet_.layout().handle(), perDrawGroupSet_.layout().handle() },
 		.label = "PointCloudPipelineLayout"
 	});
 
@@ -164,7 +164,7 @@ void Renderer::setupGraph()
 			const auto& view = ctx.frame<RenderFrameData>().view;
 
 			// Bind view uniforms.
-			perFrameGroupSet_.bind(ctx.encoder, 0);
+			perViewGroupSet_.bind(ctx.encoder, 0);
 			perDrawGroupSet_.bind(ctx.encoder, 1);
 
 			// Draw point clouds.
@@ -200,18 +200,18 @@ void Renderer::render(const View& view, const DrawList& drawList,
 {
 	depthTexture_.resize(target.width, target.height);
 
-	// Upload per-frame uniform.
+	// Upload per-view uniform.
 	// Camera position is (0,0,0) for rendering because objects are camera-relative.
 	// (view.position contains ECEF coords for Tileset LOD but not for rendering)
 	glm::mat4 viewMatrix = glm::mat4(glm::transpose(view.rotation)); // inverse of rotation
-	PerFrameData perFrameData{
+	PerViewData perViewData{
 		.viewMatrix = viewMatrix,
 		.projectionMatrix = view.projection,
 		.viewProjectionMatrix = view.projection * viewMatrix,
 		.cameraPosition = glm::vec3(0.0f)
 	};
-	device_->writeBuffer(perFrameBuffer_, 0,
-		std::as_bytes(std::span{ &perFrameData, 1 }));
+	device_->writeBuffer(perViewBuffer_, 0,
+		std::as_bytes(std::span{ &perViewData, 1 }));
 
 	// Set textures for this frame.
 	graph_.setTexture(backbufferHandle_, target.color);

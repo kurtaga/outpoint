@@ -133,7 +133,7 @@ uint64_t BufferArena::alignmentForUsage(BufferUsage usage) const noexcept
 	case BufferUsage::Storage:
 		return config_.storageOffsetAlignmentBytes;
 	default:
-		return 4; // Basic alignment for vertex/index
+		return 4; // basic alignment for vertex/index
 	}
 }
 

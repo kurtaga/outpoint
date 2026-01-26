@@ -19,6 +19,7 @@
 #include <CesiumGltf/Accessor.h>
 
 #include "core/Utils.hpp"
+#include "engine/Coordinates.hpp"
 
 namespace tiles3d
 {
@@ -164,27 +165,12 @@ std::vector<LoadedPrimitive> load(const CesiumGltf::Model& model, const glm::dma
 {
     std::vector<LoadedPrimitive> out;
 
-    // Coordinate transforms:
-    //
-    // kYupToZup: (x, y, z) -> (x, -z, y)  [Y-up to Z-up]
-    // kZupToYup: (x, y, z) -> (x, z, -y)  [Z-up to Y-up, inverse of above]
-    //
     // cesium-native sets nodeMatrix = Z_UP_TO_Y_UP for .pnts files (glTF spec compliance).
-    // We apply kYupToZup to undo this, then tileTransform (ECEF), then kZupToYup for engine.
-    //
-    constexpr glm::dmat4 kYupToZup{
-        1,  0,  0, 0,
-        0,  0,  1, 0,
-        0, -1,  0, 0,
-        0,  0,  0, 1
-    };
+    // Pipeline: nodeMatrix (to Y-up) -> undo to Z-up -> tileTransform (ECEF) -> to Y-up engine
+    // For .pnts: nodeMatrix and yUpToZUp cancel, leaving just tileTransform -> zUpToYUp.
 
-    constexpr glm::dmat4 kZupToYup{
-        1,  0,  0, 0,
-        0,  0, -1, 0,
-        0,  1,  0, 0,
-        0,  0,  0, 1
-    };
+    const glm::dmat4& kYupToZup = engine::coords::Y_UP_TO_Z_UP;
+    const glm::dmat4& kZupToYup = engine::coords::Z_UP_TO_Y_UP;
 
     gltf::traverse_primitives(model,
         [&](const CesiumGltf::MeshPrimitive& primitive, const glm::dmat4& nodeMatrix)
@@ -194,16 +180,6 @@ std::vector<LoadedPrimitive> load(const CesiumGltf::Model& model, const glm::dma
                 auto points = extract_points(model, primitive);
                 if (!points.empty())
                 {
-                    // Transform pipeline (applied right-to-left):
-                    //
-                    // 1. bufferPosition (local coords, Z-up for .pnts)
-                    // 2. × nodeMatrix → Y-up model space (cesium adds Z_UP_TO_Y_UP)
-                    // 3. × kYupToZup → Z-up model space (required by 3D Tiles spec)
-                    // 4. × tileTransform → Z-up ECEF world
-                    // 5. × kZupToYup → Y-up engine coordinates
-                    //
-                    // For .pnts: nodeMatrix = Z_UP_TO_Y_UP, so step 2+3 cancel out.
-                    //
                     glm::dmat4 modelZup = kYupToZup * nodeMatrix;
                     glm::dmat4 worldZup = tileTransform * modelZup;
                     glm::dmat4 engineTransform = kZupToYup * worldZup;

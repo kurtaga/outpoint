@@ -11,7 +11,7 @@
 
 #include "renderer/Device.hpp"
 #include "ecs/World.hpp"
-#include "engine/Factory.hpp"
+#include "engine/Factories.hpp"
 
 namespace tiles3d
 {
@@ -25,8 +25,9 @@ struct TileMainResource
     std::vector<ecs::Entity> entities;
 };
 
-PrepareResources::PrepareResources(renderer::Device& device, ecs::World& world)
-    : device_(&device), world_(&world)
+PrepareResources::PrepareResources(renderer::Device& device, ecs::World& world,
+    std::set<ecs::Entity>& managedEntities)
+    : device_(&device), world_(&world), managedEntities_(&managedEntities)
 {
 }
 
@@ -75,7 +76,7 @@ void* PrepareResources::prepareInMainThread(Cesium3DTilesSelection::Tile& /*tile
             {
                 if (!data.empty())
                 {
-                    auto entity = engine::factory::createPointCloud(
+                    auto entity = engine::factory::create_point_cloud(
                         *device_,
                         *world_,
                         data,
@@ -84,6 +85,7 @@ void* PrepareResources::prepareInMainThread(Cesium3DTilesSelection::Tile& /*tile
                         true // hidden - visibility controlled by Tileset::update()
                     );
                     main->entities.push_back(entity);
+                    managedEntities_->insert(entity);
                 }
             }
             // Future: else if constexpr (std::is_same_v<T, std::vector<engine::Splat>>) { ... }
@@ -110,6 +112,7 @@ void PrepareResources::free(Cesium3DTilesSelection::Tile& /*tile*/,
     {
         for (auto entity : main->entities)
         {
+            managedEntities_->erase(entity);
             world_->destroy(entity);
         }
         delete main;

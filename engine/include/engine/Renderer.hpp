@@ -6,8 +6,8 @@
 #include "renderer/RenderPipeline.hpp"
 #include "renderer/ShaderModule.hpp"
 #include "renderer/Buffer.hpp"
-#include "engine/ResizableTexture.hpp"
-#include "engine/BindGroupSet.hpp"
+#include "engine/detail/ResizableTexture.hpp"
+#include "engine/detail/BindGroupSet.hpp"
 
 namespace renderer
 {
@@ -63,8 +63,8 @@ private:
 	renderer::ResourceHandle depthHandle_;
 	ResizableTexture depthTexture_;
 
-	renderer::Buffer perFrameBuffer_;
-	BindGroupSet perFrameGroupSet_;
+	renderer::Buffer perViewBuffer_;
+	BindGroupSet perViewGroupSet_;
 
 	renderer::Buffer perDrawBuffer_;
 	BindGroupSet perDrawGroupSet_;

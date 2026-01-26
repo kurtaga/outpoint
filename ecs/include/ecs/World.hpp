@@ -25,6 +25,7 @@ struct Children
     std::vector<Entity> entities{};
 };
 
+// TODO: understand better.
 // Wrapper around EnTT view that yields Entity handles and provides fast component access.
 // Must be defined at namespace scope to allow template member functions.
 template<typename EnttView>
@@ -44,7 +45,7 @@ public:
 
         Iterator& operator++()
         {
-            ++it;
+            it++;
             return *this;
         }
 

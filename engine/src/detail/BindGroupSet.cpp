@@ -1,4 +1,4 @@
-#include "engine/BindGroupSet.hpp"
+#include "engine/detail/BindGroupSet.hpp"
 
 #include "renderer/Device.hpp"
 

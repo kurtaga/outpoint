@@ -1,14 +1,11 @@
-#include "engine/Query.hpp"
+#include "engine/Queries.hpp"
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 
 #include "ecs/World.hpp"
-#include "engine/components/Transform.hpp"
-#include "engine/components/Camera.hpp"
-#include "engine/components/PointCloud.hpp"
-#include "engine/components/Hidden.hpp"
+#include "engine/Components.hpp"
 
 namespace engine::query
 {
@@ -36,14 +33,14 @@ View view(ecs::World& world, ecs::Entity cameraEntity)
 	return out;
 }
 
-DrawList drawList(ecs::World& world, const View& viewData)
+DrawList draw_list(ecs::World& world, const View& viewData)
 {
 	DrawList out;
 
 	auto view = world.view<Transform, PointCloud>();
 	for (auto entity : view)
 	{
-		// Skip hidden entities (e.g., tiles3d visibility sync)
+		// Skip hidden entities (e.g., tiles3d visibility sync).
 		if (world.has<Hidden>(entity))
 		{
 			continue;
@@ -57,18 +54,18 @@ DrawList drawList(ecs::World& world, const View& viewData)
 			continue;
 		}
 
-		// Compute camera-relative position (both are Y-up)
+		// Compute camera-relative position (both are Y-up).
 		glm::dvec3 worldPos = transform.position();
 		glm::dvec3 cameraRelative = worldPos - viewData.position;
 
-		// Build render matrix: keep rotation, use camera-relative position
+		// Build render matrix: keep rotation, use camera-relative position.
 		glm::dmat4 renderMatrix = transform.matrix.data;
 		renderMatrix[3] = glm::dvec4(cameraRelative, 1.0);
 
-		// Safe to convert to float - values are now camera-relative (small)
+		// Safe to convert to float - values are now camera-relative (small).
 		core::Matrix4f worldMatrix{ glm::mat4(renderMatrix) };
 
-		// TODO: Frustum culling against viewData.frustum
+		// TODO: Frustum culling against viewData.frustum.
 
 		out.pointCloudItems.push_back({
 			.vertexBuffer = &pointCloud.vertexBuffer,
@@ -80,18 +77,18 @@ DrawList drawList(ecs::World& world, const View& viewData)
 	return out;
 }
 
-std::vector<ecs::Entity> activeCameras(ecs::World& world)
+std::vector<ecs::Entity> active_cameras(ecs::World& world)
 {
 	std::vector<ecs::Entity> out;
 	world.entities<Transform, Camera, ActiveCamera>(out);
 	return out;
 }
 
-std::vector<View> activeViews(ecs::World& world)
+std::vector<View> active_views(ecs::World& world)
 {
 	std::vector<View> views;
 
-	std::vector<ecs::Entity> cameras = activeCameras(world);
+	std::vector<ecs::Entity> cameras = active_cameras(world);
 
 	views.reserve(cameras.size());
 	for (ecs::Entity camera : cameras)

@@ -8,7 +8,6 @@
 namespace engine
 {
 
-// Camera state. Raw components, consumers compute what they need.
 struct View
 {
 	glm::dvec3 position{ 0.0 };
@@ -18,6 +17,7 @@ struct View
 	glm::mat4 projection{ 1.0f };
 
 	core::Rect viewport;
+
 	core::Frustum frustum;
 };
 

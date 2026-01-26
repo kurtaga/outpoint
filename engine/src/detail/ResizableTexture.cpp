@@ -1,4 +1,4 @@
-#include "engine/ResizableTexture.hpp"
+#include "engine/detail/ResizableTexture.hpp"
 
 #include "renderer/Device.hpp"
 

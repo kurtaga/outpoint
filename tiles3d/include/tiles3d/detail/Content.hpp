@@ -15,7 +15,7 @@
 
 #include <glm/glm.hpp>
 
-#include "engine/primitives/Point.hpp"
+#include "engine/Primitives.hpp"
 
 namespace CesiumGltf
 {

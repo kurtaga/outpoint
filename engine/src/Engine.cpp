@@ -3,7 +3,7 @@
 #include <iostream>
 
 #include "engine/Renderer.hpp"
-#include "engine/Query.hpp"
+#include "engine/Queries.hpp"
 
 namespace engine
 {
@@ -66,7 +66,7 @@ void Engine::renderFrame(Renderer& renderer, const RenderTarget& target, std::sp
 	for (size_t i = 0; i < views.size(); i++)
 	{
 		const View& view = views[i];
-		DrawList draws = query::drawList(world_, view);
+		DrawList draws = query::draw_list(world_, view);
 
 		bool clear = (i == 0);
 		renderer.render(view, draws, target, clear);

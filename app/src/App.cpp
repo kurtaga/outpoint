@@ -7,11 +7,9 @@
 
 #include "engine/Engine.hpp"
 #include "engine/Renderer.hpp"
-#include "engine/components/Camera.hpp"
-#include "engine/components/Transform.hpp"
-#include "engine/components/OrbitCameraController.hpp"
+#include "engine/Components.hpp"
 #include "engine/Systems.hpp"
-#include "engine/Query.hpp"
+#include "engine/Queries.hpp"
 #include "tiles3d/Tileset.hpp"
 
 namespace app
@@ -71,10 +69,10 @@ void App::run()
 		float dt = engine.tick();
 
 		// Systems
-		engine::system::orbitCamera(world, window.input(), dt);
+		engine::system::orbit_camera(world, window.input(), dt);
 
 		// Query views from active cameras.
-		std::vector<engine::View> views = engine::query::activeViews(world);
+		std::vector<engine::View> views = engine::query::active_views(world);
 
 		// Update 3D Tiles tileset.
 		tileset.update(views);
