@@ -43,7 +43,8 @@ Cesium3DTilesSelection::ViewState to_view_state(const engine::View& view)
     glm::dvec3 position = glm::dvec3(Y_UP_TO_Z_UP *
         glm::dvec4(view.position, 1.0));
 
-    // Extract direction from rotation matrix (Y-up convention: column 2 is -forward)
+    // Extract direction from rotation matrix 
+    // Y-up convention: column 2 is -forward
     glm::dvec3 forwardYup = -glm::normalize(glm::dvec3(view.rotation[2]));
     glm::dvec3 upYup = glm::normalize(glm::dvec3(view.rotation[1]));
 
@@ -132,11 +133,11 @@ Tileset::Tileset(const TilesetDesc& desc, renderer::Device& device,
     options.mainThreadLoadingTimeLimit = 5.0;
     options.maximumCachedBytes = 512LL * 1024 * 1024;
 
-    // Create tileset from URL or Cesium ion
-    if (!desc.url.empty())
+    // Create tileset from URI or Cesium ion
+    if (!desc.uri.empty())
     {
         impl_->cesium = std::make_unique<Cesium3DTilesSelection::Tileset>(
-            externals, desc.url, options);
+            externals, desc.uri, options);
     }
     else if (desc.ion && desc.ion->assetId != 0)
     {

@@ -49,8 +49,10 @@ struct IonSource
 
 struct TilesetDesc
 {
-    std::string url;                  // if non-empty: load from URL
-    std::optional<IonSource> ion;     // if set: load from Cesium ion
+    // By default load by uri.
+    std::string uri;  
+    // If uri not set, load from Cesium ion.
+    std::optional<IonSource> ion;     
 
     double maxScreenSpaceError = 16.0;
     uint32_t maxSimultaneousLoads = 8;

@@ -73,6 +73,7 @@ DrawList draw_list(ecs::World& world, const View& viewData)
 		out.pointCloudItems.push_back({
 			.vertexBuffer = &pointCloud.vertexBuffer,
 			.count = pointCloud.count,
+			.pointSpacingMeters = pointCloud.pointSpacingMeters,
 			.worldMatrix = worldMatrix
 		});
 	}

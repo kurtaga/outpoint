@@ -54,7 +54,7 @@ ResourcePreparer::prepareInLoadThread(const CesiumAsync::AsyncSystem& asyncSyste
     return asyncSystem.createResolvedFuture(std::move(out));
 }
 
-void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& /*tile*/,
+void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
     void* pLoadThreadResult)
 {
     auto* primitives = static_cast<LoadThreadResult*>(pLoadThreadResult);
@@ -62,6 +62,14 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& /*tile
     {
         delete primitives;
         return nullptr;
+    }
+
+    // Use tile's geometric error as point spacing for CLOD.
+    // For point clouds, geometric error approximates the average spacing between points.
+    float pointSpacingMeters = static_cast<float>(tile.getGeometricError());
+    if (pointSpacingMeters <= 0.0f)
+    {
+        pointSpacingMeters = 1.0f;  // Fallback
     }
 
     auto resource = std::make_unique<TileResource>();
@@ -78,7 +86,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& /*tile
                 {
                     ecs::Entity entity = engine::factory::create_point_cloud(
                         *device_, *world_, data, primitive.worldMatrix,
-                        ecs::NullEntity, true);
+                        pointSpacingMeters, ecs::NullEntity, true);
 
                     resource->entities.push_back(entity);
                 }

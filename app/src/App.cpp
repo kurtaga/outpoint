@@ -58,7 +58,7 @@ void App::run()
 
 	// Load 3D Tiles tileset.
 	tiles3d::TilesetDesc webTilesetDesc{
-		.url =
+		.uri =
 			"https://3d.oslandia.com/"
 			"3dtiles/eglise_saint_blaise_arles/tileset.json"
 	};

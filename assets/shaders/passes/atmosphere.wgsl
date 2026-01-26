@@ -1,15 +1,11 @@
 #include "../volumetric/nishita.wgsl"
-#include "../uniforms/camera_uniform.wgsl"
+#include "../structs/view_uniforms.wgsl"
 
-@group(0) @binding(0) var<uniform> camera : CameraUniform;
-
-@group(0) @binding(1) var depthTexture : texture_depth_2d;
-
-@group(0) @binding(2) var depthSampler : sampler;
-
-@group(0) @binding(3) var colorTexture : texture_2d<f32>;
-
-@group(0) @binding(4) var colorSampler : sampler;
+@group(0) @binding(0) var<uniform> view: ViewUniforms;
+@group(0) @binding(1) var depthTexture: texture_depth_2d;
+@group(0) @binding(2) var depthSampler: sampler;
+@group(0) @binding(3) var colorTexture: texture_2d<f32>;
+@group(0) @binding(4) var colorSampler: sampler;
 
 struct VertexInput
 {
@@ -111,22 +107,18 @@ fn march_absorption(ray: Ray, t_start: f32, t_end: f32) -> f32
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4f
-{
-    // Pixel represents the center of the pixel
-    // NOTE: in.position is already the center of the pixel
-    // TODO: check if above is true
-    let pixel = floor(in.position.xy)+ vec2f(0.5);
-
-    let uv = pixel / vec2f(f32(camera.width), f32(camera.height));
+fn fs_main(in: VertexOutput) -> @location(0) vec4f {
+    let pixel = floor(in.position.xy) + vec2f(0.5);
+    let uv = pixel / vec2f(f32(view.width), f32(view.height));
 
     let sampled_color = textureSample(colorTexture, colorSampler, uv).rgb;
+    let sampled_depth = textureSample(depthTexture, depthSampler, uv);
 
-    let ray = make_camera_ray_sibaku(pixel, camera.width, camera.height,
-        camera.inverse_proj, camera.inverse_view);
+    let ray = make_camera_ray_sibaku(pixel, view.width, view.height,
+        view.inverseProjectionMatrix, view.inverseViewMatrix);
 
-    let earth_center_world = vec3f(0.0);
-    let earth_center_local = earth_center_world - camera.position;
+    // Earth center is at ECEF origin (0,0,0). Camera position is in ECEF.
+    let earth_center_local = -view.position;
 
     let earth: Sphere = make_earth(earth_center_local);
     let atmosphere: Volume = make_atmosphere(earth_center_local);
@@ -134,14 +126,25 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4f
     let sun: DirectionalLight = make_sun();
 
     let interval = intersect_atmosphere(ray, atmosphere, earth);
-
-    if (!interval.valid)
-    {
+    if (!interval.valid) {
         return vec4f(sampled_color, 1.0);
     }
 
-    let result = march_atmosphere(atmosphere, earth, sun, ray, interval.start, interval.end, 106u);
+    // Convert depth to linear distance along ray.
+    // depth == 1.0 means no geometry (sky), use full atmosphere interval.
+    // depth < 1.0 means geometry exists, clamp atmosphere march to geometry depth.
+    var t_end = interval.end;
+    if (sampled_depth < 1.0) {
+        let geometry_depth = linearizeDepth(sampled_depth, view.near, view.far);
+        t_end = min(t_end, geometry_depth);
+    }
 
+    // Skip atmosphere if geometry is closer than atmosphere start.
+    if (t_end <= interval.start) {
+        return vec4f(sampled_color, 1.0);
+    }
+
+    let result = march_atmosphere(atmosphere, earth, sun, ray, interval.start, t_end, 106u);
     let color = result.L + result.T * sampled_color;
 
     return vec4f(color, 1.0);

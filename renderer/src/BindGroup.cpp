@@ -39,6 +39,15 @@ wgpu::BindGroupEntry texture(uint32_t binding, const Texture& texture)
 	return entry;
 }
 
+wgpu::BindGroupEntry texture(uint32_t binding, wgpu::TextureView view)
+{
+	wgpu::BindGroupEntry entry{};
+	entry.binding = binding;
+	entry.textureView = view;
+
+	return entry;
+}
+
 } // namespace bg
 
 BindGroup::BindGroup(wgpu::BindGroup handle, std::string label)

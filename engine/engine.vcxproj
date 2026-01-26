@@ -149,8 +149,8 @@
     <ClInclude Include="include\engine\detail\DynamicBuffer.hpp" />
     <ClInclude Include="include\engine\Engine.hpp" />
     <ClInclude Include="include\engine\Factories.hpp" />
-    <ClInclude Include="include\engine\PerDrawData.hpp" />
-    <ClInclude Include="include\engine\PerViewData.hpp" />
+    <ClInclude Include="include\engine\PointCloudUniforms.hpp" />
+    <ClInclude Include="include\engine\ViewUniforms.hpp" />
     <ClInclude Include="include\engine\Primitives.hpp" />
     <ClInclude Include="include\engine\Queries.hpp" />
     <ClInclude Include="include\engine\Renderer.hpp" />

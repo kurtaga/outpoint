@@ -39,10 +39,10 @@
     <ClInclude Include="include\engine\Factories.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\engine\PerDrawData.hpp">
+    <ClInclude Include="include\engine\PointCloudUniforms.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\engine\PerViewData.hpp">
+    <ClInclude Include="include\engine\ViewUniforms.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\engine\Primitives.hpp">

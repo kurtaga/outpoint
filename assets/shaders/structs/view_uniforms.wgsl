@@ -1,4 +1,4 @@
-struct PerViewData {
+struct ViewUniforms {
     viewMatrix: mat4x4f,
     projectionMatrix: mat4x4f,
     viewProjectionMatrix: mat4x4f,

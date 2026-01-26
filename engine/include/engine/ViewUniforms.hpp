@@ -7,7 +7,7 @@
 namespace engine
 {
 
-struct PerViewData
+struct ViewUniforms
 {
 	glm::mat4 viewMatrix{ 1.0f };
 	glm::mat4 projectionMatrix{ 1.0f };
@@ -34,7 +34,7 @@ struct PerViewData
 	uint32_t _pad5 = 0;
 	uint32_t _pad6 = 0;
 };
-static_assert(sizeof(PerViewData) % 16 == 0);
+static_assert(sizeof(ViewUniforms) % 16 == 0);
 
 
 } // namespace engine

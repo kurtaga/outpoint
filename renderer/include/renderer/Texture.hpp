@@ -8,15 +8,19 @@
 namespace renderer
 {
 
-// Texture usage that wraps wgpu::TextureUsage flags.
-// Each usage implies the necessary flags for common operations.
+// Texture usage presets that map to common wgpu::TextureUsage combinations.
+// TODO: think about the fact RenderTarget and DepthStencil
+// also have sampled usage (if that is really ok).
 enum class TextureUsage : uint8_t
 {
 	None,
-	Sampled, // binded and sampled in shaders
-	Storage, // storage for compute read/write
-	RenderTarget, // color attachment for rendering
-	DepthStencil, // depth/stencil attachment
+	Sampled, // sampled in shaders
+	Storage, // compute read/write
+	// Both RenderTarget and DepthStencil include TextureBinding by default because
+	// render targets are almost always sampled later (post-processing, deferred
+	// rendering, shadow sampling, SSAO, etc.).
+	RenderTarget, // color attachment and sampled 
+	DepthStencil, // depth attachment and sampled 
 };
 
 constexpr wgpu::TextureUsage to_wgpu(TextureUsage usage)
@@ -32,7 +36,7 @@ constexpr wgpu::TextureUsage to_wgpu(TextureUsage usage)
 	case TextureUsage::RenderTarget:
 		return wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
 	case TextureUsage::DepthStencil:
-		return wgpu::TextureUsage::RenderAttachment;
+		return wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding;
 	default:
 		return wgpu::TextureUsage::None;
 	}

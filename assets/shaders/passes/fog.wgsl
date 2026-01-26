@@ -2,7 +2,7 @@
 #include "../volumetric/volume.wgsl"
 #include "../volumetric/density.wgsl"
 #include "../volumetric/integrator.wgsl"
-#include "../uniforms/camera_uniform.wgsl"
+#include "../structs/camera_uniform.wgsl"
 
 @group(0) @binding(0) var<uniform> camera : CameraUniform;
 

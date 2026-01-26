@@ -1,10 +1,10 @@
-#include "../uniforms/per_view_data.wgsl"
-#include "../uniforms/per_draw_data.wgsl"
+#include "../structs/view_uniforms.wgsl"
+#include "../structs/point_cloud_uniforms.wgsl"
 
-@group(0) @binding(0) var<uniform> perView: PerViewData;
-@group(1) @binding(0) var<uniform> perDraw: PerDrawData;
+@group(0) @binding(0) var<uniform> view: ViewUniforms;
+@group(1) @binding(0) var<uniform> pointCloud: PointCloudUniforms;
 
-// Hardcoded quad vertices - no vertex buffer needed.
+// Quad corners for point billboards.
 const QUAD_CORNERS = array<vec2f, 6>(
     vec2f(-1.0, -1.0),
     vec2f( 1.0, -1.0),
@@ -15,7 +15,6 @@ const QUAD_CORNERS = array<vec2f, 6>(
 );
 
 struct VertexInput {
-    // Per-instance (point data)
     @location(0) position: vec3f,
     @location(1) color: u32,
 }
@@ -37,25 +36,49 @@ fn unpackRgba(c: u32) -> vec4f {
 fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
 
-    // Get quad corner from hardcoded array
     let corner = QUAD_CORNERS[vertexIndex % 6];
 
-    // Transform point to world space
-    let worldPosition = (perDraw.worldMatrix * vec4f(in.position, 1.0)).xyz;
+    // Transform point to camera-relative world space.
+    let worldPosition = (pointCloud.worldMatrix * vec4f(in.position, 1.0)).xyz;
 
-    // Billboard: view-aligned quad (all billboards face camera direction)
-    // In camera-relative space, camera is at origin, so we use -forward.
-    let toCamera = -perView.forward;
-    let right = normalize(cross(perView.up, toCamera));
+    // Distance-based LOD (camera is at origin in camera-relative space).
+    let dist = length(worldPosition);
+    let targetSpacing = dist * 0.005;
+
+    // Screen-center falloff: higher density at screen center.
+    let clip = view.viewProjectionMatrix * vec4f(worldPosition, 1.0);
+    let ndc = clip.xyz / clip.w;
+    let dc = length(ndc.xy);
+    let densityFalloff = 0.5;
+    let minDensity = 0.5;
+    let densityFactor = max(1.0 - densityFalloff * dc, minDensity);
+    let effectiveSpacing = targetSpacing / densityFactor;
+
+    // LOD ratio: how much of this tile's points should be visible.
+    let lodRatio = clamp(pointCloud.pointSpacingMeters / effectiveSpacing, 0.0, 1.0);
+
+    // Randomized CLOD dithering.
+    let hashVal = fract(sin(dot(in.position.xy, vec2f(12.9898, 78.233))) * 43758.5453);
+    if (hashVal > lodRatio) {
+        out.position = vec4f(0.0, 0.0, 0.0, 0.0);
+        out.color = vec4f(0.0);
+        return out;
+    }
+
+    // Billboard: view-aligned quad.
+    // In camera-relative space, camera is at origin.
+    let toCamera = -view.forward;
+    let right = normalize(cross(view.up, toCamera));
     let up = cross(toCamera, right);
 
-    // Point size
-    let pointSize = 0.75;
+    // Point size: base + distance scaling.
+    let basePointSize = 0.02;
+    let clodFactor = 0.001;
+    let pointSize = basePointSize + dist * clodFactor;
     let offset = (right * corner.x + up * corner.y) * pointSize;
     let finalWorldPosition = worldPosition + offset;
 
-    // Project to clip space
-    out.position = perView.viewProjectionMatrix * vec4f(finalWorldPosition, 1.0);
+    out.position = view.viewProjectionMatrix * vec4f(finalWorldPosition, 1.0);
     out.color = unpackRgba(in.color);
 
     return out;

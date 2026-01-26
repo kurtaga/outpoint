@@ -123,6 +123,9 @@ struct PointCloud
 
 	// WebGPU draw() counts are 32-bit.
 	uint32_t count = 0;
+
+	// Average spacing between points, used for CLOD dithering.
+	float pointSpacingMeters = 1.0f;
 };
 
 // Tag component - entities with this are excluded from rendering.

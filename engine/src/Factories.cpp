@@ -10,7 +10,7 @@ namespace engine::factory
 
 ecs::Entity create_point_cloud(renderer::Device& device, ecs::World& world,
 	std::span<const Point> points, const glm::dmat4& worldMatrix,
-	ecs::Entity parent, bool hiddenOnCreation)
+	float pointSpacingMeters, ecs::Entity parent, bool hiddenOnCreation)
 {
 	if (points.empty())
 	{
@@ -32,6 +32,7 @@ ecs::Entity create_point_cloud(renderer::Device& device, ecs::World& world,
 	world.emplace<PointCloud>(entity, PointCloud{
 		.vertexBuffer = std::move(instanceBuffer),
 		.count = static_cast<uint32_t>(points.size()),
+		.pointSpacingMeters = pointSpacingMeters,
 	});
 
 	if (hiddenOnCreation)

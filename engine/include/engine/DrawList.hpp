@@ -19,6 +19,7 @@ struct PointCloudDrawItem
 {
 	const renderer::Buffer* vertexBuffer = nullptr;
 	uint32_t count = 0;
+	float pointSpacingMeters = 1.0f;
 
 	core::Matrix4f worldMatrix{ 1.0 };
 };

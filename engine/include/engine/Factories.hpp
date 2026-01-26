@@ -30,9 +30,11 @@ namespace factory
 {
 
 // Creates a point cloud entity in the world from points and transform.
-// hidden: show or hide entity when spawned.
+// pointSpacingMeters: average spacing between points, used for CLOD.
+// hiddenOnCreation: show or hide entity when spawned.
 ecs::Entity create_point_cloud(renderer::Device& device, ecs::World& world,
 	std::span<const Point> points, const glm::dmat4& worldMatrix,
+	float pointSpacingMeters = 1.0f,
 	ecs::Entity parent = ecs::NullEntity, bool hiddenOnCreation = false);
 
 // Shows an entity (removes Hidden tag if present).

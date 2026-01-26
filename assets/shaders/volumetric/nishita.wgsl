@@ -1,41 +1,43 @@
 #include "../light/directional_light.wgsl"
 #include "volume.wgsl"
 
-const RE = 6360; // Earth radius (meters)
-const RA = 6420; // Atmosphere radius (meters)
+// Real Earth scale (meters)
+const RE: f32 = 6366000.0; // Earth radius (~6371 km)
+const RA: f32 = 6471000.0; // Atmosphere radius (100km above surface)
 
-const HR : f32 = 7.994f; // Rayleigh scale height (meters)
-const HM : f32 = 1.200f; // Mie scale height (meters)
+const HR: f32 = 8500.0; // Rayleigh scale height (~8.5 km)
+const HM: f32 = 1200.0; // Mie scale height (~1.2 km)
 
-fn make_earth(center: vec3f) -> Sphere
-{
+fn make_earth(center: vec3f) -> Sphere {
     return Sphere(center, RE);
 }
 
-fn make_atmosphere(center: vec3f) -> Volume
-{
+fn make_atmosphere(center: vec3f) -> Volume {
     return Volume(
         0u, // sphere geometry
         Sphere(center, RA),
         2u,
         array<Substance, 3>(
+            // Rayleigh scattering (air molecules)
             Substance(
-                1u,
+                1u, // density_type = HEIGHT
                 DensityParams(HR),
-                vec3f(0.0),
-                vec3f(5.8e-3, 13.5e-3, 33.1e-3),
-                PhaseParams(1u, 0.0)
+                vec3f(0.0), // no absorption
+                vec3f(5.8e-6, 13.5e-6, 33.1e-6), // scattering coefficients (1/m)
+                PhaseParams(1u, 0.0) // Rayleigh phase
             ),
+            // Mie scattering (aerosols)
             Substance(
                 1u, // density_type = HEIGHT
                 DensityParams(HM),
-                vec3f(4e-3),
-                vec3f(21e-3),
-                PhaseParams(2u, 0.98)
+                vec3f(4e-6), // absorption
+                vec3f(21e-6), // scattering
+                PhaseParams(2u, 0.76) // Mie phase, g=0.76
             ),
+            // Unused slot
             Substance(
                 0u,
-                DensityParams(0),
+                DensityParams(0.0),
                 vec3f(0.0),
                 vec3f(0.0),
                 PhaseParams(0u, 0.0)
@@ -78,27 +80,22 @@ fn calculate_height(earth: Sphere, point: vec3f) -> f32
     return distance - earth.radius;
 }
 
-fn sample_sun(sun: DirectionalLight, atmosphere: Volume, earth: Sphere, ray: Ray, t_start: f32, t_end: f32, deleted: u32) -> vec3f
-{
+fn sample_sun(sun: DirectionalLight, atmosphere: Volume, earth: Sphere, ray: Ray, t_start: f32, t_end: f32, deleted: u32) -> vec3f {
     var tau: vec3f = vec3f(0.0); // optical depth
     var t: f32 = t_start;
 
-    let step_size = 20.0f;
+    // Step size scaled for real Earth (was 20.0 for toy scale)
+    let step_size = 2000.0;
     let number_of_steps = u32(ceil((t_end - t_start) / step_size));
-    // let step_size: f32 = (t_end - t_start) / f32(number_of_steps);
-    for (var i = 0u; i < number_of_steps; i = i + 1u)
-    {
+
+    for (var i = 0u; i < number_of_steps; i = i + 1u) {
         let dt: f32 = min(step_size, t_end - t);
         let point: vec3f = ray_point(ray, t + 0.5 * dt);
 
-        for (var s = 0u; s < atmosphere.substance_count; s = s + 1u)
-        {
+        for (var s = 0u; s < atmosphere.substance_count; s = s + 1u) {
             let substance = atmosphere.substances[s];
-
             let height = calculate_height(earth, point);
-
             let rho: f32 = density(substance, height);
-
             tau += rho * (substance.sigma_a + substance.sigma_s) * dt;
         }
 
@@ -106,8 +103,7 @@ fn sample_sun(sun: DirectionalLight, atmosphere: Volume, earth: Sphere, ray: Ray
     }
 
     // Beer–Lambert attenuation
-    let T = exp(-tau); // exp() works on vec3f
-
+    let T = exp(-tau);
     return sun.color * sun.intensity * T;
 }
 

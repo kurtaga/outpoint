@@ -6,10 +6,13 @@
 #include "renderer/RenderPipeline.hpp"
 #include "renderer/ShaderModule.hpp"
 #include "renderer/Buffer.hpp"
+#include "renderer/Sampler.hpp"
+#include "renderer/BindGroupLayout.hpp"
+#include "renderer/BindGroup.hpp"
 #include "engine/detail/ResizableTexture.hpp"
 #include "engine/detail/BindGroupSet.hpp"
 #include "engine/detail/DynamicBuffer.hpp"
-#include "engine/PerDrawData.hpp"
+#include "engine/PointCloudUniforms.hpp"
 
 namespace renderer
 {
@@ -56,24 +59,35 @@ public:
 
 private:
 	void setupGraph();
+	void rebuildSkyBindGroup();
 
 	renderer::Device* device_;
 	renderer::RenderGraph graph_;
 
 	// Graph resources
 	renderer::ResourceHandle backbufferHandle_;
+	renderer::ResourceHandle intermediateHandle_;
 	renderer::ResourceHandle depthHandle_;
 	ResizableTexture depthTexture_;
+	ResizableTexture intermediateTexture_;
 
 	renderer::Buffer perViewBuffer_;
 	BindGroupSet perViewGroupSet_;
 
-	DynamicBuffer<PerDrawData> perDrawBuffer_;
+	DynamicBuffer<PointCloudUniforms> perDrawBuffer_;
 	BindGroupSet perDrawGroupSet_;
 
 	// Point cloud pipeline
 	renderer::ShaderModule pointCloudShader_;
 	renderer::RenderPipeline pointCloudPipeline_;
+
+	// Sky/atmosphere pipeline
+	renderer::ShaderModule skyShader_;
+	renderer::RenderPipeline skyPipeline_;
+	renderer::BindGroupLayout skyBindGroupLayout_;
+	renderer::BindGroup skyBindGroup_;
+	renderer::Sampler linearSampler_;
+	renderer::Sampler nearestSampler_;  // For depth texture (non-filtering)
 };
 
 } // namespace engine
