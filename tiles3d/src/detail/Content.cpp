@@ -161,16 +161,12 @@ std::vector<engine::Point> extract_points(const CesiumGltf::Model& model,
 namespace content
 {
 
-std::vector<LoadedPrimitive> load(const CesiumGltf::Model& model, const glm::dmat4& tileTransform)
+std::vector<PrimitiveRenderData> load(const CesiumGltf::Model& model, const glm::dmat4& jsonMatrixZUp)
 {
-    std::vector<LoadedPrimitive> out;
+    std::vector<PrimitiveRenderData> out;
 
-    // cesium-native sets nodeMatrix = Z_UP_TO_Y_UP for .pnts files (glTF spec compliance).
-    // Pipeline: nodeMatrix (to Y-up) -> undo to Z-up -> tileTransform (ECEF) -> to Y-up engine
-    // For .pnts: nodeMatrix and yUpToZUp cancel, leaving just tileTransform -> zUpToYUp.
-
-    const glm::dmat4& kYupToZup = engine::coords::Y_UP_TO_Z_UP;
-    const glm::dmat4& kZupToYup = engine::coords::Z_UP_TO_Y_UP;
+    // NOTE: cesium-native sets nodeMatrix = Z_UP_TO_Y_UP for
+    // .pnts files (glTF spec Y-up compliance).
 
     gltf::traverse_primitives(model,
         [&](const CesiumGltf::MeshPrimitive& primitive, const glm::dmat4& nodeMatrix)
@@ -180,11 +176,13 @@ std::vector<LoadedPrimitive> load(const CesiumGltf::Model& model, const glm::dma
                 auto points = extract_points(model, primitive);
                 if (!points.empty())
                 {
-                    glm::dmat4 modelZup = kYupToZup * nodeMatrix;
-                    glm::dmat4 worldZup = tileTransform * modelZup;
-                    glm::dmat4 engineTransform = kZupToYup * worldZup;
+                    using namespace engine::coords;
 
-                    out.push_back({engineTransform, std::move(points)});
+                    glm::dmat4 nodeZUp = Y_UP_TO_Z_UP * nodeMatrix;
+                    glm::dmat4 worldZUp = jsonMatrixZUp * nodeZUp;
+                    glm::dmat4 worldYUp = Z_UP_TO_Y_UP * worldZUp;
+
+                    out.push_back({ worldYUp, std::move(points)});
                 }
             }
             // Future: else if (is_gaussian_splat(primitive)) { ... }

@@ -6,6 +6,9 @@
 namespace core
 {
 
+// TODO: around the codebase sometimes glm::dmat sometimes 
+// Matrix4 are used. Think about consistency.
+
 template<int C,/*olumns*/ int R/*ows*/, typename P/*recision*/>
 struct Matrix
 {

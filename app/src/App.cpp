@@ -44,23 +44,38 @@ void App::run()
 		.depthFormat = wgpu::TextureFormat::Depth24Plus,
 	} };
 
-	// Load 3D Tiles tileset.
-	tiles3d::Tileset tileset(
-		{ .url = "https://3d.oslandia.com/3dtiles/eglise_saint_blaise_arles/tileset.json" },
-		device, world, engine.threadPool()
-	);
-
 	// Create camera.
 	auto camera = world.create();
 	world.emplace<engine::Transform>(camera);
 	world.emplace<engine::Camera>(camera, engine::Camera{
 		.viewport = { 0, 0, window.width(), window.height() }
-	});
+		});
 	world.emplace<engine::OrbitCameraController>(camera, engine::OrbitCameraController{
-		.target = glm::dvec3(831555.0, 20.7, -6287615.0),
 		.distance = 10.0f
-	});
+		});
 	world.emplace<engine::ActiveCamera>(camera);
+
+	// Load 3D Tiles tileset.
+	tiles3d::Tileset tileset{
+		tiles3d::TilesetDesc{
+			.ion = tiles3d::IonSource{
+				.assetId = 4224725,
+				.accessToken =
+					"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+					"eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2Uz"
+					"MzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9."
+					"4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA"
+			}
+		},
+		device, world, engine.threadPool()
+	};
+
+	tileset.onRootLoaded(
+		[&](const glm::dvec3 center)
+		{
+			world.get<engine::OrbitCameraController>(camera).target = center;
+		}
+	);
 
 	// Main loop.
 	while (!engine.isCloseRequested())

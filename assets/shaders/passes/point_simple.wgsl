@@ -11,7 +11,7 @@ struct PerViewData {
 
 // Per-draw data (group 1) - bound per object
 struct PerDrawData {
-    modelMatrix: mat4x4f,
+    worldMatrix: mat4x4f,
 }
 
 @group(0) @binding(0) var<uniform> perView: PerViewData;
@@ -43,7 +43,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
 
     // Transform point to world space
-    let worldPosition = (perDraw.modelMatrix * vec4f(in.position, 1.0)).xyz;
+    let worldPosition = (perDraw.worldMatrix * vec4f(in.position, 1.0)).xyz;
 
     // Billboard: camera-facing quad in world space
     let toCamera = normalize(perView.cameraPosition - worldPosition);
@@ -52,7 +52,7 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let up = cross(toCamera, right);
 
     // Point size
-    let pointSize = 0.05;
+    let pointSize = 0.75;
     let offset = (right * in.corner.x + up * in.corner.y) * pointSize;
     let finalWorldPosition = worldPosition + offset;
 

@@ -32,7 +32,7 @@ namespace factory
 // Creates a point cloud entity in the world from points and transform.
 // hidden: show or hide entity when spawned.
 ecs::Entity create_point_cloud(renderer::Device& device, ecs::World& world,
-	std::span<const Point> points, const glm::dmat4& modelMatrix,
+	std::span<const Point> points, const glm::dmat4& worldMatrix,
 	ecs::Entity parent = ecs::NullEntity, bool hiddenOnCreation = false);
 
 // Shows an entity (removes Hidden tag if present).

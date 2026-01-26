@@ -9,7 +9,7 @@ namespace engine::factory
 {
 
 ecs::Entity create_point_cloud(renderer::Device& device, ecs::World& world,
-	std::span<const Point> points, const glm::dmat4& modelMatrix,
+	std::span<const Point> points, const glm::dmat4& worldMatrix,
 	ecs::Entity parent, bool hiddenOnCreation)
 {
 	if (points.empty())
@@ -27,7 +27,7 @@ ecs::Entity create_point_cloud(renderer::Device& device, ecs::World& world,
 
 	auto entity = world.create(parent);
 
-	world.emplace<Transform>(entity, core::Matrix4d{ modelMatrix });
+	world.emplace<Transform>(entity, core::Matrix4d{ worldMatrix });
 
 	world.emplace<PointCloud>(entity, PointCloud{
 		.vertexBuffer = std::move(instanceBuffer),

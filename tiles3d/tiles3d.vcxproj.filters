@@ -21,7 +21,7 @@
     <ClInclude Include="pch.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\tiles3d\detail\PrepareResources.hpp">
+    <ClInclude Include="include\tiles3d\detail\ResourcePreparer.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\tiles3d\detail\TaskProcessor.hpp">
@@ -44,7 +44,7 @@
     <ClCompile Include="pch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\detail\PrepareResources.cpp">
+    <ClCompile Include="src\detail\ResourcePreparer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\Tileset.cpp">

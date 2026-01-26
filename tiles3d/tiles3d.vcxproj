@@ -144,7 +144,7 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\tiles3d\detail\Gltf.hpp" />
     <ClInclude Include="include\tiles3d\detail\Content.hpp" />
-    <ClInclude Include="include\tiles3d\detail\PrepareResources.hpp" />
+    <ClInclude Include="include\tiles3d\detail\ResourcePreparer.hpp" />
     <ClInclude Include="include\tiles3d\detail\TaskProcessor.hpp" />
     <ClInclude Include="include\tiles3d\Tileset.hpp" />
     <ClInclude Include="pch.h" />
@@ -157,7 +157,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="src\detail\Content.cpp" />
-    <ClCompile Include="src\detail\PrepareResources.cpp" />
+    <ClCompile Include="src\detail\ResourcePreparer.cpp" />
     <ClCompile Include="src\Tileset.cpp" />
     <ClCompile Include="tiles.cpp" />
   </ItemGroup>

@@ -182,7 +182,7 @@ void Renderer::setupGraph()
 
 				// Upload per-draw uniform.
 				PerDrawData drawData{
-					.modelMatrix = item.worldMatrix.data,
+					.worldMatrix = item.worldMatrix.data,
 				};
 				device_->writeBuffer(perDrawBuffer_, 0,
 					std::as_bytes(std::span{ &drawData, 1 }));

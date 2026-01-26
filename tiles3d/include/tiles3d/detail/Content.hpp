@@ -27,18 +27,17 @@ struct Model;
 namespace tiles3d
 {
 
-// Variant of possible primitive content types.
-// Each type represents extracted GPU-ready data.
+// Variant of supported primitive content types.
 using PrimitiveContent = std::variant<
-    std::vector<engine::Point>     // Point cloud
-    // std::vector<engine::Splat>  // Gaussian splat (future)
+    std::vector<engine::Point> // point cloud
+    // std::vector<engine::Splat>  // TODO: gaussian splat
 >;
 
 // Result of loading a single primitive from glTF.
-// One entity will be created per LoadedPrimitive.
-struct LoadedPrimitive
+// One entity will be created per PrimitiveRenderData.
+struct PrimitiveRenderData
 {
-    glm::dmat4 transform{1.0};
+    glm::dmat4 worldMatrix{1.0};
     PrimitiveContent content;
 };
 
@@ -46,10 +45,9 @@ namespace content
 {
 
 // Loads all supported primitives from a glTF model.
-// Returns one LoadedPrimitive per primitive that contains supported content.
-// Primitives with unsupported types (e.g. triangle meshes) are skipped.
-// tileTransform: the tile's ECEF transform from tileset.json (combined with node transform)
-std::vector<LoadedPrimitive> load(const CesiumGltf::Model& model, const glm::dmat4& tileTransform);
+// jsonMatrixZUp: the tile's ECEF transform from tileset.json.
+std::vector<PrimitiveRenderData> load(const CesiumGltf::Model& model,
+    const glm::dmat4& jsonMatrixZUp);
 
 } // namespace content
 
