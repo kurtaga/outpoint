@@ -13,7 +13,7 @@ namespace renderer
 namespace shader
 {
 
-namespace
+namespace // anonymous
 {
 
 std::string readFile(const std::filesystem::path& path)
@@ -47,7 +47,7 @@ std::string preprocessImpl(const std::filesystem::path& currentPath,
 
 	if (includedFiles.count(key))
 	{
-		return ""; // Already included, skip.
+		return ""; // already included, skip.
 	}
 
 	includeStack.insert(key);
@@ -115,8 +115,6 @@ std::string preprocess(const std::filesystem::path& basePath, const std::string&
 }
 
 } // namespace shader
-
-// ShaderModule
 
 ShaderModule::ShaderModule(wgpu::ShaderModule handle, std::string label)
 	: module_(std::move(handle)), label_(std::move(label))

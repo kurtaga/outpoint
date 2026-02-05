@@ -1,8 +1,8 @@
-#include "../structs/view_uniforms.wgsl"
-#include "../structs/point_cloud_uniforms.wgsl"
+#include "../common/view_uniforms.wgsl"
+#include "../common/point_cloud_uniforms.wgsl"
 
-@group(0) @binding(0) var<uniform> view: ViewUniforms;
-@group(1) @binding(0) var<uniform> pointCloud: PointCloudUniforms;
+@group(0) @binding(0) var<uniform> view: PerView;
+@group(1) @binding(0) var<uniform> pointCloud: PerPointCloud;
 
 // Quad corners for point billboards.
 const QUAD_CORNERS = array<vec2f, 6>(
@@ -57,8 +57,8 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOu
     // LOD ratio: how much of this tile's points should be visible.
     let lodRatio = clamp(pointCloud.pointSpacingMeters / effectiveSpacing, 0.0, 1.0);
 
-    // Randomized CLOD dithering.
-    let hashVal = fract(sin(dot(in.position.xy, vec2f(12.9898, 78.233))) * 43758.5453);
+    // Randomized CLOD dithering (cheap hash, no sin).
+    let hashVal = fract(dot(in.position, vec3f(127.1, 311.7, 74.7)) * 43758.5453);
     if (hashVal > lodRatio) {
         out.position = vec4f(0.0, 0.0, 0.0, 0.0);
         out.color = vec4f(0.0);

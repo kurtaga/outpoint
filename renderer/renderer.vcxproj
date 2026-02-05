@@ -113,7 +113,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)rc/include;$(SolutionDir)imgui/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:/Libraries/imgui/v1.92.3</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rc/include;$(SolutionDir)imgui/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:/Libraries/imgui/v1.92.3</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -132,7 +132,7 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)rc/include;$(SolutionDir)imgui/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:/Libraries/imgui/v1.92.3</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)rc/include;$(SolutionDir)imgui/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:/Libraries/imgui/v1.92.3</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -203,9 +203,6 @@
   <ItemGroup>
     <ProjectReference Include="..\imgui\imgui.vcxproj">
       <Project>{c19398f8-8d44-466f-a4d2-5ca8e1b7dca4}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\rrc\rrc.vcxproj">
-      <Project>{52e529b7-f6dd-47d5-92f6-1c9f9b254d18}</Project>
     </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

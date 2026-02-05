@@ -40,7 +40,7 @@ struct SamplerDesc
 };
 
 // Common sampler presets.
-namespace sam
+namespace sampler
 {
 
 inline SamplerDesc linear_clamp()

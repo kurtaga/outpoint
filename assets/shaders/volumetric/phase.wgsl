@@ -1,4 +1,4 @@
-#include "../constants.wgsl"
+#include "../common/constants.wgsl"
 #include "substance.wgsl"
 
 fn phase_isotropic() -> f32

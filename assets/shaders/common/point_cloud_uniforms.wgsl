@@ -1,4 +1,4 @@
-struct PointCloudUniforms {
+struct PerPointCloud {
     worldMatrix: mat4x4f,
 
     pointSpacingMeters: f32,

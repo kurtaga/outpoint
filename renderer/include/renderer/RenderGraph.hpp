@@ -16,6 +16,31 @@ namespace renderer
 {
 
 class Device;
+class RenderGraph;
+
+// Size mode for render graph-managed textures.
+enum class SizeMode
+{
+	MatchFrame, // uses frame dimensions (passed to execute())
+	ScaleFrame, // uses frame dimensions * scale
+	Absolute, // fixed dimensions
+};
+
+// Descriptor for graph-managed textures.
+// Named RenderGraphTextureDesc to distinguish from renderer::TextureDesc.
+struct GraphTextureDesc
+{
+	wgpu::TextureFormat format = wgpu::TextureFormat::RGBA8Unorm;
+	TextureUsage usage = TextureUsage::RenderTarget;
+	SizeMode sizeMode = SizeMode::MatchFrame;
+
+	float scale = 1.0f; // for ScaleFrame mode
+
+	uint32_t width = 0; // for Absolute mode
+	uint32_t height = 0; // for Absolute mode
+
+	std::string label;
+};
 
 // Lightweight handle to a graph-managed resource.
 // Includes generation to detect stale handles after graph rebuild.
@@ -32,6 +57,7 @@ struct ResourceHandle
 struct ColorAttachment
 {
 	ResourceHandle texture;
+
 	wgpu::LoadOp loadOp = wgpu::LoadOp::Clear;
 	wgpu::StoreOp storeOp = wgpu::StoreOp::Store;
 	wgpu::Color clearValue = { 0.0, 0.0, 0.0, 1.0 };
@@ -86,9 +112,17 @@ struct RenderPassContext
 		return frameData_ != nullptr;
 	}
 
+	// Access texture view within pass execution.
+	[[nodiscard]] wgpu::TextureView textureView(ResourceHandle handle) const;
+
+	// Get texture version for cache invalidation.
+	// Version increments whenever the texture is recreated (e.g., on resize).
+	[[nodiscard]] uint32_t textureVersion(ResourceHandle handle) const;
+
 private:
 	friend class RenderGraph;
 
+	RenderGraph* graph_ = nullptr;
 	const void* frameData_ = nullptr;
 	const std::type_info* frameType_ = nullptr;
 };
@@ -135,6 +169,11 @@ struct Viewport
 // Options for RenderGraph::execute().
 struct ExecuteOptions
 {
+	// Frame dimensions for MatchFrame/ScaleFrame textures.
+	// Required when using textures with non-Absolute SizeMode.
+	uint32_t frameWidth = 0;
+	uint32_t frameHeight = 0;
+
 	// If set, overrides the loadOp for all color attachments.
 	std::optional<wgpu::LoadOp> colorLoadOverride;
 
@@ -181,9 +220,9 @@ public:
 
 	// Resource Management
 
-	// Create graph-owned texture.
-	// Created on first execute(), reused across frames.
-	ResourceHandle createTexture(const std::string& name, const TextureDesc& desc);
+	// Create graph-owned transient texture.
+	// Textures are created/resized automatically in execute() based on SizeMode.
+	ResourceHandle createTexture(const GraphTextureDesc& desc);
 
 	// Import external texture (e.g., swapchain).
 	// Must call setTexture() each frame before execute().
@@ -193,7 +232,12 @@ public:
 	void setTexture(ResourceHandle handle, wgpu::TextureView view);
 
 	// Get texture info (for creating compatible resources).
+	// Returns nullptr for imported textures or if texture not yet created.
+	// Note: Prefer using textureVersion() for cache invalidation.
 	[[nodiscard]] const TextureDesc* getTextureDesc(ResourceHandle handle) const;
+
+	// Get texture version for cache invalidation (increments on resize).
+	[[nodiscard]] uint32_t getTextureVersion(ResourceHandle handle) const;
 
 	// Pass Registration
 
@@ -224,6 +268,23 @@ public:
 	}
 
 private:
+	friend struct RenderPassContext;
+
+	struct TextureSlot
+	{
+		std::string name;
+		uint32_t generation = 0;  // Handle generation (for stale detection)
+		uint32_t version = 0;     // Increments on resize (for cache invalidation)
+		bool imported = false;
+
+		// For imported textures: set each frame via setTexture().
+		wgpu::TextureView importedView;
+
+		// For owned textures:
+		GraphTextureDesc desc;    // The description (with SizeMode)
+		Texture ownedTexture;     // Actual GPU texture
+	};
+
 	// Internal execute implementation.
 	void executeImpl(const void* frameData, const std::type_info* frameType,
 	                 const ExecuteOptions& options);
@@ -234,22 +295,8 @@ private:
 	// Get texture view for a handle (imported or graph-owned).
 	wgpu::TextureView getTextureView(ResourceHandle handle) const;
 
-	// Ensure graph-owned textures are created.
-	void ensureTexturesCreated();
-
-	struct TextureSlot
-	{
-		std::string name;
-		TextureDesc desc;
-		uint32_t generation = 0;
-		bool imported = false;
-
-		// For imported: set each frame via setTexture().
-		wgpu::TextureView importedView;
-
-		// For graph-owned: created lazily, persists across frames.
-		Texture ownedTexture;
-	};
+	// Ensure transient texture has correct size, recreating if needed.
+	void ensureTextureSize(TextureSlot& slot, uint32_t frameWidth, uint32_t frameHeight);
 
 	struct RenderPassData
 	{

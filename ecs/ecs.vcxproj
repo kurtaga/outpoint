@@ -111,7 +111,7 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectD‏ir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)rc/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectD‏ir)include;$(SolutionDir)core/include;$(SolutionDir)rc/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>
@@ -130,7 +130,7 @@
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectD‏ir)include;$(SolutionDir)core/include;$(SolutionDir)rrc/include;$(SolutionDir)rc/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectD‏ir)include;$(SolutionDir)core/include;$(SolutionDir)rc/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
     </ClCompile>
     <Link>

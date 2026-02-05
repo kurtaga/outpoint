@@ -1,5 +1,5 @@
 #include "../light/directional_light.wgsl"
-#include "volume.wgsl"
+#include "../volumetric/volume.wgsl"
 
 // Real Earth scale (meters)
 const RE: f32 = 6366000.0; // Earth radius (~6371 km)
@@ -102,7 +102,7 @@ fn sample_sun(sun: DirectionalLight, atmosphere: Volume, earth: Sphere, ray: Ray
         t += dt;
     }
 
-    // Beer–Lambert attenuation
+    // Beer-Lambert attenuation
     let T = exp(-tau);
     return sun.color * sun.intensity * T;
 }
@@ -129,7 +129,7 @@ fn march_atmosphere(atmosphere: Volume, earth: Sphere, sun: DirectionalLight, ra
         let point: vec3f = ray_point(ray, t + 0.5 * dt);
 
         // Total extinction coefficient (per channel)
-        // Unit is 1 / length (e.g. 1/meter) 
+        // Unit is 1 / length (e.g. 1/meter)
         // Answers the question: what is the probability that a photon will be removed from current direction?
         // If particle from different substances can kill or deflect the photon, the probabilities add up
         var sigma_t: vec3f = vec3f(0.0);
@@ -153,7 +153,7 @@ fn march_atmosphere(atmosphere: Volume, earth: Sphere, sun: DirectionalLight, ra
 
         let dT: vec3f = exp(-sigma_t * dt); // Beer's law
         let lost: vec3f = T * (1.0 - dT); // amount of light scattered or absorbed at this point
-       
+
         let sun_ray: Ray = Ray(point, -sun.direction);
 
         let sun_ray_earth_interval: Interval = intersect_sphere(sun_ray, earth);
@@ -191,7 +191,7 @@ fn march_atmosphere(atmosphere: Volume, earth: Sphere, sun: DirectionalLight, ra
 
             let sigma_s_i: vec3f = rho * substance.sigma_s;
 
-            // Albedo_i(x) = σ_s_i(x) / σ_t(x)
+            // Albedo_i(x) = sigma_s_i(x) / sigma_t(x)
             // Attention to division by zero
             let albedo: vec3f = vec3f(
                 select(0.0, sigma_s_i.x / sigma_t.x, sigma_t.x > 0.0),
@@ -203,7 +203,7 @@ fn march_atmosphere(atmosphere: Volume, earth: Sphere, sun: DirectionalLight, ra
 
             L += Li * lost * albedo * phase_val;
         }
-        
+
 
         T *= dT; // apply outscattering and absorption
         t += dt;

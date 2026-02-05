@@ -47,4 +47,12 @@ void BindGroupSet::bind(wgpu::RenderPassEncoder& encoder, uint32_t group,
 		dynamicOffsets.data());
 }
 
+void BindGroupSet::bind(wgpu::ComputePassEncoder& encoder, uint32_t group,
+	std::span<const uint32_t> dynamicOffsets) const
+{
+	encoder.SetBindGroup(group, group_.handle(),
+		static_cast<uint32_t>(dynamicOffsets.size()),
+		dynamicOffsets.data());
+}
+
 } // namespace engine

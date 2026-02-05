@@ -103,7 +103,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>D:\libraries\googletest\v1.17.0\googletest\include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)renderer/include;$(SolutionDir)rrc/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>D:\libraries\googletest\v1.17.0\googletest\include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -119,7 +119,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>D:\libraries\googletest\v1.17.0\googletest\include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)renderer/include;$(SolutionDir)rrc/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>D:\libraries\googletest\v1.17.0\googletest\include;$(SolutionDir)core/include;$(SolutionDir)ecs/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

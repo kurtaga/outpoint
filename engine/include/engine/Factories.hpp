@@ -24,6 +24,7 @@ namespace engine
 {
 
 struct Point;
+struct Gaussian;
 
 // Factory functions for creating entities with components.
 namespace factory
@@ -34,7 +35,11 @@ namespace factory
 // hiddenOnCreation: show or hide entity when spawned.
 ecs::Entity create_point_cloud(renderer::Device& device, ecs::World& world,
 	std::span<const Point> points, const glm::dmat4& worldMatrix,
-	float pointSpacingMeters = 1.0f,
+	float pointSpacingMeters = 1.0f, ecs::Entity parent = ecs::NullEntity,
+	bool hiddenOnCreation = false);
+
+ecs::Entity create_gaussian_splat(renderer::Device& device, ecs::World& world,
+	std::span<const Gaussian> gaussians, const glm::dmat4& worldMatrix,
 	ecs::Entity parent = ecs::NullEntity, bool hiddenOnCreation = false);
 
 // Shows an entity (removes Hidden tag if present).

@@ -3,156 +3,102 @@
 #include <span>
 
 #include "renderer/Device.hpp"
-#include "renderer/PipelineLayout.hpp"
 #include "core/Utils.hpp"
 #include "engine/DrawList.hpp"
 #include "engine/View.hpp"
 #include "engine/RenderTarget.hpp"
-#include "engine/ViewUniforms.hpp"
-#include "engine/PointCloudUniforms.hpp"
+#include "engine/PerView.hpp"
+#include "engine/Pass.hpp"
+#include "engine/PointCloudRenderPass.hpp"
+#include "engine/GaussianSplatPreprocessPass.hpp"
+#include "engine/GaussianSplatSortPass.hpp"
+#include "engine/GaussianSplatRenderPass.hpp"
+#include "engine/AtmospherePass.hpp"
 
 namespace engine
 {
 
-// Frame data passed to render graph callbacks.
-struct RenderFrameData
+namespace
 {
-	const View& view;
-	const DrawList* draws = nullptr;
-};
 
-Renderer::Renderer(renderer::Device& device, const RendererConfig& config)
-	: device_(&device)
-	, graph_(device)
-	, depthTexture_(device, {
-		.format = config.depthFormat,
-		.usage = renderer::TextureUsage::DepthStencil,
-		.label = "DepthTexture"
-	})
-	, intermediateTexture_(device, {
-		.format = config.colorFormat,
-		.usage = renderer::TextureUsage::RenderTarget,  // Already includes TextureBinding
-		.label = "IntermediateColor"
-	})
-	, perViewBuffer_(device.createBuffer({
-		.size = sizeof(ViewUniforms),
+RendererSharedResources createSharedResources(renderer::Device& device)
+{
+	RendererSharedResources shared;
+
+	shared.perViewBuffer = device.createBuffer({
+		.size = sizeof(PerView),
 		.usage = renderer::BufferUsage::Uniform,
 		.label = "PerViewBuffer"
-		}))
-	, perViewGroupSet_(device, {
-		.entries = {
-			renderer::bgl::uniform(0, wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
-				sizeof(ViewUniforms), false)
-		},
-		.label = "PerViewLayout"
-		})
-	, perDrawBuffer_(device, {
-		.usage = renderer::BufferUsage::Uniform,
-		.label = "PerDrawBuffer"
-		})
-	, perDrawGroupSet_(device, {
-		.entries = {
-			renderer::bgl::uniform(0, wgpu::ShaderStage::Vertex,
-				sizeof(PointCloudUniforms), true)  // hasDynamicOffset = true
-		},
-		.label = "PerDrawLayout"
-		})
-	, linearSampler_(device.createSampler(renderer::sam::linear_clamp()))
-	, nearestSampler_(device.createSampler(renderer::sam::nearest_clamp()))
-{
-	// Build bind group with the uniform buffer.
-	perViewGroupSet_.build({
-		.entries = {
-			renderer::bg::buffer(0, perViewBuffer_, 0, sizeof(ViewUniforms))
-		},
-		.label = "PerViewGroup"
 	});
 
-	// Create point cloud shader and pipeline.
-	auto shaderSource = renderer::shader::load(core::asset("shaders/passes/point_simple.wgsl"));
-	pointCloudShader_ = device.createShaderModule({ shaderSource, "PointCloudShader" });
-
-	auto pipelineLayout = device.createPipelineLayout({
-		.bindGroupLayouts = { perViewGroupSet_.layout().handle(), perDrawGroupSet_.layout().handle() },
-		.label = "PointCloudPipelineLayout"
-	});
-
-	pointCloudPipeline_ = device.createRenderPipeline({
-		.vertex = {
-			.module = &pointCloudShader_,
-			.entryPoint = "vs_main",
-			.buffers = {
-				// Slot 0: Point data (per-instance)
-				// Quad corners are hardcoded in shader using vertex_index.
-				{
-					.stride = sizeof(float) * 3 + sizeof(uint32_t),
-					.stepMode = wgpu::VertexStepMode::Instance,
-					.attributes = {
-						renderer::VertexAttribute{ 0, wgpu::VertexFormat::Float32x3, 0 },
-						{ 1, wgpu::VertexFormat::Uint32, sizeof(float) * 3 }
-					}
-				}
-			}
-		},
-		.fragment = renderer::FragmentState{
-			.module = &pointCloudShader_,
-			.entryPoint = "fs_main",
-			.targets = {{ config.colorFormat }}
-		},
-		.depthStencil = renderer::DepthStencilState{
-			.format = config.depthFormat,
-			.depthWriteEnabled = true,
-			.depthCompare = wgpu::CompareFunction::Less
-		},
-		.label = "PointCloudPipeline"
-	}, &pipelineLayout);
-
-	// Create sky/atmosphere shader and pipeline.
-	auto skySource = renderer::shader::load(core::asset("shaders/passes/atmosphere.wgsl"));
-	skyShader_ = device.createShaderModule({ skySource, "SkyShader" });
-
-	// Sky bind group layout: uniform + depth texture + sampler + color texture + sampler
-	skyBindGroupLayout_ = device.createBindGroupLayout({
+	shared.perViewBindGroupLayout = device.createBindGroupLayout({
 		.entries = {
-			renderer::bgl::uniform(0, wgpu::ShaderStage::Fragment, sizeof(ViewUniforms)),
-			renderer::bgl::texture_2D(1, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Depth),
-			renderer::bgl::sampler(2, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::NonFiltering),
-			renderer::bgl::texture_2D(3, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Float),
-			renderer::bgl::sampler(4, wgpu::ShaderStage::Fragment, wgpu::SamplerBindingType::Filtering),
+			renderer::bgl::uniform(0,
+				wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
+				sizeof(PerView), false)
 		},
-		.label = "SkyBindGroupLayout"
+		.label = "PerViewBindGroupLayout"
 	});
 
-	auto skyPipelineLayout = device.createPipelineLayout({
-		.bindGroupLayouts = { skyBindGroupLayout_.handle() },
-		.label = "SkyPipelineLayout"
+	shared.perViewBindGroup = device.createBindGroup(shared.perViewBindGroupLayout, {
+		.entries = {
+			renderer::bg::buffer(0, shared.perViewBuffer, 0, sizeof(PerView))
+		},
+		.label = "PerViewBindGroup"
 	});
 
-	skyPipeline_ = device.createRenderPipeline({
-		.vertex = {
-			.module = &skyShader_,
-			.entryPoint = "vs_main",
-			.buffers = {}  // Fullscreen triangle - no vertex buffers
-		},
-		.fragment = renderer::FragmentState{
-			.module = &skyShader_,
-			.entryPoint = "fs_main",
-			.targets = {{ config.colorFormat }}
-		},
-		// No depth test/write - sky composites over everything
-		.label = "SkyPipeline"
-	}, &skyPipelineLayout);
+	shared.linearSampler = device.createSampler(renderer::sampler::linear_clamp());
+	shared.nearestSampler = device.createSampler(renderer::sampler::nearest_clamp());
 
-	setupGraph();
+	return shared;
 }
 
-Renderer::~Renderer() = default;
+} // namespace
 
-void Renderer::setupGraph()
+template <typename T, typename... Args>
+T* Renderer::addPass(Args&&... args)
 {
+	auto pass = std::make_unique<T>(std::forward<Args>(args)...);
+	T* ptr = pass.get();
+	passes_.push_back(std::move(pass));
+	return ptr;
+}
+
+Renderer::Renderer(renderer::Device& device, const RendererConfig& config)
+	: device_(device)
+	, graph_(device)
+	, config_(config)
+	, sharedResources_(createSharedResources(device))
+{
+	// Create passes.
+	auto* pointCloudPass = addPass<PointCloudRenderPass>(device, sharedResources_);
+	auto* gaussianSplatPreprocessPass = addPass<GaussianSplatPreprocessPass>(device, sharedResources_);
+	auto* gaussianSplatSortPass = addPass<GaussianSplatSortPass>(device, sharedResources_);
+	auto* gaussianSplatRenderPass = addPass<GaussianSplatRenderPass>(device, sharedResources_);
+	auto* atmospherePass = addPass<AtmospherePass>(device, sharedResources_);
+
+	// Initialize all passes.
+	for (auto& pass : passes_)
+	{
+		pass->init(config);
+	}
+
+	// Setup render graph.
 	backbufferHandle_ = graph_.importTexture("backbuffer");
-	intermediateHandle_ = graph_.importTexture("intermediate");
-	depthHandle_ = graph_.importTexture("depth");
+
+	intermediateHandle_ = graph_.createTexture({
+		.format = config_.colorFormat,
+		.usage = renderer::TextureUsage::RenderTarget,
+		.sizeMode = renderer::SizeMode::MatchFrame,
+		.label = "IntermediateColor"
+	});
+
+	depthHandle_ = graph_.createTexture({
+		.format = config_.depthFormat,
+		.usage = renderer::TextureUsage::DepthStencil,
+		.sizeMode = renderer::SizeMode::MatchFrame,
+		.label = "Depth"
+	});
 
 	// Pass 1: Render point clouds to intermediate texture.
 	graph_.addRenderPass({
@@ -161,42 +107,60 @@ void Renderer::setupGraph()
 			.texture = intermediateHandle_,
 			.loadOp = wgpu::LoadOp::Clear,
 			.storeOp = wgpu::StoreOp::Store,
-			.clearValue = { 0.0, 0.0, 0.0, 1.0 }  // Black - sky will fill background
+			.clearValue = { 0.0, 0.0, 0.0, 1.0 }
 		}},
 		.depthAttachment = renderer::DepthAttachment{
 			.texture = depthHandle_,
 			.loadOp = wgpu::LoadOp::Clear,
-			.storeOp = wgpu::StoreOp::Store,  // Keep depth for sky pass
+			.storeOp = wgpu::StoreOp::Store,
 			.clearValue = 1.0f
 		}
 	},
-		[this](renderer::RenderPassContext& ctx)
+		[pointCloudPass](renderer::RenderPassContext& ctx)
 		{
-			const auto& draws = ctx.frame<RenderFrameData>().draws;
-
-			perViewGroupSet_.bind(ctx.encoder, 0);
-			ctx.encoder.SetPipeline(pointCloudPipeline_.handle());
-
-			for (size_t i = 0; i < draws->pointCloudItems.size(); ++i)
-			{
-				const auto& item = draws->pointCloudItems[i];
-				if (!item.vertexBuffer || item.count == 0)
-				{
-					continue;
-				}
-
-				uint32_t offset = perDrawBuffer_.offset(i);
-				perDrawGroupSet_.bind(ctx.encoder, 1, std::span{ &offset, 1 });
-
-				ctx.encoder.SetVertexBuffer(0, item.vertexBuffer->handle());
-				ctx.encoder.Draw(6, item.count);
-			}
+			pointCloudPass->execute(ctx);
 		}
 	);
 
-	// Pass 2: Sky/atmosphere composites over geometry to backbuffer.
+	// Pass 2: Preprocess gaussian splats (calculate depths).
+	graph_.addComputePass("gaussian_splat_preprocess",
+		[gaussianSplatPreprocessPass](renderer::ComputePassContext& ctx)
+		{
+			gaussianSplatPreprocessPass->execute(ctx);
+		}
+	);
+
+	// Pass 3: Sort gaussian splats by depth (back-to-front).
+	graph_.addComputePass("gaussian_splat_sort",
+		[gaussianSplatSortPass](renderer::ComputePassContext& ctx)
+		{
+			gaussianSplatSortPass->execute(ctx);
+		}
+	);
+
+	// Pass 4: Render gaussian splats (transparent, sorted back-to-front).
 	graph_.addRenderPass({
-		.name = "sky",
+		.name = "gaussian_splats",
+		.colorAttachments = {{
+			.texture = intermediateHandle_,
+			.loadOp = wgpu::LoadOp::Load,
+			.storeOp = wgpu::StoreOp::Store,
+		}},
+		.depthAttachment = renderer::DepthAttachment{
+			.texture = depthHandle_,
+			.loadOp = wgpu::LoadOp::Load,
+			.storeOp = wgpu::StoreOp::Store,
+		}
+	},
+		[gaussianSplatRenderPass](renderer::RenderPassContext& ctx)
+		{
+			gaussianSplatRenderPass->execute(ctx);
+		}
+	);
+
+	// Pass 5: Atmosphere composites over geometry to backbuffer.
+	graph_.addRenderPass({
+		.name = "atmosphere",
 		.colorAttachments = {{
 			.texture = backbufferHandle_,
 			.loadOp = wgpu::LoadOp::Clear,
@@ -204,110 +168,58 @@ void Renderer::setupGraph()
 			.clearValue = { 0.0, 0.0, 0.0, 1.0 }
 		}}
 	},
-		[this](renderer::RenderPassContext& ctx)
+		[atmospherePass](renderer::RenderPassContext& ctx)
 		{
-			ctx.encoder.SetPipeline(skyPipeline_.handle());
-			ctx.encoder.SetBindGroup(0, skyBindGroup_.handle());
-			ctx.encoder.Draw(3);  // Fullscreen triangle
+			atmospherePass->execute(ctx);
 		}
 	);
+
+	// Set atmosphere texture handles after graph creates them.
+	atmospherePass->setTextureHandles(depthHandle_, intermediateHandle_);
 }
 
-void Renderer::rebuildSkyBindGroup()
-{
-	skyBindGroup_ = device_->createBindGroup(skyBindGroupLayout_, {
-		.entries = {
-			renderer::bg::buffer(0, perViewBuffer_, 0, sizeof(ViewUniforms)),
-			renderer::bg::texture(1, depthTexture_.texture().createView()),
-			renderer::bg::sampler(2, nearestSampler_),
-			renderer::bg::texture(3, intermediateTexture_.texture().createView()),
-			renderer::bg::sampler(4, linearSampler_),
-		},
-		.label = "SkyBindGroup"
-	});
-}
+Renderer::~Renderer() = default;
 
 void Renderer::render(const View& view, const DrawList& drawList,
-                      const RenderTarget& target, bool clear)
+	const RenderTarget& target, bool clear)
 {
-	bool depthResized = depthTexture_.resize(target.width, target.height);
-	bool intermediateResized = intermediateTexture_.resize(target.width, target.height);
-
-	// Rebuild sky bind group if textures changed.
-	if (depthResized || intermediateResized || !skyBindGroup_)
-	{
-		rebuildSkyBindGroup();
-	}
-
 	// Upload per-view uniform.
-	// viewMatrix: transforms world to view space (inverse of camera's world transform)
-	// For camera-relative rendering, this is just the inverse rotation (no translation).
 	glm::mat4 viewMatrix = glm::mat4(glm::transpose(view.rotation));
-	glm::mat4 inverseViewMatrix = glm::mat4(view.rotation); // Camera's world rotation
+	glm::mat4 inverseViewMatrix = glm::mat4(view.rotation);
 	glm::mat4 inverseProjectionMatrix = glm::inverse(view.projection);
 
-	ViewUniforms perViewData{
+	float fx = view.projection[0][0] * target.width * 0.5f;
+	float fy = view.projection[1][1] * target.height * 0.5f;
+
+	PerView perView{
 		.viewMatrix = viewMatrix,
 		.projectionMatrix = view.projection,
 		.viewProjectionMatrix = view.projection * viewMatrix,
 		.inverseViewMatrix = inverseViewMatrix,
 		.inverseProjectionMatrix = inverseProjectionMatrix,
-		.position = glm::vec3(view.position), // Actual ECEF position (for sky shader)
-		._pad0 = 0.0f,
-		.forward = -glm::vec3(view.rotation[2]), // -Z axis of rotation
-		._pad1 = 0.0f,
-		.up = glm::vec3(view.rotation[1]), // Y axis of rotation
-		._pad2 = 0.0f,
+		.inverseViewProjectionMatrix = glm::inverse(view.projection * viewMatrix),
+		.position = glm::vec3(view.position),
+		.forward = -glm::vec3(view.rotation[2]),
+		.up = glm::vec3(view.rotation[1]),
 		.near = view.near,
 		.far = view.far,
-		._pad3 = 0.0f,
-		._pad4 = 0.0f,
 		.width = target.width,
 		.height = target.height,
-		._pad5 = 0,
-		._pad6 = 0,
+		.focal = glm::vec2(fx, fy),
 	};
-	device_->writeBuffer(perViewBuffer_, 0,
-		std::as_bytes(std::span{ &perViewData, 1 }));
 
-	// Upload all per-draw uniforms before rendering.
-	// WebGPU queue.writeBuffer schedules writes - if we write to the same
-	// location multiple times, only the last value is seen by draws.
-	// Solution: write each draw's data at a different offset, use dynamic binding.
-	if (!drawList.pointCloudItems.empty())
-	{
-		bool reallocated = perDrawBuffer_.reserve(drawList.pointCloudItems.size());
-		if (reallocated)
-		{
-			// Buffer changed, rebuild bind group
-			perDrawGroupSet_.build({
-				.entries = {
-					renderer::bg::buffer(0, perDrawBuffer_.buffer(), 0, sizeof(PointCloudUniforms))
-				},
-				.label = "PerDrawGroup"
-			});
-		}
+	device_.writeBuffer(sharedResources_.perViewBuffer, 0,
+		std::as_bytes(std::span{ &perView, 1 }));
 
-		for (size_t i = 0; i < drawList.pointCloudItems.size(); ++i)
-		{
-			const auto& item = drawList.pointCloudItems[i];
-			PointCloudUniforms drawData{
-				.worldMatrix = item.worldMatrix.data,
-				.pointSpacingMeters = item.pointSpacingMeters,
-			};
-			perDrawBuffer_.write(i, drawData);
-		}
-	}
-
-	// Set textures for this frame.
+	// Set imported texture for this frame.
 	graph_.setTexture(backbufferHandle_, target.color);
-	graph_.setTexture(intermediateHandle_, intermediateTexture_.texture().createView());
-	graph_.setTexture(depthHandle_, depthTexture_.texture().createView());
 
-	RenderFrameData frameData{ view, &drawList };
+	FrameData frameData{ drawList };
 
-	// Execute with viewport and load op overrides.
+	// Execute with frame dimensions and options.
 	renderer::ExecuteOptions options;
+	options.frameWidth = target.width;
+	options.frameHeight = target.height;
 	options.viewport = renderer::Viewport{
 		static_cast<float>(view.viewport.x),
 		static_cast<float>(view.viewport.y),

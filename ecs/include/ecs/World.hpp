@@ -259,6 +259,17 @@ public:
         return EntityView<decltype(enttView)>{ enttView };
     }
 
+    // Returns a view with excluded components (more efficient than checking has<T>()).
+    // Example:
+    //   auto view = world.view<Transform, PointCloud>(entt::exclude<Hidden>);
+    //   for (auto entity : view) { ... }
+    template<typename... Components, typename... Exclude>
+    [[nodiscard]] auto view(entt::exclude_t<Exclude...>)
+    {
+        auto enttView = registry_.view<Components...>(entt::exclude<Exclude...>);
+        return EntityView<decltype(enttView)>{ enttView };
+    }
+
     // Fills output vector with all entities that have the specified components.
     // Clears the vector first. Use this in hot paths to avoid allocation churn.
     template<typename... Components>

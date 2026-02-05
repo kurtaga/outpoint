@@ -4,13 +4,19 @@
 #include <span>
 
 #include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 #include "engine/Engine.hpp"
 #include "engine/Renderer.hpp"
 #include "engine/Components.hpp"
 #include "engine/Systems.hpp"
 #include "engine/Queries.hpp"
+#include "engine/Factories.hpp"
+#include "engine/Primitives.hpp"
 #include "tiles3d/Tileset.hpp"
+
+#include "core/SplatReader.hpp"
+#include "core/Utils.hpp"
 
 namespace app
 {
@@ -85,6 +91,46 @@ void App::run()
 			auto& ctrl = world.get<engine::GlobeCameraController>(camera);
 			// Set camera target to tileset center.
 			ctrl.target = center;
+
+			// Test: Load a gaussian splat at tileset center.
+			size_t splatCount = 0;
+			std::vector<glm::vec3> positions;
+			std::vector<glm::vec3> scales;
+			std::vector<glm::quat> rotations;
+			std::vector<uint32_t> colors;
+
+			core::SplatReader::read(
+				core::asset("splats/nike.splat"),
+				{ .centerOnZero = true },
+				splatCount, positions, scales, rotations, colors);
+
+			if (splatCount > 0)
+			{
+				std::vector<engine::Gaussian> gaussians(splatCount);
+				for (size_t i = 0; i < splatCount; ++i)
+				{
+					gaussians[i] = {
+						.position = positions[i],
+						._pad0 = 0.0f,
+						.scale = scales[i],
+						._pad1 = 0.0f,
+						.rotation = rotations[i],
+						.sh_dc = colors[i],
+						.opacity = 1.0f,
+						._pad2 = 0.0f,
+						._pad3 = 0.0f,
+					};
+				}
+
+				// Place splat at tileset center with 90° Z rotation.
+				glm::dmat4 worldMatrix = glm::translate(glm::dmat4(1.0), center);
+				worldMatrix = glm::rotate(worldMatrix, glm::radians(90.0), glm::dvec3(0.0, 0.0, 1.0));
+
+				auto splatEntity = engine::factory::create_gaussian_splat(
+					device, world, gaussians, worldMatrix);
+
+				std::cout << "Loaded " << splatCount << " gaussians" << std::endl;
+			}
 		}
 	);
 

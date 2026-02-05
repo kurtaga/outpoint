@@ -36,45 +36,59 @@ View view(ecs::World& world, ecs::Entity cameraEntity)
 	return out;
 }
 
-DrawList draw_list(ecs::World& world, const View& viewData)
+core::Matrix4f to_view_relative(const Transform& transform, const View& view)
+{
+	glm::dmat4 copy = transform.matrix.data;
+
+	glm::dvec3 relativeTranslation = transform.position() - view.position;
+
+	copy[3] = glm::dvec4(relativeTranslation, 1.0);
+
+	return core::Matrix4f{ glm::mat4(copy) };
+}
+
+DrawList draw_list(ecs::World& world, const View& view)
 {
 	DrawList out;
 
-	auto view = world.view<Transform, PointCloud>();
-	for (auto entity : view)
+	auto pointClouds = world.view<Transform, PointCloud>(entt::exclude<Hidden>);
+	for (auto entity : pointClouds)
 	{
-		// Skip hidden entities (e.g., tiles3d visibility sync).
-		if (world.has<Hidden>(entity))
-		{
-			continue;
-		}
-
-		auto& transform = view.get<Transform>(entity);
-		auto& pointCloud = view.get<PointCloud>(entity);
+		auto& transform = pointClouds.get<Transform>(entity);
+		auto& pointCloud = pointClouds.get<PointCloud>(entity);
 
 		if (!pointCloud.vertexBuffer || pointCloud.count == 0)
 		{
 			continue;
 		}
 
-		// Compute camera-relative position (both are Y-up).
-		glm::dvec3 worldPos = transform.position();
-		glm::dvec3 cameraRelative = worldPos - viewData.position;
-
-		// Build render matrix: keep rotation, use camera-relative position.
-		glm::dmat4 renderMatrix = transform.matrix.data;
-		renderMatrix[3] = glm::dvec4(cameraRelative, 1.0);
-
-		// Safe to convert to float - values are now camera-relative (small).
-		core::Matrix4f worldMatrix{ glm::mat4(renderMatrix) };
-
-		// TODO: Frustum culling against viewData.frustum.
+		// TODO: Frustum culling against view.frustum.
 
 		out.pointCloudItems.push_back({
 			.vertexBuffer = &pointCloud.vertexBuffer,
 			.count = pointCloud.count,
 			.pointSpacingMeters = pointCloud.pointSpacingMeters,
-			.worldMatrix = worldMatrix
+			.worldMatrix = to_view_relative(transform, view)
+		});
+	}
+
+	auto splats = world.view<Transform, GaussianSplat>(entt::exclude<Hidden>);
+	for (auto entity : splats)
+	{
+		auto& transform = splats.get<Transform>(entity);
+		auto& splat = splats.get<GaussianSplat>(entity);
+
+		if (splat.count == 0)
+		{
+			continue;
+		}
+
+		out.gaussianSplatItems.push_back({
+			.gaussianBuffer = &splat.gaussianBuffer,
+			.depthBuffer = &splat.depthBuffer,
+			.indexBuffer = &splat.indexBuffer,
+			.count = splat.count,
+			.worldMatrix = to_view_relative(transform, view)
 		});
 	}
 
@@ -84,7 +98,9 @@ DrawList draw_list(ecs::World& world, const View& viewData)
 std::vector<ecs::Entity> active_cameras(ecs::World& world)
 {
 	std::vector<ecs::Entity> out;
+
 	world.entities<Transform, Camera, ActiveCamera>(out);
+
 	return out;
 }
 

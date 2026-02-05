@@ -25,6 +25,11 @@ class DynamicBuffer
 public:
 	static constexpr size_t MinCapacity = 4;
 
+	// TODO
+	// Default constructor - creates an uninitialized buffer.
+	// Must call init() or move-assign from a valid buffer before use.
+	DynamicBuffer() = default;
+
 	explicit DynamicBuffer(renderer::Device& device, const DynamicBufferDesc& desc = {})
 		: device_(&device), usage_(desc.usage), label_(desc.label)
 	{
@@ -39,12 +44,9 @@ public:
 
 	// Moveable.
 	DynamicBuffer(DynamicBuffer&& other) noexcept
-		: device_(other.device_)
-		, usage_(other.usage_)
-		, buffer_(std::move(other.buffer_))
-		, stride_(other.stride_)
-		, capacity_(other.capacity_)
-		, label_(std::move(other.label_))
+		: device_(other.device_), usage_(other.usage_),
+		buffer_(std::move(other.buffer_)), stride_(other.stride_),
+		capacity_(other.capacity_), label_(std::move(other.label_))
 	{
 		other.device_ = nullptr;
 		other.capacity_ = 0;
@@ -120,14 +122,17 @@ private:
 		return (value + alignment - 1) & ~(alignment - 1);
 	}
 
-	static uint32_t getAlignment(renderer::Device& device, renderer::BufferUsage usage)
+	static uint32_t getAlignment(renderer::Device& device,
+		renderer::BufferUsage usage)
 	{
 		switch (usage)
 		{
 		case renderer::BufferUsage::Uniform:
-			return static_cast<uint32_t>(device.limits().minUniformOffsetAlignmentBytes);
+			return static_cast<uint32_t>(
+				device.limits().minUniformOffsetAlignmentBytes);
 		case renderer::BufferUsage::Storage:
-			return static_cast<uint32_t>(device.limits().minStorageOffsetAlignmentBytes);
+			return static_cast<uint32_t>(
+				device.limits().minStorageOffsetAlignmentBytes);
 		default:
 			return static_cast<uint32_t>(1);
 		}

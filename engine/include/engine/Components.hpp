@@ -128,6 +128,15 @@ struct PointCloud
 	float pointSpacingMeters = 1.0f;
 };
 
+struct GaussianSplat
+{
+	renderer::Buffer gaussianBuffer;
+	renderer::Buffer depthBuffer;
+	renderer::Buffer indexBuffer;
+
+	uint32_t count = 0;
+};
+
 // Tag component - entities with this are excluded from rendering.
 // Used by tiles3d for visibility sync with cesium-native's LOD system.
 struct Hidden {};

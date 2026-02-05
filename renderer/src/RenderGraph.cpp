@@ -1,5 +1,7 @@
 #include "renderer/RenderGraph.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <iostream>
 
@@ -8,22 +10,22 @@
 namespace renderer
 {
 
-ResourceHandle RenderGraph::createTexture(const std::string& name, const TextureDesc& desc)
+ResourceHandle RenderGraph::createTexture(const GraphTextureDesc& desc)
 {
 	uint32_t index = static_cast<uint32_t>(textures_.size());
 	uint32_t generation = nextGeneration_++;
 
 	textures_.push_back({
-		.name = name,
-		.desc = desc,
+		.name = desc.label,
 		.generation = generation,
+		.version = 0,
 		.imported = false,
 		.importedView = nullptr,
-		.ownedTexture = {}  // Created lazily in ensureTexturesCreated().
-		});
+		.desc = desc,
+		.ownedTexture = {}  // Created/resized in ensureTextureSize().
+	});
 
-	std::cout << "RenderGraph: created texture '" << name << "' [" << index << "] "
-		<< desc.width << "x" << desc.height << std::endl;
+	std::cout << "RenderGraph: registered texture '" << desc.label << "' [" << index << "]" << std::endl;
 
 	return { index, generation };
 }
@@ -35,10 +37,11 @@ ResourceHandle RenderGraph::importTexture(const std::string& name)
 
 	textures_.push_back({
 		.name = name,
-		.desc = {},  // Imported textures don't have a desc (external).
 		.generation = generation,
+		.version = 0,
 		.imported = true,
 		.importedView = nullptr,
+		.desc = {},
 		.ownedTexture = {}
 	});
 
@@ -66,12 +69,20 @@ const TextureDesc* RenderGraph::getTextureDesc(ResourceHandle handle) const
 	uint32_t index = validateHandle(handle);
 	const auto& slot = textures_[index];
 
-	if (slot.imported)
+	if (slot.imported || !slot.ownedTexture)
 	{
-		return nullptr;  // Imported textures don't have desc.
+		return nullptr;  // Imported textures or not-yet-created textures have no desc.
 	}
 
-	return &slot.desc;
+	// The Texture class stores dimensions but not a TextureDesc struct.
+	// Prefer using getTextureVersion() for cache invalidation.
+	return nullptr;
+}
+
+uint32_t RenderGraph::getTextureVersion(ResourceHandle handle) const
+{
+	uint32_t index = validateHandle(handle);
+	return textures_[index].version;
 }
 
 void RenderGraph::addRenderPass(const RenderPassDesc& desc, RenderPassCallback callback)
@@ -102,8 +113,25 @@ void RenderGraph::clearPasses()
 void RenderGraph::executeImpl(const void* frameData, const std::type_info* frameType,
                               const ExecuteOptions& options)
 {
-	// Ensure graph-owned textures exist.
-	ensureTexturesCreated();
+	// Validate frame dimensions if needed for MatchFrame/ScaleFrame textures.
+	for (const auto& slot : textures_)
+	{
+		if (!slot.imported && slot.desc.sizeMode != SizeMode::Absolute)
+		{
+			if (options.frameWidth == 0 || options.frameHeight == 0)
+			{
+				throw std::runtime_error(
+					"RenderGraph: frameWidth/frameHeight required for texture '" + slot.name + "'");
+			}
+			break;
+		}
+	}
+
+	// Ensure textures are created/resized to correct dimensions.
+	for (auto& slot : textures_)
+	{
+		ensureTextureSize(slot, options.frameWidth, options.frameHeight);
+	}
 
 	// Create single command encoder for the whole frame.
 	auto encoder = device_.createCommandEncoder("RenderGraph");
@@ -142,14 +170,15 @@ void RenderGraph::executeImpl(const void* frameData, const std::type_info* frame
 
 				colorAttachments.push_back(wgpuAttachment);
 
-				// Get dimensions from first attachment's texture desc.
+				// Get dimensions from first attachment's texture.
 				if (width == 0)
 				{
-					const auto* texDesc = getTextureDesc(attachment.texture);
-					if (texDesc)
+					uint32_t index = validateHandle(attachment.texture);
+					const auto& slot = textures_[index];
+					if (!slot.imported && slot.ownedTexture)
 					{
-						width = texDesc->width;
-						height = texDesc->height;
+						width = slot.ownedTexture.width();
+						height = slot.ownedTexture.height();
 					}
 				}
 			}
@@ -175,13 +204,21 @@ void RenderGraph::executeImpl(const void* frameData, const std::type_info* frame
 				// Get dimensions from depth if not set.
 				if (width == 0)
 				{
-					const auto* texDesc = getTextureDesc(da.texture);
-					if (texDesc)
+					uint32_t index = validateHandle(da.texture);
+					const auto& slot = textures_[index];
+					if (!slot.imported && slot.ownedTexture)
 					{
-						width = texDesc->width;
-						height = texDesc->height;
+						width = slot.ownedTexture.width();
+						height = slot.ownedTexture.height();
 					}
 				}
+			}
+
+			// Fall back to frame dimensions if we couldn't get texture dimensions.
+			if (width == 0)
+			{
+				width = options.frameWidth;
+				height = options.frameHeight;
 			}
 
 			// Begin render pass.
@@ -208,6 +245,7 @@ void RenderGraph::executeImpl(const void* frameData, const std::type_info* frame
 
 			// Build context with frame data.
 			RenderPassContext ctx;
+			ctx.graph_ = this;
 			ctx.encoder = passEncoder;
 			ctx.width = width;
 			ctx.height = height;
@@ -287,19 +325,69 @@ wgpu::TextureView RenderGraph::getTextureView(ResourceHandle handle) const
 	}
 }
 
-void RenderGraph::ensureTexturesCreated()
+void RenderGraph::ensureTextureSize(TextureSlot& slot, uint32_t frameWidth, uint32_t frameHeight)
 {
-	for (auto& slot : textures_)
+	if (slot.imported)
 	{
-		if (!slot.imported && !slot.ownedTexture)
-		{
-			// Create the texture.
-			slot.ownedTexture = device_.createTexture(slot.desc);
-
-			std::cout << "RenderGraph: created graph-owned texture '" << slot.name
-				<< "' " << slot.desc.width << "x" << slot.desc.height << std::endl;
-		}
+		return;
 	}
+
+	const auto& desc = slot.desc;
+
+	// Calculate target dimensions based on SizeMode.
+	uint32_t targetWidth, targetHeight;
+	switch (desc.sizeMode)
+	{
+		case SizeMode::MatchFrame:
+			targetWidth = frameWidth;
+			targetHeight = frameHeight;
+			break;
+		case SizeMode::ScaleFrame:
+			targetWidth = std::max(1u, static_cast<uint32_t>(std::ceil(frameWidth * desc.scale)));
+			targetHeight = std::max(1u, static_cast<uint32_t>(std::ceil(frameHeight * desc.scale)));
+			break;
+		case SizeMode::Absolute:
+			targetWidth = desc.width;
+			targetHeight = desc.height;
+			break;
+		default:
+			targetWidth = frameWidth;
+			targetHeight = frameHeight;
+			break;
+	}
+
+	// Skip if size unchanged and texture exists.
+	if (slot.ownedTexture &&
+		slot.ownedTexture.width() == targetWidth &&
+		slot.ownedTexture.height() == targetHeight)
+	{
+		return;
+	}
+
+	// Create/recreate texture with new size.
+	TextureDesc gpuDesc{
+		.width = targetWidth,
+		.height = targetHeight,
+		.format = desc.format,
+		.usage = desc.usage,
+		.label = desc.label,
+	};
+	slot.ownedTexture = device_.createTexture(gpuDesc);
+	slot.version++;  // Increment version for cache invalidation.
+
+	std::cout << "RenderGraph: created/resized texture '" << slot.name
+		<< "' " << targetWidth << "x" << targetHeight << " (version " << slot.version << ")" << std::endl;
+}
+
+wgpu::TextureView RenderPassContext::textureView(ResourceHandle handle) const
+{
+	return graph_->getTextureView(handle);
+}
+
+uint32_t RenderPassContext::textureVersion(ResourceHandle handle) const
+{
+	uint32_t index = graph_->validateHandle(handle);
+	return graph_->textures_[index].version;
 }
 
 } // namespace renderer

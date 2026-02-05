@@ -66,7 +66,7 @@ public:
 	Device(Device&& other) = delete;
 	Device& operator=(Device&& other) = delete;
 
-	// Buffer
+	// Buffers
 	[[nodiscard]] Buffer createBuffer(const BufferDesc& desc);
 
 	void writeBuffer(Buffer& dst, uint64_t offset, std::span<const std::byte> data);
@@ -78,31 +78,31 @@ public:
 
 	[[nodiscard]] std::vector<uint8_t> readBuffer(Buffer& src, uint64_t offset, uint64_t size);
 
-	// Texture
+	// Textures
 	[[nodiscard]] Texture createTexture(const TextureDesc& desc);
 
 	// Write pixel data to a specific region of a texture.
 	void writeTexture(Texture& dst, std::span<const std::byte> data,
 		uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t mipLevel = 0);
 
-	// Sampler
+	// Samplers
 	[[nodiscard]] Sampler createSampler(const SamplerDesc& desc = {});
 
 	// Bind group layouts
 	[[nodiscard]] BindGroupLayout createBindGroupLayout(const BindGroupLayoutDesc& desc);
 
-	// Bind group
+	// Bind groups
 	[[nodiscard]] BindGroup createBindGroup(const BindGroupLayout& layout, const BindGroupDesc& desc);
 
 	// Shaders
 	[[nodiscard]] ShaderModule createShaderModule(const ShaderModuleDesc& desc);
 
-	// Pipeline layout
+	// Pipeline layouts
 	[[nodiscard]] PipelineLayout createPipelineLayout(const PipelineLayoutDesc& desc);
 
 	// Pipelines
-	// Pass layout = nullptr for auto layout (inferred from shader reflection).
-	// Pass explicit layout when sharing layouts across pipelines or for precise control.
+	// layout = nullptr: auto layout (inferred from shader reflection).
+	// layout != nullptr: explicit layout when sharing layouts across pipelines.
 	[[nodiscard]] RenderPipeline createRenderPipeline(const RenderPipelineDesc& desc,
 		const PipelineLayout* layout = nullptr);
 

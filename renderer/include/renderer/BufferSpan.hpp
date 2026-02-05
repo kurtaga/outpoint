@@ -10,6 +10,7 @@ class Buffer;
 struct BufferSpan
 {
 	Buffer* buffer = nullptr;
+
 	uint64_t offsetBytes;
 	uint64_t sizeBytes;
 };

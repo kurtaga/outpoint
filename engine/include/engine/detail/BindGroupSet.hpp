@@ -38,6 +38,8 @@ public:
 	// Bind to encoder with optional dynamic offsets.
 	void bind(wgpu::RenderPassEncoder& encoder, uint32_t group,
 		std::span<const uint32_t> dynamicOffsets = {}) const;
+	void bind(wgpu::ComputePassEncoder& encoder, uint32_t group,
+		std::span<const uint32_t> dynamicOffsets = {}) const;
 
 	// Getters
 	[[nodiscard]] const renderer::BindGroupLayout& layout() const { return layout_; }

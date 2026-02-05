@@ -1,9 +1,10 @@
-struct ViewUniforms {
+struct PerView {
     viewMatrix: mat4x4f,
     projectionMatrix: mat4x4f,
     viewProjectionMatrix: mat4x4f,
     inverseViewMatrix: mat4x4f,
     inverseProjectionMatrix: mat4x4f,
+    inverseViewProjectionMatrix: mat4x4f,
 
     position: vec3f,
     _pad0: f32,
@@ -19,6 +20,11 @@ struct ViewUniforms {
 
     width: u32,
     height: u32,
-    _pad5: u32,
-    _pad6: u32,
+    _pad5: f32,
+    _pad6: f32,
+
+    // Focal length in pixels: fx = proj[0][0] * width / 2, fy = proj[1][1] * height / 2
+    focal: vec2f,
+    _pad7: f32,
+    _pad8: f32,
 }

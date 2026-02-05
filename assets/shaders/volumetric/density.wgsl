@@ -1,4 +1,3 @@
-
 #include "substance.wgsl"
 
 fn density_constant() -> f32

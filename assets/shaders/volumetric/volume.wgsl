@@ -1,4 +1,4 @@
-#include "../constants.wgsl"
+#include "../common/constants.wgsl"
 #include "ray.wgsl"
 #include "density.wgsl"
 #include "substance.wgsl"

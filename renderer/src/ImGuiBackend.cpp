@@ -19,6 +19,7 @@ ImGuiBackend::ImGuiBackend(GLFWwindow* window, Device& device,
 
 	ImGuiIO& io = ImGui::GetIO();
 	io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+	io.IniFilename = nullptr; // no init file saved
 
 	ImGui::StyleColorsDark();
 
