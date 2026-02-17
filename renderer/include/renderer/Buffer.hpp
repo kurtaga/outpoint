@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -64,33 +65,33 @@ constexpr const char* to_string(BufferUsage usage)
 	}
 }
 
+// Non-owning view - caller must keep label alive during creation.
 struct BufferDesc
 {
 	uint64_t size = 0;
 	BufferUsage usage = BufferUsage::Uniform;
 	bool mappedAtCreation = false;
-	std::string label = {};
+	std::string_view label = {};
 };
 
 // Thin wrapper around wgpu::Buffer.
 // Created by Device::createBuffer(), not directly.
+// Copyable - wgpu handles are reference-counted internally.
+// GPU memory is freed once all references are released and the GPU is done.
 class Buffer
 {
 public:
 	Buffer() = default;
 	Buffer(wgpu::Buffer handle, const BufferDesc& desc);
-	// Releases the underlying wgpu::Buffer handle (RAII).
-	// GPU memory is freed once all references are released and
-	// the GPU is finished using it.
-	~Buffer();
+	~Buffer() = default;
 
-	// Non-copyable.
-	Buffer(const Buffer& other) = delete;
-	Buffer& operator=(const Buffer& other) = delete;
+	// Copyable (wgpu handles are ref-counted).
+	Buffer(const Buffer& other) = default;
+	Buffer& operator=(const Buffer& other) = default;
 
 	// Moveable.
-	Buffer(Buffer&& other) noexcept;
-	Buffer& operator=(Buffer&& other) noexcept;
+	Buffer(Buffer&& other) noexcept = default;
+	Buffer& operator=(Buffer&& other) noexcept = default;
 
 	// Validity check.
 	explicit operator bool() const { return static_cast<bool>(buffer_); }

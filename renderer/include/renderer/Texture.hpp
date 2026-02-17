@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -86,7 +87,7 @@ struct TextureDesc
 	// MSAA textures can not have mipmaps (mipLevelCount must be 1).
 	uint32_t sampleCount = 1; // >1 for MSAA
 
-	std::string label = {};
+	std::string_view label = {};
 };
 
 // Thin wrapper around wgpu::Texture.

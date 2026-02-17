@@ -55,27 +55,4 @@ BindGroup::BindGroup(wgpu::BindGroup handle, std::string label)
 {
 }
 
-BindGroup::~BindGroup()
-{
-	bindGroup_ = nullptr;
-}
-
-BindGroup::BindGroup(BindGroup&& other) noexcept
-	: bindGroup_(std::move(other.bindGroup_)), label_(std::move(other.label_))
-{
-	other.bindGroup_ = nullptr;
-}
-
-BindGroup& BindGroup::operator=(BindGroup&& other) noexcept
-{
-	if (this != &other)
-	{
-		bindGroup_ = std::move(other.bindGroup_);
-		label_ = std::move(other.label_);
-		other.bindGroup_ = nullptr;
-	}
-
-	return *this;
-}
-
 } // namespace renderer

@@ -1,67 +1,68 @@
 #include "core/Timer.hpp"
 
-#include <chrono>
-
 namespace core
 {
-    Timer::Timer()
-    {
-        last_ = std::chrono::high_resolution_clock::now();
-    }
 
-    float Timer::tick()
-    {
-        auto now = std::chrono::high_resolution_clock::now();
-
-        std::chrono::duration<float> delta = now - last_;
-        last_ = now;
-
-        float dt = delta.count();
-
-        // store history
-        frameTimes_.push_back(dt);
-        duration_ += dt;
-
-        // keep the buffer from growing infinitely
-        while (duration_ > maxDuration_)
-        {
-            duration_ -= frameTimes_.front();
-            frameTimes_.pop_front();
-        }
-
-        return dt;
-    }
-
-    float Timer::fps(float duration) const
-    {
-        float accumulatedTime = 0.0f;
-        int frames = 0;
-
-        for (auto it = frameTimes_.rbegin(); it != frameTimes_.rend(); it++)
-        {
-            accumulatedTime += *it;
-            frames++;
-            if (accumulatedTime >= duration)
-            {
-                break;
-            }
-        }
-
-        if (accumulatedTime == 0.0f)
-        {
-            return 0.0f;
-        }
-
-        return frames / accumulatedTime;
-    }
-
-    float Timer::lastDelta() const
-    {
-        if (frameTimes_.empty())
-        {
-            return 0.0f;
-        }
-
-        return frameTimes_.back();
-    }
+Timer::Timer()
+    : last_(Clock::now())
+{
 }
+
+double Timer::tickSeconds()
+{
+    auto now = Clock::now();
+
+    std::chrono::duration<double> delta = now - last_;
+    last_ = now;
+
+    double dtSec = delta.count();
+
+    // Store history.
+    frameTimesSec_.push_back(dtSec);
+    durationSec_ += dtSec;
+
+    // Keep the buffer from growing infinitely.
+    while (durationSec_ > MAX_DURATION_SEC)
+    {
+        durationSec_ -= frameTimesSec_.front();
+        frameTimesSec_.pop_front();
+    }
+
+    return dtSec;
+}
+
+double Timer::averageFps(double windowSec) const
+{
+    double accumulatedTimeSec = 0.0;
+    int accumulatedFrameCount = 0;
+
+    for (auto it = frameTimesSec_.rbegin(); it != frameTimesSec_.rend(); it++)
+    {
+        accumulatedTimeSec += *it;
+        accumulatedFrameCount++;
+
+        if (accumulatedTimeSec >= windowSec)
+        {
+            break;
+        }
+    }
+
+    if (accumulatedTimeSec == 0.0)
+    {
+        return 0.0;
+    }
+
+    return accumulatedFrameCount / accumulatedTimeSec;
+}
+
+double Timer::dtSeconds() const
+{
+    if (frameTimesSec_.empty())
+    {
+        return 0.0;
+    }
+
+    return frameTimesSec_.back();
+}
+
+} // namespace core

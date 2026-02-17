@@ -14,7 +14,8 @@ namespace renderer
 class Device;
 
 // Allocates segments within larger pages inside pools (arena).
-// Returns move-only RAII BufferAllocation handles that free automatically on destruction.
+// Returns move-only RAII BufferAllocation handles that free
+// automatically on destruction.
 class BufferAllocator
 {
 	// BufferAllocation needs access to free().
@@ -37,20 +38,24 @@ public:
 
 	// TODO: remove, go through device.
 	// Write to an existing allocation.
-	void write(const BufferAllocation& allocation, std::span<const std::byte> data);
+	void write(const BufferAllocation& allocation,
+		std::span<const std::byte> data);
 
 	// Reclaim empty pages. Returns bytes reclaimed.
 	uint64_t reclaim();
 
 	// Metrics
-	[[nodiscard]] uint64_t maxCapacityBytes() const noexcept { return arena_.maxCapacityBytes(); }
-	[[nodiscard]] uint64_t capacityBytes() const noexcept { return arena_.capacityBytes(); }
+	[[nodiscard]] uint64_t maxCapacityBytes() const noexcept
+		{ return arena_.maxCapacityBytes(); }
+	[[nodiscard]] uint64_t capacityBytes() const noexcept
+		{ return arena_.capacityBytes(); }
 	[[nodiscard]] uint64_t usedBytes() const { return arena_.usedBytes(); }
 	[[nodiscard]] uint64_t freeBytes() const { return arena_.freeBytes(); }
 	[[nodiscard]] float utilization() const { return arena_.utilization(); }
 
 #if RENDERER_ENABLE_METRICS
-	[[nodiscard]] BufferArenaMetrics metrics() const { return arena_.metrics(); }
+	[[nodiscard]] BufferArenaMetrics metrics() const
+		{ return arena_.metrics(); }
 #endif
 
 private:

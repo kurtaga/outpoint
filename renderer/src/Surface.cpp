@@ -64,10 +64,28 @@ void Surface::configure(Device& device, const SurfaceConfig& config)
 
 void Surface::resize(Device& device, uint32_t width, uint32_t height)
 {
-	// Reconfigure with new dimensions, keeping other settings.
+	// Reconfigure with new dimensions.
 	config_.width = width;
 	config_.height = height;
+
+	// Keep other settings.
+
 	configure(device, config_);
+}
+
+SurfaceTarget Surface::acquireTarget()
+{
+	return SurfaceTarget{
+		.view = acquireTextureView(),
+		.width = config_.width,
+		.height = config_.height,
+		.format = config_.format
+	};
+}
+
+void Surface::present()
+{
+	surface_.Present();
 }
 
 wgpu::TextureView Surface::acquireTextureView()
@@ -89,11 +107,6 @@ wgpu::TextureView Surface::acquireTextureView()
 
 	// Create a view for rendering. The texture itself is owned by the swapchain.
 	return surfaceTexture.texture.CreateView();
-}
-
-void Surface::present()
-{
-	surface_.Present();
 }
 
 } // namespace renderer

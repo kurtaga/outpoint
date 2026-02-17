@@ -46,15 +46,18 @@ public:
 	// Access underlying buffer for GPU binding.
 	[[nodiscard]] Buffer& buffer();
 	[[nodiscard]] const Buffer& buffer() const;
-	[[nodiscard]] uint64_t offsetBytes() const noexcept { return segment_.offsetBytes; }
-	[[nodiscard]] uint64_t sizeBytes() const noexcept { return segment_.sizeBytes; }
+	[[nodiscard]] uint64_t offsetBytes() const noexcept
+		{ return segment_.offsetBytes; }
+	[[nodiscard]] uint64_t sizeBytes() const noexcept
+		{ return segment_.sizeBytes; }
 
 	// Release ownership. Returns segment, destructor won't free.
 	BufferSegment release() noexcept;
 
 private:
 	// Access raw segment (for internal use).
-	[[nodiscard]] const BufferSegment& segment() const noexcept { return segment_; }
+	[[nodiscard]] const BufferSegment& segment() const noexcept
+		{ return segment_; }
 
 	BufferAllocator* allocator_ = nullptr;
 	BufferSegment segment_;

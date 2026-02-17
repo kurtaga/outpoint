@@ -146,6 +146,11 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="include\renderer\Buffer.hpp" />
     <ClInclude Include="include\renderer\BufferSpan.hpp" />
+    <ClInclude Include="include\renderer\RenderGraphResource.hpp" />
+    <ClInclude Include="include\renderer\RenderGraphTexture.hpp" />
+    <ClInclude Include="include\renderer\detail\RenderGraphBuilder.hpp" />
+    <ClInclude Include="include\renderer\detail\RenderGraphPass.hpp" />
+    <ClInclude Include="include\renderer\DynamicBuffer.hpp" />
     <ClInclude Include="include\renderer\ImGuiBackend.hpp" />
     <ClInclude Include="include\renderer\Texture.hpp" />
     <ClInclude Include="include\renderer\Sampler.hpp" />
@@ -159,6 +164,7 @@
     <ClInclude Include="include\renderer\detail\BufferPage.hpp" />
     <ClInclude Include="include\renderer\detail\BufferPool.hpp" />
     <ClInclude Include="include\renderer\RenderGraph.hpp" />
+    <ClInclude Include="include\renderer\Viewport.hpp" />
     <ClInclude Include="include\renderer\BufferAllocation.hpp" />
     <ClInclude Include="include\renderer\BufferAllocator.hpp" />
     <ClInclude Include="include\renderer\Surface.hpp" />

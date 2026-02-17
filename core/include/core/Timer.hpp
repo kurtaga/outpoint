@@ -5,25 +5,35 @@
 
 namespace core
 {
-    // NOTE: all time measurements (dt, duration_, etc.) are expressed in seconds.
-    class Timer
-    {
-    public:
-        Timer();
 
-        float tick();
+// All time measurements are expressed in seconds.
+class Timer
+{
+public:
+    Timer();
 
-        float fps(float duration = 1.0f) const;
+    // Returns delta time (seconds) since previous tick.
+    double tickSeconds();
 
-        float lastDelta() const;
+    // Average FPS over the last windowSec seconds.
+    double averageFps(double windowSec = 1.0) const;
 
-    private:
-        // Timestamp of last tick.
-        std::chrono::high_resolution_clock::time_point last_;
+    // Delta time returned by the last tick() call (seconds).
+    double dtSeconds() const;
 
-        std::deque<float> frameTimes_; // history of frame times
-        float duration_ = 0.0f; // sum of deltas in seconds
+private:
+    // Use steady_clock because it is monotonic: it never goes backwards
+    // due to system time changes (NTP, daylight saving, user adjustments).
+    // Resolution may be slightly lower than high_resolution_clock, but is
+    // still more than sufficient for frame timing.
+    using Clock = std::chrono::steady_clock;
 
-        static constexpr float maxDuration_ = 2.5;
-    };
-}
+    static constexpr double MAX_DURATION_SEC = 2.5;
+
+    Clock::time_point last_;
+
+    std::deque<double> frameTimesSec_;
+    double durationSec_ = 0.0;
+};
+
+} // namespace core

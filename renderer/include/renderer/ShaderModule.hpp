@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -13,10 +14,11 @@ namespace renderer
 // or @compute).
 // The module itself doesn't know which entry points will be used - that's
 // specified when creating a RenderPipeline or ComputePipeline.
+// Non-owning view - caller must keep source alive during creation.
 struct ShaderModuleDesc
 {
-	std::string source; // WGSL source code
-	std::string label;
+	std::string_view source; // WGSL source code
+	std::string_view label = {};
 };
 
 // Utilities for loading and preprocessing shader files.

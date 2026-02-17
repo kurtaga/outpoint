@@ -56,7 +56,7 @@ std::string preprocessImpl(const std::filesystem::path& currentPath,
 	std::string line;
 	while (std::getline(input, line))
 	{
-		std::string trimmed = core::left_trim(line);
+		std::string trimmed = core::util::left_trim(line);
 
 		if (trimmed.rfind("#include", 0) == 0)
 		{

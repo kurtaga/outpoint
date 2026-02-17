@@ -1,7 +1,8 @@
 #pragma once
 
+#include <span>
 #include <string>
-#include <vector>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -12,10 +13,11 @@ class BindGroupLayout;
 
 // Describes the bind group layouts for a pipeline.
 // Each element corresponds to @group(N) in shaders.
+// Non-owning view (caller must keep bind group layouts alive).
 struct PipelineLayoutDesc
 {
-	std::vector<wgpu::BindGroupLayout> bindGroupLayouts;  // group 0..N-1
-	std::string label;
+	std::span<const wgpu::BindGroupLayout> bindGroupLayouts;  // group 0..N-1
+	std::string_view label = {};
 };
 
 // Thin wrapper around wgpu::PipelineLayout.

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -32,11 +33,11 @@ struct SamplerDesc
 	// Should be undefined for everything else.
 	wgpu::CompareFunction compare = wgpu::CompareFunction::Undefined;
 
-	// Anisotropic filtering improfes in big angles, when one pixel covers long distances.
+	// Anisotropic filtering improves quality at oblique angles, when one pixel covers long distances.
 	// Rule of thumb is to enable it for terrain/floors/walls.
 	uint16_t maxAnisotropy = 1;
 
-	std::string label = {};
+	std::string_view label = {};
 };
 
 // Common sampler presets.

@@ -7,7 +7,7 @@
 
 #include <LASlib/lasreader.hpp>
 
-#include "core/AABB.hpp"
+#include "core/Aabb.hpp"
 #include "core/Utils.hpp"
 
 
@@ -191,7 +191,7 @@ namespace core
 			a[i] = point.get_intensity();
 		}
 
-		AABB bou = bbox();
+		Aabb bou = bbox();
 		std::cout << "Read " << n << " points from " << path_.string() << "\n";
 		std::cout << "Header bounds:\n"
 			<< "  X: [" << bou.min.x << ", " << bou.max.x << "] delta=" << (bou.max.x - bou.min.x) << "\n"
@@ -205,16 +205,16 @@ namespace core
 		return reader_ ? static_cast<size_t>(reader_->npoints) : 0;
 	}
 
-	AABB LasReader::bbox() const
+	Aabb LasReader::bbox() const
 	{
 		if (!reader_)
 		{
-			return AABB{};
+			return Aabb{};
 		}
 
 		const LASheader& h = reader_->header;
 
-		return AABB{
+		return Aabb{
 		  { static_cast<float>(h.min_x), static_cast<float>(h.min_y), static_cast<float>(h.min_z) },
 		  { static_cast<float>(h.max_x), static_cast<float>(h.max_y), static_cast<float>(h.max_z) }
 		};

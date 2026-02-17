@@ -1,7 +1,7 @@
 #pragma once
 
+#include <string_view>
 #include <string>
-#include <vector>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -12,11 +12,12 @@ class ShaderModule;
 
 // Compute pipeline descriptor.
 // Much simpler than render pipelines - just shader and layout.
+// Non-owning view - caller must keep strings alive during creation.
 struct ComputePipelineDesc
 {
 	const ShaderModule* module = nullptr;
-	std::string entryPoint = "main";
-	std::string label;
+	std::string_view entryPoint = "main";
+	std::string_view label = {};
 };
 
 // Thin wrapper around wgpu::ComputePipeline.
@@ -25,7 +26,7 @@ class ComputePipeline
 {
 public:
 	ComputePipeline() = default;
-	ComputePipeline(wgpu::ComputePipeline handle, std::string label);
+	ComputePipeline(wgpu::ComputePipeline handle, std::string_view label);
 	~ComputePipeline();
 
 	// Non-copyable.

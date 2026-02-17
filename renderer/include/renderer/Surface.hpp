@@ -24,8 +24,17 @@ struct SurfaceConfig
 	uint32_t height = 0;
 	// TODO: query surface capabilities and pick the supported format.
 	wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
-	// TODO: research other present modes (such as Immediate and Mailbox - lower latency?).
+	// TODO: research other present modes (such as Immediate
+	// and Mailbox - lower latency?).
 	wgpu::PresentMode presentMode = wgpu::PresentMode::Fifo; // VSync on.
+};
+
+struct SurfaceTarget
+{
+	wgpu::TextureView view;
+	uint32_t width;
+	uint32_t height;
+	wgpu::TextureFormat format;
 };
 
 // Wraps a WebGPU surface (swapchain) for presenting to a window.
@@ -59,6 +68,9 @@ public:
 	// Must call present() after rendering to this texture.
 	[[nodiscard]] wgpu::TextureView acquireTextureView();
 
+	// Get the target for the current frame (texture iew + dimensions + format).
+	[[nodiscard]] SurfaceTarget acquireTarget();
+
 	// Present the current frame to the window.
 	void present();
 
@@ -73,6 +85,7 @@ public:
 	[[nodiscard]] const wgpu::Surface& handle() const { return surface_; }
 
 private:
+
 	wgpu::Surface surface_;
 	SurfaceConfig config_;
 	bool configured_ = false;

@@ -26,6 +26,14 @@ struct Matrix
 	{
 	}
 
+	// Converting constructor from different precision
+	// (e.g., Matrix4d to Matrix4f).
+	template<typename OtherP>
+	constexpr explicit Matrix(const Matrix<C, R, OtherP>& other) noexcept
+		: data(other.data)
+	{
+	}
+
 	static Matrix identity()
 	{
 		return {};

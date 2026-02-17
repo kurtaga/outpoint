@@ -9,7 +9,7 @@
 #include <iostream>
 #include <chrono>
 
-namespace core
+namespace core::util
 {
 
 std::filesystem::path asset_root();
@@ -31,19 +31,7 @@ uint32_t ceil_divide(uint32_t num, uint32_t denom);
 
 int next_power_of_2(size_t n);
 
-inline uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple)
-{
-	if (multiple == 0)
-	{
-		return value;
-	}
-
-	// Arithmetic version (slower).
-	// ((offset + align - 1) / align) * align;
-		
-	// Bitmask version (faster).
-	return (value + (multiple - 1)) & ~(multiple - 1);
-}
+uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple);
 
 template <class T>
 inline void hash_combine(std::size_t& seed, const T& v)
@@ -102,4 +90,4 @@ inline static std::string left_trim(const std::string& s)
 	return s.substr(i);
 }
 
-} // namespace core
+} // namespace core::util

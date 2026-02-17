@@ -33,7 +33,7 @@
     <ClInclude Include="include\platform\GlfwContext.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\platform\detail\GlfwInputMapper.hpp">
+    <ClInclude Include="include\platform\detail\GlfwInputMappings.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -47,7 +47,7 @@
     <ClCompile Include="src\detail\KeyboardState.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\detail\GlfwInputMapper.cpp">
+    <ClCompile Include="src\detail\GlfwInputMappings.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\GlfwContext.cpp">

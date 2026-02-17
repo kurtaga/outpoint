@@ -201,7 +201,7 @@ float BufferPage::fragmentation() const noexcept
 
 uint64_t BufferPage::alignOffset(uint64_t offsetBytes, uint64_t alignmentBytes) noexcept
 {
-	return core::round_up_to_multiple(offsetBytes, alignmentBytes);
+	return core::util::round_up_to_multiple(offsetBytes, alignmentBytes);
 }
 
 std::optional<size_t> BufferPage::findFreeRangeIndex(uint64_t sizeBytes,

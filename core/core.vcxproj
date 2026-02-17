@@ -154,6 +154,7 @@
     <ClInclude Include="include\core\DG.hpp" />
     <ClInclude Include="include\core\Frustum.hpp" />
     <ClInclude Include="include\core\GltfReader.hpp" />
+    <ClInclude Include="include\core\Hash.hpp" />
     <ClInclude Include="include\core\LasReader.hpp" />
     <ClInclude Include="include\core\Matrix.hpp" />
     <ClInclude Include="include\core\Projection.hpp" />
@@ -182,6 +183,7 @@
     <ClCompile Include="src\BitonicScheduler.cpp" />
     <ClCompile Include="src\Frustum.cpp" />
     <ClCompile Include="src\GltfReader.cpp" />
+    <ClCompile Include="src\Hash.cpp" />
     <ClCompile Include="src\LasReader.cpp" />
     <ClCompile Include="src\PlyReader.cpp" />
     <ClCompile Include="src\SplatReader.cpp" />

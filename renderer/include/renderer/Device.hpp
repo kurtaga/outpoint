@@ -62,9 +62,9 @@ public:
 	Device(const Device& other) = delete;
 	Device& operator=(const Device& other) = delete;
 
-	// Non-moveable.
-	Device(Device&& other) = delete;
-	Device& operator=(Device&& other) = delete;
+	// Moveable.
+	Device(Device&& other) = default;
+	Device& operator=(Device&& other) = default;
 
 	// Buffers
 	[[nodiscard]] Buffer createBuffer(const BufferDesc& desc);

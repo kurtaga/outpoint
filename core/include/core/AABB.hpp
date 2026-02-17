@@ -8,29 +8,32 @@
 
 namespace core
 {
-	struct AABB
-	{
-	public:
-		glm::vec3 min;
-		glm::vec3 max;
 
-		AABB();
-		AABB(const glm::vec3& min, const glm::vec3& max);
+struct Aabb
+{
+	glm::vec3 min;
+	glm::vec3 max;
 
-		void invalidate();
+	Aabb();
+	Aabb(const glm::vec3& min, const glm::vec3& max);
 
-		void transform(const glm::mat4& matrix);
+	void invalidate();
+
+	void transform(const glm::mat4& matrix);
 		
-		void include(const glm::vec3& point); // grow the box so it includes a point
+	// Grows the bounding box so it includes a point.
+	void include(const glm::vec3& point);
 
-		bool contains(const glm::vec3& point) const;
+	bool contains(const glm::vec3& point) const;
 
-		glm::vec3 center() const;
+	glm::vec3 center() const;
 
-		std::array<glm::vec3, 8> corners() const;
+	std::array<glm::vec3, 8> corners() const;
 
-		glm::vec3 size() const; // basically returns a diagonal vector
+	// Pretty much returns a diagonal vector.
+	glm::vec3 size() const;
 
-		void print() const;
-	};
-}
+	void print() const;
+};
+
+} // namespace core

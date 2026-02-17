@@ -74,7 +74,7 @@ Frustum Frustum::fromViewProjection(const glm::mat4& viewProjection)
     return frustum;
 }
 
-FrustumTest Frustum::test(const AABB& bbox) const
+FrustumTest Frustum::test(const Aabb& bbox) const
 {
     bool intersects = false;
       

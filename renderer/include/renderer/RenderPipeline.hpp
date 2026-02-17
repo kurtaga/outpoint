@@ -2,8 +2,9 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
-#include <vector>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -21,19 +22,21 @@ struct VertexAttribute
 };
 
 // Layout of a single vertex buffer.
+// Non-owning view - caller must keep attributes alive during creation.
 struct VertexBufferLayout
 {
 	uint64_t stride; // bytes per vertex
 	wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
-	std::vector<VertexAttribute> attributes;
+	std::span<const VertexAttribute> attributes;
 };
 
 // Vertex shader stage.
+// Non-owning view - caller must keep data alive during creation.
 struct VertexState
 {
 	const ShaderModule* module = nullptr;
-	std::string entryPoint = "vs_main";
-	std::vector<VertexBufferLayout> buffers;
+	std::string_view entryPoint = "vs_main";
+	std::span<const VertexBufferLayout> buffers;
 };
 
 // Blend component (for color or alpha).
@@ -114,11 +117,12 @@ struct ColorTargetState
 };
 
 // Fragment shader stage (technically optional - depth only passes).
+// Non-owning view - caller must keep data alive during creation.
 struct FragmentState
 {
 	const ShaderModule* module = nullptr;
-	std::string entryPoint = "fs_main";
-	std::vector<ColorTargetState> targets;
+	std::string_view entryPoint = "fs_main";
+	std::span<const ColorTargetState> targets;
 };
 
 // Depth/stencil configuration.
@@ -131,6 +135,7 @@ struct DepthStencilState
 };
 
 // Full render pipeline descriptor.
+// Non-owning view - caller must keep all referenced data alive during creation.
 struct RenderPipelineDesc
 {
 	// Required.
@@ -150,7 +155,7 @@ struct RenderPipelineDesc
 	// Multisampling.
 	uint32_t sampleCount = 1;
 
-	std::string label;
+	std::string_view label = {};
 };
 
 // Thin wrapper around wgpu::RenderPipeline.

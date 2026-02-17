@@ -1,8 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
-#include <vector>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -28,10 +29,11 @@ class Sampler;
 
 // Descriptor for creating a bind group.
 // The layout is passed separately to createBindGroup().
+// Non-owning view - caller must keep entries alive during creation.
 struct BindGroupDesc
 {
-	std::vector<wgpu::BindGroupEntry> entries;
-	std::string label;
+	std::span<const wgpu::BindGroupEntry> entries;
+	std::string_view label = {};
 };
 
 // Helper functions for constructing bind group entries.
@@ -66,20 +68,21 @@ wgpu::BindGroupEntry texture(uint32_t binding, wgpu::TextureView view);
 
 // Thin wrapper around wgpu::BindGroup.
 // Created via Device::createBindGroup().
+// Copyable - wgpu handles are reference-counted internally.
 class BindGroup
 {
 public:
 	BindGroup() = default;
 	BindGroup(wgpu::BindGroup handle, std::string label);
-	~BindGroup();
+	~BindGroup() = default;
 
-	// Non-copyable (wraps GPU resource handle).
-	BindGroup(const BindGroup& other) = delete;
-	BindGroup& operator=(const BindGroup& other) = delete;
+	// Copyable (wgpu handles are ref-counted).
+	BindGroup(const BindGroup& other) = default;
+	BindGroup& operator=(const BindGroup& other) = default;
 
 	// Moveable.
-	BindGroup(BindGroup&& other) noexcept;
-	BindGroup& operator=(BindGroup&& other) noexcept;
+	BindGroup(BindGroup&& other) noexcept = default;
+	BindGroup& operator=(BindGroup&& other) noexcept = default;
 
 	explicit operator bool() const { return static_cast<bool>(bindGroup_); }
 

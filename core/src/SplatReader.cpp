@@ -95,7 +95,7 @@ namespace core
 
     uint32_t SplatReader::decodeColor(const uint8_t* color)
     {
-        return pack_rgba8(color[0], color[1], color[2], color[3]);
+        return util::pack_rgba8(color[0], color[1], color[2], color[3]);
         //return pack_rgba8(255, 0, 0, color[3]);
 
     }

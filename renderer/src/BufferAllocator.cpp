@@ -10,7 +10,8 @@ BufferAllocator::BufferAllocator(Device& device, BufferArenaConfig config)
 {
 }
 
-std::optional<BufferAllocation> BufferAllocator::allocate(BufferUsage usage, uint64_t sizeBytes)
+std::optional<BufferAllocation> BufferAllocator::allocate(BufferUsage usage,
+	uint64_t sizeBytes)
 {
 	std::optional<BufferSegment> segment = arena_.allocate(usage, sizeBytes);
 
@@ -22,7 +23,8 @@ std::optional<BufferAllocation> BufferAllocator::allocate(BufferUsage usage, uin
 	return BufferAllocation(*this, *segment);
 }
 
-void BufferAllocator::write(const BufferAllocation& allocation, std::span<const std::byte> data)
+void BufferAllocator::write(const BufferAllocation& allocation,
+	std::span<const std::byte> data)
 {
 	if (!allocation.isValid())
 	{

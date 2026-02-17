@@ -4,7 +4,7 @@
 
 #include <glm/glm.hpp>
 
-#include "core/AABB.hpp"
+#include "core/Aabb.hpp"
 #include "core/Plane.hpp"
 
 namespace core
@@ -26,7 +26,7 @@ public:
 	// Factory, creates a frustum from a view-projection matrix.
 	static Frustum fromViewProjection(const glm::mat4& viewProjection);
 
-	FrustumTest test(const AABB& bbox) const;
+	FrustumTest test(const Aabb& bbox) const;
 
 	const std::array<Plane, 6>& planes() const { return planes_; }
 

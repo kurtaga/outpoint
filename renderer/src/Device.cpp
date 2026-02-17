@@ -38,7 +38,7 @@ Buffer Device::createBuffer(const BufferDesc& desc)
 	wgpu::BufferDescriptor wgpuDesc{};
 	wgpuDesc.size = desc.size;
 	wgpuDesc.usage = to_wgpu(desc.usage);
-	wgpuDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	wgpuDesc.label = desc.label;
 	// mappedAtCreation:
 	// - false means buffer is created in GPU-only memory,
 	// - true, buffer starts CPU-mapped for initial data upload.
@@ -47,7 +47,8 @@ Buffer Device::createBuffer(const BufferDesc& desc)
 	wgpu::Buffer handle = device_.CreateBuffer(&wgpuDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create buffer: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create buffer: ") += desc.label);
 	}
 
 	return Buffer(std::move(handle), desc);
@@ -151,12 +152,13 @@ Texture Device::createTexture(const TextureDesc& desc)
 	wgpuDesc.dimension = desc.dimension;
 	wgpuDesc.mipLevelCount = desc.mipLevelCount;
 	wgpuDesc.sampleCount = desc.sampleCount;
-	wgpuDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	wgpuDesc.label = desc.label;
 
 	wgpu::Texture handle = device_.CreateTexture(&wgpuDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create texture: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create texture: ") += desc.label);
 	}
 
 	return Texture(std::move(handle), desc);
@@ -203,12 +205,13 @@ Sampler Device::createSampler(const SamplerDesc& desc)
 	wgpuDesc.lodMaxClamp = desc.lodMaxClamp;
 	wgpuDesc.compare = desc.compare;
 	wgpuDesc.maxAnisotropy = desc.maxAnisotropy;
-	wgpuDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	wgpuDesc.label = desc.label;
 
 	wgpu::Sampler handle = device_.CreateSampler(&wgpuDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create sampler: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create sampler: ") += desc.label);
 	}
 
 	return Sampler(std::move(handle), desc);
@@ -219,15 +222,16 @@ BindGroupLayout Device::createBindGroupLayout(const BindGroupLayoutDesc& desc)
 	wgpu::BindGroupLayoutDescriptor wgpuDesc{};
 	wgpuDesc.entryCount = desc.entries.size();
 	wgpuDesc.entries = desc.entries.data();
-	wgpuDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	wgpuDesc.label = desc.label;
 
 	wgpu::BindGroupLayout handle = device_.CreateBindGroupLayout(&wgpuDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create bind group layout: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create bind group layout: ") += desc.label);
 	}
 
-	return BindGroupLayout(std::move(handle), desc.label);
+	return BindGroupLayout(std::move(handle), std::string(desc.label));
 }
 
 BindGroup Device::createBindGroup(const BindGroupLayout& layout, const BindGroupDesc& desc)
@@ -236,33 +240,35 @@ BindGroup Device::createBindGroup(const BindGroupLayout& layout, const BindGroup
 	wgpuDesc.layout = layout.handle();
 	wgpuDesc.entryCount = desc.entries.size();
 	wgpuDesc.entries = desc.entries.data();
-	wgpuDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	wgpuDesc.label = desc.label;
 
 	wgpu::BindGroup handle = device_.CreateBindGroup(&wgpuDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create bind group: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create bind group: ") += desc.label);
 	}
 
-	return BindGroup(std::move(handle), desc.label);
+	return BindGroup(std::move(handle), std::string(desc.label));
 }
 
 ShaderModule Device::createShaderModule(const ShaderModuleDesc& desc)
 {
 	wgpu::ShaderModuleWGSLDescriptor wgslDesc{};
-	wgslDesc.code = desc.source.c_str();
+	wgslDesc.code = desc.source;
 
 	wgpu::ShaderModuleDescriptor moduleDesc{};
 	moduleDesc.nextInChain = &wgslDesc;
-	moduleDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	moduleDesc.label = desc.label;
 
 	wgpu::ShaderModule handle = device_.CreateShaderModule(&moduleDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create shader module: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create shader module: ") += desc.label);
 	}
 
-	return ShaderModule(std::move(handle), desc.label);
+	return ShaderModule(std::move(handle), std::string(desc.label));
 }
 
 PipelineLayout Device::createPipelineLayout(const PipelineLayoutDesc& desc)
@@ -270,15 +276,16 @@ PipelineLayout Device::createPipelineLayout(const PipelineLayoutDesc& desc)
 	wgpu::PipelineLayoutDescriptor wgpuDesc{};
 	wgpuDesc.bindGroupLayoutCount = desc.bindGroupLayouts.size();
 	wgpuDesc.bindGroupLayouts = desc.bindGroupLayouts.data();
-	wgpuDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	wgpuDesc.label = desc.label;
 
 	wgpu::PipelineLayout handle = device_.CreatePipelineLayout(&wgpuDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create pipeline layout: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create pipeline layout: ") += desc.label);
 	}
 
-	return PipelineLayout(std::move(handle), desc.label);
+	return PipelineLayout(std::move(handle), std::string(desc.label));
 }
 
 RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
@@ -317,7 +324,7 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 
 	wgpu::VertexState vertexState{};
 	vertexState.module = desc.vertex.module->handle();
-	vertexState.entryPoint = desc.vertex.entryPoint.c_str();
+	vertexState.entryPoint = desc.vertex.entryPoint;
 	vertexState.bufferCount = vertexBuffers.size();
 	vertexState.buffers = vertexBuffers.data();
 
@@ -368,7 +375,7 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 		}
 
 		fragmentState.module = frag.module->handle();
-		fragmentState.entryPoint = frag.entryPoint.c_str();
+		fragmentState.entryPoint = frag.entryPoint;
 		fragmentState.targetCount = colorTargets.size();
 		fragmentState.targets = colorTargets.data();
 	}
@@ -387,7 +394,7 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 
 	// Assemble final descriptor. nullptr layout = auto layout from shader reflection.
 	wgpu::RenderPipelineDescriptor pipelineDesc{};
-	pipelineDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	pipelineDesc.label = desc.label;
 	pipelineDesc.layout = layout ? layout->handle() : nullptr;
 	pipelineDesc.vertex = vertexState;
 	pipelineDesc.primitive = primitiveState;
@@ -398,10 +405,11 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 	wgpu::RenderPipeline handle = device_.CreateRenderPipeline(&pipelineDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create render pipeline: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create render pipeline: ") += desc.label);
 	}
 
-	return RenderPipeline(std::move(handle), desc.label);
+	return RenderPipeline(std::move(handle), std::string(desc.label));
 }
 
 ComputePipeline Device::createComputePipeline(const ComputePipelineDesc& desc,
@@ -414,18 +422,19 @@ ComputePipeline Device::createComputePipeline(const ComputePipelineDesc& desc,
 
 	// Compute pipelines are simpler than render pipelines - just shader + layout.
 	wgpu::ComputePipelineDescriptor pipelineDesc{};
-	pipelineDesc.label = !desc.label.empty() ? desc.label.c_str() : nullptr;
+	pipelineDesc.label = desc.label;
 	pipelineDesc.layout = layout ? layout->handle() : nullptr;
 	pipelineDesc.compute.module = desc.module->handle();
-	pipelineDesc.compute.entryPoint = desc.entryPoint.c_str();
+	pipelineDesc.compute.entryPoint = desc.entryPoint;
 
 	wgpu::ComputePipeline handle = device_.CreateComputePipeline(&pipelineDesc);
 	if (!handle)
 	{
-		throw std::runtime_error("Failed to create compute pipeline: " + desc.label);
+		throw std::runtime_error(
+			std::string("Failed to create compute pipeline: ") += desc.label);
 	}
 
-	return ComputePipeline(std::move(handle), desc.label);
+	return ComputePipeline(std::move(handle), std::string(desc.label));
 }
 
 wgpu::CommandEncoder Device::createCommandEncoder(const char* label)

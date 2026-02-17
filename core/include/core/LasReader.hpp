@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <memory>
 
-#include "core/AABB.hpp"
+#include "core/Aabb.hpp"
 #include "core/Utils.hpp"
 
 struct LASreadOpener;
@@ -41,7 +41,7 @@ namespace core
 			std::vector<uint16_t>& a);
 
 		size_t pointCount() const;
-		AABB bbox() const;
+		Aabb bbox() const;
 		bool hasNext() const;
 
 		std::filesystem::path path_;

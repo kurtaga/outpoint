@@ -4,7 +4,8 @@
 
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
 
-#include "ecs/Entity.hpp"
+#include "renderer/Buffer.hpp"
+#include "core/Matrix.hpp"
 
 namespace renderer
 {
@@ -13,21 +14,24 @@ class Device;
 
 } // namespace renderer
 
-namespace ecs
-{
-
-class World;
-
-} // namespace ecs
-
 namespace tiles3d
 {
 
-// ECS data created on the main thread.
+// GPU data for a single tile primitive.
+// Stored in TileResource and accessed via Tileset::visibleTiles().
+struct TilePrimitive
+{
+    renderer::Buffer vertexBuffer;
+    uint32_t count = 0;
+    float pointSpacingMeters = 1.0f;
+    core::Matrix4d localTransform;
+};
+
+// Render resources created on the main thread.
 // Cesium manages the lifecycle via IPrepareRendererResources::free().
 struct TileResource
 {
-    std::vector<ecs::Entity> entities;
+    std::vector<TilePrimitive> primitives;
 };
 
 // Creates TileResource from glTF content.
@@ -36,7 +40,7 @@ class ResourcePreparer final :
     public Cesium3DTilesSelection::IPrepareRendererResources
 {
 public:
-    ResourcePreparer(renderer::Device& device, ecs::World& world);
+    explicit ResourcePreparer(renderer::Device& device);
 
     // Tile content loading
     CesiumAsync::Future<Cesium3DTilesSelection::TileLoadResultAndRenderResources>
@@ -72,7 +76,6 @@ public:
 
 private:
     renderer::Device* device_;
-    ecs::World* world_;
 };
 
 } // namespace tiles3d

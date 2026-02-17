@@ -1,8 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <span>
 #include <string>
-#include <vector>
+#include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -28,11 +29,12 @@ namespace renderer
 // Creating layouts involves driver work, so it is best to create them once
 // at startup and cache them. Switching between bind groups that share a
 // layout is very fast.
+// Non-owning view - caller must keep entries alive during creation.
 
 struct BindGroupLayoutDesc
 {
-	std::vector<wgpu::BindGroupLayoutEntry> entries;
-	std::string label;
+	std::span<const wgpu::BindGroupLayoutEntry> entries;
+	std::string_view label = {};
 };
 
 // Helper functions for constructing layout entries.

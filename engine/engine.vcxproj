@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -113,7 +113,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)ecs/include;$(SolutionDir)core/include;$(SolutionDir)renderer/include;$(SolutionDir)platform/include;D:\Libraries\glm\v1.0.1;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)renderer/include;$(SolutionDir)platform/include;D:\Libraries\glm\v1.0.1;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -132,7 +132,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)ecs/include;$(SolutionDir)core/include;$(SolutionDir)renderer/include;$(SolutionDir)platform/include;D:\Libraries\glm\v1.0.1;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)core/include;$(SolutionDir)renderer/include;$(SolutionDir)platform/include;D:\Libraries\glm\v1.0.1;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\entt\v3.15.0\single_include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -141,50 +141,29 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="include\engine\detail\BindGroupSet.hpp" />
-    <ClInclude Include="include\engine\detail\DynamicBuffer.hpp" />
-    <ClInclude Include="include\engine\detail\ResizableTexture.hpp" />
-    <ClInclude Include="include\engine\AtmospherePass.hpp" />
-    <ClInclude Include="include\engine\Components.hpp" />
-    <ClInclude Include="include\engine\Coordinates.hpp" />
-    <ClInclude Include="include\engine\DrawList.hpp" />
+    <ClInclude Include="include\engine\Bundles.hpp" />
+    <ClInclude Include="include\engine\detail\RenderCaches.hpp" />
+    <ClInclude Include="include\engine\CameraControllerPlugin.hpp" />
+    <ClInclude Include="include\engine\CameraPlugin.hpp" />
     <ClInclude Include="include\engine\Engine.hpp" />
-    <ClInclude Include="include\engine\Factories.hpp" />
-    <ClInclude Include="include\engine\GaussianSplatPreprocessPass.hpp" />
-    <ClInclude Include="include\engine\GaussianSplatSortPass.hpp" />
-    <ClInclude Include="include\engine\GaussianSplatRenderPass.hpp" />
-    <ClInclude Include="include\engine\ComputePass.hpp" />
-    <ClInclude Include="include\engine\Pass.hpp" />
-    <ClInclude Include="include\engine\PointCloudRenderPass.hpp" />
-    <ClInclude Include="include\engine\RenderPass.hpp" />
-    <ClInclude Include="include\engine\PerView.hpp" />
-    <ClInclude Include="include\engine\Primitives.hpp" />
-    <ClInclude Include="include\engine\Queries.hpp" />
-    <ClInclude Include="include\engine\Renderer.hpp" />
-    <ClInclude Include="include\engine\RenderTarget.hpp" />
-    <ClInclude Include="include\engine\Systems.hpp" />
-    <ClInclude Include="include\engine\View.hpp" />
+    <ClInclude Include="include\engine\HierarchyPlugin.hpp" />
+    <ClInclude Include="include\engine\Stage.hpp" />
+    <ClInclude Include="include\engine\Plugin.hpp" />
+    <ClInclude Include="include\engine\PointCloudPlugin.hpp" />
+    <ClInclude Include="include\engine\RenderGraphPlugin.hpp" />
+    <ClInclude Include="include\engine\RenderLayers.hpp" />
+    <ClInclude Include="include\engine\RenderPlugin.hpp" />
+    <ClInclude Include="include\engine\ThreadPoolPlugin.hpp" />
+    <ClInclude Include="include\engine\TimePlugin.hpp" />
+    <ClInclude Include="include\engine\TransformPlugin.hpp" />
+    <ClInclude Include="include\engine\ViewPlugin.hpp" />
+    <ClInclude Include="include\engine\WindowPlugin.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\detail\BindGroupSet.cpp" />
-    <ClCompile Include="src\detail\ResizableTexture.cpp" />
-    <ClCompile Include="src\AtmospherePass.cpp" />
-    <ClCompile Include="src\Engine.cpp" />
-    <ClCompile Include="src\Factories.cpp" />
-    <ClCompile Include="src\GaussianSplatPreprocessPass.cpp" />
-    <ClCompile Include="src\GaussianSplatSortPass.cpp" />
-    <ClCompile Include="src\GaussianSplatRenderPass.cpp" />
-    <ClCompile Include="src\PointCloudRenderPass.cpp" />
-    <ClCompile Include="src\Queries.cpp" />
-    <ClCompile Include="src\Renderer.cpp" />
-    <ClCompile Include="src\Systems.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\core.vcxproj">
       <Project>{c95062bc-bfbc-4e48-8d0c-1d751a002690}</Project>
-    </ProjectReference>
-    <ProjectReference Include="..\ecs\ecs.vcxproj">
-      <Project>{07e4f193-fcd9-44c9-a6b9-91323ea81e07}</Project>
     </ProjectReference>
     <ProjectReference Include="..\platform\platform.vcxproj">
       <Project>{cb68870d-92c8-4d92-9025-9b9d702d32fd}</Project>

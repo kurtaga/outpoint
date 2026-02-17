@@ -11,7 +11,7 @@
 
 #include <GLFW/glfw3native.h>
 
-#include "platform/detail/GlfwInputMapper.hpp"
+#include "platform/detail/GlfwInputMappings.hpp"
 
 namespace platform
 {
@@ -226,8 +226,8 @@ void Window::setupCallbacks()
         {
             Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            Key key = GlfwInputMapper::mapKey(glfwKey);
-            Action action = GlfwInputMapper::mapAction(glfwAction);
+            Key key = glfw::map_key(glfwKey);
+            Action action = glfw::map_action(glfwAction);
 
             if (action == Action::Press)
             {
@@ -246,8 +246,8 @@ void Window::setupCallbacks()
         {
             Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            MouseButton button = GlfwInputMapper::mapMouseButton(glfwButton);
-            Action action = GlfwInputMapper::mapAction(glfwAction);
+            MouseButton button = glfw::map_mouse_button(glfwButton);
+            Action action = glfw::map_action(glfwAction);
 
             if (action == Action::Press)
             {

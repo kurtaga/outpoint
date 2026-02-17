@@ -3,8 +3,8 @@
 namespace renderer
 {
 
-ComputePipeline::ComputePipeline(wgpu::ComputePipeline handle, std::string label)
-	: pipeline_(std::move(handle)), label_(std::move(label))
+ComputePipeline::ComputePipeline(wgpu::ComputePipeline handle, std::string_view label)
+	: pipeline_(std::move(handle)), label_(std::string(label))
 {
 }
 
