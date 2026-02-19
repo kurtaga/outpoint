@@ -13,12 +13,12 @@
 namespace renderer
 {
 
-Surface::Surface(WgpuInstance& instance, WindowHandle window)
+Surface::Surface(WgpuInstance& instance, SurfaceWindowHandle handle)
 {
 #ifdef _WIN32
 	wgpu::SurfaceSourceWindowsHWND hwndDesc{};
-	hwndDesc.hwnd = window.window;
-	hwndDesc.hinstance = window.display;
+	hwndDesc.hwnd = handle.window;
+	hwndDesc.hinstance = handle.display;
 
 	wgpu::SurfaceDescriptor desc{};
 	desc.nextInChain = &hwndDesc;
@@ -26,13 +26,13 @@ Surface::Surface(WgpuInstance& instance, WindowHandle window)
 	surface_ = instance.handle().CreateSurface(&desc);
 	if (!surface_)
 	{
-		throw std::runtime_error("Failed to create WebGPU surface");
+		throw std::runtime_error("Failed to create WebGPU surface for Windows");
 	}
 #else
 	throw std::runtime_error("Unsupported platform for Surface creation");
 #endif
 
-	std::cout << "Created WebGPU surface for window: " << window.window << std::endl;
+	std::cout << "Created WebGPU surface for window: " << handle.window << std::endl;
 }
 
 void Surface::configure(Device& device, const SurfaceConfig& config)
@@ -44,7 +44,8 @@ void Surface::configure(Device& device, const SurfaceConfig& config)
 
 	config_ = config;
 
-	// Configure the swapchain. This sets up the texture format, size, and present mode.
+	// Configure the swapchain.
+	// This sets up the texture format, size, and present mode.
 	wgpu::SurfaceConfiguration wgpuConfig{};
 	wgpuConfig.device = device.handle();
 	wgpuConfig.format = config.format;

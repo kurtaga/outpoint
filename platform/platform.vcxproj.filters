@@ -30,7 +30,10 @@
     <ClInclude Include="include\platform\InputCodes.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\platform\GlfwContext.hpp">
+    <ClInclude Include="include\platform\Glfw.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\platform\detail\GlfwLifetime.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\platform\detail\GlfwInputMappings.hpp">
@@ -50,7 +53,10 @@
     <ClCompile Include="src\detail\GlfwInputMappings.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\GlfwContext.cpp">
+    <ClCompile Include="src\Glfw.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\detail\GlfwLifetime.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

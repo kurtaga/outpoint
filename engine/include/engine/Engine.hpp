@@ -3,50 +3,65 @@
 #include <array>
 #include <vector>
 #include <functional>
+#include <unordered_set>
+#include <typeindex>
 
 #include <entt/entt.hpp>
 
+#include "engine/World.hpp"
+#include "engine/Scheduler.hpp"
 #include "engine/Plugin.hpp"
-#include "engine/Stage.hpp"
 
 namespace engine
 {
 
-struct Engine
+class Engine
 {
-	entt::registry mainWorld;
-	entt::registry renderWorld;
-
-	entt::dispatcher dispatcher;
-
-	std::array<std::vector<std::function<void()>>, StageCount> systems;
-
+public:
 	template<Plugin P>
 	Engine& addPlugin(P plugin)
 	{
+		plugins_.insert(std::type_index(typeid(P)));
+
+		if constexpr (requires { plugin.require(*this); })
+		{
+			plugin.require(*this);
+		}
+
 		plugin.build(*this);
+
 		return *this;
 	}
 
-	template<Stage S>
-	void addSystem(std::function<void()> system)
+	template<Plugin P>
+	bool hasPlugin() const
 	{
-		systems[static_cast<size_t>(S)].push_back(std::move(system));
+		return plugins_.contains(std::type_index(typeid(P)));
 	}
 
-	template<Stage S>
-	void runStage()
+	void requestShutdown()
 	{
-		if constexpr (S == Stage::Extract)
-		{
-			renderWorld.clear();
-		}
-
-		for (auto& system : systems[static_cast<size_t>(S)])
-		{
-			system();
-		}
+		running_ = false;
 	}
+
+	// Accessors
+	[[nodiscard]] bool shouldShutdown() { return !running_; }
+
+	// Getters
+	[[nodiscard]] World& main() { return main_; }
+	[[nodiscard]] World& render()	{ return render_; }
+	[[nodiscard]] Scheduler& scheduler() { return scheduler_; }
+
+private:
+	World main_;
+	World render_;
+
+	Scheduler scheduler_;
+
+	bool running_ = true;
+
+	// Set of already registered plugins.
+	std::unordered_set<std::type_index> plugins_;
 };
 
 } // namespace engine

@@ -143,7 +143,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="include\platform\GlfwContext.hpp" />
+    <ClInclude Include="include\platform\Glfw.hpp" />
+    <ClInclude Include="include\platform\detail\GlfwLifetime.hpp" />
     <ClInclude Include="include\platform\detail\GlfwInputMappings.hpp" />
     <ClInclude Include="include\platform\InputCodes.hpp" />
     <ClInclude Include="include\platform\InputState.hpp" />
@@ -152,7 +153,8 @@
     <ClInclude Include="include\platform\Window.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\GlfwContext.cpp" />
+    <ClCompile Include="src\Glfw.cpp" />
+    <ClCompile Include="src\detail\GlfwLifetime.cpp" />
     <ClCompile Include="src\detail\GlfwInputMappings.cpp" />
     <ClCompile Include="src\detail\KeyboardState.cpp" />
     <ClCompile Include="src\detail\PointerState.cpp" />

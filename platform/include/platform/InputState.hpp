@@ -16,7 +16,7 @@ namespace platform
 class InputState
 {
 public:
-    // Call at start of frame before polling events
+    // Call at start of frame before polling events.
     void beginFrame()
     {
         keyboard_.beginFrame();
@@ -24,10 +24,14 @@ public:
     }
 
     // Getters
-    [[nodiscard]] KeyboardState& keyboard() noexcept { return keyboard_; }
-    [[nodiscard]] const KeyboardState& keyboard() const noexcept { return keyboard_; }
-    [[nodiscard]] PointerState& pointer() noexcept { return pointer_; }
-    [[nodiscard]] const PointerState& pointer() const noexcept { return pointer_; }
+    [[nodiscard]] KeyboardState& keyboard() noexcept
+        { return keyboard_; }
+    [[nodiscard]] const KeyboardState& keyboard() const noexcept
+        { return keyboard_; }
+    [[nodiscard]] PointerState& pointer() noexcept
+        { return pointer_; }
+    [[nodiscard]] const PointerState& pointer() const noexcept
+        { return pointer_; }
 
 private:
     KeyboardState keyboard_;

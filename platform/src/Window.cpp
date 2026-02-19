@@ -12,15 +12,17 @@
 #include <GLFW/glfw3native.h>
 
 #include "platform/detail/GlfwInputMappings.hpp"
+#include "platform/detail/GlfwLifetime.hpp"
 
 namespace platform
 {
 
 Window::Window(const WindowDesc& desc)
-    : width_(desc.width)
-    , height_(desc.height)
-    , title_(desc.title)
+    : width_(desc.width), height_(desc.height), title_(desc.title)
 {
+    // Glfw initialization is ref counted.
+    detail::glfw_acquire();
+
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, desc.resizable ? GLFW_TRUE : GLFW_FALSE);
 
@@ -34,6 +36,7 @@ Window::Window(const WindowDesc& desc)
 
     if (!window_)
     {
+        detail::glfw_release();
         throw std::runtime_error("Failed to create GLFW window");
     }
 
@@ -47,17 +50,13 @@ Window::~Window()
     {
         glfwDestroyWindow(window_);
         window_ = nullptr;
+        detail::glfw_release();
     }
 }
 
 Window::Window(Window&& other) noexcept
-    : context_(std::move(other.context_))
-    , window_(other.window_)
-    , width_(other.width_)
-    , height_(other.height_)
-    , title_(std::move(other.title_))
-    , input_(std::move(other.input_))
-    , events_(std::move(other.events_))
+    : window_(other.window_), width_(other.width_), isFocused_(other.isFocused_),
+    height_(other.height_), title_(std::move(other.title_))
 {
     other.window_ = nullptr;
 
@@ -74,15 +73,13 @@ Window& Window::operator=(Window&& other) noexcept
         if (window_)
         {
             glfwDestroyWindow(window_);
+            detail::glfw_release();
         }
 
-        context_ = std::move(other.context_);
         window_ = other.window_;
         width_ = other.width_;
         height_ = other.height_;
         title_ = std::move(other.title_);
-        input_ = std::move(other.input_);
-        events_ = std::move(other.events_);
 
         other.window_ = nullptr;
 
@@ -95,71 +92,32 @@ Window& Window::operator=(Window&& other) noexcept
     return *this;
 }
 
-void Window::beginFrame()
-{
-    input_.beginFrame();
-}
-
-void Window::pollEvents()
-{
-    glfwPollEvents();
-}
-
 bool Window::shouldClose() const noexcept
 {
     return window_ && glfwWindowShouldClose(window_);
 }
 
-void Window::close() noexcept
+void Window::requestClose() noexcept
 {
     glfwSetWindowShouldClose(window_, GLFW_TRUE);
 }
 
-void Window::setEvents(WindowEvents events)
-{
-    events_ = std::move(events);
-}
-
-void Window::setTitle(std::string_view title)
+void Window::retitle(std::string_view title)
 {
     title_.assign(title.data(), title.size());
 
     glfwSetWindowTitle(window_, title_.c_str());
 }
 
-uint32_t Window::width() const noexcept
+void Window::clearEvents() noexcept
 {
-    return width_;
-}
-
-uint32_t Window::height() const noexcept
-{
-    return height_;
-}
-
-std::pair<uint32_t, uint32_t> Window::size() const noexcept
-{
-    return { width_, height_ };
+    events_.clear();
 }
 
 float Window::aspectRatio() const noexcept
 {
-    return height_ > 0 ? static_cast<float>(width_) / static_cast<float>(height_) : 1.0f;
-}
-
-const std::string& Window::title() const noexcept
-{
-    return title_;
-}
-
-InputState& Window::input() noexcept
-{
-    return input_;
-}
-
-const InputState& Window::input() const noexcept
-{
-    return input_;
+    return height_ > 0 ?
+        static_cast<float>(width_) / static_cast<float>(height_) : 1.0f;
 }
 
 NativeWindowHandle Window::nativeHandle() const noexcept
@@ -175,104 +133,87 @@ NativeWindowHandle Window::nativeHandle() const noexcept
 #endif
 }
 
-GLFWwindow* Window::glfw() noexcept
-{
-    return window_;
-}
-
 void Window::setupCallbacks()
 {
     glfwSetFramebufferSizeCallback(window_,
         [](GLFWwindow* glfwWindow, int newWidth, int newHeight)
         {
-            Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
             window->width_ = static_cast<uint32_t>(newWidth);
             window->height_ = static_cast<uint32_t>(newHeight);
 
-            if (window->events_.onResize)
-            {
-                window->events_.onResize(window->width_, window->height_);
-            }
+            window->events_.push_back(
+                ResizeEvent{ window->width_, window->height_ });
         }
     );
 
     glfwSetWindowFocusCallback(window_,
         [](GLFWwindow* glfwWindow, int focused)
         {
-            Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            if (window->events_.onFocus)
-            {
-                window->events_.onFocus(focused == GLFW_TRUE);
-            }
+            window->isFocused_ = focused == GLFW_TRUE;
+
+            window->events_.push_back(FocusEvent{ window->isFocused_ });
         }
     );
 
     glfwSetWindowCloseCallback(window_,
         [](GLFWwindow* glfwWindow)
         {
-            Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            if (window->events_.onClose)
-            {
-                window->events_.onClose();
-            }
+            window->events_.push_back(CloseEvent{});
         }
     );
 
     glfwSetKeyCallback(window_,
-        [](GLFWwindow* glfwWindow, int glfwKey, int /*scancode*/, int glfwAction, int /*mods*/)
+        [](GLFWwindow* glfwWindow, int glfwKey, int /*scancode*/,
+            int glfwAction, int /*mods*/)
         {
-            Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            Key key = glfw::map_key(glfwKey);
-            Action action = glfw::map_action(glfwAction);
-
-            if (action == Action::Press)
-            {
-                window->input_.keyboard().setKey(key, true);
-            }
-            else if (action == Action::Release)
-            {
-                window->input_.keyboard().setKey(key, false);
-            }
-            // Action::Repeat - key stays down, no state change needed
+            window->events_.push_back(KeyEvent{
+                glfw::map_key(glfwKey), glfw::map_action(glfwAction) });
         }
     );
 
     glfwSetMouseButtonCallback(window_,
-        [](GLFWwindow* glfwWindow, int glfwButton, int glfwAction, int /*mods*/)
+        [](GLFWwindow* glfwWindow, int glfwButton,
+            int glfwAction, int /*mods*/)
         {
-            Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            MouseButton button = glfw::map_mouse_button(glfwButton);
-            Action action = glfw::map_action(glfwAction);
-
-            if (action == Action::Press)
-            {
-                window->input_.pointer().setButton(button, true);
-            }
-            else if (action == Action::Release)
-            {
-                window->input_.pointer().setButton(button, false);
-            }
+            window->events_.push_back(MouseButtonEvent{
+                glfw::map_mouse_button(glfwButton),
+                glfw::map_action(glfwAction)
+                });
         }
     );
 
     glfwSetCursorPosCallback(window_,
         [](GLFWwindow* glfwWindow, double x, double y)
         {
-            Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
-            window->input_.pointer().setPosition(x, y);
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+
+            window->events_.push_back(MouseMoveEvent{ x, y });
         }
     );
 
     glfwSetScrollCallback(window_,
         [](GLFWwindow* glfwWindow, double dx, double dy)
         {
-            Window* window = static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
-            window->input_.pointer().addScroll(dx, dy);
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+
+            window->events_.push_back(ScrollEvent{ dx, dy });
         }
     );
 }

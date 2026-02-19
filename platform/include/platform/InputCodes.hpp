@@ -57,7 +57,8 @@ inline constexpr size_t MouseButtonCount = static_cast<size_t>(MouseButton::Coun
 
 enum class Action : uint8_t
 {
-    Release = 0,
+    Unknown = 0,
+    Release,
     Press,
     Repeat
 };

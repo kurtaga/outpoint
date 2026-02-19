@@ -9,6 +9,7 @@ enum class Stage
 {
 	Input,
 	Update,
+	Sync,
 	Extract,
 	Prepare,
 	Queue,

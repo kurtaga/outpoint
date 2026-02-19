@@ -8,11 +8,11 @@ namespace engine
 
 struct ThreadPoolPlugin
 {
-	size_t threads = std::thread::hardware_concurrency();
+	size_t threadCount = std::thread::hardware_concurrency();
 
 	void build(Engine& engine)
 	{
-		engine.mainWorld.ctx().emplace<core::ThreadPool>(threads);
+		engine.main().registry().ctx().emplace<core::ThreadPool>(threadCount);
 	}
 };
 

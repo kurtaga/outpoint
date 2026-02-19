@@ -1,87 +1,170 @@
 #pragma once
 
-#include "platform/Window.hpp"
-#include "renderer/WgpuInstance.hpp"
-#include "renderer/Device.hpp"
-#include "renderer/Surface.hpp"
-#include "engine/detail/RenderCaches.hpp"
+#include <cassert>
+
 #include "engine/Engine.hpp"
+
+#include "renderer/WgpuInstance.hpp"
+#include "renderer/Surface.hpp"
+#include "renderer/Device.hpp"
+#include "engine/RenderCaches.hpp"
+#include "engine/SyncPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 
 namespace engine
 {
 
+// Tag component, used in extract's clear() to 
+// remove all entities that have this component.
+struct Temporary
+{
+};
+
+struct ExtractedWindow
+{
+	// Platform agnostic window handle.
+	renderer::SurfaceWindowHandle agnosticHandle;
+
+	uint32_t width = 0;
+	uint32_t height = 0;
+
+	bool isPrimary = false;
+};
+
+struct RenderSurface
+{
+    static constexpr bool in_place_delete = true;
+
+	renderer::Surface instance;
+};
+
+namespace // anonymous
+{
+
+void clear_temporaries(World& render)
+{
+	const auto& view = render.registry().view<Temporary>();
+
+	render.registry().destroy(view.begin(), view.end());
+}
+
+void extract_windows(World& main, World& render)
+{
+	const auto& view = main.registry().view<engine::Window>();
+	for (auto [entity, window] : view.each())
+	{
+		bool isPrimary = main.registry().all_of<PrimaryWindow>(entity);
+
+        auto* renderEntity = main.registry().try_get<RenderEntity>(entity);
+        if (!renderEntity)
+        {
+            continue;
+        }
+
+		platform::NativeWindowHandle nativeHandle =
+            window.instance.nativeHandle();
+
+		render.registry().emplace_or_replace<ExtractedWindow>(
+            renderEntity->entity, ExtractedWindow{
+#ifdef _WIN32
+			.agnosticHandle = renderer::SurfaceWindowHandle{
+				.window = nativeHandle.hwnd,
+				.display = nativeHandle.hinstance
+			},
+#else	
+			// TODO: support all platforms.
+#endif
+			.width = window.instance.width(),
+			.height = window.instance.height(),
+			.isPrimary = isPrimary
+		});
+	}
+}
+
+void prepare_surfaces(World& render)
+{
+    auto& wgpu = render.registry().ctx().get<renderer::WgpuInstance>();
+
+    auto view = render.registry().view<ExtractedWindow>(entt::exclude<RenderSurface>);
+
+    // Create surfaces for new windows.
+    for (auto [entity, exWindow] : view.each())
+    {
+        render.registry().emplace<RenderSurface>(entity,
+            RenderSurface{
+                .instance = renderer::Surface{ wgpu, exWindow.agnosticHandle }
+            });
+
+        if (!render.registry().ctx().find<renderer::Device>() &&
+            exWindow.isPrimary)
+        {
+            auto& renderSurface = 
+                render.registry().get<RenderSurface>(entity);
+
+            render.registry().ctx().emplace<renderer::Device>(
+                wgpu, renderSurface.instance, renderer::DeviceDesc{});
+        }
+    }
+
+    // Configure and resize.
+    auto* device = render.registry().ctx().find<renderer::Device>();
+    if (device)
+    {
+        for (auto [entity, ew, rs] :
+            render.registry().view<ExtractedWindow, RenderSurface>().each())
+        {
+            if (!rs.instance.isConfigured())
+            {
+                rs.instance.configure(*device, renderer::SurfaceConfig{
+                    .width = ew.width, .height = ew.height });
+            }
+            else if (rs.instance.width() != ew.width ||
+                rs.instance.height() != ew.height)
+            {
+                rs.instance.resize(*device, ew.width, ew.height);
+            }
+        }
+    }
+}
+
+} // anonymous namespace
+
 struct RenderPlugin
 {
+    void require(Engine& engine)
+    {
+        assert(engine.hasPlugin<SyncPlugin>() &&
+            "RenderPlugin requires SyncPlugin");
+    }
+
 	void build(Engine& engine)
 	{
-		auto& renderWorld = engine.renderWorld;
+        auto& renderContext = engine.render().registry().ctx();
 
-		// Create wgpu instance.
-		auto& instance = renderWorld.ctx().emplace<renderer::WgpuInstance>();
+        renderContext.emplace<renderer::WgpuInstance>();
 
-		// Check if window exists (windowed mode) or not (headless mode).
-		auto* window = engine.mainWorld.ctx().find<platform::Window>();
+        renderContext.emplace<SamplerCache>();
+        renderContext.emplace<ShaderCache>();
+        renderContext.emplace<BindGroupLayoutCache>();
+        renderContext.emplace<PipelineLayoutCache>();
+        renderContext.emplace<RenderPipelineCache>();
+        renderContext.emplace<ComputePipelineCache>();
+        renderContext.emplace<TextureCache>();
 
-		if (window)
-		{
-			// Windowed mode, thus create surface.
-			auto nativeWindowHandle = window->nativeHandle();
-			renderer::WindowHandle windowHandle{
-				.window = nativeWindowHandle.hwnd,
-				.display = nativeWindowHandle.hinstance
-			};
-
-			auto& surface = renderWorld.ctx().emplace<renderer::Surface>(
-				instance, windowHandle);
-
-			// Create device compatible with surface.
-			auto& device = renderWorld.ctx().emplace<renderer::Device>(
-				instance, surface);
-
-			// Configure surface.
-			surface.configure(device, renderer::SurfaceConfig{
-				.width = window->width(),
-				.height = window->height()
-			});
-
-			// Handle resize, reconfigure surface.
-			engine.dispatcher.sink<WindowResizeEvent>().connect<
-				[](entt::registry& rw, const WindowResizeEvent& e)
-				{
-					auto& device = rw.ctx().get<renderer::Device>();
-					auto& surface = rw.ctx().get<renderer::Surface>();
-
-					surface.configure(device, renderer::SurfaceConfig{
-						.width = e.width,
-						.height = e.height
-						});
-					
-				}
-			>(renderWorld);
-		}
-		else 
-		{
-			// Headless mode, thus create device without surface.
-			renderWorld.ctx().emplace<renderer::Device>(instance);
-		}
-
-		// Initialize caches.
-		renderWorld.ctx().emplace<SamplerCache>();
-		renderWorld.ctx().emplace<ShaderCache>();
-		renderWorld.ctx().emplace<BindGroupLayoutCache>();
-		renderWorld.ctx().emplace<PipelineLayoutCache>();
-		renderWorld.ctx().emplace<ComputePipelineCache>();
-		renderWorld.ctx().emplace<RenderPipelineCache>();
-		renderWorld.ctx().emplace<TextureCache>();
-
-		engine.addSystem<Stage::Prepare>([&]() {
-			auto* surface = renderWorld.ctx().find<renderer::Surface>();
-			if (surface)
+		engine.scheduler().addSystem<Stage::Extract>([&engine]()
 			{
-				renderWorld.ctx().emplace<renderer::SurfaceTarget>(surface->acquireTarget());
-			}
+				clear_temporaries(engine.render());
+
+				extract_windows(engine.main(), engine.render());
 			});
+
+		engine.scheduler().addSystem<Stage::Prepare>([&engine]()
+			{
+				prepare_surfaces(engine.render());
+			});
+
+
+
 	}
 };
 

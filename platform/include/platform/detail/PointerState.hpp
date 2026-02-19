@@ -13,14 +13,19 @@ class PointerState
 {
 public:
     void beginFrame() noexcept;
+
     void setButton(MouseButton button, bool down) noexcept;
+
     void setPosition(double x, double y) noexcept;
+
     void addScroll(double dx, double dy) noexcept;
 
+    // Accessors
     [[nodiscard]] bool isDown(MouseButton button) const noexcept;
     [[nodiscard]] bool isPressed(MouseButton button) const noexcept;
     [[nodiscard]] bool isReleased(MouseButton button) const noexcept;
 
+    // Getters
     [[nodiscard]] std::pair<double, double> position() const noexcept;
     [[nodiscard]] std::pair<double, double> positionDelta() const noexcept;
     [[nodiscard]] std::pair<double, double> scrollDelta() const noexcept;

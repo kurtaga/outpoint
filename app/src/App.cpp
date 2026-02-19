@@ -6,17 +6,16 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <entt/entt.hpp>
 
+#include "platform/Glfw.hpp"
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
 #include "engine/TimePlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
+#include "engine/GlfwPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
+#include "engine/SyncPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/RenderGraphPlugin.hpp"
-#include "engine/CameraPlugin.hpp"
-#include "engine/ViewPlugin.hpp"
-#include "engine/PointCloudPlugin.hpp"
-#include "engine/TransformPlugin.hpp"
+#include "engine/DemoTrianglePlugin.hpp"
 
 namespace app
 {
@@ -31,54 +30,34 @@ void App::run()
 {
 	engine::Engine engine;
 
-	// Add plugins (order matters for dependencies).
 	engine.addPlugin(engine::TimePlugin{});
-	engine.addPlugin(engine::ThreadPoolPlugin{ settings_.threadPoolThreads });
-	engine.addPlugin(engine::WindowPlugin{ platform::WindowDesc{
-		.width = settings_.windowHeight,
-		.height = settings_.windowWidth,
-		.title = settings_.title,
-		.resizable = settings_.windowResizable
-	}});
-
+	engine.addPlugin(engine::ThreadPoolPlugin{
+		settings_.threadPoolThreadCount });
+	engine.addPlugin(engine::GlfwPlugin{});
+	engine.addPlugin(engine::WindowPlugin{});
+	engine.addPlugin(engine::SyncPlugin{});
 	engine.addPlugin(engine::RenderPlugin{});
-	engine.addPlugin(engine::RenderGraphPlugin{});
-	engine.addPlugin(engine::CameraPlugin{});
-	engine.addPlugin(engine::ViewPlugin{});
-	engine.addPlugin(engine::PointCloudPlugin{});
+	engine.addPlugin(engine::DemoTrianglePlugin{});
 
-	// Create debug camera.
-	{
-		auto cameraEntity = engine.mainWorld.create();
+	entt::entity window = engine.main().registry().create();
+	engine.main().registry().emplace<engine::WindowDesc>(window, engine::WindowDesc{});
+	engine.main().registry().emplace<engine::Sync>(window);
+	engine.main().registry().emplace<engine::DemoTriangle>(window,
+		engine::DemoTriangle{ .clearColor = { .r = 0.1f, .b = 0.2f },
+			.triangleColor = { .r = 1.0f, .g = 0.3f, .b = 0.1f } });
 
-		engine.mainWorld.emplace<engine::Camera>(cameraEntity, engine::Camera{
-			.verticalFov = glm::radians(60.0f),
-			.nearPlane = 0.1f,
-			.farPlane = 1000.0f
-		});
-
-		glm::dmat4 cameraTransform = glm::translate(glm::dmat4{ 1.0 }, glm::dvec3{ 0.0, 0.0, 30.0 });
-		engine.mainWorld.emplace<engine::Transform>(cameraEntity, engine::Transform{
-			.matrix = cameraTransform
-		});
-	}
-
-	auto& window = engine.mainWorld.ctx().get<platform::Window>();
+	entt::entity window2 = engine.main().registry().create();
+	engine.main().registry().emplace<engine::WindowDesc>(window2, engine::WindowDesc{});
+	engine.main().registry().emplace<engine::PrimaryWindow>(window2);
+	engine.main().registry().emplace<engine::Sync>(window2);
+	engine.main().registry().emplace<engine::DemoTriangle>(window2,
+		engine::DemoTriangle{ .clearColor = { 0.0f, 0.2f, 0.1f },
+			.triangleColor = { 0.2f, 0.6f, 1.0f } });
 
 	// Main loop.
-	while (!window.shouldClose())
+	while (!engine.shouldShutdown())
 	{
-		engine.dispatcher.update();
-
-		window.beginFrame();
-		window.pollEvents();
-
-		engine.runStage<engine::Stage::Input>();
-		engine.runStage<engine::Stage::Update>();
-		engine.runStage<engine::Stage::Extract>();
-		engine.runStage<engine::Stage::Prepare>();
-		engine.runStage<engine::Stage::Queue>();
-		engine.runStage<engine::Stage::Draw>();
+		engine.scheduler().runAll();
 	}
 }
 

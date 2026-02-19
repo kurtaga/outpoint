@@ -14,8 +14,10 @@ class KeyboardState
 {
 public:
     void beginFrame();
+
     void setKey(Key key, bool down);
 
+    // Accessors
     [[nodiscard]] bool isDown(Key key) const noexcept;
     [[nodiscard]] bool isPressed(Key key) const noexcept;
     [[nodiscard]] bool isReleased(Key key) const noexcept;

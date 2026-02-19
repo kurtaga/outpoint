@@ -6,18 +6,26 @@
 namespace engine
 {
 
+namespace // anonymous
+{
+
+void tick(World& main)
+{
+	main.registry().ctx().get<core::Timer>().tickSeconds();
+}
+
+} // anonymous namespace
+
 struct TimePlugin
 {
 	void build(Engine& engine)
 	{
-		engine.mainWorld.ctx().emplace<core::Timer>();
+		engine.main().registry().ctx().emplace<core::Timer>();
 
-		engine.addSystem<Stage::Input>(
-			[&]()
+		engine.scheduler().addSystem<Stage::Input>([&engine]()
 			{
-				engine.mainWorld.ctx().get<core::Timer>().tickSeconds();
-			}
-		);
+				tick(engine.main());
+			});
 	}
 };
 

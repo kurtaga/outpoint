@@ -2,10 +2,11 @@
 
 #include <cstdint>
 #include <string>
-#include <functional>
+#include <variant>
+#include <vector>
+#include <span>
 
-#include "platform/GlfwContext.hpp"
-#include "platform/InputState.hpp"
+#include "platform/InputCodes.hpp"
 
 // Forward declaration
 struct GLFWwindow;
@@ -25,20 +26,56 @@ struct NativeWindowHandle
     // TODO
 #endif
 };
+struct ResizeEvent
+{
+    uint32_t width;
+    uint32_t height;
+};
+
+struct FocusEvent
+{
+    bool focused;
+};
+
+struct CloseEvent
+{
+};
+
+struct KeyEvent
+{
+    Key key;
+    Action action;
+};
+
+struct MouseButtonEvent
+{
+    MouseButton mouseButton;
+    Action action;
+};
+
+struct MouseMoveEvent
+{
+    double x;
+    double y;
+};
+
+struct ScrollEvent
+{
+    double dx;
+    double dy;
+};
+
+using WindowEvent = std::variant<ResizeEvent, FocusEvent, CloseEvent,
+    KeyEvent, MouseButtonEvent, MouseMoveEvent, ScrollEvent>;
 
 struct WindowDesc
 {
     uint32_t width = 1280;
     uint32_t height = 720;
-    std::string title = "";
-    bool resizable = true;
-};
 
-struct WindowEvents
-{
-    std::function<void(uint32_t width, uint32_t height)> onResize;
-    std::function<void(bool focused)> onFocus;
-    std::function<void()> onClose;
+    std::string title = "";
+
+    bool resizable = true;
 };
 
 class Window
@@ -55,48 +92,49 @@ public:
     Window(Window&& other) noexcept;
     Window& operator=(Window&& other) noexcept;
 
-    // Frame lifecycle
-    // Call at start of frame, updates input state deltas.
-    void beginFrame();
-
-    // Call after beginFrame(), processes pending window/input events.
-    void pollEvents();
-
     // Check if window should close
     [[nodiscard]] bool shouldClose() const noexcept;
 
     // Request window to close
-    void close() noexcept;
+    void requestClose() noexcept;
 
-    // Setters
-    void setEvents(WindowEvents events);
-    void setTitle(std::string_view title);
+    // Set a new title.
+    void retitle(std::string_view title);
+
+    // Reset internal event buffer.
+    // Call once per frame.
+    void clearEvents() noexcept;
+
+    // Accessors
+    [[nodiscard]] float aspectRatio() const noexcept;
+    [[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
 
     // Getters
-    [[nodiscard]] uint32_t width() const noexcept;
-    [[nodiscard]] uint32_t height() const noexcept;
-    [[nodiscard]] std::pair<uint32_t, uint32_t> size() const noexcept;
-    [[nodiscard]] float aspectRatio() const noexcept;
-    [[nodiscard]] const std::string& title() const noexcept;
-    [[nodiscard]] InputState& input() noexcept;
-    [[nodiscard]] const InputState& input() const noexcept;
-    // Native handles
-    [[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
-    [[nodiscard]] GLFWwindow* glfw() noexcept;
-
+    [[nodiscard]] uint32_t width() const noexcept
+        { return width_; }
+    [[nodiscard]] uint32_t height() const noexcept
+        { return height_; }
+    [[nodiscard]] bool isFocused() const noexcept
+        { return isFocused_; }
+    [[nodiscard]] std::pair<uint32_t, uint32_t> size() const noexcept
+        { return { width_, height_ }; }
+    [[nodiscard]] const std::string& title() const noexcept
+        { return title_; }
+    [[nodiscard]] std::span<const WindowEvent> events() const noexcept
+        { return events_; }
+   
 private:
     void setupCallbacks();
 
-    GlfwContext context_; // must be first member
     GLFWwindow* window_ = nullptr;
 
     // Actual runtime state (not descriptor).
     uint32_t width_ = 1280;
     uint32_t height_ = 720;
+    bool isFocused_ = false;
     std::string title_;
 
-    InputState input_;
-    WindowEvents events_;
+    std::vector<WindowEvent> events_;
 };
 
 } // namespace platform

@@ -43,5 +43,5 @@ struct Settings
 	float farPlane = 100050.0f;
 
 	// Thread pool settings.
-	size_t threadPoolThreads = 4; // number of worker threads in thread pool
+	size_t threadPoolThreadCount = 4; // number of worker threads in thread pool
 };

@@ -10,11 +10,13 @@ namespace renderer
 class Device;
 class WgpuInstance;
 
-// Platform-specific window handle for surface creation.
-struct WindowHandle
+// Platform-agnostic window handle for surface creation.
+struct SurfaceWindowHandle
 {
-	void* window; // HWND on Windows, NSWindow* on macOS, etc.
-	void* display; // HINSTANCE on Windows, nullptr on macOS.
+	// HWND on Windows, NSWindow* on macOS, etc.
+	void* window = nullptr;
+	// HINSTANCE on Windows, nullptr on macOS.
+	void* display = nullptr;
 };
 
 // Configuration for the swapchain.
@@ -46,7 +48,7 @@ struct SurfaceTarget
 class Surface
 {
 public:
-	Surface(WgpuInstance& instance, WindowHandle window);
+	Surface(WgpuInstance& instance, SurfaceWindowHandle handle);
 	~Surface() = default;
 
 	// Non-copyable.
