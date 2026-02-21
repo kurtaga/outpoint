@@ -4,22 +4,22 @@ namespace core
 {
 
 Timer::Timer()
-    : last_(Clock::now())
+    : lastTick_(Clock::now())
 {
 }
 
-double Timer::tickSeconds()
+double Timer::tick()
 {
     auto now = Clock::now();
 
-    std::chrono::duration<double> delta = now - last_;
-    last_ = now;
+    std::chrono::duration<double> delta = now - lastTick_;
+    lastTick_ = now;
 
-    double dtSec = delta.count();
+    double dt = delta.count();
 
     // Store history.
-    frameTimesSec_.push_back(dtSec);
-    durationSec_ += dtSec;
+    frameTimesSec_.push_back(dt);
+    durationSec_ += dt;
 
     // Keep the buffer from growing infinitely.
     while (durationSec_ > MAX_DURATION_SEC)
@@ -28,7 +28,22 @@ double Timer::tickSeconds()
         frameTimesSec_.pop_front();
     }
 
-    return dtSec;
+    return dt;
+}
+
+double Timer::dtSec() const
+{
+    if (frameTimesSec_.empty())
+    {
+        return 0.0;
+    }
+
+    return frameTimesSec_.back();
+}
+
+double Timer::dtMs() const
+{
+    return dtSec() * 1000.0;
 }
 
 double Timer::averageFps(double windowSec) const
@@ -53,16 +68,6 @@ double Timer::averageFps(double windowSec) const
     }
 
     return accumulatedFrameCount / accumulatedTimeSec;
-}
-
-double Timer::dtSeconds() const
-{
-    if (frameTimesSec_.empty())
-    {
-        return 0.0;
-    }
-
-    return frameTimesSec_.back();
 }
 
 } // namespace core

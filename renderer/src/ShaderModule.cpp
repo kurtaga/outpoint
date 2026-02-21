@@ -5,8 +5,6 @@
 #include <stdexcept>
 #include <unordered_set>
 
-#include "core/Utils.hpp"
-
 namespace renderer
 {
 
@@ -16,7 +14,17 @@ namespace shader
 namespace // anonymous
 {
 
-std::string readFile(const std::filesystem::path& path)
+std::string left_trim(const std::string& s)
+{
+	size_t i = 0;
+	while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i])))
+	{
+		i++;
+	}
+	return s.substr(i);
+}
+
+std::string read_file(const std::filesystem::path& path)
 {
 	std::ifstream file(path);
 	if (!file.is_open())
@@ -30,7 +38,7 @@ std::string readFile(const std::filesystem::path& path)
 // Recursive preprocessor for #include directives.
 // includeStack: currently processing files (for cycle detection).
 // includedFiles: all files already included (for deduplication).
-std::string preprocessImpl(const std::filesystem::path& currentPath,
+std::string preprocess_impl(const std::filesystem::path& currentPath,
 	const std::string& source, std::unordered_set<std::string>& includeStack,
 	std::unordered_set<std::string>& includedFiles)
 {
@@ -56,7 +64,7 @@ std::string preprocessImpl(const std::filesystem::path& currentPath,
 	std::string line;
 	while (std::getline(input, line))
 	{
-		std::string trimmed = core::util::left_trim(line);
+		std::string trimmed = left_trim(line);
 
 		if (trimmed.rfind("#include", 0) == 0)
 		{
@@ -81,8 +89,8 @@ std::string preprocessImpl(const std::filesystem::path& currentPath,
 			//   we keep the absolute path.
 			std::filesystem::path includePath = currentPath.parent_path() / includeName;
 
-			std::string includeSource = readFile(includePath);
-			includeSource = preprocessImpl(includePath, includeSource, includeStack, includedFiles);
+			std::string includeSource = read_file(includePath);
+			includeSource = preprocess_impl(includePath, includeSource, includeStack, includedFiles);
 
 			output << includeSource << "\n";
 		}
@@ -101,7 +109,7 @@ std::string preprocessImpl(const std::filesystem::path& currentPath,
 
 std::string load(const std::filesystem::path& path)
 {
-	std::string source = readFile(path);
+	std::string source = read_file(path);
 
 	return preprocess(path, source);
 }
@@ -111,7 +119,7 @@ std::string preprocess(const std::filesystem::path& basePath, const std::string&
 	std::unordered_set<std::string> includeStack;
 	std::unordered_set<std::string> includedFiles;
 
-	return preprocessImpl(basePath, source, includeStack, includedFiles);
+	return preprocess_impl(basePath, source, includeStack, includedFiles);
 }
 
 } // namespace shader

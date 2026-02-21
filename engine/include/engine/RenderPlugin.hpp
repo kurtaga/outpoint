@@ -65,7 +65,7 @@ void extract_windows(World& main, World& render)
             window.instance.nativeHandle();
 
 		render.registry().emplace_or_replace<ExtractedWindow>(
-            renderEntity->entity, ExtractedWindow{
+            renderEntity->target, ExtractedWindow{
 #ifdef _WIN32
 			.agnosticHandle = renderer::SurfaceWindowHandle{
 				.window = nativeHandle.hwnd,
@@ -110,18 +110,19 @@ void prepare_surfaces(World& render)
     auto* device = render.registry().ctx().find<renderer::Device>();
     if (device)
     {
-        for (auto [entity, ew, rs] :
+        for (auto [entity, exWindow, surface] :
             render.registry().view<ExtractedWindow, RenderSurface>().each())
         {
-            if (!rs.instance.isConfigured())
+            if (!surface.instance.isConfigured())
             {
-                rs.instance.configure(*device, renderer::SurfaceConfig{
-                    .width = ew.width, .height = ew.height });
+                surface.instance.configure(*device, renderer::SurfaceConfig{
+                    .width = exWindow.width, .height = exWindow.height });
             }
-            else if (rs.instance.width() != ew.width ||
-                rs.instance.height() != ew.height)
+            else if (surface.instance.width() != exWindow.width ||
+                surface.instance.height() != exWindow.height)
             {
-                rs.instance.resize(*device, ew.width, ew.height);
+                surface.instance.resize(*device, exWindow.width,
+                    exWindow.height);
             }
         }
     }
@@ -162,9 +163,7 @@ struct RenderPlugin
 			{
 				prepare_surfaces(engine.render());
 			});
-
-
-
+        
 	}
 };
 

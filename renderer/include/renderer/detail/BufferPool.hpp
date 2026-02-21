@@ -10,7 +10,7 @@
 namespace renderer
 {
 
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 struct BufferPoolMetrics
 {
 	size_t pageCount = 0;
@@ -59,7 +59,7 @@ public:
 	uint64_t reclaim();
 
 	// Metrics
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 	[[nodiscard]] BufferPoolMetrics metrics() const;
 #endif
 

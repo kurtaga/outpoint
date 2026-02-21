@@ -1,6 +1,6 @@
 #pragma once
 
-#include "platform/InputState.hpp"
+#include "platform/InputCodes.hpp"
 
 namespace platform::glfw
 {

@@ -11,7 +11,7 @@ namespace engine
 
 struct WindowResizeEvent
 {
-	entt::entity entity;
+	entt::entity entity = entt::null;
 
 	uint32_t width = 0;
 	uint32_t height = 0;
@@ -19,19 +19,19 @@ struct WindowResizeEvent
 
 struct WindowFocusEvent
 {
-	entt::entity entity;
+	entt::entity entity = entt::null;
 
 	bool isFocus = true;
 };
 
 struct WindowCloseEvent
 {
-	entt::entity entity;
+	entt::entity entity = entt::null;
 };
 
 struct WindowKeyEvent
 {
-	entt::entity entity;
+	entt::entity entity = entt::null;
 
 	platform::Key key = platform::Key::Unknown;
 	platform::Action action = platform::Action::Unknown;
@@ -39,7 +39,7 @@ struct WindowKeyEvent
 
 struct WindowMouseButtonEvent
 {
-	entt::entity entity;
+	entt::entity entity = entt::null;
 
 	platform::MouseButton button = platform::MouseButton::Unknown;
 	platform::Action action = platform::Action::Unknown;
@@ -47,7 +47,7 @@ struct WindowMouseButtonEvent
 
 struct WindowMouseMoveEvent
 {
-	entt::entity entity;
+	entt::entity entity = entt::null;
 
 	double x = 0;
 	double y = 0;
@@ -87,8 +87,6 @@ struct WindowDesc
 	std::string title = "";
 
 	bool resizable = true;
-
-	
 };
 
 struct PrimaryWindow
@@ -156,21 +154,15 @@ void flush_platform_events(World& main)
     }
 }
 
-} // anonymous namespace
-
-struct WindowCloseListener
+void on_window_close(entt::registry& registry, const WindowCloseEvent& event)
 {
-	World& main;
-
-	void on_close(const WindowCloseEvent& event)
+	if (registry.valid(event.entity))
 	{
-		if (main.registry().valid(event.entity))
-		{
-			main.registry().destroy(event.entity);
-		}
+		registry.destroy(event.entity);
 	}
-};
+}
 
+} // anonymous namespace
 
 struct WindowPlugin
 {
@@ -183,17 +175,14 @@ struct WindowPlugin
 	void build(Engine& engine)
 	{
 		World& main = engine.main();
-
-		auto& closeListener = main.registry().ctx().
-			emplace<WindowCloseListener>(main);
+		auto& registry = main.registry();
 
 		main.dispatcher().sink<WindowCloseEvent>()
-			.connect<&WindowCloseListener::on_close>(closeListener);
+			.connect<&on_window_close>(registry);
 
 		engine.scheduler().addSystem<Stage::Input>([&main]()
 			{
 				flush_platform_events(main);
-
 			});
 
 		engine.scheduler().addSystem<Stage::Cleanup>([&engine, &main]()

@@ -21,7 +21,7 @@ struct BufferArenaConfig
 	uint64_t storageOffsetAlignmentBytes = 256;
 };
 
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 struct BufferArenaMetrics
 {
 	uint64_t maxCapacityBytes = 0;
@@ -67,7 +67,7 @@ public:
 	uint64_t reclaim();
 
 	// Metrics
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 	[[nodiscard]] BufferArenaMetrics metrics() const;
 #endif
 

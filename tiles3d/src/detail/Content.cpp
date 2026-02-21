@@ -19,7 +19,6 @@
 //#include <CesiumGltf/Accessor.h>
 //#include <CesiumGltfContent/GltfUtilities.h>
 //
-//#include "core/Utils.hpp"
 //#include "engine/Coordinates.hpp"
 //
 //namespace tiles3d

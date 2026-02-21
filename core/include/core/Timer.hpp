@@ -6,20 +6,21 @@
 namespace core
 {
 
-// All time measurements are expressed in seconds.
 class Timer
 {
 public:
     Timer();
 
-    // Returns delta time (seconds) since previous tick.
-    double tickSeconds();
+    // Also returns delta time since previous tick (in seconds).
+    double tick();
+
+    // Delta time returned by the last tick call.
+    double dtSec() const;
+
+    double dtMs() const;
 
     // Average FPS over the last windowSec seconds.
     double averageFps(double windowSec = 1.0) const;
-
-    // Delta time returned by the last tick() call (seconds).
-    double dtSeconds() const;
 
 private:
     // Use steady_clock because it is monotonic: it never goes backwards
@@ -30,7 +31,7 @@ private:
 
     static constexpr double MAX_DURATION_SEC = 2.5;
 
-    Clock::time_point last_;
+    Clock::time_point lastTick_;
 
     std::deque<double> frameTimesSec_;
     double durationSec_ = 0.0;

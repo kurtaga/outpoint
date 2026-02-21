@@ -13,6 +13,7 @@
 #include "engine/ThreadPoolPlugin.hpp"
 #include "engine/GlfwPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
+#include "engine/InputPlugin.hpp"
 #include "engine/SyncPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/DemoTrianglePlugin.hpp"
@@ -35,13 +36,14 @@ void App::run()
 		settings_.threadPoolThreadCount });
 	engine.addPlugin(engine::GlfwPlugin{});
 	engine.addPlugin(engine::WindowPlugin{});
+	engine.addPlugin(engine::InputPlugin{});
 	engine.addPlugin(engine::SyncPlugin{});
 	engine.addPlugin(engine::RenderPlugin{});
 	engine.addPlugin(engine::DemoTrianglePlugin{});
 
 	entt::entity window = engine.main().registry().create();
 	engine.main().registry().emplace<engine::WindowDesc>(window, engine::WindowDesc{});
-	engine.main().registry().emplace<engine::Sync>(window);
+	engine.main().registry().emplace<engine::SyncEntity>(window);
 	engine.main().registry().emplace<engine::DemoTriangle>(window,
 		engine::DemoTriangle{ .clearColor = { .r = 0.1f, .b = 0.2f },
 			.triangleColor = { .r = 1.0f, .g = 0.3f, .b = 0.1f } });
@@ -49,7 +51,7 @@ void App::run()
 	entt::entity window2 = engine.main().registry().create();
 	engine.main().registry().emplace<engine::WindowDesc>(window2, engine::WindowDesc{});
 	engine.main().registry().emplace<engine::PrimaryWindow>(window2);
-	engine.main().registry().emplace<engine::Sync>(window2);
+	engine.main().registry().emplace<engine::SyncEntity>(window2);
 	engine.main().registry().emplace<engine::DemoTriangle>(window2,
 		engine::DemoTriangle{ .clearColor = { 0.0f, 0.2f, 0.1f },
 			.triangleColor = { 0.2f, 0.6f, 1.0f } });

@@ -3,10 +3,27 @@
 #include <algorithm>
 #include <cassert>
 
-#include "core/Utils.hpp"
-
 namespace renderer
 {
+
+namespace // anonymous
+{
+
+uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple)
+{
+	if (multiple == 0)
+	{
+		return value;
+	}
+
+	// Arithmetic version (slower).
+	// ((offset + align - 1) / align) * align;
+
+	// Bitmask version (faster).
+	return (value + (multiple - 1)) & ~(multiple - 1);
+}
+
+} // anonymous namespace
 
 BufferPage::BufferPage(Buffer buffer)
 	: buffer_(std::move(buffer)), capacityBytes_(buffer_.size())
@@ -201,7 +218,7 @@ float BufferPage::fragmentation() const noexcept
 
 uint64_t BufferPage::alignOffset(uint64_t offsetBytes, uint64_t alignmentBytes) noexcept
 {
-	return core::util::round_up_to_multiple(offsetBytes, alignmentBytes);
+	return round_up_to_multiple(offsetBytes, alignmentBytes);
 }
 
 std::optional<size_t> BufferPage::findFreeRangeIndex(uint64_t sizeBytes,

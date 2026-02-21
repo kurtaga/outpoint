@@ -34,8 +34,8 @@ struct BufferRange
 	uint64_t sizeBytes = 0;
 };
 
-#define RENDERER_ENABLE_METRICS 1
-#if RENDERER_ENABLE_METRICS
+#define OP_RENDERER_ENABLE_METRICS 1
+#if OP_RENDERER_ENABLE_METRICS
 struct BufferPageMetrics
 {
 	uint64_t capacityBytes = 0;
@@ -81,7 +81,7 @@ public:
 	[[nodiscard]] bool fits(uint64_t size, uint64_t alignment = DefaultAlignment) const noexcept;
 
 	// Metrics
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 	BufferPageMetrics metrics() const;
 #endif
 

@@ -6,9 +6,10 @@
 
 #include <entt/entt.hpp>
 
-#include "core/Color.hpp"
 #include "core/Timer.hpp"
+#include "math/Color.hpp"
 #include "engine/Engine.hpp"
+#include "engine/PipelineCacheKey.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/RenderCaches.hpp"
 #include "engine/SyncPlugin.hpp"
@@ -19,16 +20,16 @@ namespace engine
 
 struct DemoTriangle
 {
-	core::Color clearColor;
-	core::Color triangleColor = { 1.0f, 1.0f, 1.0f };
+	math::Color clearColor;
+	math::Color triangleColor = { 1.0f, 1.0f, 1.0f };
 	std::array<float, 2> offset = {};
 	float elapsed = 0.0f;
 };
 
 struct ExtractedDemoTriangle
 {
-	core::Color clearColor;
-	core::Color triangleColor;
+	math::Color clearColor;
+	math::Color triangleColor;
 	std::array<float, 2> offset;
 };
 
@@ -72,7 +73,7 @@ struct Uniforms { color: vec4f, offset: vec4f };
 void update_demo_triangles(World& main)
 {
 	auto& timer = main.registry().ctx().get<core::Timer>();
-	float dt = static_cast<float>(timer.dtSeconds());
+	float dt = static_cast<float>(timer.dtSec());
 
 	for (auto [entity, tri] : main.registry().view<DemoTriangle>().each())
 	{
@@ -84,16 +85,16 @@ void update_demo_triangles(World& main)
 
 void extract_demo_triangles(World& main, World& render)
 {
-	for (auto [entity, w, dt] : main.registry().view<Window, DemoTriangle>().each())
+	for (auto [entity, w, demo] : main.registry().view<Window, DemoTriangle>().each())
 	{
 		auto* re = main.registry().try_get<RenderEntity>(entity);
 		if (!re) continue;
 
-		render.registry().emplace_or_replace<ExtractedDemoTriangle>(re->entity,
+		render.registry().emplace_or_replace<ExtractedDemoTriangle>(re->target,
 			ExtractedDemoTriangle{
-				.clearColor = dt.clearColor,
-				.triangleColor = dt.triangleColor,
-				.offset = dt.offset
+				.clearColor = demo.clearColor,
+				.triangleColor = demo.triangleColor,
+				.offset = demo.offset
 			});
 	}
 }
@@ -114,33 +115,41 @@ void prepare_demo_triangles(World& render)
 	{
 		if (!rs.instance.isConfigured()) continue;
 
-		// Pipeline (cached — created once, reused for subsequent entities)
-		if (!pipelines.contains("demo_triangle"_hs))
+		// Ensure shader and layout are cached (idempotent)
+		constexpr auto kShader = "demo_triangle"_hs;
+		constexpr auto kLayout = "demo_triangle"_hs;
+
+		wgpu::BindGroupLayoutEntry bglEntry = renderer::bgl::uniform(0,
+			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
+			sizeof(DemoTriangleUniforms));
+
+		auto [bi, _0] = bglCache.load("demo_triangle"_hs,
+			*device, renderer::BindGroupLayoutDesc{
+				.entries = { &bglEntry, 1 },
+				.label = "demo_triangle"
+			});
+
+		wgpu::BindGroupLayout bglHandle = bi->second->handle();
+		auto [li, _2] = layouts.load(kLayout,
+			*device, renderer::PipelineLayoutDesc{
+				.bindGroupLayouts = { &bglHandle, 1 },
+				.label = "demo_triangle"
+			});
+
+		auto [si, _1] = shaders.load(kShader,
+			*device, renderer::ShaderModuleDesc{
+				.source = kDemoTriangleWgsl, .label = "demo_triangle" });
+
+		// Pipeline (keyed by shader + layout + surface format)
+		auto pipelineKey = pipeline::key(RenderPipelineVariant{
+			.shaderKey = kShader, .layoutKey = kLayout,
+			.format = rs.instance.format() });
+
+		if (!pipelines.contains(pipelineKey))
 		{
-			wgpu::BindGroupLayoutEntry bglEntry = renderer::bgl::uniform(0,
-				wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
-				sizeof(DemoTriangleUniforms));
-
-			auto [bi, _0] = bglCache.load("demo_triangle"_hs,
-				*device, renderer::BindGroupLayoutDesc{
-					.entries = { &bglEntry, 1 },
-					.label = "demo_triangle"
-				});
-
-			wgpu::BindGroupLayout bglHandle = bi->second->handle();
-			auto [li, _2] = layouts.load("demo_triangle"_hs,
-				*device, renderer::PipelineLayoutDesc{
-					.bindGroupLayouts = { &bglHandle, 1 },
-					.label = "demo_triangle"
-				});
-
-			auto [si, _1] = shaders.load("demo_triangle"_hs,
-				*device, renderer::ShaderModuleDesc{
-					.source = kDemoTriangleWgsl, .label = "demo_triangle" });
-
 			renderer::ColorTargetState colorTarget{ .format = rs.instance.format() };
 
-			pipelines.load("demo_triangle"_hs, *device,
+			pipelines.load(pipelineKey, *device,
 				renderer::RenderPipelineDesc{
 					.vertex = { .module = &(*si->second), .entryPoint = "vs_main" },
 					.fragment = renderer::FragmentState{
@@ -194,13 +203,15 @@ void draw_demo_triangles(World& render)
 	if (!device) return;
 
 	auto& pipelines = render.registry().ctx().get<RenderPipelineCache>();
-	if (!pipelines.contains("demo_triangle"_hs)) return;
-
-	auto pipeline = pipelines["demo_triangle"_hs];
 
 	for (auto [entity, edt, gpu, rs] :
 		render.registry().view<ExtractedDemoTriangle, DemoTriangleGpu, RenderSurface>().each())
 	{
+		auto key = pipeline::key(RenderPipelineVariant{
+			.shaderKey = "demo_triangle"_hs, .layoutKey = "demo_triangle"_hs,
+			.format = rs.instance.format() });
+		if (!pipelines.contains(key)) continue;
+
 		auto target = rs.instance.acquireTarget();
 		auto encoder = device->createCommandEncoder("demo_triangle");
 
@@ -216,6 +227,7 @@ void draw_demo_triangles(World& render)
 			.colorAttachments = &color
 		};
 
+		auto pipeline = pipelines[key];
 		auto pass = encoder.BeginRenderPass(&passDesc);
 		pass.SetPipeline(pipeline->handle());
 		pass.SetBindGroup(0, gpu.bindGroup.handle());

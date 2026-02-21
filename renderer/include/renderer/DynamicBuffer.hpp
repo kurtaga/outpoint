@@ -6,12 +6,25 @@
 #include <type_traits>
 #include <algorithm>
 
-#include "core/Utils.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
 
 namespace renderer
 {
+
+namespace detail
+{
+
+inline uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple)
+{
+	if (multiple == 0)
+	{
+		return value;
+	}
+	return (value + (multiple - 1)) & ~(multiple - 1);
+}
+
+} // namespace detail
 
 // A buffer that grows dynamically and supports aligned writes.
 // Used for dynamic uniform/storage buffers where multiple items
@@ -41,7 +54,7 @@ public:
 	{
 		assert(alignment > 0 && "Alignment must be > 0");
 
-		alignedSize_ = core::util::round_up_to_multiple(sizeof(T), alignment);
+		alignedSize_ = detail::round_up_to_multiple(sizeof(T), alignment);
 	}
 
 	// Reserve CPU staging space for count items.

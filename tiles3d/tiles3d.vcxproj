@@ -76,8 +76,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -93,8 +92,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -109,7 +107,6 @@
       <PreprocessorDefinitions>_DEBUG;_LIB;_HAS_DEPRECATED_RESULT_OF=1;SPDLOG_COMPILED_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(SolutionDir)/core/include;$(SolutionDir)/renderer/include;$(SolutionDir)/engine/include;$(ProjectDir)/include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\cesium-native\install\include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -129,7 +126,6 @@
       <PreprocessorDefinitions>NDEBUG;_LIB;_HAS_DEPRECATED_RESULT_OF=1;SPDLOG_COMPILED_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <AdditionalIncludeDirectories>$(SolutionDir)/core/include;$(SolutionDir)/renderer/include;$(SolutionDir)/engine/include;$(ProjectDir)/include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\cesium-native\install\include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
@@ -141,7 +137,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="framework.h" />
     <ClInclude Include="include\tiles3d\detail\Gltf.hpp" />
     <ClInclude Include="include\tiles3d\detail\Content.hpp" />
     <ClInclude Include="include\tiles3d\detail\ResourcePreparer.hpp" />
@@ -149,20 +144,12 @@
     <ClInclude Include="include\tiles3d\Components.hpp" />
     <ClInclude Include="include\tiles3d\Systems.hpp" />
     <ClInclude Include="include\tiles3d\Tileset.hpp" />
-    <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="pch.cpp">
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
-    </ClCompile>
     <ClCompile Include="src\detail\Content.cpp" />
     <ClCompile Include="src\detail\ResourcePreparer.cpp" />
     <ClCompile Include="src\Systems.cpp" />
     <ClCompile Include="src\Tileset.cpp" />
-    <ClCompile Include="tiles.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\core.vcxproj">

@@ -76,8 +76,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;_DEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -93,8 +92,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <PrecompiledHeader>Use</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -111,9 +109,9 @@
       <PreprocessorDefinitions>_DEBUG;_LIB;%(PreprocessorDefinitions);_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)rc/include;D:\Libraries\LASlib\v2.0.3\install\include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\laz-perf\install\include;D:\Libraries\tinygltf\v2.9.7</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)rc/include;D:\Libraries\spdlog\v1.17.0\include;D:\Libraries\LASlib\v2.0.3\install\include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\laz-perf\install\include;D:\Libraries\tinygltf\v2.9.7</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -130,9 +128,9 @@
       <PreprocessorDefinitions>NDEBUG;_LIB;%(PreprocessorDefinitions);_CRT_SECURE_NO_WARNINGS</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)rc/include;D:\Libraries\LASlib\v2.0.3\install\include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\laz-perf\install\include;D:\Libraries\tinygltf\v2.9.7</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)rc/include;D:\Libraries\spdlog\v1.17.0\include;D:\Libraries\LASlib\v2.0.3\install\include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\laz-perf\install\include;D:\Libraries\tinygltf\v2.9.7</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <SubSystem>
@@ -143,53 +141,18 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="framework.h" />
-    <ClInclude Include="include\core\AABB.hpp" />
-    <ClInclude Include="include\core\BitonicScheduler.hpp" />
-    <ClInclude Include="include\core\Color.hpp" />
-    <ClInclude Include="include\core\Copc.hpp" />
-    <ClInclude Include="include\core\CopcHierarchy.hpp" />
-    <ClInclude Include="include\core\CopcReader.hpp" />
-    <ClInclude Include="include\core\CopcTileset.hpp" />
-    <ClInclude Include="include\core\DAG.hpp" />
-    <ClInclude Include="include\core\DG.hpp" />
-    <ClInclude Include="include\core\Frustum.hpp" />
-    <ClInclude Include="include\core\GltfReader.hpp" />
+    <ClInclude Include="include\core\Assert.hpp" />
     <ClInclude Include="include\core\Hash.hpp" />
-    <ClInclude Include="include\core\LasReader.hpp" />
-    <ClInclude Include="include\core\Matrix.hpp" />
-    <ClInclude Include="include\core\Projection.hpp" />
-    <ClInclude Include="include\core\Rect.hpp" />
-    <ClInclude Include="include\core\ThreadQueue.hpp" />
-    <ClInclude Include="include\core\Plane.hpp" />
-    <ClInclude Include="include\core\PlyReader.hpp" />
-    <ClInclude Include="include\core\TaskScheduler.hpp" />
-    <ClInclude Include="include\core\SplatReader.hpp" />
+    <ClInclude Include="include\core\Log.hpp" />
     <ClInclude Include="include\core\ThreadPool.hpp" />
     <ClInclude Include="include\core\Timer.hpp" />
-    <ClInclude Include="include\core\Trs.hpp" />
-    <ClInclude Include="include\core\Units.hpp" />
-    <ClInclude Include="include\core\Utils.hpp" />
-    <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="core.cpp" />
-    <ClCompile Include="pch.cpp">
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
-      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="src\AABB.cpp" />
-    <ClCompile Include="src\BitonicScheduler.cpp" />
-    <ClCompile Include="src\Frustum.cpp" />
-    <ClCompile Include="src\GltfReader.cpp" />
+    <ClCompile Include="src\Assert.cpp" />
     <ClCompile Include="src\Hash.cpp" />
-    <ClCompile Include="src\LasReader.cpp" />
-    <ClCompile Include="src\PlyReader.cpp" />
-    <ClCompile Include="src\SplatReader.cpp" />
+    <ClCompile Include="src\Log.cpp" />
+    <ClCompile Include="src\ThreadPool.cpp" />
     <ClCompile Include="src\Timer.cpp" />
-    <ClCompile Include="src\Utils.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

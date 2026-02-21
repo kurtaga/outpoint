@@ -11,6 +11,7 @@
 #include "engine/World.hpp"
 #include "engine/Scheduler.hpp"
 #include "engine/Plugin.hpp"
+#include "core/Log.hpp"
 
 namespace engine
 {
@@ -18,6 +19,16 @@ namespace engine
 class Engine
 {
 public:
+	Engine()
+	{
+		core::log_init();
+	}
+
+	~Engine()
+	{
+		core::log_shutdown();
+	}
+
 	template<Plugin P>
 	Engine& addPlugin(P plugin)
 	{
@@ -41,11 +52,11 @@ public:
 
 	void requestShutdown()
 	{
-		running_ = false;
+		isRunning_ = false;
 	}
 
 	// Accessors
-	[[nodiscard]] bool shouldShutdown() { return !running_; }
+	[[nodiscard]] bool shouldShutdown() { return !isRunning_; }
 
 	// Getters
 	[[nodiscard]] World& main() { return main_; }
@@ -58,7 +69,7 @@ private:
 
 	Scheduler scheduler_;
 
-	bool running_ = true;
+	bool isRunning_ = true;
 
 	// Set of already registered plugins.
 	std::unordered_set<std::type_index> plugins_;

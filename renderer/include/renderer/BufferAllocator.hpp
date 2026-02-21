@@ -53,7 +53,7 @@ public:
 	[[nodiscard]] uint64_t freeBytes() const { return arena_.freeBytes(); }
 	[[nodiscard]] float utilization() const { return arena_.utilization(); }
 
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 	[[nodiscard]] BufferArenaMetrics metrics() const
 		{ return arena_.metrics(); }
 #endif

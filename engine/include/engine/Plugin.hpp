@@ -6,7 +6,7 @@ namespace engine
 {
 
 // Forward declaration.
-struct Engine;
+class Engine;
 
 // Plugin concept.
 // A plugin is something that configures the engine, sometimes

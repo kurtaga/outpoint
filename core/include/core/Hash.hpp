@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <type_traits>
 
+namespace core::hash
+{
+
 // NOTE: When hashing exclude debug fields like labels/names.
 // Two resources with identical functional state but different debug names
 // should hash the same to enable deduplication.
-
-namespace core::hash
-{
 
 // Boost-style hash combine.
 void combine(std::size_t& seed, std::size_t hash);
