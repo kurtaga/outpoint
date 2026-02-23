@@ -9,12 +9,13 @@
 #include "platform/Glfw.hpp"
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
-#include "engine/TimePlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
+#include "engine/TimePlugin.hpp"
 #include "engine/GlfwPlugin.hpp"
+#include "engine/SyncPlugin.hpp"
+#include "engine/HierarchyPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 #include "engine/InputPlugin.hpp"
-#include "engine/SyncPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/OrbitCameraPlugin.hpp"
@@ -36,9 +37,10 @@ void App::run()
 	engine.addPlugin(engine::TimePlugin{});
 	engine.addPlugin(engine::ThreadPoolPlugin{
 		settings_.threadPoolThreadCount });
-	engine.addPlugin(engine::SyncPlugin{});
-	engine.addPlugin(engine::TransformPlugin{});
 	engine.addPlugin(engine::GlfwPlugin{});
+	engine.addPlugin(engine::SyncPlugin{});
+	engine.addPlugin(engine::HierarchyPlugin{});
+	engine.addPlugin(engine::TransformPlugin{});
 	engine.addPlugin(engine::WindowPlugin{});
 	engine.addPlugin(engine::InputPlugin{});
 	engine.addPlugin(engine::RenderPlugin{});

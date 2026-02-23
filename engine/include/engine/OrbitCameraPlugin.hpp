@@ -28,11 +28,6 @@ struct OrbitCameraControl
 	double pitch = 0.0;
 };
 
-struct OrbitCameraControlSettings
-{
-
-};
-
 namespace // anonymous
 {
 
@@ -73,9 +68,8 @@ void update_orbit_camera_control(World& main)
 	bool middleHeld = mouseButtonState.isPressed(platform::MouseButton::Middle);
 
 	const auto& view = main.registry().view<Camera, OrbitCameraControl,
-		Relation<RendersTo>, GlobalTransform>();
-	for (auto [mainEntity, camera, orbitControl, rendersTo, transform]
-		: view.each())
+		Relation<RendersTo>>();
+	for (auto [mainEntity, camera, orbitControl, rendersTo] : view.each())
 	{
 		auto& window = main.registry().get<Window>(rendersTo.target);
 
@@ -119,7 +113,10 @@ void update_orbit_camera_control(World& main)
 				0.1, 10000.0);
 		}
 
-		transform.matrix = to_matrix(orbitControl);
+		main.registry().patch<Transform>(mainEntity, [&](Transform& t)
+			{
+				t.matrix = to_matrix(orbitControl);
+			});
 	}
 }
 
@@ -129,14 +126,14 @@ struct OrbitCameraControlPlugin
 {
 	void require(Engine& engine)
 	{
-		OP_CHECK(engine.hasPlugin<CameraPlugin>() &&
-			"OrbitCameraPlugin requires CameraPlugin");
-
-		OP_CHECK(engine.hasPlugin<WindowPlugin>() &&
+		OP_CHECK(engine.hasPlugin<TimePlugin>() &&
 			"OrbitCameraPlugin requires WindowPlugin");
 
 		OP_CHECK(engine.hasPlugin<InputPlugin>() &&
 			"OrbitCameraPlugin requires InputPlugin");
+			
+		OP_CHECK(engine.hasPlugin<CameraPlugin>() &&
+			"OrbitCameraPlugin requires CameraPlugin");
 	}
 
 	void build(Engine& engine)

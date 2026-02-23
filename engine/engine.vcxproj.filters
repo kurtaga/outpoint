@@ -78,7 +78,10 @@
     <ClInclude Include="include\engine\OrbitCameraPlugin.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\engine\Hierarchy.hpp">
+    <ClInclude Include="include\engine\detail\EnttEntity.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\engine\HierarchyPlugin.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

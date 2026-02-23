@@ -1,54 +1,41 @@
 #pragma once
 
-#include <vector>
-
 #include <entt/entt.hpp>
 
-#include "engine/Relation.hpp"
 #include "engine/Engine.hpp"
+#include "engine/detail/EnttEntity.hpp"
 
 namespace engine
 {
 
-struct SyncAdded
-{
-	std::vector<entt::entity> mainEntities;
-};
-
-struct SyncRemoved
-{
-	std::vector<entt::entity> renderEntities;
-};
-
-struct SyncedMain
-{
-};
-
-struct SyncedRender
-{
-};
+using namespace entt::literals;
 
 struct Sync
 {
-	static void on_construct(entt::registry& registry,
-		const entt::entity entity)
-	{
-		auto& added = registry.ctx().get<SyncAdded>();
+};
 
-		added.mainEntities.push_back(entity);
-	}
+struct RenderEntity
+{
+	entt::entity entity = entt::null;
 
 	static void on_destroy(entt::registry& registry,
-		const entt::entity entity)
+		entt::entity entity)
 	{
-		auto& removed = registry.ctx().get<SyncRemoved>();
+		auto& self = registry.get<RenderEntity>(entity);
 
-		auto* syncedRender = registry.try_get<Relation<SyncedRender>>(entity);
-		if (syncedRender)
+		auto& removed = registry.ctx()
+			.get<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
+				"sync_removed"_hs);
+		if (!removed.contains(entity))
 		{
-			removed.renderEntities.push_back(syncedRender->target);
+			removed.emplace(entity, self.entity);
 		}
 	}
+};
+
+struct MainEntity
+{
+	entt::entity entity = entt::null;
 };
 
 namespace // anonymous
@@ -56,10 +43,13 @@ namespace // anonymous
 
 void sync_entities(World& main, World& render)
 {
-	auto& added = main.registry().ctx().get<SyncAdded>();
-	auto& removed = main.registry().ctx().get<SyncRemoved>();
+	auto& added = main.registry().ctx()
+		.get<entt::reactive_mixin<entt::storage<void>>>("sync_added"_hs);
+	auto& removed = main.registry().ctx()
+		.get<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
+			"sync_removed"_hs);
 
-	for (auto mainEntity : added.mainEntities)
+	for (auto mainEntity : added)
 	{
 		if (!main.registry().valid(mainEntity))
 		{
@@ -68,13 +58,14 @@ void sync_entities(World& main, World& render)
 
 		entt::entity renderEntity = render.registry().create();
 
-		render.registry().emplace<Relation<SyncedMain>>(renderEntity,
-			Relation<SyncedMain>{ .target = mainEntity });
-		main.registry().emplace<Relation<SyncedRender>>(mainEntity,
-			Relation<SyncedRender>{ .target = renderEntity });
+		render.registry().emplace<MainEntity>(renderEntity,
+			MainEntity{ .entity = mainEntity });
+
+		main.registry().emplace<RenderEntity>(mainEntity,
+			RenderEntity{ .entity = renderEntity });
 	}
 
-	for (auto renderEntity : removed.renderEntities)
+	for (auto [mainEntity, renderEntity] : removed.each())
 	{
 		if (render.registry().valid(renderEntity))
 		{
@@ -82,8 +73,8 @@ void sync_entities(World& main, World& render)
 		}
 	}
 
-	added.mainEntities.clear();
-	removed.renderEntities.clear();
+	added.clear();
+	removed.clear();
 }
 
 } // anonymous namespace
@@ -94,8 +85,16 @@ struct SyncPlugin
 	{
 		auto& registry = engine.main().registry();
 
-		registry.ctx().emplace<SyncAdded>();
-		registry.ctx().emplace<SyncRemoved>();
+		auto& added = registry.ctx()
+			.emplace_as<entt::reactive_mixin<entt::storage<void>>>(
+				"sync_added"_hs);
+		added.bind(registry);
+		added.on_construct<Sync>();
+
+		auto& removed = registry.ctx()
+			.emplace_as<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
+				"sync_removed"_hs);
+		removed.bind(registry);
 
 		engine.scheduler().addSystem<Stage::Sync>([&engine]()
 			{
@@ -104,4 +103,4 @@ struct SyncPlugin
 	}
 };
 
-}
+} // namespace engine

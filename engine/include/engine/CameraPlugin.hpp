@@ -34,6 +34,12 @@ struct RendersTo
 {
 };
 
+template<>
+struct RelationTraits<RendersTo> : RelationTraitsBase<RendersTo>
+{
+	static constexpr bool multi_source = true;
+};
+
 struct PerspectiveProjection
 {
 	float verticalFov = glm::radians(60.0f);
@@ -133,30 +139,30 @@ void extract_cameras(World& main, World& render)
 	for (const auto& [mainEntity, camera, rendersTo,
 		projection, globalTransform] : view.each())
 	{
-		auto* syncedRender =
-			main.registry().try_get<Relation<SyncedRender>>(mainEntity);
-		if (!syncedRender)
+		auto* synced =
+			main.registry().try_get<RenderEntity>(mainEntity);
+		if (!synced)
 		{
 			continue; // not synced
 		}
 
-		auto* targetSyncedRender = main.registry()
-			.try_get<Relation<SyncedRender>>(rendersTo.target);
-		if (!targetSyncedRender)
+		auto* targetSynced = main.registry()
+			.try_get<RenderEntity>(rendersTo.target);
+		if (!targetSynced)
 		{
 			continue; // render target not synced
 		}
 
-		render.registry().remove<Relation<RendersTo>>(syncedRender->target);
-		render.registry().emplace<Relation<RendersTo>>(syncedRender->target,
-			targetSyncedRender->target);
+		render.registry().remove<Relation<RendersTo>>(synced->entity);
+		render.registry().emplace<Relation<RendersTo>>(synced->entity,
+			targetSynced->entity);
 
 		render.registry().
-			emplace_or_replace<ExtractedCamera>(syncedRender->target,
+			emplace_or_replace<ExtractedCamera>(synced->entity,
 			ExtractedCamera{ .order = camera.order });
 
 		auto* exWindow = render.registry().
-			try_get<ExtractedWindow>(targetSyncedRender->target);
+			try_get<ExtractedWindow>(targetSynced->entity);
 		if (!exWindow)
 		{
 			continue; // window not ready yet
@@ -178,7 +184,7 @@ void extract_cameras(World& main, World& render)
 			projection.nearPlane, projection.farPlane);
 
 		render.registry().
-			emplace_or_replace<RenderView>(syncedRender->target,
+			emplace_or_replace<RenderView>(synced->entity,
 				RenderView{
 					.position = position,
 					.rotationMatrix = rotationMatrix,

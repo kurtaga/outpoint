@@ -221,6 +221,9 @@ struct WindowPlugin
 				create_primary_window(registry, primaryDesc);
 			});
 
+		main.dispatcher().sink<WindowCloseEvent>()
+			.connect<&on_window_close>(registry);
+
 		engine.scheduler().addSystem<Stage::Input>([&main]()
 			{
 				flush_platform_events(main);

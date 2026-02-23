@@ -144,7 +144,8 @@
     <ClInclude Include="include\engine\CameraPlugin.hpp" />
     <ClInclude Include="include\engine\Engine.hpp" />
     <ClInclude Include="include\engine\GlfwPlugin.hpp" />
-    <ClInclude Include="include\engine\Hierarchy.hpp" />
+    <ClInclude Include="include\engine\detail\EnttEntity.hpp" />
+    <ClInclude Include="include\engine\HierarchyPlugin.hpp" />
     <ClInclude Include="include\engine\InputPlugin.hpp" />
     <ClInclude Include="include\engine\OrbitCameraPlugin.hpp" />
     <ClInclude Include="include\engine\PipelineCacheKey.hpp" />

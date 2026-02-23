@@ -97,9 +97,9 @@ void extract_windows(World& main, World& render)
 	{
 		bool isPrimary = main.registry().all_of<PrimaryWindow>(mainEntity);
 
-        auto* syncedRender =
-			main.registry().try_get<Relation<SyncedRender>>(mainEntity);
-        if (!syncedRender)
+        auto* synced =
+			main.registry().try_get<RenderEntity>(mainEntity);
+        if (!synced)
         {
             continue; // not synced
         }
@@ -108,7 +108,7 @@ void extract_windows(World& main, World& render)
             window.instance.nativeHandle();
 
 		render.registry().emplace_or_replace<ExtractedWindow>(
-            syncedRender->target, ExtractedWindow{
+            synced->entity, ExtractedWindow{
 			.agnosticHandle = native_to_agnostic_handle(nativeHandle),
 			.width = window.instance.width(),
 			.height = window.instance.height(),

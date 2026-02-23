@@ -1,96 +1,226 @@
 #pragma once
 
-#include <array>
+#include <algorithm>
+#include <vector>
 
 #include <entt/entt.hpp>
 
 namespace engine
 {
 
-// TODO: think about immutable objects and invariant enforcement through hooks only?
-// That way you can truly embrace relations and their invariants.
-
-// TODO: technically you could copy all/some relations automatically on sync.
-// Probably we do not want that, just a thing to think about (why not?).
-
-// NOTE: these types are components meant to be attached to entities.
-// They provide storage for expressing relationships, but do not by themselves
-// enforce invariants such as cardinality (1:1, 1:n, n:m) or symmetry.
-// Those rules are enforced by the code that creates, updates and
-// removes them (systems).
-
-// A typed 1:1 relation component.
-// The entity with this component "has a T relation to" target.
-// Tag: semantic label type (e.g. Parent, ChildOf).
-template <typename Tag>
-struct Relation
+template<class Tag>
+struct RelationTraitsBase
 {
-    static constexpr bool in_place_delete = true;
+	// (multi_target, multi_source) : cardinality
+	// (false, false) : 1:1
+	// (true, false) : 1:n
+	// (false, true) : n:1
+	// (true, true) : n:m
 
-    static void on_construct(entt::registry& registry,
-        const entt::entity entity)
-    {
-        if constexpr (requires { Tag::on_construct(registry, entity); })
-        {
-            Tag::on_construct(registry, entity);
-        }
-    }
+	static constexpr bool multi_target = false;
 
-    static void on_destroy(entt::registry& registry,
-        const entt::entity entity)
-    {
-        if constexpr (requires { Tag::on_destroy(registry, entity); })
-        {
-            Tag::on_destroy(registry, entity);
-        }
-    }
-
-    // Const to sort of achieve immutability (could technically const_cast or
-    // mem_cpy over it). But this forces only emplace and remove,
-    // which then fire hooks to achieve invariants.
-    const entt::entity target = entt::null; 
+	static constexpr bool multi_source = false;
 };
 
-// A typed 1:N adjacency list component with
-// fixed capacity (no dynamic allocation).
-// The entity with this component "has a T relation to"
-// each entity in targets[0..size).
-// Tag: semantic label type (e.g. Children, VisibleFrom).
-// N:  maximum number of targets stored.
-template <typename Tag, std::size_t N = Tag::max_size>
-struct Relations
+template<class Tag>
+struct RelationTraits : RelationTraitsBase<Tag>
 {
-    static void on_construct(entt::registry& registry,
-        const entt::entity entity)
-    {
-        if constexpr (requires { Tag::on_construct(registry, entity); })
-        {
-            Tag::on_construct(registry, entity);
-        }
-    }
-
-    static void on_destroy(entt::registry& registry,
-        const entt::entity entity)
-    {
-        if constexpr (requires { Tag::on_destroy(registry, entity); })
-        {
-            Tag::on_destroy(registry, entity);
-        }
-    }
-
-    //std::vector<entt::entity> targets;
-	std::size_t size = 0;
-	std::array<entt::entity, N> targets{};
 };
 
-// Represents a single relationship instance between two entities.
-// Intended for modeling join tables using dedicated edge entities.
-// Tag: semantic label type (e.g. ChildOf, VisibleFrom).
-template <typename Tag>
-struct Edge
+// Forward declarations.
+template<typename Tag, bool = RelationTraits<Tag>::multi_target>
+struct Relation;
+
+template<typename Tag, bool = RelationTraits<Tag>::multi_source>
+struct RelationTarget;
+
+namespace detail
 {
-	entt::entity from = entt::null;
-	entt::entity to = entt::null;
+
+template<typename Tag>
+void add_to_target(entt::registry& registry, entt::entity source,
+	entt::entity target)
+{
+	if constexpr (RelationTraits<Tag>::multi_source)
+	{
+		auto& relationTarget = registry.get_or_emplace<RelationTarget<Tag>>(
+			target);
+		relationTarget.sources.push_back(source);
+	}
+	else
+	{
+		auto* relationTarget = registry.try_get<RelationTarget<Tag>>(target);
+		if (relationTarget)
+		{
+			relationTarget->source = source;
+		}
+		else
+		{
+			registry.emplace<RelationTarget<Tag>>(target,
+				RelationTarget<Tag>{ .source = source });
+		}
+	}
+}
+
+template<typename Tag>
+void remove_from_target(entt::registry& registry, entt::entity source,
+	entt::entity target)
+{
+	auto* relationTarget = registry.try_get<RelationTarget<Tag>>(target);
+	if (!relationTarget)
+	{
+		return;
+	}
+
+	if constexpr (RelationTraits<Tag>::multi_source)
+	{
+		auto& sources = relationTarget->sources;
+		auto it = std::find(sources.begin(), sources.end(), source);
+		if (it != sources.end())
+		{
+			*it = sources.back();
+			sources.pop_back();
+		}
+	}
+	else
+	{
+		relationTarget->source = entt::null;
+	}
+}
+
+template<typename Tag>
+void remove_sources(entt::registry& registry, entt::entity target)
+{
+	auto& t = registry.get<RelationTarget<Tag>>(target);
+
+	if constexpr (RelationTraits<Tag>::multi_source)
+	{
+		auto sources = std::move(t.sources);
+		for (auto source : sources)
+		{
+			if (registry.valid(source))
+			{
+				registry.remove<Relation<Tag>>(source);
+			}
+		}
+	}
+	else
+	{
+		auto source = t.source;
+		t.source = entt::null;
+		if (source != entt::null && registry.valid(source))
+		{
+			registry.remove<Relation<Tag>>(source);
+		}
+	}
+}
+
+} // namespace detail
+
+template<typename Tag>
+struct Relation<Tag, false>
+{
+	static constexpr bool in_place_delete = true;
+
+	const entt::entity target = entt::null;
+
+	static void on_construct(entt::registry& registry,
+		entt::entity entity)
+	{
+		auto& rel = registry.get<Relation<Tag>>(entity);
+		detail::add_to_target<Tag>(registry, entity, rel.target);
+
+		if constexpr (requires {
+			RelationTraits<Tag>::on_attach(registry, entity); })
+		{
+			RelationTraits<Tag>::on_attach(registry, entity);
+		}
+	}
+
+	static void on_destroy(entt::registry& registry,
+		entt::entity entity)
+	{
+		if constexpr (requires {
+			RelationTraits<Tag>::on_detach(registry, entity); })
+		{
+			RelationTraits<Tag>::on_detach(registry, entity);
+		}
+
+		auto& rel = registry.get<Relation<Tag>>(entity);
+		detail::remove_from_target<Tag>(registry, entity, rel.target);
+	}
+};
+
+template<typename Tag>
+struct Relation<Tag, true>
+{
+	std::vector<entt::entity> targets;
+
+	static void on_construct(entt::registry& registry,
+		entt::entity entity)
+	{
+		auto& rel = registry.get<Relation<Tag>>(entity);
+		for (auto target : rel.targets)
+		{
+			detail::add_to_target<Tag>(registry, entity, target);
+		}
+
+		if constexpr (requires {
+			RelationTraits<Tag>::on_attach(registry, entity); })
+		{
+			RelationTraits<Tag>::on_attach(registry, entity);
+		}
+	}
+
+	static void on_destroy(entt::registry& registry,
+		entt::entity entity)
+	{
+		if constexpr (requires {
+			RelationTraits<Tag>::on_detach(registry, entity); })
+		{
+			RelationTraits<Tag>::on_detach(registry, entity);
+		}
+
+		auto& rel = registry.get<Relation<Tag>>(entity);
+		for (auto target : rel.targets)
+		{
+			detail::remove_from_target<Tag>(registry, entity, target);
+		}
+	}
+};
+
+template<typename Tag>
+struct RelationTarget<Tag, false>
+{
+	entt::entity source = entt::null;
+
+	static void on_destroy(entt::registry& registry, entt::entity entity)
+	{
+		if constexpr (requires {
+			RelationTraits<Tag>::on_target_detach(registry, entity); })
+		{
+			RelationTraits<Tag>::on_target_detach(registry, entity);
+		}
+
+		detail::remove_sources<Tag>(registry, entity);
+	}
+};
+
+template<typename Tag>
+struct RelationTarget<Tag, true>
+{
+	std::vector<entt::entity> sources;
+
+	static void on_destroy(entt::registry& registry, entt::entity entity)
+	{
+		if constexpr (requires {
+			RelationTraits<Tag>::on_target_detach(registry, entity); })
+		{
+			RelationTraits<Tag>::on_target_detach(registry, entity);
+		}
+
+		detail::remove_sources<Tag>(registry, entity);
+	}
 };
 
 } // namespace engine

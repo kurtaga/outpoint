@@ -10,6 +10,7 @@ enum class Stage
 	Startup,
 	Input,
 	Update,
+	PostUpdate,
 	Sync,
 	Extract,
 	Prepare,
