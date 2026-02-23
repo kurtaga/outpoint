@@ -148,7 +148,7 @@
     <ClInclude Include="include\math\Trs.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\AABB.cpp" />
+    <ClCompile Include="src\Aabb.cpp" />
     <ClCompile Include="src\Frustum.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

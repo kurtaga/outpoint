@@ -37,6 +37,11 @@ struct FocusEvent
     bool focused;
 };
 
+struct HoverEvent
+{
+    bool hovered;
+};
+
 struct CloseEvent
 {
 };
@@ -65,8 +70,8 @@ struct ScrollEvent
     double dy;
 };
 
-using WindowEvent = std::variant<ResizeEvent, FocusEvent, CloseEvent,
-    KeyEvent, MouseButtonEvent, MouseMoveEvent, ScrollEvent>;
+using WindowEvent = std::variant<ResizeEvent, FocusEvent, HoverEvent,
+    CloseEvent, KeyEvent, MouseButtonEvent, MouseMoveEvent, ScrollEvent>;
 
 struct WindowDesc
 {
@@ -114,8 +119,6 @@ public:
         { return width_; }
     [[nodiscard]] uint32_t height() const noexcept
         { return height_; }
-    [[nodiscard]] bool isFocused() const noexcept
-        { return isFocused_; }
     [[nodiscard]] std::pair<uint32_t, uint32_t> size() const noexcept
         { return { width_, height_ }; }
     [[nodiscard]] const std::string& title() const noexcept
@@ -131,7 +134,6 @@ private:
     // Actual runtime state (not descriptor).
     uint32_t width_ = 1280;
     uint32_t height_ = 720;
-    bool isFocused_ = false;
     std::string title_;
 
     std::vector<WindowEvent> events_;

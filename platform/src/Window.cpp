@@ -55,7 +55,7 @@ Window::~Window()
 }
 
 Window::Window(Window&& other) noexcept
-    : window_(other.window_), width_(other.width_), isFocused_(other.isFocused_),
+    : window_(other.window_), width_(other.width_),
     height_(other.height_), title_(std::move(other.title_))
 {
     other.window_ = nullptr;
@@ -155,9 +155,17 @@ void Window::setupCallbacks()
             Window* window =
                 static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            window->isFocused_ = focused == GLFW_TRUE;
+            window->events_.push_back(FocusEvent{ focused == GLFW_TRUE });
+        }
+    );
 
-            window->events_.push_back(FocusEvent{ window->isFocused_ });
+    glfwSetCursorEnterCallback(window_,
+        [](GLFWwindow* glfwWindow, int hovered)
+        {
+            Window* window =
+                static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
+
+            window->events_.push_back(HoverEvent{ hovered == GLFW_TRUE });
         }
     );
 

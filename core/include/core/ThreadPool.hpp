@@ -3,6 +3,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <queue>
 #include <thread>
@@ -42,6 +43,7 @@ public:
 private:
 	// Live thread state (atomic because workers write
 	// while metrics() reads from a different thread).
+	// Non-copyable and non-moveable due to std::atomic.
 	struct ThreadState
 	{
 		std::atomic<bool> isWorking = false;
@@ -49,7 +51,9 @@ private:
 
 	// Worker threads.
 	std::vector<std::thread> threads_;
-	std::vector<ThreadState> threadState_;
+	// std::vector requires moveable elements for resize/reallocation.
+	// Due to that we use unique_ptr.
+	std::vector<std::unique_ptr<ThreadState>> threadState_;
 
 	// Queue of jobs (it is shared data in terms of concurrency).
 	// NOTE: std::function requires the callable to be copyable.
@@ -69,7 +73,7 @@ private:
 	std::condition_variable jobAvailable_;
 
 	// Flag to indicate whether the thread pool should or not
-	bool stop_ = false;
+	bool shouldStop_ = false;
 };
 
 } // namespace core

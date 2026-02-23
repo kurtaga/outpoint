@@ -1,12 +1,9 @@
 #pragma once
 
-#include <cassert>
-
+#include "core/Assert.hpp"
 #include "engine/ButtonState.hpp"
 #include "engine/Engine.hpp"
 #include "engine/WindowPlugin.hpp"
-
-#include <iostream>
 
 namespace engine
 {
@@ -92,7 +89,7 @@ struct InputPlugin
 {
 	void require(Engine& engine)
 	{
-		assert(engine.hasPlugin<WindowPlugin>() &&
+		OP_CHECK(engine.hasPlugin<WindowPlugin>() &&
 			"InputPlugin requires WindowPlugin");
 	}
 

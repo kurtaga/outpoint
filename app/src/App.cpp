@@ -16,7 +16,9 @@
 #include "engine/InputPlugin.hpp"
 #include "engine/SyncPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/DemoTrianglePlugin.hpp"
+#include "engine/CameraPlugin.hpp"
+#include "engine/OrbitCameraPlugin.hpp"
+#include "engine/PointCloudPlugin.hpp"
 
 namespace app
 {
@@ -34,32 +36,53 @@ void App::run()
 	engine.addPlugin(engine::TimePlugin{});
 	engine.addPlugin(engine::ThreadPoolPlugin{
 		settings_.threadPoolThreadCount });
+	engine.addPlugin(engine::SyncPlugin{});
+	engine.addPlugin(engine::TransformPlugin{});
 	engine.addPlugin(engine::GlfwPlugin{});
 	engine.addPlugin(engine::WindowPlugin{});
 	engine.addPlugin(engine::InputPlugin{});
-	engine.addPlugin(engine::SyncPlugin{});
 	engine.addPlugin(engine::RenderPlugin{});
-	engine.addPlugin(engine::DemoTrianglePlugin{});
+	engine.addPlugin(engine::CameraPlugin{});
+	engine.addPlugin(engine::OrbitCameraControlPlugin{});
+	engine.addPlugin(engine::PointCloudPlugin{});
 
-	entt::entity window = engine.main().registry().create();
-	engine.main().registry().emplace<engine::WindowDesc>(window, engine::WindowDesc{});
-	engine.main().registry().emplace<engine::SyncEntity>(window);
-	engine.main().registry().emplace<engine::DemoTriangle>(window,
-		engine::DemoTriangle{ .clearColor = { .r = 0.1f, .b = 0.2f },
-			.triangleColor = { .r = 1.0f, .g = 0.3f, .b = 0.1f } });
+	auto& registry = engine.main().registry();
 
-	entt::entity window2 = engine.main().registry().create();
-	engine.main().registry().emplace<engine::WindowDesc>(window2, engine::WindowDesc{});
-	engine.main().registry().emplace<engine::PrimaryWindow>(window2);
-	engine.main().registry().emplace<engine::SyncEntity>(window2);
-	engine.main().registry().emplace<engine::DemoTriangle>(window2,
-		engine::DemoTriangle{ .clearColor = { 0.0f, 0.2f, 0.1f },
-			.triangleColor = { 0.2f, 0.6f, 1.0f } });
+	engine.scheduler().addSystem<engine::Stage::Startup>(
+		[&registry]()
+		{
+			entt::entity window = registry.create();
+			registry.emplace<engine::WindowDesc>(window);
+
+			entt::entity camera2 = registry.create();
+			registry.emplace<engine::Sync>(camera2);
+			registry.emplace<engine::ActiveCamera>(camera2);
+			registry.emplace<engine::Camera>(camera2);
+			registry.emplace<engine::PerspectiveProjection>(camera2);
+			registry.emplace<engine::OrbitCameraControl>(camera2);
+			registry.emplace<engine::Relation<engine::RendersTo>>(
+				camera2, window);
+
+			// Camera entity (relation to primary window wired in startup).
+			entt::entity camera1 = registry.create();
+			registry.emplace<engine::Sync>(camera1);
+			registry.emplace<engine::ActiveCamera>(camera1);
+			registry.emplace<engine::Camera>(camera1);
+			registry.emplace<engine::PerspectiveProjection>(camera1);
+			registry.emplace<engine::OrbitCameraControl>(camera1);
+
+
+
+			auto primaryView = registry.view<engine::PrimaryWindow>();
+			OP_CHECK(primaryView.begin() != primaryView.end());
+			registry.emplace<engine::Relation<engine::RendersTo>>(
+				camera1, primaryView.front());
+		});
 
 	// Main loop.
 	while (!engine.shouldShutdown())
 	{
-		engine.scheduler().runAll();
+		engine.scheduler().run();
 	}
 }
 

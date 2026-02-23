@@ -17,23 +17,29 @@ public:
 		systems[static_cast<size_t>(S)].push_back(std::move(system));
 	}
 
-	void runAll()
-	{
-		for (auto& stageSystems : systems)
-		{
-			for (auto& system : stageSystems)
-			{
-				system();
-			}
-		}
-	}
-
 	template<Stage S>
 	void runStage()
 	{
 		for (auto& system : systems[static_cast<size_t>(S)])
 		{
 			system();
+		}
+	}
+
+	void run()
+	{
+		runStage<Stage::Startup>();
+
+		systems[static_cast<size_t>(Stage::Startup)].clear();
+
+		constexpr size_t first = static_cast<size_t>(Stage::Input);
+
+		for (size_t i = first; i < StageCount; i++)
+		{
+			for (auto& system : systems[i])
+			{
+				system();
+			}
 		}
 	}
 

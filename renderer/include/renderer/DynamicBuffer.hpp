@@ -2,10 +2,12 @@
 
 #include <vector>
 #include <cstring>
-#include <cassert>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <algorithm>
 
+#include "core/Assert.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
 
@@ -29,30 +31,20 @@ inline uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple)
 // A buffer that grows dynamically and supports aligned writes.
 // Used for dynamic uniform/storage buffers where multiple items
 // are packed at aligned offsets.
-//
-// Usage:
-//   DynamicBuffer<PerView> views(device.limits().minUniformOffsetAlignmentBytes);
-//   views.reserve(cameraCount);
-//   uint64_t offset1 = views.push(view1);
-//   uint64_t offset2 = views.push(view2);
-//   views.flush(device);
-//   // use offset1, offset2 as dynamic offsets in bind group
-//   views.reset();  // at end of frame
-//
 template<typename T>
+	requires std::is_trivially_copyable_v<T>
 class DynamicBuffer
 {
-	static_assert(std::is_trivially_copyable_v<T>,
-		"DynamicBuffer<T> requires T to be trivially copyable");
-
 public:
 	DynamicBuffer() = default;
 
-	explicit DynamicBuffer(uint64_t alignment,
-		BufferUsage usage = BufferUsage::Uniform)
-		: alignment_(alignment), usage_(usage)
+	explicit DynamicBuffer(Device& device, uint64_t alignment,
+		BufferUsage usage = BufferUsage::Uniform,
+		std::string_view label = "DynamicBuffer")
+		: device_(&device), alignment_(alignment), usage_(usage),
+		  label_(std::move(label))
 	{
-		assert(alignment > 0 && "Alignment must be > 0");
+		OP_CHECK(alignment > 0);
 
 		alignedSize_ = detail::round_up_to_multiple(sizeof(T), alignment);
 	}
@@ -60,19 +52,20 @@ public:
 	// Reserve CPU staging space for count items.
 	void reserve(uint32_t count)
 	{
-		staging_.reserve(count * alignedSize_);
+		cpuStaging_.reserve(count * alignedSize_);
 	}
 
 	// Push a value and return its byte offset in the buffer.
-	uint64_t push(const T& value)
+	// Returns uint32_t because WebGPU dynamic offsets are uint32_t.
+	uint32_t push(const T& value)
 	{
-		uint64_t offset = staging_.size();
+		uint32_t offset = static_cast<uint32_t>(cpuStaging_.size());
 
 		// Resize to fit aligned data.
-		staging_.resize(staging_.size() + alignedSize_);
+		cpuStaging_.resize(cpuStaging_.size() + alignedSize_);
 
 		// Copy data at offset.
-		std::memcpy(staging_.data() + offset, &value, sizeof(T));
+		std::memcpy(cpuStaging_.data() + offset, &value, sizeof(T));
 
 		count_++;
 
@@ -81,14 +74,16 @@ public:
 
 	// Flush all pending data to the GPU buffer.
 	// Creates or resizes the buffer if needed.
-	void flush(Device& device)
+	void flush()
 	{
-		if (staging_.empty())
+		OP_ASSERT(device_);
+
+		if (cpuStaging_.empty())
 		{
 			return;
 		}
 
-		uint64_t required = staging_.size();
+		uint64_t required = cpuStaging_.size();
 
 		// Create or resize buffer if needed.
 		if (!buffer_ || buffer_.size() < required)
@@ -98,17 +93,17 @@ public:
 			uint64_t newSize = std::max(required, oldSize * 2);
 			newSize = std::max(newSize, alignedSize_ * 4);  // minimum 4 items
 
-			buffer_ = device.createBuffer(BufferDesc{
+			buffer_ = device_->createBuffer(BufferDesc{
 				.size = newSize,
 				.usage = usage_,
-				.label = "DynamicBuffer"
+				.label = label_.c_str()
 			});
 		}
 
 		// Upload data.
-		device.writeBuffer(buffer_, 0, std::span<const std::byte>{
-			reinterpret_cast<const std::byte*>(staging_.data()),
-			staging_.size()
+		device_->writeBuffer(buffer_, 0, std::span<const std::byte>{
+			reinterpret_cast<const std::byte*>(cpuStaging_.data()),
+			cpuStaging_.size()
 		});
 	}
 
@@ -116,26 +111,28 @@ public:
 	// Clears CPU staging, keeps GPU buffer.
 	void reset()
 	{
-		staging_.clear();
+		cpuStaging_.clear();
 		count_ = 0;
 	}
 
 	// Getters.
 	bool hasBuffer() const { return static_cast<bool>(buffer_); }
-	Buffer& buffer() { assert(hasBuffer()); return buffer_; }
-	const Buffer& buffer() const { assert(hasBuffer()); return buffer_; }
+	Buffer& buffer() { OP_ASSERT(hasBuffer()); return buffer_; }
+	const Buffer& buffer() const { OP_ASSERT(hasBuffer()); return buffer_; }
 	uint64_t alignment() const { return alignment_; }
 	uint64_t alignedSize() const { return alignedSize_; }
 	uint32_t count() const { return count_; }
 	bool empty() const { return count_ == 0; }
 
 private:
+	Device* device_ = nullptr;
 	Buffer buffer_;
 	uint64_t alignment_ = 256;
 	uint64_t alignedSize_ = 0;
 	BufferUsage usage_ = BufferUsage::Uniform;
+	std::string label_ = "DynamicBuffer";
 
-	std::vector<std::byte> staging_;
+	std::vector<std::byte> cpuStaging_;
 	uint32_t count_ = 0;
 };
 

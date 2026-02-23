@@ -1,10 +1,10 @@
 #pragma once
 
-#include <vector>
-#include <cassert>
-
+#include "core/Assert.hpp"
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
+#include "engine/GlfwPlugin.hpp"
+#include "engine/SyncPlugin.hpp"
 
 namespace engine
 {
@@ -22,6 +22,13 @@ struct WindowFocusEvent
 	entt::entity entity = entt::null;
 
 	bool isFocus = true;
+};
+
+struct WindowHoverEvent
+{
+	entt::entity entity = entt::null;
+
+	bool hovered = true;
 };
 
 struct WindowCloseEvent
@@ -55,7 +62,7 @@ struct WindowMouseMoveEvent
 
 struct WindowScrollEvent
 {
-	entt::entity entity;
+	entt::entity entity = entt::null;
 
 	double dx = 0;
 	double dy = 0;
@@ -66,6 +73,9 @@ struct Window
 	static constexpr bool in_place_delete = true;
 
 	platform::Window instance;
+
+	bool focused = false;
+	bool hovered = false;
 };
 
 struct WindowDesc
@@ -75,7 +85,9 @@ struct WindowDesc
 	{
 		const WindowDesc& desc = registry.get<WindowDesc>(entity);
 
-		Window& window = registry.emplace<Window>(entity, Window{
+		registry.emplace<Sync>(entity);
+
+		registry.emplace<Window>(entity, Window{
 			.instance = platform::Window{ { desc.width, desc.height,
 				desc.title, desc.resizable } } 
 			});
@@ -84,7 +96,7 @@ struct WindowDesc
 	uint32_t width = 1280;
 	uint32_t height = 720;
 
-	std::string title = "";
+	std::string title = "Outpoint";
 
 	bool resizable = true;
 };
@@ -95,6 +107,13 @@ struct PrimaryWindow
 
 namespace // anonymous
 {
+
+void create_primary_window(entt::registry& registry, const WindowDesc& desc)
+{
+	entt::entity entity = registry.create();
+	registry.emplace<WindowDesc>(entity, desc);
+	registry.emplace<PrimaryWindow>(entity);
+}
 
 void flush_platform_events(World& main)
 {
@@ -116,9 +135,19 @@ void flush_platform_events(World& main)
             else if (auto* focusEvent =
 				std::get_if<platform::FocusEvent>(&event))
             {
+				window.focused = focusEvent->focused;
+
                 dispatcher.enqueue<WindowFocusEvent>({ entity,
 					focusEvent->focused });
             }
+			else if (auto* hoverEvent =
+				std::get_if<platform::HoverEvent>(&event))
+			{
+				window.hovered = hoverEvent->hovered;
+
+				dispatcher.enqueue<WindowHoverEvent>({ entity,
+					hoverEvent->hovered });
+			}
             else if (auto* closeEvent =
 				std::get_if<platform::CloseEvent>(&event))
             {
@@ -166,10 +195,15 @@ void on_window_close(entt::registry& registry, const WindowCloseEvent& event)
 
 struct WindowPlugin
 {
+	WindowDesc primaryWindowDesc;
+
 	void require(Engine& engine)
 	{
-		assert(engine.hasPlugin<GlfwPlugin>() &&
+		OP_CHECK(engine.hasPlugin<GlfwPlugin>() &&
 			"WindowPlugin requires GlfwPlugin");
+
+		OP_CHECK(engine.hasPlugin<SyncPlugin>() &&
+			"WindowPlugin requires SyncPlugin");
 	}
 
 	void build(Engine& engine)
@@ -177,8 +211,15 @@ struct WindowPlugin
 		World& main = engine.main();
 		auto& registry = main.registry();
 
-		main.dispatcher().sink<WindowCloseEvent>()
-			.connect<&on_window_close>(registry);
+		// TODO: understand better why local copy is necessary
+		// and why we need to take a copy to it in the lambda capture.
+		WindowDesc primaryDesc = primaryWindowDesc;
+
+		engine.scheduler().addSystem<Stage::Startup>(
+			[&registry, primaryDesc]()
+			{
+				create_primary_window(registry, primaryDesc);
+			});
 
 		engine.scheduler().addSystem<Stage::Input>([&main]()
 			{

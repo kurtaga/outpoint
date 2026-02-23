@@ -7,7 +7,10 @@ namespace core
 
 ThreadPool::ThreadPool(size_t threadCount)
 {
-	threadState_.resize(threadCount);
+	for (size_t i = 0; i < threadCount; i++)
+	{
+		threadState_.push_back(std::make_unique<ThreadState>());
+	}
 
 	for (size_t i = 0; i < threadCount; i++)
 	{
@@ -16,7 +19,7 @@ ThreadPool::ThreadPool(size_t threadCount)
 		threads_.emplace_back(
 			[this, i]()
 			{
-				ThreadState& state = threadState_[i];
+				ThreadState& state = *threadState_[i];
 
 				while (true)
 				{
@@ -32,13 +35,13 @@ ThreadPool::ThreadPool(size_t threadCount)
 						jobAvailable_.wait(lock,
 							[this]()
 							{
-								return !jobs_.empty() || stop_;
+								return !jobs_.empty() || shouldStop_;
 							}
 						);
 
 						// Exit the thread in case the pool is
 						// stopped and there are no jobs.
-						if (stop_ && jobs_.empty())
+						if (shouldStop_ && jobs_.empty())
 						{
 							return;
 						}
@@ -75,13 +78,21 @@ ThreadPool::ThreadPool(size_t threadCount)
 
 ThreadPool::~ThreadPool()
 {
+	// Set the stop flag under lock so no worker can miss it.
+	// Lock is released before notify so woken threads can acquire it.
 	{
 		std::unique_lock<std::mutex> lock(queue_mutex_);
-		stop_ = true;
+		shouldStop_ = true;
 	}
 
+	// Wake all sleeping workers.
+	// They re-acquire the mutex one by one, see shouldStop_ is true and
+	// return from their lambda (ending the thread).
 	jobAvailable_.notify_all();
 
+	// join() waits for the thread to be dead.
+	// The thread no longer exists (OS-level thread stopped running)
+	// after join() returns.
 	for (auto& thread : threads_)
 	{
 		thread.join();
@@ -106,7 +117,7 @@ ThreadPoolMetrics ThreadPool::metrics()
 	std::vector<ThreadMetrics> threads(threadState_.size());
 	for (size_t i = 0; i < threadState_.size(); i++)
 	{
-		threads[i].isWorking = threadState_[i].isWorking.load();
+		threads[i].isWorking = threadState_[i]->isWorking.load();
 	}
 
 	return ThreadPoolMetrics{ std::move(threads), jobs_.size() };

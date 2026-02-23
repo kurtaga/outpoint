@@ -141,11 +141,14 @@
   <ItemGroup>
     <ClInclude Include="include\engine\Bundles.hpp" />
     <ClInclude Include="include\engine\ButtonState.hpp" />
-    <ClInclude Include="include\engine\DemoTrianglePlugin.hpp" />
+    <ClInclude Include="include\engine\CameraPlugin.hpp" />
     <ClInclude Include="include\engine\Engine.hpp" />
     <ClInclude Include="include\engine\GlfwPlugin.hpp" />
+    <ClInclude Include="include\engine\Hierarchy.hpp" />
     <ClInclude Include="include\engine\InputPlugin.hpp" />
+    <ClInclude Include="include\engine\OrbitCameraPlugin.hpp" />
     <ClInclude Include="include\engine\PipelineCacheKey.hpp" />
+    <ClInclude Include="include\engine\PointCloudPlugin.hpp" />
     <ClInclude Include="include\engine\Relation.hpp" />
     <ClInclude Include="include\engine\RenderCaches.hpp" />
     <ClInclude Include="include\engine\RenderPlugin.hpp" />
@@ -155,6 +158,7 @@
     <ClInclude Include="include\engine\SyncPlugin.hpp" />
     <ClInclude Include="include\engine\ThreadPoolPlugin.hpp" />
     <ClInclude Include="include\engine\TimePlugin.hpp" />
+    <ClInclude Include="include\engine\TransformPlugin.hpp" />
     <ClInclude Include="include\engine\WindowPlugin.hpp" />
     <ClInclude Include="include\engine\World.hpp" />
   </ItemGroup>

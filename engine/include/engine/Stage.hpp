@@ -7,6 +7,7 @@ namespace engine
 
 enum class Stage
 {
+	Startup,
 	Input,
 	Update,
 	Sync,
@@ -14,6 +15,7 @@ enum class Stage
 	Prepare,
 	Queue,
 	Draw,
+	Present,
 	Cleanup,
 
 	Count

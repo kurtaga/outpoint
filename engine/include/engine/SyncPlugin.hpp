@@ -10,34 +10,30 @@
 namespace engine
 {
 
-struct AddedSync
+struct SyncAdded
 {
 	std::vector<entt::entity> mainEntities;
 };
 
-struct RemovedSync
+struct SyncRemoved
 {
 	std::vector<entt::entity> renderEntities;
 };
 
-struct RenderWorld
+struct SyncedMain
 {
 };
 
-using RenderEntity = Relation<RenderWorld>;
-
-struct MainWorld
+struct SyncedRender
 {
 };
 
-using MainEntity = Relation<MainWorld>;
-
-struct SyncEntity
+struct Sync
 {
 	static void on_construct(entt::registry& registry,
 		const entt::entity entity)
 	{
-		auto& added = registry.ctx().get<AddedSync>();
+		auto& added = registry.ctx().get<SyncAdded>();
 
 		added.mainEntities.push_back(entity);
 	}
@@ -45,12 +41,12 @@ struct SyncEntity
 	static void on_destroy(entt::registry& registry,
 		const entt::entity entity)
 	{
-		auto& removed = registry.ctx().get<RemovedSync>();
+		auto& removed = registry.ctx().get<SyncRemoved>();
 
-		auto* renderEntity = registry.try_get<RenderEntity>(entity);
-		if (renderEntity)
+		auto* syncedRender = registry.try_get<Relation<SyncedRender>>(entity);
+		if (syncedRender)
 		{
-			removed.renderEntities.push_back(renderEntity->target);
+			removed.renderEntities.push_back(syncedRender->target);
 		}
 	}
 };
@@ -60,8 +56,8 @@ namespace // anonymous
 
 void sync_entities(World& main, World& render)
 {
-	auto& added = main.registry().ctx().get<AddedSync>();
-	auto& removed = main.registry().ctx().get<RemovedSync>();
+	auto& added = main.registry().ctx().get<SyncAdded>();
+	auto& removed = main.registry().ctx().get<SyncRemoved>();
 
 	for (auto mainEntity : added.mainEntities)
 	{
@@ -72,10 +68,10 @@ void sync_entities(World& main, World& render)
 
 		entt::entity renderEntity = render.registry().create();
 
-		render.registry().emplace<MainEntity>(renderEntity,
-			MainEntity{ .target = mainEntity });
-		main.registry().emplace<RenderEntity>(mainEntity,
-			RenderEntity{ .target = renderEntity });
+		render.registry().emplace<Relation<SyncedMain>>(renderEntity,
+			Relation<SyncedMain>{ .target = mainEntity });
+		main.registry().emplace<Relation<SyncedRender>>(mainEntity,
+			Relation<SyncedRender>{ .target = renderEntity });
 	}
 
 	for (auto renderEntity : removed.renderEntities)
@@ -96,8 +92,10 @@ struct SyncPlugin
 {
 	void build(Engine& engine)
 	{
-		engine.main().registry().ctx().emplace<AddedSync>();
-		engine.main().registry().ctx().emplace<RemovedSync>();
+		auto& registry = engine.main().registry();
+
+		registry.ctx().emplace<SyncAdded>();
+		registry.ctx().emplace<SyncRemoved>();
 
 		engine.scheduler().addSystem<Stage::Sync>([&engine]()
 			{
