@@ -153,15 +153,15 @@
     <ClInclude Include="include\engine\Relation.hpp" />
     <ClInclude Include="include\engine\RenderCaches.hpp" />
     <ClInclude Include="include\engine\RenderPlugin.hpp" />
-    <ClInclude Include="include\engine\Scheduler.hpp" />
-    <ClInclude Include="include\engine\Stage.hpp" />
     <ClInclude Include="include\engine\Plugin.hpp" />
+    <ClInclude Include="include\engine\Stages.hpp" />
     <ClInclude Include="include\engine\SyncPlugin.hpp" />
     <ClInclude Include="include\engine\ThreadPoolPlugin.hpp" />
     <ClInclude Include="include\engine\TimePlugin.hpp" />
     <ClInclude Include="include\engine\TransformPlugin.hpp" />
     <ClInclude Include="include\engine\WindowPlugin.hpp" />
     <ClInclude Include="include\engine\World.hpp" />
+    <ClInclude Include="include\engine\Schedule.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\TimePlugin.cpp" />

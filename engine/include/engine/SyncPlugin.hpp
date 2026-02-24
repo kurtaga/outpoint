@@ -2,38 +2,50 @@
 
 #include <entt/entt.hpp>
 
+#include "core/Assert.hpp"
 #include "engine/Engine.hpp"
 #include "engine/detail/EnttEntity.hpp"
 
-namespace engine
+namespace engine  
 {
 
-using namespace entt::literals;
+template<typename WorldTag>
+struct SyncAdded
+{
+	entt::reactive_mixin<entt::storage<void>> storage;
+};
 
-struct Sync
+template<typename WorldTag>
+struct SyncRemoved
+{
+	entt::reactive_mixin<entt::storage<detail::EnttEntity>> storage;
+};
+
+template<typename WorldTag>
+struct SyncTo
 {
 };
 
-struct RenderEntity
+template<typename WorldTag>
+struct SyncedTo
 {
 	entt::entity entity = entt::null;
 
 	static void on_destroy(entt::registry& registry,
 		entt::entity entity)
 	{
-		auto& self = registry.get<RenderEntity>(entity);
+		auto& self = registry.get<SyncedTo<WorldTag>>(entity);
+		auto& removed = registry.ctx().get<SyncRemoved<WorldTag>>();
 
-		auto& removed = registry.ctx()
-			.get<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
-				"sync_removed"_hs);
-		if (!removed.contains(entity))
+		if (!removed.storage.contains(entity))
 		{
-			removed.emplace(entity, self.entity);
+			removed.storage.emplace(entity, self.entity);
 		}
 	}
 };
 
-struct MainEntity
+template<>
+struct SyncedTo<Main>
 {
 	entt::entity entity = entt::null;
 };
@@ -41,65 +53,64 @@ struct MainEntity
 namespace // anonymous
 {
 
-void sync_entities(World& main, World& render)
+template<typename WorldTag>
+void sync_entities(entt::registry& target, entt::registry* main)
 {
-	auto& added = main.registry().ctx()
-		.get<entt::reactive_mixin<entt::storage<void>>>("sync_added"_hs);
-	auto& removed = main.registry().ctx()
-		.get<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
-			"sync_removed"_hs);
+	auto& added = main->ctx().get<SyncAdded<WorldTag>>();
+	auto& removed = main->ctx().get<SyncRemoved<WorldTag>>();
 
-	for (auto mainEntity : added)
+	for (auto mainEntity : added.storage)
 	{
-		if (!main.registry().valid(mainEntity))
+		if (!main->valid(mainEntity))
 		{
 			continue;
 		}
 
-		entt::entity renderEntity = render.registry().create();
+		entt::entity syncedEntity = target.create();
 
-		render.registry().emplace<MainEntity>(renderEntity,
-			MainEntity{ .entity = mainEntity });
+		target.emplace<SyncedTo<Main>>(syncedEntity,
+			SyncedTo<Main>{ .entity = mainEntity });
 
-		main.registry().emplace<RenderEntity>(mainEntity,
-			RenderEntity{ .entity = renderEntity });
+		main->emplace<SyncedTo<WorldTag>>(mainEntity,
+			SyncedTo<WorldTag>{ .entity = syncedEntity });
 	}
 
-	for (auto [mainEntity, renderEntity] : removed.each())
+	for (auto [mainEntity, syncedEntity] : removed.storage.each())
 	{
-		if (render.registry().valid(renderEntity))
+		if (target.valid(syncedEntity))
 		{
-			render.registry().destroy(renderEntity);
+			target.destroy(syncedEntity);
 		}
 	}
 
-	added.clear();
-	removed.clear();
+	added.storage.clear();
+	removed.storage.clear();
 }
 
 } // anonymous namespace
 
+template<typename WorldTag>
 struct SyncPlugin
 {
+	void require(Engine& engine)
+	{
+		OP_CHECK(engine.hasWorld<WorldTag>() &&
+			"SyncPlugin requires tagged world to exist");
+	}
+
 	void build(Engine& engine)
 	{
-		auto& registry = engine.main().registry();
+		auto& mainRegistry = engine.world<Main>().registry();
 
-		auto& added = registry.ctx()
-			.emplace_as<entt::reactive_mixin<entt::storage<void>>>(
-				"sync_added"_hs);
-		added.bind(registry);
-		added.on_construct<Sync>();
+		auto& added = mainRegistry.ctx().emplace<SyncAdded<WorldTag>>();
+		added.storage.bind(mainRegistry);
+		added.storage.template on_construct<SyncTo<WorldTag>>();
 
-		auto& removed = registry.ctx()
-			.emplace_as<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
-				"sync_removed"_hs);
-		removed.bind(registry);
+		auto& removed = mainRegistry.ctx().emplace<SyncRemoved<WorldTag>>();
+		removed.storage.bind(mainRegistry);
 
-		engine.scheduler().addSystem<Stage::Sync>([&engine]()
-			{
-				sync_entities(engine.main(), engine.render());
-			});
+		engine.world<WorldTag>().schedule<Extract>()
+			.addSystem<&sync_entities<WorldTag>>();
 	}
 };
 

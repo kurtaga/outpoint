@@ -9,7 +9,10 @@
 namespace engine
 {
 
-using namespace entt::literals;
+struct OrphanedChildren
+{
+	entt::reactive_mixin<entt::storage<detail::EnttEntity>> storage;
+};
 
 struct ChildOf
 {
@@ -24,15 +27,13 @@ struct RelationTraits<ChildOf> : RelationTraitsBase<ChildOf>
 		entt::entity parent)
 	{
 		auto& relationTarget = registry.get<RelationTarget<ChildOf>>(parent);
-		auto& pending = registry.ctx()
-			.get<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
-				"hierarchy_orphaned"_hs);
+		auto& orphaned = registry.ctx().get<OrphanedChildren>();
 
 		for (auto child : relationTarget.sources)
 		{
-			if (!pending.contains(child))
+			if (!orphaned.storage.contains(child))
 			{
-				pending.emplace(child, parent);
+				orphaned.storage.emplace(child, parent);
 			}
 		}
 	}
@@ -41,36 +42,33 @@ struct RelationTraits<ChildOf> : RelationTraitsBase<ChildOf>
 namespace // anonymous
 {
 
-void flush_pending_destroys(World& world)
+void flush_pending_destroys(entt::registry& registry,
+	OrphanedChildren& orphaned)
 {
-	auto& pending = world.registry().ctx()
-		.get<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
-			"hierarchy_orphaned"_hs);
-
 	// Destroying children may enqueue grandchildren, so loop
 	// until fully drained.
-	while (pending.size() > 0)
+	while (orphaned.storage.size() > 0)
 	{
 		std::vector<entt::entity> toDestroy;
 
-		for (auto [child, parent] : pending.each())
+		for (auto [child, parent] : orphaned.storage.each())
 		{
-			if (!world.registry().valid(parent))
+			if (!registry.valid(parent))
 			{
-				if (world.registry().valid(child))
+				if (registry.valid(child))
 				{
 					toDestroy.push_back(child);
 				}
 			}
 		}
 
-		pending.clear();
+		orphaned.storage.clear();
 
 		for (auto entity : toDestroy)
 		{
-			if (world.registry().valid(entity))
+			if (registry.valid(entity))
 			{
-				world.registry().destroy(entity);
+				registry.destroy(entity);
 			}
 		}
 	}
@@ -82,17 +80,12 @@ struct HierarchyPlugin
 {
 	void build(Engine& engine)
 	{
-		auto& registry = engine.main().registry();
+		auto& main = engine.world<Main>();
 
-		auto& pending = registry.ctx()
-			.emplace_as<entt::reactive_mixin<entt::storage<detail::EnttEntity>>>(
-				"hierarchy_orphaned"_hs);
-		pending.bind(registry);
+		auto& orphaned = main.registry().ctx().emplace<OrphanedChildren>();
+		orphaned.storage.bind(main.registry());
 
-		engine.scheduler().addSystem<Stage::PostUpdate>([&engine]()
-			{
-				flush_pending_destroys(engine.main());
-			});
+		main.schedule<PostUpdate>().addSystem<&flush_pending_destroys>();
 	}
 };
 

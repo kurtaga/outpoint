@@ -57,21 +57,18 @@ glm::dmat4 to_matrix(const OrbitCameraControl& control)
 	return matrix;
 }
 
-void update_orbit_camera_control(World& main)
+void update_orbit_camera_control(entt::registry& registry,
+	KeyButtonState& keyButtonState, MouseButtonState& mouseButtonState,
+	MouseMotion& mouseMotion, MouseScroll& mouseScroll)
 {
-	auto& keyButtonState = main.registry().ctx().get<KeyButtonState>();
-	auto& mouseButtonState = main.registry().ctx().get<MouseButtonState>();
-	auto& mouseMotion = main.registry().ctx().get<MouseMotion>();
-	auto& mouseScroll = main.registry().ctx().get<MouseScroll>();
-
 	bool leftHeld = mouseButtonState.isPressed(platform::MouseButton::Left);
 	bool middleHeld = mouseButtonState.isPressed(platform::MouseButton::Middle);
 
-	const auto& view = main.registry().view<Camera, OrbitCameraControl,
+	const auto& view = registry.view<Camera, OrbitCameraControl,
 		Relation<RendersTo>>();
 	for (auto [mainEntity, camera, orbitControl, rendersTo] : view.each())
 	{
-		auto& window = main.registry().get<Window>(rendersTo.target);
+		auto& window = registry.get<Window>(rendersTo.target);
 
 		if (!window.hovered)
 		{
@@ -113,7 +110,7 @@ void update_orbit_camera_control(World& main)
 				0.1, 10000.0);
 		}
 
-		main.registry().patch<Transform>(mainEntity, [&](Transform& t)
+		registry.patch<Transform>(mainEntity, [&](Transform& t)
 			{
 				t.matrix = to_matrix(orbitControl);
 			});
@@ -127,7 +124,7 @@ struct OrbitCameraControlPlugin
 	void require(Engine& engine)
 	{
 		OP_CHECK(engine.hasPlugin<TimePlugin>() &&
-			"OrbitCameraPlugin requires WindowPlugin");
+			"OrbitCameraControlPlugin requires TimePlugin");
 
 		OP_CHECK(engine.hasPlugin<InputPlugin>() &&
 			"OrbitCameraPlugin requires InputPlugin");
@@ -138,11 +135,8 @@ struct OrbitCameraControlPlugin
 
 	void build(Engine& engine)
 	{
-		engine.scheduler().addSystem<Stage::Update>([&engine]()
-			{
-				update_orbit_camera_control(engine.main());
-			});
-
+		engine.world<Main>().schedule<Update>()
+			.addSystem<&update_orbit_camera_control>();
 	}
 };
 

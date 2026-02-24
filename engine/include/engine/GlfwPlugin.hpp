@@ -6,14 +6,21 @@
 namespace engine
 {
 
+namespace // anonymous
+{
+
+void poll_glfw_events()
+{
+	platform::glfw::poll_events();
+}
+
+} // anonymous namespace
+
 struct GlfwPlugin
 {
 	void build(Engine& engine)
 	{
-		engine.scheduler().addSystem<Stage::Input>([]()
-			{
-				platform::glfw::poll_events();
-			});
+		engine.world<Main>().schedule<Input>().addSystem<&poll_glfw_events>();
 	}
 };
 

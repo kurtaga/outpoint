@@ -104,11 +104,11 @@ struct RenderViewUniforms
 namespace // anonymous
 {
 
-void create_render_view_uniforms(World& render)
+void create_render_view_uniforms(entt::registry& render)
 {
-	auto& device = render.registry().ctx().get<renderer::Device>();
+	auto& device = render.ctx().get<renderer::Device>();
 
-	render.registry().ctx().emplace<RenderViewUniforms>(
+	render.ctx().emplace<RenderViewUniforms>(
 		RenderViewUniforms{
 			.dynamicBuffer = renderer::DynamicBuffer<PerRenderView>{
 				device,
@@ -130,47 +130,45 @@ void create_render_view_uniforms(World& render)
 		});
 }
 
-
-void extract_cameras(World& main, World& render)
+void extract_cameras(entt::registry& render, entt::registry*& main)
 {
-	const auto& view = main.registry().view<ActiveCamera, Camera,
+	const auto& view = main->view<ActiveCamera, Camera,
 		Relation<RendersTo>, PerspectiveProjection, GlobalTransform>();
 
 	for (const auto& [mainEntity, camera, rendersTo,
 		projection, globalTransform] : view.each())
 	{
 		auto* synced =
-			main.registry().try_get<RenderEntity>(mainEntity);
+			main->try_get<SyncedTo<Render>>(mainEntity);
 		if (!synced)
 		{
-			continue; // not synced
+			continue;
 		}
 
-		auto* targetSynced = main.registry()
-			.try_get<RenderEntity>(rendersTo.target);
+		auto* targetSynced = main->
+			try_get<SyncedTo<Render>>(rendersTo.target);
 		if (!targetSynced)
 		{
-			continue; // render target not synced
+			continue;
 		}
 
-		render.registry().remove<Relation<RendersTo>>(synced->entity);
-		render.registry().emplace<Relation<RendersTo>>(synced->entity,
+		render.remove<Relation<RendersTo>>(synced->entity);
+		render.emplace<Relation<RendersTo>>(synced->entity,
 			targetSynced->entity);
 
-		render.registry().
-			emplace_or_replace<ExtractedCamera>(synced->entity,
+		render.emplace_or_replace<ExtractedCamera>(synced->entity,
 			ExtractedCamera{ .order = camera.order });
 
-		auto* exWindow = render.registry().
-			try_get<ExtractedWindow>(targetSynced->entity);
+		auto* exWindow =
+			render.try_get<ExtractedWindow>(targetSynced->entity);
 		if (!exWindow)
 		{
-			continue; // window not ready yet
+			continue;
 		}
 		uint32_t surfaceWidth = exWindow->width;
 		uint32_t surfaceHeight = exWindow->height;
 
-		math::Rect& viewport = camera.viewport; // alias
+		math::Rect& viewport = camera.viewport;
 		renderer::Viewport pixelsViewport = renderer::Viewport::
 			fromNormalized(viewport.x, viewport.y, viewport.width,
 				viewport.height, surfaceWidth, surfaceHeight);
@@ -183,26 +181,25 @@ void extract_cameras(World& main, World& render)
 			projection.verticalFov, pixelsViewport.aspectRatio(),
 			projection.nearPlane, projection.farPlane);
 
-		render.registry().
-			emplace_or_replace<RenderView>(synced->entity,
-				RenderView{
-					.position = position,
-					.rotationMatrix = rotationMatrix,
-					.viewToClipMatrix = viewToClipMatrix,
-					.viewport = pixelsViewport
-				});
+		render.emplace_or_replace<RenderView>(synced->entity,
+			RenderView{
+				.position = position,
+				.rotationMatrix = rotationMatrix,
+				.viewToClipMatrix = viewToClipMatrix,
+				.viewport = pixelsViewport
+			});
 	}
 }
 
-void prepare_render_views(World& render)
+void prepare_render_views(entt::registry& render)
 {
-	auto& device = render.registry().ctx().get<renderer::Device>();
+	auto& device = render.ctx().get<renderer::Device>();
 
-	auto& uniforms = render.registry().ctx().get<RenderViewUniforms>();
+	auto& uniforms = render.ctx().get<RenderViewUniforms>();
 
 	uniforms.dynamicBuffer.reset();
 
-	const auto& view = render.registry().view<RenderView>();
+	const auto& view = render.view<RenderView>();
 
 	for (const auto& [renderEntity, renderView] : view.each())
 	{
@@ -261,20 +258,11 @@ struct CameraPlugin
 
 	void build(Engine& engine)
 	{
-		engine.scheduler().addSystem<Stage::Startup>([&engine]()
-			{
-				create_render_view_uniforms(engine.render());
-			});
+		auto& renderWorld = engine.world<Render>();
 
-		engine.scheduler().addSystem<Stage::Extract>([&engine]()
-			{
-				extract_cameras(engine.main(), engine.render());
-			});
-
-		engine.scheduler().addSystem<Stage::Prepare>([&engine]()
-			{
-				prepare_render_views(engine.render());
-			});
+		renderWorld.schedule<Startup>().addSystem<&create_render_view_uniforms>();
+		renderWorld.schedule<Extract>().addSystem<&extract_cameras>();
+		renderWorld.schedule<Prepare>().addSystem<&prepare_render_views>();
 	}
 };
 

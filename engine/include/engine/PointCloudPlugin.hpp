@@ -48,12 +48,12 @@ namespace // anonymous
 
 using namespace entt::literals;
 
-void create_point_cloud_resources(World& render)
+void create_point_cloud_resources(entt::registry& render)
 {
-	auto& device = render.registry().ctx().get<renderer::Device>();
-	auto& viewUniforms = render.registry().ctx().get<RenderViewUniforms>();
-	auto& shaders = render.registry().ctx().get<ShaderCache>();
-	auto& layouts = render.registry().ctx().get<PipelineLayoutCache>();
+	auto& device = render.ctx().get<renderer::Device>();
+	auto& viewUniforms = render.ctx().get<RenderViewUniforms>();
+	auto& shaders = render.ctx().get<ShaderCache>();
+	auto& layouts = render.ctx().get<PipelineLayoutCache>();
 
 	// Load shader (resolves #include directives).
 	auto source = renderer::shader::load(
@@ -67,7 +67,7 @@ void create_point_cloud_resources(World& render)
 
 	// Context resource.
 	auto& pointCloudUniforms =
-		render.registry().ctx().emplace<PointCloudUniforms>(
+		render.ctx().emplace<PointCloudUniforms>(
 			PointCloudUniforms{
 				.dynamicBuffer = renderer::DynamicBuffer<PerPointCloud>{
 					device,
@@ -99,7 +99,7 @@ void create_point_cloud_resources(World& render)
 		});
 }
 
-void extract_point_clouds(World& main, World& render)
+void extract_point_clouds(entt::registry& render)
 {
 	// Hardcoded demo: 10K random points around origin.
 	static bool generated = false;
@@ -119,7 +119,7 @@ void extract_point_clouds(World& main, World& render)
 			p.rgba8 = colDist(rng) | 0xFF000000;
 		}
 
-		auto& device = render.registry().ctx().get<renderer::Device>();
+		auto& device = render.ctx().get<renderer::Device>();
 		demoBuffer = device.createBuffer(renderer::BufferDesc{
 			.size = demoPoints.size() * sizeof(PointVertex),
 			.usage = renderer::BufferUsage::Vertex,
@@ -131,9 +131,9 @@ void extract_point_clouds(World& main, World& render)
 		generated = true;
 	}
 
-	auto entity = render.registry().create();
-	render.registry().emplace<Temporary>(entity);
-	render.registry().emplace<ExtractedPointCloud>(entity,
+	auto entity = render.create();
+	render.emplace<Temporary>(entity);
+	render.emplace<ExtractedPointCloud>(entity,
 		ExtractedPointCloud{
 			.points = renderer::BufferSpan{
 				.buffer = &demoBuffer,
@@ -146,18 +146,18 @@ void extract_point_clouds(World& main, World& render)
 		});
 }
 
-void prepare_point_clouds(World& render)
+void prepare_point_clouds(entt::registry& render)
 {
-	auto& device = render.registry().ctx().get<renderer::Device>();
-	auto& uniforms = render.registry().ctx().get<PointCloudUniforms>();
-	auto& shaders = render.registry().ctx().get<ShaderCache>();
-	auto& layouts = render.registry().ctx().get<PipelineLayoutCache>();
-	auto& pipelines = render.registry().ctx().get<RenderPipelineCache>();
+	auto& device = render.ctx().get<renderer::Device>();
+	auto& uniforms = render.ctx().get<PointCloudUniforms>();
+	auto& shaders = render.ctx().get<ShaderCache>();
+	auto& layouts = render.ctx().get<PipelineLayoutCache>();
+	auto& pipelines = render.ctx().get<RenderPipelineCache>();
 
 	// Per-frame: push uniforms for each point cloud.
 	uniforms.dynamicBuffer.reset();
 
-	auto view = render.registry().view<ExtractedPointCloud>();
+	auto view = render.view<ExtractedPointCloud>();
 
 	for (auto [entity, exPointCloud] : view.each())
 	{
@@ -189,7 +189,7 @@ void prepare_point_clouds(World& render)
 
 	// Lazily create pipeline per surface format.
 	for (auto [entity, target] :
-		render.registry().view<RenderTarget>().each())
+		render.view<RenderTarget>().each())
 	{
 		auto pipelineKey = pipeline::key(RenderPipelineVariant{
 			.shaderKey = "point_cloud"_hs,
@@ -235,12 +235,12 @@ void prepare_point_clouds(World& render)
 	}
 }
 
-void draw_point_clouds(World& render)
+void draw_point_clouds(entt::registry& render)
 {
-	auto& device = render.registry().ctx().get<renderer::Device>();
-	auto& pipelines = render.registry().ctx().get<RenderPipelineCache>();
-	auto& viewUniforms = render.registry().ctx().get<RenderViewUniforms>();
-	auto& pcUniforms = render.registry().ctx().get<PointCloudUniforms>();
+	auto& device = render.ctx().get<renderer::Device>();
+	auto& pipelines = render.ctx().get<RenderPipelineCache>();
+	auto& viewUniforms = render.ctx().get<RenderViewUniforms>();
+	auto& pcUniforms = render.ctx().get<PointCloudUniforms>();
 
 	if (viewUniforms.dynamicBuffer.empty() ||
 		pcUniforms.dynamicBuffer.empty())
@@ -248,14 +248,14 @@ void draw_point_clouds(World& render)
 		return;
 	}
 
-	auto pointClouds = render.registry().view<ExtractedPointCloud>();
-	auto views = render.registry().view<RenderView, Relation<RendersTo>>();
+	auto pointClouds = render.view<ExtractedPointCloud>();
+	auto views = render.view<RenderView, Relation<RendersTo>>();
 
 	uint32_t viewIndex = 0;
 	for (auto [viewEntity, renderView, rendersTo] : views.each())
 	{
 		auto* target =
-			render.registry().try_get<RenderTarget>(rendersTo.target);
+			render.try_get<RenderTarget>(rendersTo.target);
 		if (!target) continue;
 
 		auto pipelineKey = pipeline::key(RenderPipelineVariant{
@@ -332,25 +332,12 @@ struct PointCloudPlugin
 
 	void build(Engine& engine)
 	{
-		engine.scheduler().addSystem<Stage::Startup>([&engine]()
-			{
-				create_point_cloud_resources(engine.render());
-			});
+		auto& renderWorld = engine.world<Render>();
 
-		engine.scheduler().addSystem<Stage::Extract>([&engine]()
-			{
-				extract_point_clouds(engine.main(), engine.render());
-			});
-
-		engine.scheduler().addSystem<Stage::Prepare>([&engine]()
-			{
-				prepare_point_clouds(engine.render());
-			});
-
-		engine.scheduler().addSystem<Stage::Draw>([&engine]()
-			{
-				draw_point_clouds(engine.render());
-			});
+		renderWorld.schedule<Startup>().addSystem<&create_point_cloud_resources>();
+		renderWorld.schedule<Extract>().addSystem<&extract_point_clouds>();
+		renderWorld.schedule<Prepare>().addSystem<&prepare_point_clouds>();
+		renderWorld.schedule<Draw>().addSystem<&draw_point_clouds>();
 	}
 };
 

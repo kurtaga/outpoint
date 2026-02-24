@@ -83,6 +83,23 @@ void on_mouse_scroll(MouseScroll& mouseScroll,
 	mouseScroll.deltaY += event.dy;
 }
 
+void dispatch_input_events(entt::dispatcher& dispatcher)
+{
+	dispatcher.update<WindowKeyEvent>();
+	dispatcher.update<WindowMouseButtonEvent>();
+	dispatcher.update<WindowMouseMoveEvent>();
+	dispatcher.update<WindowScrollEvent>();
+}
+
+void clear_input_state(KeyButtonState& keys, MouseButtonState& buttons,
+	MouseMotion& motion, MouseScroll& scroll)
+{
+	keys.clear();
+	buttons.clear();
+	motion.clear();
+	scroll.clear();
+}
+
 } // anonymous namespace
 
 struct InputPlugin
@@ -95,42 +112,26 @@ struct InputPlugin
 
 	void build(Engine& engine)
 	{
-		World& main = engine.main();
+		auto& main = engine.world<Main>();
+		auto& registry = main.registry();
 
-		auto& keyButtonState =
-			main.registry().ctx().emplace<KeyButtonState>();
-		auto& mouseButtonState =
-			main.registry().ctx().emplace<MouseButtonState>();
-		auto& mouseMotion = main.registry().ctx().emplace<MouseMotion>();
-		auto& mouseScroll = main.registry().ctx().emplace<MouseScroll>();
+		auto& keyButtonState = registry.ctx().emplace<KeyButtonState>();
+		auto& mouseButtonState = registry.ctx().emplace<MouseButtonState>();
+		auto& mouseMotion = registry.ctx().emplace<MouseMotion>();
+		auto& mouseScroll = registry.ctx().emplace<MouseScroll>();
 
-		main.dispatcher().sink<WindowKeyEvent>()
+		auto& dispatcher = registry.ctx().get<entt::dispatcher>();
+		dispatcher.sink<WindowKeyEvent>()
 			.connect<&on_key>(keyButtonState);
-		main.dispatcher().sink<WindowMouseButtonEvent>()
+		dispatcher.sink<WindowMouseButtonEvent>()
 			.connect<&on_mouse_button>(mouseButtonState);
-		main.dispatcher().sink<WindowMouseMoveEvent>()
+		dispatcher.sink<WindowMouseMoveEvent>()
 			.connect<&on_mouse_move>(mouseMotion);
-		main.dispatcher().sink<WindowScrollEvent>()
+		dispatcher.sink<WindowScrollEvent>()
 			.connect<&on_mouse_scroll>(mouseScroll);
 
-		engine.scheduler().addSystem<Stage::Input>(
-			[&main]()
-			{
-				main.dispatcher().update<WindowKeyEvent>();
-				main.dispatcher().update<WindowMouseButtonEvent>();
-				main.dispatcher().update<WindowMouseMoveEvent>();
-				main.dispatcher().update<WindowScrollEvent>();
-			});
-
-		engine.scheduler().addSystem<Stage::Cleanup>(
-			[&keyButtonState, &mouseButtonState,
-			 &mouseMotion, &mouseScroll]()
-			{
-				keyButtonState.clear();
-				mouseButtonState.clear();
-				mouseMotion.clear();
-				mouseScroll.clear();
-			});
+		main.schedule<Input>().addSystem<&dispatch_input_events>();
+		main.schedule<First>().addSystem<&clear_input_state>();
 	}
 };
 

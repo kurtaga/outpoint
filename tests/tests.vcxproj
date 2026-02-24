@@ -103,7 +103,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>D:\libraries\googletest\v1.17.0\googletest\include;$(SolutionDir)core/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)core/include;$(SolutionDir)engine/include;D:\libraries\googletest\v1.17.0\googletest\include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -120,7 +120,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>D:\libraries\googletest\v1.17.0\googletest\include;$(SolutionDir)core/include;$(SolutionDir)renderer/include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)core/include;$(SolutionDir)engine/include;D:\libraries\googletest\v1.17.0\googletest\include;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\glm\v1.0.1;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -129,11 +129,22 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ProjectReference Include="..\core\core.vcxproj">
+      <Project>{c95062bc-bfbc-4e48-8d0c-1d751a002690}</Project>
+    </ProjectReference>
+    <ProjectReference Include="..\engine\engine.vcxproj">
+      <Project>{93ab54ab-9f41-48ab-baf5-29986f9476db}</Project>
+    </ProjectReference>
     <ProjectReference Include="..\googletest\googletest.vcxproj">
       <Project>{10d21311-c989-4329-ad63-b379ff02f0ca}</Project>
     </ProjectReference>
+    <ProjectReference Include="..\math\math.vcxproj">
+      <Project>{9ab5350c-5cbf-46cc-a7f0-8e5cffd649eb}</Project>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\engine\HierarchyPluginTest.cpp" />
+    <ClCompile Include="src\engine\RelationTest.cpp" />
     <ClCompile Include="src\main.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

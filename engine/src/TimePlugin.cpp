@@ -2,27 +2,26 @@
 
 #include "core/Timer.hpp"
 
+#include <iostream>
+
 namespace engine
 {
 
 namespace // anonymous
 {
 
-void tick(World& main)
+void tick(core::Timer& timer)
 {
-	main.registry().ctx().get<core::Timer>().tick();
+	timer.tick();
 }
 
 } // anonymous namespace
 
 void TimePlugin::build(Engine& engine)
 {
-	engine.main().registry().ctx().emplace<core::Timer>();
+	engine.world<Main>().registry().ctx().emplace<core::Timer>();
 
-	engine.scheduler().addSystem<Stage::Input>([&engine]()
-		{
-			tick(engine.main());
-		});
+	engine.world<Main>().schedule<Input>().addSystem<&tick>();
 }
 
 } // namespace engine

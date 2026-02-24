@@ -4,7 +4,6 @@
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
 #include "engine/GlfwPlugin.hpp"
-#include "engine/SyncPlugin.hpp"
 
 namespace engine
 {
@@ -85,11 +84,9 @@ struct WindowDesc
 	{
 		const WindowDesc& desc = registry.get<WindowDesc>(entity);
 
-		registry.emplace<Sync>(entity);
-
 		registry.emplace<Window>(entity, Window{
 			.instance = platform::Window{ { desc.width, desc.height,
-				desc.title, desc.resizable } } 
+				desc.title, desc.resizable } }
 			});
 	}
 
@@ -105,41 +102,34 @@ struct PrimaryWindow
 {
 };
 
+
 namespace // anonymous
 {
 
-void create_primary_window(entt::registry& registry, const WindowDesc& desc)
+void flush_platform_events(entt::registry& registry)
 {
-	entt::entity entity = registry.create();
-	registry.emplace<WindowDesc>(entity, desc);
-	registry.emplace<PrimaryWindow>(entity);
-}
+	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
 
-void flush_platform_events(World& main)
-{
-    auto& registry = main.registry();
-    auto& dispatcher = main.dispatcher();
+	auto view = registry.view<Window>();
 
-    auto view = registry.view<Window>();
-
-    for (auto [entity, window] : view.each())
-    {
-        for (const auto& event : window.instance.events())
-        {
-            if (auto* resizeEvent =
+	for (auto [entity, window] : view.each())
+	{
+		for (const auto& event : window.instance.events())
+		{
+			if (auto* resizeEvent =
 				std::get_if<platform::ResizeEvent>(&event))
-            {
-                dispatcher.enqueue<WindowResizeEvent>({ entity,
+			{
+				dispatcher.enqueue<WindowResizeEvent>({ entity,
 					resizeEvent->width, resizeEvent->height });
-            }
-            else if (auto* focusEvent =
+			}
+			else if (auto* focusEvent =
 				std::get_if<platform::FocusEvent>(&event))
-            {
+			{
 				window.focused = focusEvent->focused;
 
-                dispatcher.enqueue<WindowFocusEvent>({ entity,
+				dispatcher.enqueue<WindowFocusEvent>({ entity,
 					focusEvent->focused });
-            }
+			}
 			else if (auto* hoverEvent =
 				std::get_if<platform::HoverEvent>(&event))
 			{
@@ -148,11 +138,11 @@ void flush_platform_events(World& main)
 				dispatcher.enqueue<WindowHoverEvent>({ entity,
 					hoverEvent->hovered });
 			}
-            else if (auto* closeEvent =
+			else if (auto* closeEvent =
 				std::get_if<platform::CloseEvent>(&event))
-            {
-                dispatcher.enqueue<WindowCloseEvent>({ entity });
-            }
+			{
+				dispatcher.enqueue<WindowCloseEvent>({ entity });
+			}
 			else if (auto* keyEvent =
 				std::get_if<platform::KeyEvent>(&event))
 			{
@@ -177,17 +167,33 @@ void flush_platform_events(World& main)
 				dispatcher.enqueue<WindowScrollEvent>({ entity,
 					scrollEvent->dx, scrollEvent->dy });
 			}
-        }
+		}
 
 		window.instance.clearEvents();
-    }
+	}
 }
 
-void on_window_close(entt::registry& registry, const WindowCloseEvent& event)
+void dispatch_window_close(entt::registry& registry)
+{
+	registry.ctx().get<entt::dispatcher>()
+		.update<WindowCloseEvent>();
+}
+
+void on_window_close(entt::registry& registry,
+	const WindowCloseEvent& event)
 {
 	if (registry.valid(event.entity))
 	{
 		registry.destroy(event.entity);
+	}
+}
+
+void check_primary_window_closed(entt::registry& registry)
+{
+	if (registry.view<PrimaryWindow>().size() == 0)
+	{
+		registry.ctx().get<entt::dispatcher>()
+			.enqueue<EngineExitEvent>();
 	}
 }
 
@@ -201,43 +207,29 @@ struct WindowPlugin
 	{
 		OP_CHECK(engine.hasPlugin<GlfwPlugin>() &&
 			"WindowPlugin requires GlfwPlugin");
-
-		OP_CHECK(engine.hasPlugin<SyncPlugin>() &&
-			"WindowPlugin requires SyncPlugin");
 	}
 
 	void build(Engine& engine)
 	{
-		World& main = engine.main();
+		auto& main = engine.world<Main>();
 		auto& registry = main.registry();
 
-		// TODO: understand better why local copy is necessary
-		// and why we need to take a copy to it in the lambda capture.
-		WindowDesc primaryDesc = primaryWindowDesc;
+		main.schedule<Input>().addSystem<&flush_platform_events>();
+		main.schedule<PostUpdate>().addSystem<&dispatch_window_close>();
+		main.schedule<PostUpdate>().addSystem<&check_primary_window_closed>();
 
-		engine.scheduler().addSystem<Stage::Startup>(
-			[&registry, primaryDesc]()
-			{
-				create_primary_window(registry, primaryDesc);
-			});
-
-		main.dispatcher().sink<WindowCloseEvent>()
+		registry.ctx().get<entt::dispatcher>()
+			.sink<WindowCloseEvent>()
 			.connect<&on_window_close>(registry);
+	}
 
-		engine.scheduler().addSystem<Stage::Input>([&main]()
-			{
-				flush_platform_events(main);
-			});
+	void finish(Engine& engine)
+	{
+		auto& registry = engine.world<Main>().registry();
 
-		engine.scheduler().addSystem<Stage::Cleanup>([&engine, &main]()
-			{
-				main.dispatcher().update<WindowCloseEvent>();
-
-				if (main.registry().view<PrimaryWindow>().empty())
-				{
-					engine.requestShutdown();
-				}
-			});
+		entt::entity entity = registry.create();
+		registry.emplace<WindowDesc>(entity, primaryWindowDesc);
+		registry.emplace<PrimaryWindow>(entity);
 	}
 };
 

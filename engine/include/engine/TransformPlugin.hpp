@@ -59,9 +59,8 @@ void propagate_children(entt::registry& registry,
 	}
 }
 
-void propagate_transforms(World& world)
+void propagate_transforms(entt::registry& registry)
 {
-	auto& registry = world.registry();
 	auto& changed = registry.ctx()
 		.get<entt::reactive_mixin<entt::storage<void>>>
 		("transform_changed"_hs);
@@ -109,7 +108,8 @@ struct TransformPlugin
 
 	void build(Engine& engine)
 	{
-		auto& registry = engine.main().registry();
+		auto& main = engine.world<Main>();
+		auto& registry = main.registry();
 
 		auto& changed = registry.ctx()
 			.emplace_as<entt::reactive_mixin<entt::storage<void>>>
@@ -118,10 +118,7 @@ struct TransformPlugin
 		changed.on_construct<Transform>();
 		changed.on_update<Transform>();
 
-		engine.scheduler().addSystem<Stage::PostUpdate>([&engine]()
-			{
-				propagate_transforms(engine.main());
-			});
+		main.schedule<PostUpdate>().addSystem<&propagate_transforms>();
 	}
 };
 
