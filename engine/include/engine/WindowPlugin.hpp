@@ -211,21 +211,19 @@ struct WindowPlugin
 
 	void build(Engine& engine)
 	{
-		auto& main = engine.world<Main>();
-		auto& registry = main.registry();
+		auto& registry = engine.registry<Main>();
 
-		main.schedule<Input>().addSystem<&flush_platform_events>();
-		main.schedule<PostUpdate>().addSystem<&dispatch_window_close>();
-		main.schedule<PostUpdate>().addSystem<&check_primary_window_closed>();
-
-		registry.ctx().get<entt::dispatcher>()
-			.sink<WindowCloseEvent>()
+		registry.ctx().get<entt::dispatcher>().sink<WindowCloseEvent>()
 			.connect<&on_window_close>(registry);
+
+		engine.addSystem<Main, Input, &flush_platform_events>();
+		engine.addSystem<Main, PostUpdate, &dispatch_window_close>();
+		engine.addSystem<Main, PostUpdate, &check_primary_window_closed>();		
 	}
 
 	void finish(Engine& engine)
 	{
-		auto& registry = engine.world<Main>().registry();
+		auto& registry = engine.registry<Main>();
 
 		entt::entity entity = registry.create();
 		registry.emplace<WindowDesc>(entity, primaryWindowDesc);

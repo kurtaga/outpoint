@@ -112,8 +112,7 @@ struct InputPlugin
 
 	void build(Engine& engine)
 	{
-		auto& main = engine.world<Main>();
-		auto& registry = main.registry();
+		auto& registry = engine.registry<Main>();
 
 		auto& keyButtonState = registry.ctx().emplace<KeyButtonState>();
 		auto& mouseButtonState = registry.ctx().emplace<MouseButtonState>();
@@ -130,8 +129,8 @@ struct InputPlugin
 		dispatcher.sink<WindowScrollEvent>()
 			.connect<&on_mouse_scroll>(mouseScroll);
 
-		main.schedule<Input>().addSystem<&dispatch_input_events>();
-		main.schedule<First>().addSystem<&clear_input_state>();
+		engine.addSystem<Main, Input, &dispatch_input_events>();
+		engine.addSystem<Main, First, &clear_input_state>();
 	}
 };
 

@@ -20,7 +20,7 @@ struct GlfwPlugin
 {
 	void build(Engine& engine)
 	{
-		engine.world<Main>().schedule<Input>().addSystem<&poll_glfw_events>();
+		engine.addSystem<Main, Input, &poll_glfw_events>();
 	}
 };
 

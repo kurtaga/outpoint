@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <vector>
 #include <functional>
 #include <unordered_set>
@@ -16,6 +15,44 @@ namespace engine
 
 // World tag.
 struct Main
+{
+};
+
+// Stages.
+struct PreStartup
+{
+};
+
+struct Startup
+{
+};
+
+
+struct PostStartup
+{
+};
+
+struct First
+{
+};
+
+struct Input
+{
+};
+
+struct PreUpdate
+{
+};
+
+struct Update
+{
+};
+
+struct PostUpdate
+{
+};
+
+struct Last
 {
 };
 
@@ -42,20 +79,25 @@ public:
 
 		addWorld<Main>();
 
-		world<Main>().addSchedule<PreStartup>();
-		world<Main>().addSchedule<Startup>();
-		world<Main>().addSchedule<PostStartup>();
-		world<Main>().addSchedule<First>();
-		world<Main>().addSchedule<Input>();
-		world<Main>().addSchedule<PreUpdate>();
-		world<Main>().addSchedule<Update>();
-		world<Main>().addSchedule<PostUpdate>();
-		world<Main>().addSchedule<Last>();
+		addSchedule<Main, PreStartup>();
+		addSchedule<Main, Startup>();
+		addSchedule<Main, PostStartup>();
+		addSchedule<Main, First>();
+		addSchedule<Main, Input>();
+		addSchedule<Main, PreUpdate>();
+		addSchedule<Main, Update>();
+		addSchedule<Main, PostUpdate>();
+		addSchedule<Main, Last>();
 
-		world<Main>().registry().ctx().get<entt::dispatcher>()
-			.sink<EngineExitEvent>().connect<&Engine::onExit>(*this);
+		startupOrder<Main, PreStartup, Startup, PostStartup>();
+		order<Main, First, Input, PreUpdate, Update, PostUpdate, Last>();
 
-		world<Main>().schedule<Last>().addSystem<&dispatch_engine_exit>();
+		auto& dispatcher = registry<Main>().ctx().emplace<entt::dispatcher>();
+
+		dispatcher.sink<EngineExitEvent>()
+			.connect<&Engine::onExit>(*this);
+
+		addSystem<Main, Last, &dispatch_engine_exit>();
 	}
 
 	~Engine()
@@ -66,13 +108,74 @@ public:
 	template<typename WorldTag>
 	void addWorld()
 	{
-		worlds_[entt::type_hash<WorldTag>::value()] = {};
+		auto& world = worlds_[entt::type_hash<WorldTag>::value()];
 	}
 
 	template<typename WorldTag>
-	[[nodiscard]] World& world()
+	bool hasWorld() const
 	{
-		return worlds_.at(entt::type_hash<WorldTag>::value());
+		return worlds_.contains(entt::type_hash<WorldTag>::value());
+	}
+
+	template<typename WorldTag>
+	entt::registry& registry()
+	{
+		return worlds_.at(entt::type_hash<WorldTag>::value()).registry;
+	}
+
+	template<typename WorldTag, typename ScheduleTag>
+	void addSchedule()
+	{
+		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+		
+		world.schedules[entt::type_hash<ScheduleTag>::value()] = {};
+	}
+
+	template<typename WorldTag, typename ScheduleTag>
+	Schedule& schedule()
+	{
+		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+
+		return world.schedules.at(entt::type_hash<ScheduleTag>::value());
+	}
+
+
+	template <typename WorldTag, typename... StartupStageTags>
+	void startupOrder()
+	{
+		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+
+		world.startupOrder =
+			{ entt::type_hash<StartupStageTags>::value()... };
+	}
+
+	template <typename WorldTag, typename... StageTags>
+	void order()
+	{
+		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+
+		world.order = { entt::type_hash<StageTags>::value()... };
+	}
+
+
+	template<typename WorldTag, typename StageTag, auto Func>
+	void addSystem(const char* label = nullptr)
+	{
+		schedule<WorldTag, StageTag>().addSystem<Func>(label);
+	}
+
+	template<typename WorldTag>
+	void setExtract(ExtractFn fn)
+	{
+		worlds_.at(entt::type_hash<WorldTag>::value()).extract = 
+			std::move(fn);
+	}
+
+	template<typename WorldTag>
+	void setRunner(RunFn fn)
+	{
+		worlds_.at(entt::type_hash<WorldTag>::value()).runner = 
+			std::move(fn);
 	}
 
 	template<Plugin P>
@@ -99,12 +202,6 @@ public:
 		return *this;
 	}
 
-	template<typename WorldTag>
-	bool hasWorld() const
-	{
-		return worlds_.contains(entt::type_hash<WorldTag>::value());
-	}
-
 	template<Plugin P>
 	bool hasPlugin() const
 	{
@@ -118,25 +215,26 @@ public:
 			pluginFinisher(*this);
 		}
 
-		for (auto& [id, world] : worlds_)
-		{
-			world.runStartup();
-		}
+		constexpr entt::id_type mainId = entt::type_hash<Main>::value();
 
 		while (isRunning_)
 		{
-			world<Main>().runFrame();
+			auto& main = worlds_.at(mainId);
+			main.runner(main);
 
-			for (auto& [id, subWorld] : worlds_)
+			for (auto& [id, world] : worlds_)
 			{
-				if (id == entt::type_hash<Main>::value())
+				if (id == mainId)
 				{
-					continue; // not a sub world
+					continue;
 				}
 
-				subWorld.runExtract(world<Main>().registry());
+				if (world.extract)
+				{
+					world.extract(main.registry, world.registry);
+				}
 
-				subWorld.runFrame();
+				world.runner(world);
 			}
 		}
 	}

@@ -12,7 +12,7 @@ struct ThreadPoolPlugin
 
 	void build(Engine& engine)
 	{
-		engine.world<Main>().registry().ctx()
+		engine.registry<Main>().ctx()
 			.emplace<core::ThreadPool>(threadCount);
 	}
 };

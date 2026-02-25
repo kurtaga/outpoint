@@ -6,16 +6,39 @@
 #include "renderer/Device.hpp"
 #include "engine/Engine.hpp"
 #include "engine/RenderCaches.hpp"
-#include "engine/SyncPlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 
 namespace engine
 {
 
+// World tag.
 struct Render
 {
 };
 
+// Stages.
+struct Extract
+{
+};
+
+struct Prepare
+{
+};
+
+struct Queue
+{
+};
+
+struct Draw
+{
+};
+
+struct Present
+{
+};
+
+// Components.
 struct Temporary
 {
 };
@@ -165,37 +188,24 @@ struct RenderPlugin
 		// Create render world with stages.
 		engine.addWorld<Render>();
 
-		auto& renderWorld = engine.world<Render>();
-		renderWorld.addSchedule<Startup>();
-		renderWorld.addSchedule<Prepare>();
-		renderWorld.addSchedule<PreDraw>();
-		renderWorld.addSchedule<Draw>();
-		renderWorld.addSchedule<PostDraw>();
-		renderWorld.addSchedule<Present>();
+		engine.addSchedule<Render, PreStartup>();
+		engine.addSchedule<Render, Startup>();
+		engine.addSchedule<Render, PostStartup>();
+		engine.addSchedule<Render, Prepare>();
+		engine.addSchedule<Render, Queue>();
+		engine.addSchedule<Render, Draw>();
+		engine.addSchedule<Render, Present>();
 
-		// Add sync infrastructure.
-		engine.addPlugin(SyncPlugin<Render>{});
+		engine.startupOrder<Render, PreStartup, Startup, PostStartup>();
+		engine.order<Render, Prepare, Queue, Draw, Present>();
 
-		auto& renderRegistry = renderWorld.registry();
+		// Add extract infrastructure.
+		engine.addPlugin(ExtractPlugin<Render, Extract>{});
+
+		auto& mainRegistry = engine.registry<Main>();
+		auto& renderRegistry = engine.registry<Render>();
+
 		renderRegistry.ctx().emplace<renderer::WgpuInstance>();
-
-		if (engine.hasPlugin<WindowPlugin>())
-		{
-			OP_LOG_INFO("RenderPlugin: windowed mode");
-
-			// Sync windows to render world on creation.
-			engine.world<Main>().registry().on_construct<Window>()
-				.connect<&sync_windows_to_render>();
-
-			// Window systems.
-			renderWorld.schedule<Extract>().addSystem<&extract_windows>();
-			renderWorld.schedule<Prepare>().addSystem<&prepare_surfaces>();
-			renderWorld.schedule<Present>().addSystem<&present_surfaces>();
-		}
-		else
-		{
-			OP_LOG_INFO("RenderPlugin: headless mode");
-		}
 
 		renderRegistry.ctx().emplace<SamplerCache>();
 		renderRegistry.ctx().emplace<ShaderCache>();
@@ -205,13 +215,32 @@ struct RenderPlugin
 		renderRegistry.ctx().emplace<ComputePipelineCache>();
 		renderRegistry.ctx().emplace<TextureCache>();
 
-		renderWorld.schedule<Extract>().addSystem<&clear_temporaries>();
+		engine.addSystem<Render, Extract, &clear_temporaries>();
+
+		if (engine.hasPlugin<WindowPlugin>())
+		{
+			OP_LOG_INFO("RenderPlugin in windowed mode");
+
+			// Sync windows to render world on creation.
+			mainRegistry.on_construct<Window>()
+				.connect<&sync_windows_to_render>();
+
+			// Window systems.
+			engine.addSystem<Render, Extract, &extract_windows>();
+			engine.addSystem<Render, Prepare, &prepare_surfaces>();
+			engine.addSystem<Render, Present, &present_surfaces>();
+		}
+		else
+		{
+			OP_LOG_INFO("RenderPlugin in headless mode");
+		}
 	}
 
 	void finish(Engine& engine)
 	{
-		auto& mainRegistry = engine.world<Main>().registry();
-		auto& renderRegistry = engine.world<Render>().registry();
+		auto& mainRegistry = engine.registry<Main>();
+		auto& renderRegistry = engine.registry<Render>();
+
 		auto& wgpu = renderRegistry.ctx().get<renderer::WgpuInstance>();
 
 		if (engine.hasPlugin<WindowPlugin>())

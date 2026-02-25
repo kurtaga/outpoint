@@ -68,7 +68,9 @@ App::App(Settings settings)
 
 void App::run()
 {
-	engine::Engine engine;
+	using namespace engine;
+
+	Engine engine;
 
 	engine.addPlugin(engine::TimePlugin{});
 	engine.addPlugin(engine::ThreadPoolPlugin{});
@@ -82,8 +84,7 @@ void App::run()
 	engine.addPlugin(engine::OrbitCameraControlPlugin{});
 	engine.addPlugin(engine::PointCloudPlugin{});
 
-	engine.world<engine::Main>().schedule<engine::Startup>()
-		.addSystem<&setup_scene>();
+	engine.addSystem<Main, Startup, &setup_scene>();
 
 	engine.run();
 }

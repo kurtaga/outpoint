@@ -258,11 +258,9 @@ struct CameraPlugin
 
 	void build(Engine& engine)
 	{
-		auto& renderWorld = engine.world<Render>();
-
-		renderWorld.schedule<Startup>().addSystem<&create_render_view_uniforms>();
-		renderWorld.schedule<Extract>().addSystem<&extract_cameras>();
-		renderWorld.schedule<Prepare>().addSystem<&prepare_render_views>();
+		engine.addSystem<Render, Startup, &create_render_view_uniforms>();
+		engine.addSystem<Render, Extract, &extract_cameras>();
+		engine.addSystem<Render, Prepare, &prepare_render_views>();
 	}
 };
 

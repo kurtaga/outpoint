@@ -80,12 +80,11 @@ struct HierarchyPlugin
 {
 	void build(Engine& engine)
 	{
-		auto& main = engine.world<Main>();
+		auto& orphaned = engine.registry<Main>()
+			.ctx().emplace<OrphanedChildren>();
+		orphaned.storage.bind(engine.registry<Main>());
 
-		auto& orphaned = main.registry().ctx().emplace<OrphanedChildren>();
-		orphaned.storage.bind(main.registry());
-
-		main.schedule<PostUpdate>().addSystem<&flush_pending_destroys>();
+		engine.addSystem<Main, PostUpdate, &flush_pending_destroys>();
 	}
 };
 

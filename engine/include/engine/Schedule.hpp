@@ -18,11 +18,17 @@ public:
 		isDirty_ = true;
 	}
 
-	[[nodiscard]] std::vector<entt::organizer::vertex>& graph()
+	const std::vector<entt::organizer::vertex>& graph(entt::registry& registry)
 	{
 		if (isDirty_)
 		{
 			graph_ = organizer_.graph();
+
+			for (auto& vertex : graph_)
+			{
+				vertex.prepare(registry);
+			}
+
 			isDirty_ = false;
 		}
 
@@ -33,7 +39,15 @@ private:
 	entt::organizer organizer_;
 	std::vector<entt::organizer::vertex> graph_;
 
-	bool isDirty_ = false;
+	bool isDirty_ = true;
 };
+
+inline void run_sequential(Schedule& schedule, entt::registry& registry)
+{
+	for (const auto& vertex : schedule.graph(registry))
+	{
+		vertex.callback()(vertex.data(), registry);
+	}
+}
 
 } // namespace engine

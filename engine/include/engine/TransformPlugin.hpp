@@ -10,7 +10,10 @@
 namespace engine
 {
 
-using namespace entt::literals;
+struct TransformChanged
+{
+	entt::reactive_mixin<entt::storage<void>> storage;
+};
 
 struct GlobalTransform
 {
@@ -61,14 +64,12 @@ void propagate_children(entt::registry& registry,
 
 void propagate_transforms(entt::registry& registry)
 {
-	auto& changed = registry.ctx()
-		.get<entt::reactive_mixin<entt::storage<void>>>
-		("transform_changed"_hs);
+	auto& changed = registry.ctx().get<TransformChanged>();
 
 	// Deduplicate by root before propagating.
 	std::unordered_set<entt::entity> roots;
 
-	for (auto entity : changed)
+	for (auto entity : changed.storage)
 	{
 		if (!registry.valid(entity))
 		{
@@ -84,7 +85,7 @@ void propagate_transforms(entt::registry& registry)
 		roots.insert(current);
 	}
 
-	changed.clear();
+	changed.storage.clear();
 
 	for (auto root : roots)
 	{
@@ -108,17 +109,14 @@ struct TransformPlugin
 
 	void build(Engine& engine)
 	{
-		auto& main = engine.world<Main>();
-		auto& registry = main.registry();
+		auto& registry = engine.registry<Main>();
 
-		auto& changed = registry.ctx()
-			.emplace_as<entt::reactive_mixin<entt::storage<void>>>
-			("transform_changed"_hs);
-		changed.bind(registry);
-		changed.on_construct<Transform>();
-		changed.on_update<Transform>();
+		auto& changed = registry.ctx().emplace<TransformChanged>();
+		changed.storage.bind(registry);
+		changed.storage.on_construct<Transform>();
+		changed.storage.on_update<Transform>();
 
-		main.schedule<PostUpdate>().addSystem<&propagate_transforms>();
+		engine.addSystem<Main, PostUpdate, &propagate_transforms>();
 	}
 };
 

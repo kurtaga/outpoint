@@ -19,9 +19,9 @@ void tick(core::Timer& timer)
 
 void TimePlugin::build(Engine& engine)
 {
-	engine.world<Main>().registry().ctx().emplace<core::Timer>();
+	engine.registry<Main>().ctx().emplace<core::Timer>();
 
-	engine.world<Main>().schedule<Input>().addSystem<&tick>();
+	engine.addSystem<Main, Input, &tick>();
 }
 
 } // namespace engine

@@ -135,8 +135,7 @@ struct OrbitCameraControlPlugin
 
 	void build(Engine& engine)
 	{
-		engine.world<Main>().schedule<Update>()
-			.addSystem<&update_orbit_camera_control>();
+		engine.addSystem<Main, Update, &update_orbit_camera_control>();
 	}
 };
 

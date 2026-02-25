@@ -332,12 +332,10 @@ struct PointCloudPlugin
 
 	void build(Engine& engine)
 	{
-		auto& renderWorld = engine.world<Render>();
-
-		renderWorld.schedule<Startup>().addSystem<&create_point_cloud_resources>();
-		renderWorld.schedule<Extract>().addSystem<&extract_point_clouds>();
-		renderWorld.schedule<Prepare>().addSystem<&prepare_point_clouds>();
-		renderWorld.schedule<Draw>().addSystem<&draw_point_clouds>();
+		engine.addSystem<Render, Startup, &create_point_cloud_resources>();
+		engine.addSystem<Render, Extract, &extract_point_clouds>();
+		engine.addSystem<Render, Prepare, &prepare_point_clouds>();
+		engine.addSystem<Render, Draw, &draw_point_clouds>();
 	}
 };
 

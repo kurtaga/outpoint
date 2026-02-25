@@ -154,8 +154,7 @@
     <ClInclude Include="include\engine\RenderCaches.hpp" />
     <ClInclude Include="include\engine\RenderPlugin.hpp" />
     <ClInclude Include="include\engine\Plugin.hpp" />
-    <ClInclude Include="include\engine\Stages.hpp" />
-    <ClInclude Include="include\engine\SyncPlugin.hpp" />
+    <ClInclude Include="include\engine\ExtractPlugin.hpp" />
     <ClInclude Include="include\engine\ThreadPoolPlugin.hpp" />
     <ClInclude Include="include\engine\TimePlugin.hpp" />
     <ClInclude Include="include\engine\TransformPlugin.hpp" />
@@ -165,6 +164,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\TimePlugin.cpp" />
+    <ClCompile Include="src\World.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\core.vcxproj">

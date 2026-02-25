@@ -89,18 +89,34 @@ void sync_entities(entt::registry& target, entt::registry* main)
 
 } // anonymous namespace
 
-template<typename WorldTag>
-struct SyncPlugin
+template<typename WorldTag, typename StageTag>
+struct ExtractPlugin
 {
 	void require(Engine& engine)
 	{
 		OP_CHECK(engine.hasWorld<WorldTag>() &&
-			"SyncPlugin requires tagged world to exist");
+			"ExtractPlugin requires extract to world to exist");
 	}
 
 	void build(Engine& engine)
 	{
-		auto& mainRegistry = engine.world<Main>().registry();
+		engine.addSchedule<WorldTag, StageTag>();
+
+		engine.setExtract<WorldTag>(
+			// FIXME: captures by reference to entt::dense_map values,
+			// which might be moved if the map needs to rehash.
+			[&schedule = engine.schedule<WorldTag, StageTag>()]
+				(entt::registry& main, entt::registry& target) mutable
+			{
+				// Inject the main registry into the target registry's context.
+				target.ctx().emplace<entt::registry*>(&main);
+
+				run_sequential(schedule, target);
+
+				target.ctx().erase<entt::registry*>();
+			});
+
+		auto& mainRegistry = engine.registry<Main>();
 
 		auto& added = mainRegistry.ctx().emplace<SyncAdded<WorldTag>>();
 		added.storage.bind(mainRegistry);
@@ -109,8 +125,7 @@ struct SyncPlugin
 		auto& removed = mainRegistry.ctx().emplace<SyncRemoved<WorldTag>>();
 		removed.storage.bind(mainRegistry);
 
-		engine.world<WorldTag>().schedule<Extract>()
-			.addSystem<&sync_entities<WorldTag>>();
+		engine.addSystem<WorldTag, StageTag, &sync_entities<WorldTag>>();
 	}
 };
 
