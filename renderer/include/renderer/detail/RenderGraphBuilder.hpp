@@ -16,8 +16,9 @@ public:
 	template<typename T>
 	RenderGraphResource create(std::string_view label, T data)
 	{
-		uint32_t index = static_cast<uint32_t>(graph_.resources_.size());
-		graph_.resources_.push_back(RenderGraphResourceEntry{
+		auto& entries = graph_.resources_.entries_;
+		uint32_t index = static_cast<uint32_t>(entries.size());
+		entries.push_back(RenderGraphResourceEntry{
 			.label = std::string(label),
 			.type = RenderGraphResourceType::Transient,
 			.data = std::move(data)
@@ -36,8 +37,8 @@ public:
 	{
 		pass_.writes.push_back(resource);
 
-		// Auto-detect side effect when writing to an imported resource.
-		if (graph_.resources_[resource].type == RenderGraphResourceType::Imported)
+		auto& entries = graph_.resources_.entries_;
+		if (entries[resource].type == RenderGraphResourceType::Imported)
 		{
 			pass_.hasSideEffect = true;
 		}

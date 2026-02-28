@@ -3,10 +3,9 @@
 namespace renderer
 {
 
-void RenderGraph::addPass(
-	std::string_view label,
+void RenderGraph::addPass(std::string_view label,
 	std::function<void(RenderGraphBuilder&)> setup,
-	std::function<void()> execute)
+	std::function<void(RenderGraphResources&)> execute)
 {
 	RenderGraphPass& pass = passes_.emplace_back(RenderGraphPass{
 		.label = std::string(label),
@@ -19,8 +18,10 @@ void RenderGraph::addPass(
 
 void RenderGraph::compile()
 {
+	auto& entries = resources_.entries_;
+
 	// Step 1: Count readers for each resource.
-	for (auto& entry : resources_)
+	for (auto& entry : entries)
 	{
 		entry.readerCount = 0;
 	}
@@ -29,7 +30,7 @@ void RenderGraph::compile()
 	{
 		for (auto handle : pass.reads)
 		{
-			resources_[handle].readerCount++;
+			entries[handle].readerCount++;
 		}
 	}
 
@@ -41,10 +42,10 @@ void RenderGraph::compile()
 
 	// Step 3: Cull - flood fill from unreferenced resources.
 	std::vector<RenderGraphResource> unreferenced;
-	for (uint32_t i = 0; i < resources_.size(); ++i)
+	for (uint32_t i = 0; i < entries.size(); ++i)
 	{
-		if (resources_[i].type == RenderGraphResourceType::Transient
-			&& resources_[i].readerCount == 0)
+		if (entries[i].type == RenderGraphResourceType::Transient
+			&& entries[i].readerCount == 0)
 		{
 			unreferenced.push_back(i);
 		}
@@ -70,10 +71,10 @@ void RenderGraph::compile()
 				{
 					for (auto read : pass.reads)
 					{
-						resources_[read].readerCount--;
+						entries[read].readerCount--;
 
-						if (resources_[read].type == RenderGraphResourceType::Transient
-							&& resources_[read].readerCount == 0)
+						if (entries[read].type == RenderGraphResourceType::Transient
+							&& entries[read].readerCount == 0)
 						{
 							unreferenced.push_back(read);
 						}
@@ -86,8 +87,10 @@ void RenderGraph::compile()
 
 void RenderGraph::execute()
 {
+	auto& entries = resources_.entries_;
+
 	// Create all transient resources.
-	for (auto& entry : resources_)
+	for (auto& entry : entries)
 	{
 		if (entry.type == RenderGraphResourceType::Transient)
 		{
@@ -100,18 +103,24 @@ void RenderGraph::execute()
 	{
 		if (pass.outputReaderCount > 0 || pass.hasSideEffect)
 		{
-			pass.execute();
+			pass.execute(resources_);
 		}
 	}
 
 	// Destroy all transient resources.
-	for (auto& entry : resources_)
+	for (auto& entry : entries)
 	{
 		if (entry.type == RenderGraphResourceType::Transient)
 		{
 			std::visit([&](auto& resource) { resource.destroy(); }, entry.data);
 		}
 	}
+}
+
+void RenderGraph::reset()
+{
+	passes_.clear();
+	resources_.entries_.clear();
 }
 
 } // namespace renderer

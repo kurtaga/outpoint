@@ -19,7 +19,7 @@ struct ChildOf
 };
 
 template<>
-struct RelationTraits<ChildOf> : RelationTraitsBase<ChildOf>
+struct RelationTraits<ChildOf>
 {
 	static constexpr bool multi_source = true;
 

@@ -9,7 +9,7 @@ namespace engine
 {
 
 template<class Tag>
-struct RelationTraitsBase
+struct RelationTraits
 {
 	// (multi_target, multi_source) : cardinality
 	// (false, false) : 1:1
@@ -18,20 +18,62 @@ struct RelationTraitsBase
 	// (true, true) : n:m
 
 	static constexpr bool multi_target = false;
-
 	static constexpr bool multi_source = false;
 };
 
-template<class Tag>
-struct RelationTraits : RelationTraitsBase<Tag>
+namespace detail
 {
-};
+
+// TODO: understand better why the ternary below does not work.
+// Has something to do with ternary operator evaluating both branches.
+// https://blog.knatten.org/2023/01/02/why-we-probably-shouldnt-have-constexpr-conditional-operator/ 
+//template < class Tag>
+//constexpr bool multi_target_v =
+//	requires { RelationTraits<Tag>::multi_target; }
+//		? RelationTraits<Tag>::multi_target
+//		: false;
+// For this reason we use consteval functions below.
+
+// consteval means must always be evaluted at compile time.
+template<class Tag>
+consteval bool get_multi_target()
+{
+	if constexpr (requires { RelationTraits<Tag>::multi_target; })
+	{
+		return RelationTraits<Tag>::multi_target;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+template<class Tag>
+consteval bool get_multi_source()
+{
+	if constexpr (requires { RelationTraits<Tag>::multi_source; })
+	{
+		return RelationTraits<Tag>::multi_source;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+} // namespace detail
+
+template<class Tag>
+constexpr bool multi_target_v = detail::get_multi_target<Tag>();
+
+template<class Tag>
+constexpr bool multi_source_v = detail::get_multi_source<Tag>();
 
 // Forward declarations.
-template<typename Tag, bool = RelationTraits<Tag>::multi_target>
+template<typename Tag, bool = multi_target_v<Tag>>
 struct Relation;
 
-template<typename Tag, bool = RelationTraits<Tag>::multi_source>
+template<typename Tag, bool = multi_source_v<Tag>>
 struct RelationTarget;
 
 namespace detail
@@ -41,7 +83,7 @@ template<typename Tag>
 void add_to_target(entt::registry& registry, entt::entity source,
 	entt::entity target)
 {
-	if constexpr (RelationTraits<Tag>::multi_source)
+	if constexpr (multi_source_v<Tag>)
 	{
 		auto& relationTarget = registry.get_or_emplace<RelationTarget<Tag>>(
 			target);
@@ -72,7 +114,7 @@ void remove_from_target(entt::registry& registry, entt::entity source,
 		return;
 	}
 
-	if constexpr (RelationTraits<Tag>::multi_source)
+	if constexpr (multi_source_v<Tag>)
 	{
 		auto& sources = relationTarget->sources;
 		auto it = std::find(sources.begin(), sources.end(), source);
@@ -93,7 +135,7 @@ void remove_sources(entt::registry& registry, entt::entity target)
 {
 	auto& t = registry.get<RelationTarget<Tag>>(target);
 
-	if constexpr (RelationTraits<Tag>::multi_source)
+	if constexpr (multi_source_v<Tag>)
 	{
 		auto sources = std::move(t.sources);
 		for (auto source : sources)

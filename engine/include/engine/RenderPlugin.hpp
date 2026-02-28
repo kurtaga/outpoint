@@ -84,7 +84,7 @@ renderer::SurfaceWindowHandle native_to_agnostic_handle(
 	};
 }
 
-void sync_windows_to_render(entt::registry& registry, entt::entity entity)
+void sync_windows(entt::registry& registry, entt::entity entity)
 {
 	registry.emplace<SyncTo<Render>>(entity);
 }
@@ -223,7 +223,7 @@ struct RenderPlugin
 
 			// Sync windows to render world on creation.
 			mainRegistry.on_construct<Window>()
-				.connect<&sync_windows_to_render>();
+				.connect<&sync_windows>();
 
 			// Window systems.
 			engine.addSystem<Render, Extract, &extract_windows>();

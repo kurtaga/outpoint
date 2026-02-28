@@ -1,34 +1,14 @@
 #pragma once
 
-#include <string>
-#include <string_view>
-#include <variant>
 #include <vector>
 #include <functional>
 
 #include "renderer/Device.hpp"
-#include "renderer/RenderGraphResource.hpp"
-#include "renderer/RenderGraphTexture.hpp"
+#include "renderer/RenderGraphResources.hpp"
 #include "renderer/detail/RenderGraphPass.hpp"
 
 namespace renderer
 {
-
-enum class RenderGraphResourceType : uint8_t
-{
-	Transient,
-	Imported
-};
-
-using RenderGraphResourceData = std::variant<RenderGraphTexture>;
-
-struct RenderGraphResourceEntry
-{
-	std::string label;
-	RenderGraphResourceType type = RenderGraphResourceType::Transient;
-	uint32_t readerCount = 0;
-	RenderGraphResourceData data;
-};
 
 class RenderGraphBuilder;
 
@@ -40,38 +20,31 @@ public:
 	{
 	}
 
-	template<typename T>
-	RenderGraphResource importResource(std::string_view label, T data)
-	{
-		uint32_t index = static_cast<uint32_t>(resources_.size());
-		resources_.push_back(RenderGraphResourceEntry{
-			.label = std::string(label),
-			.type = RenderGraphResourceType::Imported,
-			.data = std::move(data)
-		});
-		return index;
-	}
+	RenderGraph(const RenderGraph& other) = delete;
+	RenderGraph& operator=(const RenderGraph& other) = delete;
 
-	template<typename T>
-	T& getResource(RenderGraphResource resource)
-	{
-		return std::get<T>(resources_[resource].data);
-	}
+	RenderGraph(RenderGraph&& other) noexcept = default;
+	RenderGraph& operator=(RenderGraph&& other) noexcept = default;
+
+	RenderGraphResources& resources() { return resources_; }
 
 	void addPass(std::string_view label,
 		std::function<void(RenderGraphBuilder&)> setup,
-		std::function<void()> execute);
+		std::function<void(RenderGraphResources&)> execute);
 
 	void compile();
 
 	void execute();
 
+	void reset();
+
 private:
 	friend class RenderGraphBuilder;
 
 	Device& device_;
+
 	std::vector<RenderGraphPass> passes_;
-	std::vector<RenderGraphResourceEntry> resources_;
+	RenderGraphResources resources_;
 };
 
 } // namespace renderer

@@ -1,6 +1,6 @@
 #include "engine/TimePlugin.hpp"
 
-#include "core/Timer.hpp"
+#include "core/Time.hpp"
 
 #include <iostream>
 
@@ -10,16 +10,16 @@ namespace engine
 namespace // anonymous
 {
 
-void tick(core::Timer& timer)
+void tick(core::Time& time)
 {
-	timer.tick();
+	time.tick();
 }
 
 } // anonymous namespace
 
 void TimePlugin::build(Engine& engine)
 {
-	engine.registry<Main>().ctx().emplace<core::Timer>();
+	engine.registry<Main>().ctx().emplace<core::Time>();
 
 	engine.addSystem<Main, Input, &tick>();
 }

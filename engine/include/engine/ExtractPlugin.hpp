@@ -108,7 +108,8 @@ struct ExtractPlugin
 			[&schedule = engine.schedule<WorldTag, StageTag>()]
 				(entt::registry& main, entt::registry& target) mutable
 			{
-				// Inject the main registry into the target registry's context.
+				// Inject the main registry into the
+				// target registry's context.
 				target.ctx().emplace<entt::registry*>(&main);
 
 				run_sequential(schedule, target);

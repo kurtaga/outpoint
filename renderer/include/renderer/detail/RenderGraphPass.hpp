@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 #include <functional>
-#include "renderer/RenderGraphResource.hpp"
+#include "renderer/RenderGraphResources.hpp"
 
 namespace renderer
 {
@@ -19,7 +19,7 @@ struct RenderGraphPass
 	uint32_t outputReaderCount = 0;
 	bool hasSideEffect = false;
 
-	std::function<void()> execute;
+	std::function<void(RenderGraphResources&)> execute;
 };
 
 } // namespace renderer

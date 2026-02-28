@@ -1,14 +1,14 @@
-#include "core/Timer.hpp"
+#include "core/Time.hpp"
 
 namespace core
 {
 
-Timer::Timer()
+Time::Time()
     : lastTick_(Clock::now())
 {
 }
 
-double Timer::tick()
+double Time::tick()
 {
     auto now = Clock::now();
 
@@ -31,7 +31,7 @@ double Timer::tick()
     return dt;
 }
 
-double Timer::dtSec() const
+double Time::dtSec() const
 {
     if (frameTimesSec_.empty())
     {
@@ -41,12 +41,12 @@ double Timer::dtSec() const
     return frameTimesSec_.back();
 }
 
-double Timer::dtMs() const
+double Time::dtMs() const
 {
     return dtSec() * 1000.0;
 }
 
-double Timer::averageFps(double windowSec) const
+double Time::averageFps(double windowSec) const
 {
     double accumulatedTimeSec = 0.0;
     int accumulatedFrameCount = 0;

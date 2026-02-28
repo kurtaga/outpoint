@@ -84,7 +84,7 @@
     <ClInclude Include="include\renderer\DynamicBuffer.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\renderer\RenderGraphResource.hpp">
+    <ClInclude Include="include\renderer\RenderGraphResources.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\renderer\RenderGraphTexture.hpp">

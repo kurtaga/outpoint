@@ -35,7 +35,7 @@ struct RendersTo
 };
 
 template<>
-struct RelationTraits<RendersTo> : RelationTraitsBase<RendersTo>
+struct RelationTraits<RendersTo>
 {
 	static constexpr bool multi_source = true;
 };

@@ -6,10 +6,10 @@
 namespace core
 {
 
-class Timer
+class Time
 {
 public:
-    Timer();
+    Time();
 
     // Also returns delta time since previous tick (in seconds).
     double tick();

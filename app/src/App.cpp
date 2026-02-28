@@ -18,8 +18,11 @@
 #include "engine/TransformPlugin.hpp"
 #include "engine/InputPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "engine/PipelinedPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
+#include "engine/VisibilityPlugin.hpp"
 #include "engine/OrbitCameraPlugin.hpp"
+#include "engine/RenderGraphPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 
 namespace
@@ -80,8 +83,11 @@ void App::run()
 	engine.addPlugin(engine::TransformPlugin{});
 	engine.addPlugin(engine::InputPlugin{});
 	engine.addPlugin(engine::RenderPlugin{});
+	engine.addPlugin(engine::PipelinedPlugin<Render>{});
 	engine.addPlugin(engine::CameraPlugin{});
+	engine.addPlugin(engine::VisibilityPlugin{});
 	engine.addPlugin(engine::OrbitCameraControlPlugin{});
+	engine.addPlugin(engine::RenderGraphPlugin{});
 	engine.addPlugin(engine::PointCloudPlugin{});
 
 	engine.addSystem<Main, Startup, &setup_scene>();

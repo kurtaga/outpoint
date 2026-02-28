@@ -144,15 +144,16 @@
     <ClInclude Include="include\core\Assert.hpp" />
     <ClInclude Include="include\core\Hash.hpp" />
     <ClInclude Include="include\core\Log.hpp" />
+    <ClInclude Include="include\core\ScopedTimer.hpp" />
     <ClInclude Include="include\core\ThreadPool.hpp" />
-    <ClInclude Include="include\core\Timer.hpp" />
+    <ClInclude Include="include\core\Time.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Assert.cpp" />
     <ClCompile Include="src\Hash.cpp" />
     <ClCompile Include="src\Log.cpp" />
     <ClCompile Include="src\ThreadPool.cpp" />
-    <ClCompile Include="src\Timer.cpp" />
+    <ClCompile Include="src\Time.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

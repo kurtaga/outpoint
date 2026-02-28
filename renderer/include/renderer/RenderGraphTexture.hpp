@@ -17,9 +17,9 @@ struct RenderGraphTextureDesc
 
 struct RenderGraphTexture
 {
-	RenderGraphTextureDesc desc;
+	RenderGraphTextureDesc desc; // for transient
 	Texture texture;
-	wgpu::TextureView view;
+	wgpu::TextureView view; // for imported
 
 	void create(Device& device)
 	{

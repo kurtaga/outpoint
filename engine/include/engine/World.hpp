@@ -13,12 +13,12 @@ struct World; // forward declare
 
 using ExtractFn = std::function<void(entt::registry&, entt::registry&)>;
 
-using RunFn = std::function<void(World&)>;
+using UpdateFn = std::function<void(World&)>;
 
 namespace world
 {
 
-void default_runner(World& world);
+void default_update(World& world);
 
 } // namespace world
 
@@ -33,7 +33,7 @@ struct World
 	bool hasStarted = false;
 
 	ExtractFn extract;
-    RunFn runner = world::default_runner;
+    UpdateFn update = world::default_update;
 };
 
 } // namespace engine

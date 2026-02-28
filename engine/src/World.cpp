@@ -3,7 +3,7 @@
 namespace engine::world
 {
 
-void default_runner(World& world)
+void default_update(World& world)
 {
     if (!world.hasStarted)
     {

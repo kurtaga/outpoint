@@ -2,13 +2,16 @@
 
 #include <vector>
 #include <functional>
+#include <memory>
 #include <unordered_set>
+#include <thread>
+#include <semaphore>
 
 #include <entt/entt.hpp>
 
+#include "core/Log.hpp"
 #include "engine/World.hpp"
 #include "engine/Plugin.hpp"
-#include "core/Log.hpp"
 
 namespace engine
 {
@@ -118,6 +121,12 @@ public:
 	}
 
 	template<typename WorldTag>
+	World& world()
+	{
+		return worlds_.at(entt::type_hash<WorldTag>::value());
+	}
+
+	template<typename WorldTag>
 	entt::registry& registry()
 	{
 		return worlds_.at(entt::type_hash<WorldTag>::value()).registry;
@@ -164,17 +173,11 @@ public:
 		schedule<WorldTag, StageTag>().addSystem<Func>(label);
 	}
 
+
 	template<typename WorldTag>
 	void setExtract(ExtractFn fn)
 	{
-		worlds_.at(entt::type_hash<WorldTag>::value()).extract = 
-			std::move(fn);
-	}
-
-	template<typename WorldTag>
-	void setRunner(RunFn fn)
-	{
-		worlds_.at(entt::type_hash<WorldTag>::value()).runner = 
+		worlds_.at(entt::type_hash<WorldTag>::value()).extract =
 			std::move(fn);
 	}
 
@@ -208,6 +211,34 @@ public:
 		return plugins_.contains(entt::type_hash<P>::value());
 	}
 
+	template<typename WorldTag>
+	void attachThread()
+	{
+		auto id = entt::type_hash<WorldTag>::value();
+		auto& world = worlds_.at(id);
+		auto [it, _] = worldWorkers_.emplace(id,
+			std::make_unique<WorldWorker>());
+		auto& worker = *it->second;
+
+		worker.thread = std::jthread(
+			[&worker, &world](std::stop_token stop)
+			{
+				while (!stop.stop_requested())
+				{
+					worker.mainToWorker.acquire();
+
+					if (stop.stop_requested())
+					{
+						break;
+					}
+
+					world.update(world);
+
+					worker.workerToMain.release();
+				}
+			});
+	}
+
 	void run()
 	{
 		for (auto& pluginFinisher : pluginFinishers_)
@@ -220,7 +251,7 @@ public:
 		while (isRunning_)
 		{
 			auto& main = worlds_.at(mainId);
-			main.runner(main);
+			main.update(main);
 
 			for (auto& [id, world] : worlds_)
 			{
@@ -229,12 +260,29 @@ public:
 					continue;
 				}
 
-				if (world.extract)
-				{
-					world.extract(main.registry, world.registry);
-				}
+				auto it = worldWorkers_.find(id);
 
-				world.runner(world);
+				if (it != worldWorkers_.end())
+				{
+					auto& worker = *it->second;
+					worker.workerToMain.acquire();
+
+					if (world.extract)
+					{
+						world.extract(main.registry, world.registry);
+					}
+
+					worker.mainToWorker.release();
+				}
+				else
+				{
+					if (world.extract)
+					{
+						world.extract(main.registry, world.registry);
+					}
+
+					world.update(world);
+				}
 			}
 		}
 	}
@@ -245,9 +293,30 @@ public:
 	}
 
 private:
+	struct WorldWorker
+	{
+		std::binary_semaphore workerToMain{ 1 };
+		std::binary_semaphore mainToWorker{ 0 };
+		std::jthread thread;
+
+		~WorldWorker()
+		{
+			workerToMain.acquire();
+
+			thread.request_stop();
+
+			mainToWorker.release();
+
+			// ~jthread will then join
+		}
+	};
+
 	bool isRunning_ = true;
 
 	std::unordered_map<entt::id_type, World> worlds_;
+
+	std::unordered_map<entt::id_type,
+		std::unique_ptr<WorldWorker>> worldWorkers_;
 
 	std::unordered_set<entt::id_type> plugins_;
 	std::vector<std::function<void(Engine&)>> pluginFinishers_;

@@ -17,6 +17,8 @@ class Engine;
 // such as presence of another plugin.
 // - finish() method, which executes after all plugins'
 // build() function has run
+// The plugin struct is meant to be temporary, consumed during
+// engine::addPlugin() and then discarded, so it should not contain any state.
 template <typename T>
 concept Plugin = requires(T plugin, Engine& engine)
 {

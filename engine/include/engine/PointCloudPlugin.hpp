@@ -9,6 +9,7 @@
 #include "engine/Engine.hpp"
 #include "engine/PipelineCacheKey.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "engine/RenderGraphPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 
 namespace engine
@@ -101,7 +102,7 @@ void create_point_cloud_resources(entt::registry& render)
 
 void extract_point_clouds(entt::registry& render)
 {
-	// Hardcoded demo: 10K random points around origin.
+	// Hardcoded demo: 10K random points around origin.-
 	static bool generated = false;
 	static std::vector<PointVertex> demoPoints;
 	static renderer::Buffer demoBuffer;
@@ -112,7 +113,7 @@ void extract_point_clouds(entt::registry& render)
 		std::uniform_real_distribution<float> posDist(-5.0f, 5.0f);
 		std::uniform_int_distribution<uint32_t> colDist(0, 0xFFFFFFFF);
 
-		demoPoints.resize(10000);
+		demoPoints.resize(50000);
 		for (auto& p : demoPoints)
 		{
 			p.position = { posDist(rng), posDist(rng), posDist(rng) };
@@ -235,8 +236,9 @@ void prepare_point_clouds(entt::registry& render)
 	}
 }
 
-void draw_point_clouds(entt::registry& render)
+void queue_point_clouds(entt::registry& render)
 {
+	auto& renderGraph = render.ctx().get<renderer::RenderGraph>();
 	auto& device = render.ctx().get<renderer::Device>();
 	auto& pipelines = render.ctx().get<RenderPipelineCache>();
 	auto& viewUniforms = render.ctx().get<RenderViewUniforms>();
@@ -248,15 +250,20 @@ void draw_point_clouds(entt::registry& render)
 		return;
 	}
 
-	auto pointClouds = render.view<ExtractedPointCloud>();
 	auto views = render.view<RenderView, Relation<RendersTo>>();
 
 	uint32_t viewIndex = 0;
 	for (auto [viewEntity, renderView, rendersTo] : views.each())
 	{
+		auto* graphTarget =
+			render.try_get<RenderGraphTarget>(rendersTo.target);
+		if (!graphTarget) continue;
+
 		auto* target =
 			render.try_get<RenderTarget>(rendersTo.target);
 		if (!target) continue;
+
+		auto colorHandle = graphTarget->texture;
 
 		auto pipelineKey = pipeline::key(RenderPipelineVariant{
 			.shaderKey = "point_cloud"_hs,
@@ -265,53 +272,70 @@ void draw_point_clouds(entt::registry& render)
 
 		if (!pipelines.contains(pipelineKey)) continue;
 
-		auto encoder = device.createCommandEncoder("point_cloud");
+		uint32_t currentViewIndex = viewIndex;
 
-		wgpu::RenderPassColorAttachment color{
-			.view = target->colorView,
-			.loadOp = wgpu::LoadOp::Clear,
-			.storeOp = wgpu::StoreOp::Store,
-			.clearValue = { 0.05, 0.05, 0.05, 1.0 }
-		};
+		renderGraph.addPass("point_cloud",
+			[colorHandle](renderer::RenderGraphBuilder& builder)
+			{
+				builder.write(colorHandle);
+			},
+			[&render, &device, &pipelines, &viewUniforms, &pcUniforms,
+				colorHandle, pipelineKey, currentViewIndex]
+			(renderer::RenderGraphResources& resources)
+			{
+				auto& colorTexture =
+					resources.get<renderer::RenderGraphTexture>(colorHandle);
 
-		wgpu::RenderPassDescriptor passDesc{
-			.colorAttachmentCount = 1,
-			.colorAttachments = &color
-		};
+				auto pointClouds = render.view<ExtractedPointCloud>();
 
-		auto pass = encoder.BeginRenderPass(&passDesc);
-		pass.SetPipeline(pipelines[pipelineKey]->handle());
+				auto encoder = device.createCommandEncoder("point_cloud");
 
-		uint32_t viewOffset = viewIndex *
-			static_cast<uint32_t>(
-				viewUniforms.dynamicBuffer.alignedSize());
-		pass.SetBindGroup(0, viewUniforms.bindGroup.handle(),
-			1, &viewOffset);
+				wgpu::RenderPassColorAttachment color{
+					.view = colorTexture.view,
+					.loadOp = wgpu::LoadOp::Clear,
+					.storeOp = wgpu::StoreOp::Store,
+					.clearValue = { 0.05, 0.05, 0.05, 1.0 }
+				};
 
-		uint32_t pcIndex = 0;
-		for (auto [pcEntity, ex] : pointClouds.each())
-		{
-			uint32_t pcOffset = pcIndex *
-				static_cast<uint32_t>(
-					pcUniforms.dynamicBuffer.alignedSize());
+				wgpu::RenderPassDescriptor passDesc{
+					.colorAttachmentCount = 1,
+					.colorAttachments = &color
+				};
 
-			pass.SetBindGroup(1, pcUniforms.bindGroup.handle(),
-				1, &pcOffset);
+				auto pass = encoder.BeginRenderPass(&passDesc);
+				pass.SetPipeline(pipelines[pipelineKey]->handle());
 
-			pass.SetVertexBuffer(0,
-				ex.points.buffer->handle(),
-				ex.points.offsetBytes,
-				ex.points.sizeBytes);
+				uint32_t viewOffset = currentViewIndex *
+					static_cast<uint32_t>(
+						viewUniforms.dynamicBuffer.alignedSize());
+				pass.SetBindGroup(0, viewUniforms.bindGroup.handle(),
+					1, &viewOffset);
 
-			pass.Draw(6, ex.count);
+				uint32_t pcIndex = 0;
+				for (auto [pcEntity, ex] : pointClouds.each())
+				{
+					uint32_t pcOffset = pcIndex *
+						static_cast<uint32_t>(
+							pcUniforms.dynamicBuffer.alignedSize());
 
-			pcIndex++;
-		}
+					pass.SetBindGroup(1, pcUniforms.bindGroup.handle(),
+						1, &pcOffset);
 
-		pass.End();
+					pass.SetVertexBuffer(0,
+						ex.points.buffer->handle(),
+						ex.points.offsetBytes,
+						ex.points.sizeBytes);
 
-		wgpu::CommandBuffer cmd = encoder.Finish();
-		device.submit({ &cmd, 1 });
+					pass.Draw(6, ex.count);
+
+					pcIndex++;
+				}
+
+				pass.End();
+
+				wgpu::CommandBuffer cmd = encoder.Finish();
+				device.submit({ &cmd, 1 });
+			});
 
 		viewIndex++;
 	}
@@ -326,6 +350,9 @@ struct PointCloudPlugin
 		OP_CHECK(engine.hasPlugin<RenderPlugin>() &&
 			"PointCloudPlugin requires RenderPlugin");
 
+		OP_CHECK(engine.hasPlugin<RenderGraphPlugin>() &&
+			"PointCloudPlugin requires RenderGraphPlugin");
+
 		OP_CHECK(engine.hasPlugin<CameraPlugin>() &&
 			"PointCloudPlugin requires CameraPlugin");
 	}
@@ -335,7 +362,7 @@ struct PointCloudPlugin
 		engine.addSystem<Render, Startup, &create_point_cloud_resources>();
 		engine.addSystem<Render, Extract, &extract_point_clouds>();
 		engine.addSystem<Render, Prepare, &prepare_point_clouds>();
-		engine.addSystem<Render, Draw, &draw_point_clouds>();
+		engine.addSystem<Render, Queue, &queue_point_clouds>();
 	}
 };
 
