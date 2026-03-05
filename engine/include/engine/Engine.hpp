@@ -4,8 +4,6 @@
 #include <functional>
 #include <memory>
 #include <unordered_set>
-#include <thread>
-#include <semaphore>
 
 #include <entt/entt.hpp>
 
@@ -214,18 +212,16 @@ public:
 	template<typename WorldTag>
 	void attachThread()
 	{
-		auto id = entt::type_hash<WorldTag>::value();
-		auto& world = worlds_.at(id);
-		auto [it, _] = worldWorkers_.emplace(id,
-			std::make_unique<WorldWorker>());
-		auto& worker = *it->second;
+		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
 
-		worker.thread = std::jthread(
-			[&worker, &world](std::stop_token stop)
+		world.thread = std::make_unique<WorldThread>();
+
+		world.thread->thread = std::jthread(
+			[&world](std::stop_token stop)
 			{
 				while (!stop.stop_requested())
 				{
-					worker.mainToWorker.acquire();
+					world.thread->extractFinished.acquire();
 
 					if (stop.stop_requested())
 					{
@@ -234,7 +230,7 @@ public:
 
 					world.update(world);
 
-					worker.workerToMain.release();
+					world.thread->worldFinished.release();
 				}
 			});
 	}
@@ -260,19 +256,16 @@ public:
 					continue;
 				}
 
-				auto it = worldWorkers_.find(id);
-
-				if (it != worldWorkers_.end())
+				if (world.thread)
 				{
-					auto& worker = *it->second;
-					worker.workerToMain.acquire();
+					world.thread->worldFinished.acquire();
 
 					if (world.extract)
 					{
 						world.extract(main.registry, world.registry);
 					}
 
-					worker.mainToWorker.release();
+					world.thread->extractFinished.release();
 				}
 				else
 				{
@@ -293,30 +286,9 @@ public:
 	}
 
 private:
-	struct WorldWorker
-	{
-		std::binary_semaphore workerToMain{ 1 };
-		std::binary_semaphore mainToWorker{ 0 };
-		std::jthread thread;
-
-		~WorldWorker()
-		{
-			workerToMain.acquire();
-
-			thread.request_stop();
-
-			mainToWorker.release();
-
-			// ~jthread will then join
-		}
-	};
-
 	bool isRunning_ = true;
 
 	std::unordered_map<entt::id_type, World> worlds_;
-
-	std::unordered_map<entt::id_type,
-		std::unique_ptr<WorldWorker>> worldWorkers_;
 
 	std::unordered_set<entt::id_type> plugins_;
 	std::vector<std::function<void(Engine&)>> pluginFinishers_;

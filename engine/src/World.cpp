@@ -9,7 +9,8 @@ void default_update(World& world)
     {
         for (auto scheduleId : world.startupOrder)
         {
-            run_sequential(world.schedules.at(scheduleId), world.registry);
+            schedule::run_sequential(world.schedules.at(scheduleId),
+                world.registry);
         }
 
         world.hasStarted = true;
@@ -17,7 +18,8 @@ void default_update(World& world)
 
     for (auto scheduleId : world.order)
     {
-        run_sequential(world.schedules.at(scheduleId), world.registry);
+        schedule::run_sequential(world.schedules.at(scheduleId),
+            world.registry);
     }
 }
 

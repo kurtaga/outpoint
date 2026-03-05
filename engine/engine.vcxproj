@@ -167,7 +167,19 @@
     <ClInclude Include="include\engine\Schedule.hpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\CameraPlugin.cpp" />
+    <ClCompile Include="src\InputPlugin.cpp" />
+    <ClCompile Include="src\PointCloudPlugin.cpp" />
+    <ClCompile Include="src\RenderGraphPlugin.cpp" />
+    <ClCompile Include="src\RenderLayers.cpp" />
+    <ClCompile Include="src\RenderPlugin.cpp" />
+    <ClCompile Include="src\Schedule.cpp" />
+    <ClCompile Include="src\TransformPlugin.cpp" />
+    <ClCompile Include="src\GlfwPlugin.cpp" />
+    <ClCompile Include="src\HierarchyPlugin.cpp" />
+    <ClCompile Include="src\ThreadPoolPlugin.cpp" />
     <ClCompile Include="src\TimePlugin.cpp" />
+    <ClCompile Include="src\WindowPlugin.cpp" />
     <ClCompile Include="src\World.cpp" />
   </ItemGroup>
   <ItemGroup>

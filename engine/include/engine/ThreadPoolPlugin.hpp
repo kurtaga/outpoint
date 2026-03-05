@@ -1,20 +1,17 @@
 #pragma once
 
-#include "core/ThreadPool.hpp"
-#include "engine/Engine.hpp"
+#include <thread>
 
 namespace engine
 {
+
+class Engine;
 
 struct ThreadPoolPlugin
 {
 	size_t threadCount = std::thread::hardware_concurrency();
 
-	void build(Engine& engine)
-	{
-		engine.registry<Main>().ctx()
-			.emplace<core::ThreadPool>(threadCount);
-	}
+	void build(Engine& engine);
 };
 
 } // namespace engine

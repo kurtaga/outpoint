@@ -11,7 +11,8 @@ struct PipelinedPlugin
 {
     void require(Engine& engine)
     {
-        OP_CHECK(engine.hasWorld<WorldTag>());
+        OP_CHECK(engine.hasWorld<WorldTag>() &&
+            "PipelinedPlugin requires world");
     }
 
     void build(Engine& engine)

@@ -1,18 +1,19 @@
 #pragma once
 
-#include <unordered_set>
-
 #include <glm/glm.hpp>
-
-#include "engine/Engine.hpp"
-#include "engine/HierarchyPlugin.hpp"
+#include <entt/entt.hpp>
 
 namespace engine
 {
 
-struct TransformChanged
+class Engine;
+
+struct Transform
 {
-	entt::reactive_mixin<entt::storage<void>> storage;
+	glm::dmat4 matrix{ 1.0 };
+
+	static void on_construct(entt::registry& registry,
+		const entt::entity entity);
 };
 
 struct GlobalTransform
@@ -20,104 +21,11 @@ struct GlobalTransform
 	glm::dmat4 matrix{ 1.0 };
 };
 
-struct Transform
-{
-	static void on_construct(entt::registry& registry,
-		const entt::entity entity)
-	{
-		auto& transform = registry.get<Transform>(entity);
-
-		registry.emplace<GlobalTransform>(entity,
-			GlobalTransform{ .matrix = transform.matrix });
-	}
-
-	glm::dmat4 matrix{ 1.0 };
-};
-
-namespace // anonymous
-{
-
-void propagate_children(entt::registry& registry,
-	const glm::dmat4& parentGlobal, entt::entity parent)
-{
-	auto* relationTarget =
-		registry.try_get<RelationTarget<ChildOf>>(parent);
-	if (!relationTarget)
-	{
-		return;
-	}
-
-	for (auto child : relationTarget->sources)
-	{
-		auto* transform = registry.try_get<Transform>(child);
-		if (!transform)
-		{
-			continue;
-		}
-
-		auto& global = registry.get_or_emplace<GlobalTransform>(child);
-		global.matrix = parentGlobal * transform->matrix;
-
-		propagate_children(registry, global.matrix, child);
-	}
-}
-
-void propagate_transforms(entt::registry& registry)
-{
-	auto& changed = registry.ctx().get<TransformChanged>();
-
-	// Deduplicate by root before propagating.
-	std::unordered_set<entt::entity> roots;
-
-	for (auto entity : changed.storage)
-	{
-		if (!registry.valid(entity))
-		{
-			continue;
-		}
-
-		auto current = entity;
-		while (auto* parent = registry.try_get<Relation<ChildOf>>(current))
-		{
-			current = parent->target;
-		}
-
-		roots.insert(current);
-	}
-
-	changed.storage.clear();
-
-	for (auto root : roots)
-	{
-		auto& transform = registry.get<Transform>(root);
-		auto& global = registry.get<GlobalTransform>(root);
-		global.matrix = transform.matrix;
-
-		propagate_children(registry, global.matrix, root);
-	}
-}
-
-} // anonymous namespace
-
 struct TransformPlugin
 {
-	void require(Engine& engine)
-	{
-		OP_CHECK(engine.hasPlugin<HierarchyPlugin>() &&
-			"TransformPlugin requires HierarchyPlugin");
-	}
+	void require(Engine& engine);
 
-	void build(Engine& engine)
-	{
-		auto& registry = engine.registry<Main>();
-
-		auto& changed = registry.ctx().emplace<TransformChanged>();
-		changed.storage.bind(registry);
-		changed.storage.on_construct<Transform>();
-		changed.storage.on_update<Transform>();
-
-		engine.addSystem<Main, PostUpdate, &propagate_transforms>();
-	}
+	void build(Engine& engine);
 };
 
 } // namespace engine

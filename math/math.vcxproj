@@ -142,7 +142,6 @@
     <ClInclude Include="include\math\Aabb.hpp" />
     <ClInclude Include="include\math\Color.hpp" />
     <ClInclude Include="include\math\Frustum.hpp" />
-    <ClInclude Include="include\math\Matrix.hpp" />
     <ClInclude Include="include\math\Plane.hpp" />
     <ClInclude Include="include\math\Rect.hpp" />
     <ClInclude Include="include\math\Trs.hpp" />

@@ -4,6 +4,8 @@
 
 #include <iostream>
 
+#include "engine/Engine.hpp"
+
 namespace engine
 {
 

@@ -85,9 +85,9 @@ public:
 	Buffer(wgpu::Buffer handle, const BufferDesc& desc);
 	~Buffer() = default;
 
-	// Copyable (wgpu handles are ref-counted).
-	Buffer(const Buffer& other) = default;
-	Buffer& operator=(const Buffer& other) = default;
+	// Non-copyable.
+	Buffer(const Buffer& other) = delete;
+	Buffer& operator=(const Buffer& other) = delete;
 
 	// Moveable.
 	Buffer(Buffer&& other) noexcept = default;

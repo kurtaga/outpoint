@@ -46,7 +46,8 @@ public:
 	{
 		OP_CHECK(alignment > 0);
 
-		alignedSize_ = detail::round_up_to_multiple(sizeof(T), alignment);
+		alignedSize_ = static_cast<uint32_t>(
+			detail::round_up_to_multiple(sizeof(T), alignment));
 	}
 
 	// Reserve CPU staging space for count items.
@@ -91,7 +92,8 @@ public:
 			// Grow: max of required size or double current, with minimum.
 			uint64_t oldSize = buffer_ ? buffer_.size() : 0;
 			uint64_t newSize = std::max(required, oldSize * 2);
-			newSize = std::max(newSize, alignedSize_ * 4);  // minimum 4 items
+			newSize = std::max(newSize,
+				static_cast<uint64_t>(alignedSize_) * 4);  // minimum 4 items
 
 			buffer_ = device_->createBuffer(BufferDesc{
 				.size = newSize,
@@ -120,7 +122,7 @@ public:
 	Buffer& buffer() { OP_ASSERT(hasBuffer()); return buffer_; }
 	const Buffer& buffer() const { OP_ASSERT(hasBuffer()); return buffer_; }
 	uint64_t alignment() const { return alignment_; }
-	uint64_t alignedSize() const { return alignedSize_; }
+	uint32_t alignedSize() const { return alignedSize_; }
 	uint32_t count() const { return count_; }
 	bool empty() const { return count_ == 0; }
 
@@ -128,7 +130,7 @@ private:
 	Device* device_ = nullptr;
 	Buffer buffer_;
 	uint64_t alignment_ = 256;
-	uint64_t alignedSize_ = 0;
+	uint32_t alignedSize_ = 0;
 	BufferUsage usage_ = BufferUsage::Uniform;
 	std::string label_ = "DynamicBuffer";
 

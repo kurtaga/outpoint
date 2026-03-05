@@ -3,8 +3,8 @@
 #include <entt/entt.hpp>
 
 #include "core/Assert.hpp"
-#include "engine/Engine.hpp"
 #include "engine/detail/EnttEntity.hpp"
+#include "engine/Engine.hpp"
 
 namespace engine  
 {
@@ -18,7 +18,7 @@ struct SyncAdded
 template<typename WorldTag>
 struct SyncRemoved
 {
-	entt::reactive_mixin<entt::storage<detail::EnttEntity>> storage;
+	entt::reactive_mixin<entt::storage<EnttEntity>> storage;
 };
 
 template<typename WorldTag>
@@ -34,12 +34,13 @@ struct SyncedTo
 	static void on_destroy(entt::registry& registry,
 		entt::entity entity)
 	{
-		auto& self = registry.get<SyncedTo<WorldTag>>(entity);
+		auto& syncedTo = registry.get<SyncedTo<WorldTag>>(entity);
+
 		auto& removed = registry.ctx().get<SyncRemoved<WorldTag>>();
 
 		if (!removed.storage.contains(entity))
 		{
-			removed.storage.emplace(entity, self.entity);
+			removed.storage.emplace(entity, syncedTo.entity);
 		}
 	}
 };
@@ -50,7 +51,7 @@ struct SyncedTo<Main>
 	entt::entity entity = entt::null;
 };
 
-namespace // anonymous
+namespace detail
 {
 
 template<typename WorldTag>
@@ -75,6 +76,8 @@ void sync_entities(entt::registry& target, entt::registry* main)
 			SyncedTo<WorldTag>{ .entity = syncedEntity });
 	}
 
+	added.storage.clear();
+
 	for (auto [mainEntity, syncedEntity] : removed.storage.each())
 	{
 		if (target.valid(syncedEntity))
@@ -83,11 +86,10 @@ void sync_entities(entt::registry& target, entt::registry* main)
 		}
 	}
 
-	added.storage.clear();
 	removed.storage.clear();
 }
 
-} // anonymous namespace
+} // namespace detail
 
 template<typename WorldTag, typename StageTag>
 struct ExtractPlugin
@@ -95,7 +97,7 @@ struct ExtractPlugin
 	void require(Engine& engine)
 	{
 		OP_CHECK(engine.hasWorld<WorldTag>() &&
-			"ExtractPlugin requires extract to world to exist");
+			"ExtractPlugin requires world");
 	}
 
 	void build(Engine& engine)
@@ -105,14 +107,14 @@ struct ExtractPlugin
 		engine.setExtract<WorldTag>(
 			// FIXME: captures by reference to entt::dense_map values,
 			// which might be moved if the map needs to rehash.
-			[&schedule = engine.schedule<WorldTag, StageTag>()]
+			[&extractSchedule = engine.schedule<WorldTag, StageTag>()]
 				(entt::registry& main, entt::registry& target) mutable
 			{
 				// Inject the main registry into the
 				// target registry's context.
 				target.ctx().emplace<entt::registry*>(&main);
 
-				run_sequential(schedule, target);
+				schedule::run_sequential(extractSchedule, target);
 
 				target.ctx().erase<entt::registry*>();
 			});
@@ -126,7 +128,8 @@ struct ExtractPlugin
 		auto& removed = mainRegistry.ctx().emplace<SyncRemoved<WorldTag>>();
 		removed.storage.bind(mainRegistry);
 
-		engine.addSystem<WorldTag, StageTag, &sync_entities<WorldTag>>();
+		engine.addSystem<WorldTag, StageTag,
+			&detail::sync_entities<WorldTag>>();
 	}
 };
 

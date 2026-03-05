@@ -1,8 +1,19 @@
 #include "../common/view_uniforms.wgsl"
-#include "../common/point_cloud_uniforms.wgsl"
+
+struct PointCloudModel {
+    localToCameraMatrix: mat4x4f,
+}
+
+struct PointCloudMaterial {
+    pointSpacingMeters: f32,
+    _pad0: f32,
+    _pad1: f32,
+    _pad2: f32,
+}
 
 @group(0) @binding(0) var<uniform> view: PerView;
-@group(1) @binding(0) var<uniform> pointCloud: PerPointCloud;
+@group(1) @binding(0) var<uniform> model: PointCloudModel;
+@group(2) @binding(0) var<uniform> material: PointCloudMaterial;
 
 // Quad corners for point billboards.
 const QUAD_CORNERS = array<vec2f, 6>(
@@ -39,7 +50,7 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOu
     let corner = QUAD_CORNERS[vertexIndex % 6];
 
     // Transform point to camera-relative world space.
-    let worldPosition = (pointCloud.worldMatrix * vec4f(in.position, 1.0)).xyz;
+    let worldPosition = (model.localToCameraMatrix * vec4f(in.position, 1.0)).xyz;
 
     // Distance-based LOD (camera is at origin in camera-relative space).
     let dist = length(worldPosition);
@@ -55,7 +66,7 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOu
     let effectiveSpacing = targetSpacing / densityFactor;
 
     // LOD ratio: how much of this tile's points should be visible.
-    let lodRatio = clamp(pointCloud.pointSpacingMeters / effectiveSpacing, 0.0, 1.0);
+    let lodRatio = clamp(material.pointSpacingMeters / effectiveSpacing, 0.0, 1.0);
 
     // Randomized CLOD dithering (cheap hash, no sin).
     let hashVal = fract(dot(in.position, vec3f(127.1, 311.7, 74.7)) * 43758.5453);
@@ -72,7 +83,7 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOu
     let up = cross(toCamera, right);
 
     // Point size: base + distance scaling.
-    let basePointSize = 0.02;
+    let basePointSize = 0.05;
     let clodFactor = 0.001;
     let pointSize = basePointSize + dist * clodFactor;
     let offset = (right * corner.x + up * corner.y) * pointSize;

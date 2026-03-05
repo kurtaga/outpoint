@@ -76,9 +76,9 @@ public:
 	BindGroup(wgpu::BindGroup handle, std::string label);
 	~BindGroup() = default;
 
-	// Copyable (wgpu handles are ref-counted).
-	BindGroup(const BindGroup& other) = default;
-	BindGroup& operator=(const BindGroup& other) = default;
+	// Non-copyable.
+	BindGroup(const BindGroup& other) = delete;
+	BindGroup& operator=(const BindGroup& other) = delete;
 
 	// Moveable.
 	BindGroup(BindGroup&& other) noexcept = default;

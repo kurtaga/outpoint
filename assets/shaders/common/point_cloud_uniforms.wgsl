@@ -1,5 +1,5 @@
 struct PerPointCloud {
-    worldMatrix: mat4x4f,
+    localToCameraMatrix: mat4x4f,
 
     pointSpacingMeters: f32,
     _pad0: f32,

@@ -21,7 +21,7 @@
     <ClInclude Include="include\tiles3d\detail\TaskProcessor.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\tiles3d\Tileset.hpp">
+    <ClInclude Include="include\tiles3d\detail\Tileset.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\tiles3d\detail\Content.hpp">
@@ -30,10 +30,10 @@
     <ClInclude Include="include\tiles3d\detail\Gltf.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\tiles3d\Systems.hpp">
+    <ClInclude Include="include\tiles3d\detail\Coords.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\tiles3d\Components.hpp">
+    <ClInclude Include="include\tiles3d\Tiles3dPlugin.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
@@ -41,13 +41,10 @@
     <ClCompile Include="src\detail\ResourcePreparer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\Tileset.cpp">
+    <ClCompile Include="src\detail\Tileset.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\detail\Content.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="src\Systems.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>

@@ -12,7 +12,7 @@ struct RenderPipelineVariant
 {
 	entt::id_type shaderKey;
 	entt::id_type layoutKey;
-	wgpu::TextureFormat format;
+	wgpu::TextureFormat colorFormat;
 	wgpu::TextureFormat depthFormat = wgpu::TextureFormat::Undefined;
 	uint32_t sampleCount = 1;
 };
@@ -32,7 +32,7 @@ inline entt::id_type key(const RenderPipelineVariant& variant)
 
 	core::hash::field(hash, variant.shaderKey);
 	core::hash::field(hash, variant.layoutKey);
-	core::hash::field(hash, variant.format);
+	core::hash::field(hash, variant.colorFormat);
 	core::hash::field(hash, variant.depthFormat);
 	core::hash::field(hash, variant.sampleCount);
 

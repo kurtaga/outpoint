@@ -2,7 +2,7 @@
 
 #include <entt/entt.hpp>
 
-namespace engine::detail
+namespace engine
 {
 
 // Wraps entt::entity to avoid entt::storage<entt::entity>
@@ -23,4 +23,4 @@ struct EnttEntity
 	operator entt::entity() const { return entity; }
 };
 
-} // namespace engine::detail
+} // namespace engine

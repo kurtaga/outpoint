@@ -1,20 +1,22 @@
 #pragma once
 
 #include <glm/glm.hpp>
-#include <glm/gtc/matrix_transform.hpp>
 
-#include "core/Assert.hpp"
 #include "math/Rect.hpp"
 #include "renderer/Viewport.hpp"
 #include "renderer/DynamicBuffer.hpp"
 #include "renderer/BindGroup.hpp"
+#include "renderer/BindGroupLayout.hpp"
 #include "engine/Relation.hpp"
-#include "engine/Engine.hpp"
-#include "engine/TransformPlugin.hpp"
-#include "engine/RenderPlugin.hpp"
 
 namespace engine
 {
+
+using namespace entt::literals;
+
+static constexpr entt::hashed_string VIEW_KEY = "view"_hs;
+
+class Engine;
 
 struct Camera
 {
@@ -44,7 +46,7 @@ struct PerspectiveProjection
 {
 	float verticalFov = glm::radians(60.0f);
 
-	float nearPlane = 0.1f;
+	float nearPlane = 0.1f; 
 	float farPlane = 1000.0f;
 };
 
@@ -53,7 +55,7 @@ struct ExtractedCamera
 	int32_t order = 0;
 };
 
-struct RenderView
+struct View
 {
 	glm::dvec3 position{ 0.0 };
 
@@ -64,7 +66,7 @@ struct RenderView
 };
 
 // GPU uniform data for a view (std140 layout).
-struct PerRenderView
+struct ViewUniform
 {
 	glm::mat4 worldToViewMatrix{ 1.0f }; // view matrix
 	glm::mat4 viewToClipMatrix{ 1.0f }; // projection matrix
@@ -92,176 +94,20 @@ struct PerRenderView
 	glm::vec2 focal{ 0.0f };
 	float _pad5[2] = { 0.0f };
 };
-static_assert(sizeof(PerRenderView) % 16 == 0);
+static_assert(sizeof(ViewUniform) % 16 == 0);
 
-struct RenderViewUniforms
+struct ViewBindGroup
 {
-	renderer::DynamicBuffer<PerRenderView> dynamicBuffer;
-	renderer::BindGroupLayout bindGroupLayout;
 	renderer::BindGroup bindGroup;
 };
 
-namespace // anonymous
-{
-
-void create_render_view_uniforms(entt::registry& render)
-{
-	auto& device = render.ctx().get<renderer::Device>();
-
-	render.ctx().emplace<RenderViewUniforms>(
-		RenderViewUniforms{
-			.dynamicBuffer = renderer::DynamicBuffer<PerRenderView>{
-				device,
-				device.limits().minUniformOffsetAlignmentBytes,
-				renderer::BufferUsage::Uniform,
-				"RenderViewDynamicBuffer"
-			},
-			.bindGroupLayout = device.createBindGroupLayout(
-				renderer::BindGroupLayoutDesc{
-					.entries = std::array<wgpu::BindGroupLayoutEntry, 1>{
-						renderer::bgl::uniform(0,
-							wgpu::ShaderStage::Vertex |
-							wgpu::ShaderStage::Fragment,
-							sizeof(PerRenderView),
-							true)
-					},
-					.label = "RenderViewBindGroupLayout"
-				})
-		});
-}
-
-void extract_cameras(entt::registry& render, entt::registry*& main)
-{
-	const auto& view = main->view<ActiveCamera, Camera,
-		Relation<RendersTo>, PerspectiveProjection, GlobalTransform>();
-
-	for (const auto& [mainEntity, camera, rendersTo,
-		projection, globalTransform] : view.each())
-	{
-		auto* synced =
-			main->try_get<SyncedTo<Render>>(mainEntity);
-		if (!synced)
-		{
-			continue;
-		}
-
-		auto* targetSynced = main->
-			try_get<SyncedTo<Render>>(rendersTo.target);
-		if (!targetSynced)
-		{
-			continue;
-		}
-
-		render.remove<Relation<RendersTo>>(synced->entity);
-		render.emplace<Relation<RendersTo>>(synced->entity,
-			targetSynced->entity);
-
-		render.emplace_or_replace<ExtractedCamera>(synced->entity,
-			ExtractedCamera{ .order = camera.order });
-
-		auto* exWindow =
-			render.try_get<ExtractedWindow>(targetSynced->entity);
-		if (!exWindow)
-		{
-			continue;
-		}
-		uint32_t surfaceWidth = exWindow->width;
-		uint32_t surfaceHeight = exWindow->height;
-
-		math::Rect& viewport = camera.viewport;
-		renderer::Viewport pixelsViewport = renderer::Viewport::
-			fromNormalized(viewport.x, viewport.y, viewport.width,
-				viewport.height, surfaceWidth, surfaceHeight);
-
-		glm::dvec3 position = glm::dvec3(globalTransform.matrix[3]);
-
-		glm::mat3 rotationMatrix = glm::mat3(globalTransform.matrix);
-
-		glm::mat4 viewToClipMatrix = glm::perspectiveZO(
-			projection.verticalFov, pixelsViewport.aspectRatio(),
-			projection.nearPlane, projection.farPlane);
-
-		render.emplace_or_replace<RenderView>(synced->entity,
-			RenderView{
-				.position = position,
-				.rotationMatrix = rotationMatrix,
-				.viewToClipMatrix = viewToClipMatrix,
-				.viewport = pixelsViewport
-			});
-	}
-}
-
-void prepare_render_views(entt::registry& render)
-{
-	auto& device = render.ctx().get<renderer::Device>();
-
-	auto& uniforms = render.ctx().get<RenderViewUniforms>();
-
-	uniforms.dynamicBuffer.reset();
-
-	const auto& view = render.view<RenderView>();
-
-	for (const auto& [renderEntity, renderView] : view.each())
-	{
-		glm::mat3 invRot = glm::transpose(renderView.rotationMatrix);
-		glm::vec3 invPos = -invRot * glm::vec3(renderView.position);
-
-		glm::mat4 worldToViewMatrix(invRot);
-		worldToViewMatrix[3] = glm::vec4(invPos, 1.0f);
-
-		glm::mat4 worldToClipMatrix =
-			renderView.viewToClipMatrix * worldToViewMatrix;
-
-		PerRenderView per{
-			.worldToViewMatrix = worldToViewMatrix,
-			.viewToClipMatrix = renderView.viewToClipMatrix,
-			.worldToClipMatrix = worldToClipMatrix,
-			.position = glm::vec3(renderView.position),
-			.forward = renderView.rotationMatrix[2] * -1.0f,
-			.up = renderView.rotationMatrix[1],
-			.width = static_cast<uint32_t>(renderView.viewport.width),
-			.height = static_cast<uint32_t>(renderView.viewport.height),
-		};
-
-		uniforms.dynamicBuffer.push(per);
-	}
-
-	if (uniforms.dynamicBuffer.empty())
-	{
-		return;
-	}
-
-	uniforms.dynamicBuffer.flush();
-
-	uniforms.bindGroup = device.createBindGroup(uniforms.bindGroupLayout,
-		renderer::BindGroupDesc{
-			.entries = std::array<wgpu::BindGroupEntry, 1>{
-				renderer::bg::buffer(0, uniforms.dynamicBuffer.buffer(),
-					0, uniforms.dynamicBuffer.alignedSize())
-			},
-			.label = "RenderViewBindGroup"
-		});
-}
-
-} // anonymous namespace
-
 struct CameraPlugin
 {
-	void require(Engine& engine)
-	{
-		OP_CHECK(engine.hasPlugin<TransformPlugin>() &&
-			"CameraPlugin requires TransformPlugin");
-	
-		OP_CHECK(engine.hasPlugin<RenderPlugin>() &&
-			"CameraPlugin requires RenderPlugin");
-	}
+	void require(Engine& engine);
 
-	void build(Engine& engine)
-	{
-		engine.addSystem<Render, Startup, &create_render_view_uniforms>();
-		engine.addSystem<Render, Extract, &extract_cameras>();
-		engine.addSystem<Render, Prepare, &prepare_render_views>();
-	}
+	void build(Engine& engine);
+
+	void finish(Engine& engine);
 };
 
 } // namespace engine

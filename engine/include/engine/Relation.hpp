@@ -8,159 +8,137 @@
 namespace engine
 {
 
-template<class Tag>
+template<class RelationTag>
 struct RelationTraits
 {
-	// (multi_target, multi_source) : cardinality
-	// (false, false) : 1:1
-	// (true, false) : 1:n
-	// (false, true) : n:1
-	// (true, true) : n:m
-
-	static constexpr bool multi_target = false;
 	static constexpr bool multi_source = false;
 };
 
-namespace detail
-{
-
-// TODO: understand better why the ternary below does not work.
-// Has something to do with ternary operator evaluating both branches.
-// https://blog.knatten.org/2023/01/02/why-we-probably-shouldnt-have-constexpr-conditional-operator/ 
-//template < class Tag>
-//constexpr bool multi_target_v =
-//	requires { RelationTraits<Tag>::multi_target; }
-//		? RelationTraits<Tag>::multi_target
-//		: false;
-// For this reason we use consteval functions below.
-
-// consteval means must always be evaluted at compile time.
-template<class Tag>
-consteval bool get_multi_target()
-{
-	if constexpr (requires { RelationTraits<Tag>::multi_target; })
+template<class RelationTag>
+inline constexpr bool multi_source_v = []() consteval
 	{
-		return RelationTraits<Tag>::multi_target;
-	}
-	else
-	{
-		return false;
-	}
-}
-
-template<class Tag>
-consteval bool get_multi_source()
-{
-	if constexpr (requires { RelationTraits<Tag>::multi_source; })
-	{
-		return RelationTraits<Tag>::multi_source;
-	}
-	else
-	{
-		return false;
-	}
-}
-
-} // namespace detail
-
-template<class Tag>
-constexpr bool multi_target_v = detail::get_multi_target<Tag>();
-
-template<class Tag>
-constexpr bool multi_source_v = detail::get_multi_source<Tag>();
-
-// Forward declarations.
-template<typename Tag, bool = multi_target_v<Tag>>
-struct Relation;
-
-template<typename Tag, bool = multi_source_v<Tag>>
-struct RelationTarget;
-
-namespace detail
-{
-
-template<typename Tag>
-void add_to_target(entt::registry& registry, entt::entity source,
-	entt::entity target)
-{
-	if constexpr (multi_source_v<Tag>)
-	{
-		auto& relationTarget = registry.get_or_emplace<RelationTarget<Tag>>(
-			target);
-		relationTarget.sources.push_back(source);
-	}
-	else
-	{
-		auto* relationTarget = registry.try_get<RelationTarget<Tag>>(target);
-		if (relationTarget)
+		if constexpr
+			(requires { RelationTraits<RelationTag>::multi_source; })
 		{
-			relationTarget->source = source;
+			return RelationTraits<RelationTag>::multi_source;
 		}
 		else
 		{
-			registry.emplace<RelationTarget<Tag>>(target,
-				RelationTarget<Tag>{ .source = source });
+			return false;
 		}
+	}();
+
+// Forward declarations.
+template<typename RelationTag>
+struct Relation;
+
+template<typename RelationTag, bool = multi_source_v<RelationTag>>
+struct InverseRelation;
+
+namespace detail
+{
+
+// Inverse relation maintenance.
+template<typename RelationTag>
+void add_inverse(entt::registry& registry, entt::entity source,
+	entt::entity target)
+{
+	if constexpr (multi_source_v<RelationTag>)
+	{
+		auto& inverse =
+			registry.get_or_emplace<InverseRelation<RelationTag>>(target);
+
+		inverse.sources.push_back(source);
+	}
+	else
+	{
+		registry.emplace_or_replace<InverseRelation<RelationTag>>(target,
+			InverseRelation<RelationTag>{ .source = source });
 	}
 }
 
-template<typename Tag>
-void remove_from_target(entt::registry& registry, entt::entity source,
+// Inverse relation maintenance.
+template<typename RelationTag>
+void remove_inverse(entt::registry& registry, entt::entity source,
 	entt::entity target)
 {
-	auto* relationTarget = registry.try_get<RelationTarget<Tag>>(target);
-	if (!relationTarget)
+	auto* inverse = registry.try_get<InverseRelation<RelationTag>>(target);
+
+	if (!inverse)
 	{
 		return;
 	}
 
-	if constexpr (multi_source_v<Tag>)
+	if constexpr (multi_source_v<RelationTag>)
 	{
-		auto& sources = relationTarget->sources;
+		auto& sources = inverse->sources;
 		auto it = std::find(sources.begin(), sources.end(), source);
-		if (it != sources.end())
+
+		if (it == sources.end())
 		{
-			*it = sources.back();
-			sources.pop_back();
+			// Re-entrant resolve.
+			return;
+		}
+
+		// Swap-and-pop.
+		*it = sources.back();
+		sources.pop_back();
+
+		if (sources.empty())
+		{
+			registry.remove<InverseRelation<RelationTag>>(target);
 		}
 	}
 	else
 	{
-		relationTarget->source = entt::null;
+		if (inverse->source == entt::null)
+		{
+			// Re-entrant resolve.
+			return;
+		}
+
+		inverse->source = entt::null;
+
+		registry.remove<InverseRelation<RelationTag>>(target);
 	}
 }
 
-template<typename Tag>
-void remove_sources(entt::registry& registry, entt::entity target)
+// Relation cleanup.
+template<typename RelationTag>
+void remove_relations(entt::registry& registry, entt::entity target)
 {
-	auto& t = registry.get<RelationTarget<Tag>>(target);
+	auto& inverse =
+		registry.get<InverseRelation<RelationTag>>(target);
 
-	if constexpr (multi_source_v<Tag>)
+	if constexpr (multi_source_v<RelationTag>)
 	{
-		auto sources = std::move(t.sources);
+		auto sources = std::move(inverse.sources);
+
 		for (auto source : sources)
 		{
 			if (registry.valid(source))
 			{
-				registry.remove<Relation<Tag>>(source);
+				registry.remove<Relation<RelationTag>>(source);
 			}
 		}
 	}
 	else
 	{
-		auto source = t.source;
-		t.source = entt::null;
-		if (source != entt::null && registry.valid(source))
+		auto source = inverse.source;
+
+		inverse.source = entt::null;
+
+		if (registry.valid(source))
 		{
-			registry.remove<Relation<Tag>>(source);
+			registry.remove<Relation<RelationTag>>(source);
 		}
 	}
 }
 
 } // namespace detail
 
-template<typename Tag>
-struct Relation<Tag, false>
+template<typename RelationTag>
+struct Relation
 {
 	static constexpr bool in_place_delete = true;
 
@@ -169,13 +147,14 @@ struct Relation<Tag, false>
 	static void on_construct(entt::registry& registry,
 		entt::entity entity)
 	{
-		auto& rel = registry.get<Relation<Tag>>(entity);
-		detail::add_to_target<Tag>(registry, entity, rel.target);
+		auto& relation = registry.get<Relation<RelationTag>>(entity);
+
+		detail::add_inverse<RelationTag>(registry, entity, relation.target);
 
 		if constexpr (requires {
-			RelationTraits<Tag>::on_attach(registry, entity); })
+			RelationTraits<RelationTag>::on_relate(registry, entity); })
 		{
-			RelationTraits<Tag>::on_attach(registry, entity);
+			RelationTraits<RelationTag>::on_relate(registry, entity);
 		}
 	}
 
@@ -183,85 +162,52 @@ struct Relation<Tag, false>
 		entt::entity entity)
 	{
 		if constexpr (requires {
-			RelationTraits<Tag>::on_detach(registry, entity); })
+			RelationTraits<RelationTag>::on_unrelate(registry, entity); })
 		{
-			RelationTraits<Tag>::on_detach(registry, entity);
+			RelationTraits<RelationTag>::on_unrelate(registry, entity);
 		}
 
-		auto& rel = registry.get<Relation<Tag>>(entity);
-		detail::remove_from_target<Tag>(registry, entity, rel.target);
+		auto& relation = registry.get<Relation<RelationTag>>(entity);
+
+		detail::remove_inverse<RelationTag>(registry, entity, relation.target);
 	}
 };
 
-template<typename Tag>
-struct Relation<Tag, true>
-{
-	std::vector<entt::entity> targets;
-
-	static void on_construct(entt::registry& registry,
-		entt::entity entity)
-	{
-		auto& rel = registry.get<Relation<Tag>>(entity);
-		for (auto target : rel.targets)
-		{
-			detail::add_to_target<Tag>(registry, entity, target);
-		}
-
-		if constexpr (requires {
-			RelationTraits<Tag>::on_attach(registry, entity); })
-		{
-			RelationTraits<Tag>::on_attach(registry, entity);
-		}
-	}
-
-	static void on_destroy(entt::registry& registry,
-		entt::entity entity)
-	{
-		if constexpr (requires {
-			RelationTraits<Tag>::on_detach(registry, entity); })
-		{
-			RelationTraits<Tag>::on_detach(registry, entity);
-		}
-
-		auto& rel = registry.get<Relation<Tag>>(entity);
-		for (auto target : rel.targets)
-		{
-			detail::remove_from_target<Tag>(registry, entity, target);
-		}
-	}
-};
-
-template<typename Tag>
-struct RelationTarget<Tag, false>
+template<typename RelationTag>
+struct InverseRelation<RelationTag, false>
 {
 	entt::entity source = entt::null;
 
 	static void on_destroy(entt::registry& registry, entt::entity entity)
 	{
 		if constexpr (requires {
-			RelationTraits<Tag>::on_target_detach(registry, entity); })
+			RelationTraits<RelationTag>::on_inverse_unrelate(
+				registry, entity); })
 		{
-			RelationTraits<Tag>::on_target_detach(registry, entity);
+			RelationTraits<RelationTag>::on_inverse_unrelate(
+				registry, entity);
 		}
 
-		detail::remove_sources<Tag>(registry, entity);
+		detail::remove_relations<RelationTag>(registry, entity);
 	}
 };
 
-template<typename Tag>
-struct RelationTarget<Tag, true>
+template<typename RelationTag>
+struct InverseRelation<RelationTag, true>
 {
 	std::vector<entt::entity> sources;
 
 	static void on_destroy(entt::registry& registry, entt::entity entity)
 	{
 		if constexpr (requires {
-			RelationTraits<Tag>::on_target_detach(registry, entity); })
+			RelationTraits<RelationTag>::on_inverse_unrelate(
+				registry, entity); })
 		{
-			RelationTraits<Tag>::on_target_detach(registry, entity);
+			RelationTraits<RelationTag>::on_inverse_unrelate(
+				registry, entity);
 		}
 
-		detail::remove_sources<Tag>(registry, entity);
+		detail::remove_relations<RelationTag>(registry, entity);
 	}
 };
 

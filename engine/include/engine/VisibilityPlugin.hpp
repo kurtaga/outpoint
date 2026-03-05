@@ -9,45 +9,89 @@
 namespace engine
 {
 
+// Relation tag.
+struct InViewGroup
+{
+};
+
+template<>
+struct RelationTraits<InViewGroup>
+{
+	static constexpr bool multi_source = true;
+};
+
+// Component tag.
+struct ViewGroup
+{
+};
+
 // Do not use relations here.
 // Relations are for structural, stable links between entities.
 // While visibility is a transient state that can change every frame.
-// We do not really need backlinks from entities to cameras, 
+// We do not really need backlinks from entities to view groups, 
 // so why pay for it?
-struct ViewVisibility
+struct Visibility
 {
 	bool visible = false;
 };
 
+struct VisibilityClass
+{
+	entt::id_type id;
+};
+
 struct VisibleEntities
 {
-	std::vector<entt::entity> entities;
+	entt::dense_map<entt::id_type, std::vector<entt::entity>> entities;
+};
+
+struct RenderVisibleEntities
+{
+	// Ids that reference entities in render world.
+	entt::dense_map<entt::id_type, std::vector<entt::entity>> entities;
 };
 
 namespace // anonymous
 {
 
-void check_visibility(entt::view<entt::get_t<ViewVisibility>> entities,
-	entt::view<entt::get_t<const ActiveCamera, const Camera,
-	VisibleEntities>> cameras, entt::registry& registry)
+void reset_visibility(entt::registry& registry,
+	entt::view<entt::get_t<Visibility>> visibilityView,
+	entt::view<entt::get_t<VisibleEntities>> visibleView)
 {
-	// Reset all.
-	for (auto [entity, visibility] : entities.each())
+	for (auto [entity, visibility] : visibilityView.each())
 	{
 		visibility.visible = false;
 	}
 
-	// For each active camera, check which entities it can see.
-	for (auto [cameraEntity, camera, visibleEntities] : cameras.each())
+	for (auto [entity, visible] : visibleView.each())
 	{
-		visibleEntities.entities.clear();
+		visible.entities.clear();
+	}
+}
 
+void reset_render_visibility(entt::registry& registry,
+	entt::view<entt::get_t<RenderVisibleEntities>> visibleView)
+{
+	for (auto [entity, renderVisible] : visibleView.each())
+	{
+		renderVisible.entities.clear();
+	}
+}
+
+void check_visibility(entt::registry& registry,
+	entt::view<entt::get_t<const ActiveCamera,
+	const Camera, VisibleEntities>> camerasView,
+	entt::view<entt::get_t<Visibility, VisibilityClass>> visibilityView)
+{
+	// For each active camera, check which entities it can see.
+	for (auto [cameraEntity, camera, visibleEntities] : camerasView.each())
+	{
 		auto* cameraLayersPtr = registry.try_get<RenderLayers>(cameraEntity);
 		RenderLayers cameraLayers = cameraLayersPtr
 			? *cameraLayersPtr
 			: RenderLayers{};
 
-		for (auto [entity, visibility] : entities.each())
+		for (auto [entity, visibility, visibilityClass] : visibilityView.each())
 		{
 			auto* entityLayersPtr = registry.try_get<RenderLayers>(entity);
 			RenderLayers entityLayers = entityLayersPtr
@@ -56,8 +100,12 @@ void check_visibility(entt::view<entt::get_t<ViewVisibility>> entities,
 
 			if (cameraLayers.anyOf(entityLayers))
 			{
+				// TODO: frustum culling.
+
 				visibility.visible = true;
-				visibleEntities.entities.push_back(entity);
+
+				visibleEntities.entities[visibilityClass.id]
+					.push_back(entity);
 			}
 		}
 	}
@@ -70,12 +118,14 @@ struct VisibilityPlugin
 	void require(Engine& engine)
 	{
 		OP_CHECK(engine.hasPlugin<CameraPlugin>() &&
-			"VisibilityPlugin requires HierarchyPlugin");
+			"VisibilityPlugin requires CameraPlugin");
 	}
 
 	void build(Engine& engine)
 	{
+		engine.addSystem<Main, PostUpdate, &reset_visibility>();
 		engine.addSystem<Main, PostUpdate, &check_visibility>();
+		engine.addSystem<Render, Extract, &reset_render_visibility>();
 	}
 };
 

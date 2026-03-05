@@ -1,9 +1,9 @@
 #pragma once
 
-#include "engine/Engine.hpp"
-
 namespace engine
 {
+
+class Engine;
 
 struct TimePlugin
 {

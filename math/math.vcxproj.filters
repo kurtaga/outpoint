@@ -30,9 +30,6 @@
     <ClInclude Include="include\math\Plane.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="include\math\Matrix.hpp">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="include\math\Trs.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>

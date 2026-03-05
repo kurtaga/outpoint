@@ -58,7 +58,7 @@ glm::dmat4 to_matrix(const OrbitCameraControl& control)
 }
 
 void update_orbit_camera_control(entt::registry& registry,
-	KeyButtonState& keyButtonState, MouseButtonState& mouseButtonState,
+	KeyState& keyButtonState, MouseButtonState& mouseButtonState,
 	MouseMotion& mouseMotion, MouseScroll& mouseScroll)
 {
 	bool leftHeld = mouseButtonState.isPressed(platform::MouseButton::Left);

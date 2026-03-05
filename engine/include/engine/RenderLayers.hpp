@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <initializer_list>
 #include <bitset>
 
 namespace engine
@@ -13,28 +15,11 @@ struct RenderLayers
 
 	RenderLayers() = default;
 
-	RenderLayers(std::initializer_list<size_t> layers)
-		: mask(0)
-	{
-		for (auto i : layers)
-		{
-			mask.set(i);
-		}
-	}
+	RenderLayers(std::initializer_list<size_t> layers);
 
-	RenderLayers with(size_t index) const
-	{
-		RenderLayers layers = *this;
+	RenderLayers with(size_t index) const;
 
-		layers.mask.set(index);
-
-		return layers;
-	}
-
-	bool anyOf(const RenderLayers& other) const
-	{
-		return (mask & other.mask).any();
-	}
+	bool anyOf(const RenderLayers& other) const;
 
 	bool operator==(const RenderLayers& other) const = default;
 };
