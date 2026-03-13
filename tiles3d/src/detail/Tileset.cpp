@@ -120,7 +120,7 @@ Tileset::Tileset(TilesetContext& context, const TilesetDesc& desc)
 	options.preloadSiblings = true;
 	options.maximumSimultaneousTileLoads = desc.maxSimultaneousLoads;
 	options.mainThreadLoadingTimeLimit = 0.2;
-	options.maximumCachedBytes = 512LL * 1024 * 1024;
+	options.maximumCachedBytes = 2048LL * 1024 * 1024;
 
 	// Create tileset from URI or Cesium ion
 	if (!desc.uri.empty())
@@ -159,10 +159,6 @@ bool Tileset::tick()
 
 			impl_->rootLoaded = true;
 			rootJustLoaded = true;
-
-			OP_LOG_INFO("tiles3d: root loaded, center Y-up = ({}, {}, {})",
-				impl_->rootCenterYUp.x, impl_->rootCenterYUp.y,
-				impl_->rootCenterYUp.z);
 		}
 	}
 

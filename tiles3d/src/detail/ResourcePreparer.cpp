@@ -46,8 +46,6 @@ ResourcePreparer::prepareInLoadThread(const CesiumAsync::AsyncSystem& asyncSyste
 
 	auto data = std::make_unique<LoadThreadResult>(content::load(*model, tileTransform));
 
-	OP_LOG_DEBUG("tiles3d: prepareInLoadThread — {} primitives", data->size());
-
 	out.pRenderResources = data.release();
 	return asyncSystem.createResolvedFuture(std::move(out));
 }
@@ -55,8 +53,6 @@ ResourcePreparer::prepareInLoadThread(const CesiumAsync::AsyncSystem& asyncSyste
 void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	void* pLoadThreadResult)
 {
-	OP_LOG_TRACE("tiles3d: prepareInMainThread called, pLoadThreadResult={}",
-		pLoadThreadResult);
 
 	auto* primitives = static_cast<LoadThreadResult*>(pLoadThreadResult);
 	if (!primitives || primitives->empty())
@@ -65,13 +61,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 		return nullptr;
 	}
 
-	// Use tile's geometric error as point spacing for CLOD.
-	// For point clouds, geometric error approximates the average spacing between points.
 	float pointSpacingMeters = static_cast<float>(tile.getGeometricError());
-	if (pointSpacingMeters <= 0.0f)
-	{
-		pointSpacingMeters = 1.0f;  // Fallback
-	}
 
 	auto resource = std::make_unique<TileResource>();
 
@@ -97,9 +87,6 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 						std::as_bytes(std::span{ data }));
 
 					// primitive.worldMatrix is already Y-up (converted in Content.cpp).
-					OP_LOG_INFO("tiles3d: prepared {} points, spacing={:.2f}",
-						data.size(), pointSpacingMeters);
-
 					resource->primitives.push_back(TilePrimitive{
 						.vertexBuffer = std::move(vertexBuffer),
 						.count = static_cast<uint32_t>(data.size()),

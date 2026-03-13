@@ -31,6 +31,7 @@ struct WorldThread
 	std::binary_semaphore worldFinished{ 1 };
 	std::binary_semaphore extractFinished{ 0 };
 	std::jthread thread;
+	double lastFrameMs = 0.0;
 
 	~WorldThread()
 	{

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/Assert.hpp"
 #include "renderer/Device.hpp"
 
 namespace renderer
@@ -14,6 +15,8 @@ BufferArena::BufferArena(Device& device, BufferArenaConfig config)
 
 std::optional<BufferSegment> BufferArena::allocate(BufferUsage usage, uint64_t sizeBytes)
 {
+	if (sizeBytes == 0) return std::nullopt;
+
 	BufferPool& pool = getOrCreatePool(usage);
 	uint64_t alignment = alignmentForUsage(usage);
 
@@ -31,7 +34,8 @@ std::optional<BufferSegment> BufferArena::allocate(BufferUsage usage, uint64_t s
 	// Check if we have space for a new page.
 	if (capacityBytes_ + newPageSizeBytes > config_.maxCapacityBytes)
 	{
-		return std::nullopt; // no space
+		OP_CHECK(false && "BufferArena: max capacity exceeded");
+		return std::nullopt;
 	}
 
 	// Create a new page.
@@ -67,7 +71,7 @@ uint64_t BufferArena::reclaim()
 	return reclaimedBytes;
 }
 
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 BufferArenaMetrics BufferArena::metrics() const
 {
 	BufferArenaMetrics metrics;

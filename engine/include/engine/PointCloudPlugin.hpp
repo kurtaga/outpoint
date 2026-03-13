@@ -32,6 +32,9 @@ struct ExtractedPointCloud
 
 struct PointCloudPlugin
 {
+	float edlStrength = 0.0f;
+	float edlRadius = 0.0f;
+
 	void require(Engine& engine);
 
 	void build(Engine& engine);

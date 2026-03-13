@@ -106,7 +106,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)engine/include;$(SolutionDir)core/include;$(SolutionDir)math/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(SolutionDir)imgui/include;$(SolutionDir)tiles3d/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\laz-perf\install\include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)engine/include;$(SolutionDir)core/include;$(SolutionDir)math/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(SolutionDir)imgui/include;$(SolutionDir)tiles3d/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\laz-perf\install\include</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -125,7 +125,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)engine/include;$(SolutionDir)core/include;$(SolutionDir)math/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(SolutionDir)imgui/include;$(SolutionDir)tiles3d/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\tinyply\single_include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\laz-perf\install\include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;$(SolutionDir)engine/include;$(SolutionDir)core/include;$(SolutionDir)math/include;$(SolutionDir)platform/include;$(SolutionDir)renderer/include;$(SolutionDir)imgui/include;$(SolutionDir)tiles3d/include;D:/Libraries/dawn/v7113/install/release/include;D:\Libraries\glm\v1.0.1;D:\Libraries\entt\v3.15.0\single_include;D:\Libraries\nlohmannjson\single_include;D:\Libraries\laz-perf\install\include</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>

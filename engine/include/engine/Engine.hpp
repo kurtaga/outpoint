@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <unordered_set>
+#include <chrono>
 
 #include <entt/entt.hpp>
 
@@ -228,7 +229,11 @@ public:
 						break;
 					}
 
+					auto t0 = std::chrono::high_resolution_clock::now();
 					world.update(world);
+					auto t1 = std::chrono::high_resolution_clock::now();
+					double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+					world.thread->lastFrameMs = ms;
 
 					world.thread->worldFinished.release();
 				}
@@ -244,10 +249,18 @@ public:
 
 		constexpr entt::id_type mainId = entt::type_hash<Main>::value();
 
+		int frameCount = 0;
+		double mainAccMs = 0.0;
+		double renderAccMs = 0.0;
+		double extractAccMs = 0.0;
 		while (isRunning_)
 		{
 			auto& main = worlds_.at(mainId);
+
+			auto t0 = std::chrono::high_resolution_clock::now();
 			main.update(main);
+			auto t1 = std::chrono::high_resolution_clock::now();
+			mainAccMs += std::chrono::duration<double, std::milli>(t1 - t0).count();
 
 			for (auto& [id, world] : worlds_)
 			{
@@ -260,21 +273,50 @@ public:
 				{
 					world.thread->worldFinished.acquire();
 
+					renderAccMs += world.thread->lastFrameMs;
+
+					auto et0 = std::chrono::high_resolution_clock::now();
 					if (world.extract)
 					{
 						world.extract(main.registry, world.registry);
+					}
+					auto et1 = std::chrono::high_resolution_clock::now();
+					extractAccMs += std::chrono::duration<double, std::milli>(et1 - et0).count();
+
+					if (++frameCount % 60 == 0)
+					{
+						OP_LOG_INFO("main: {:.2f} ms | render: {:.2f} ms | extract: {:.2f} ms",
+							mainAccMs / 60.0, renderAccMs / 60.0, extractAccMs / 60.0);
+						mainAccMs = 0.0;
+						renderAccMs = 0.0;
+						extractAccMs = 0.0;
 					}
 
 					world.thread->extractFinished.release();
 				}
 				else
 				{
+					auto et0 = std::chrono::high_resolution_clock::now();
 					if (world.extract)
 					{
 						world.extract(main.registry, world.registry);
 					}
+					auto et1 = std::chrono::high_resolution_clock::now();
+					extractAccMs += std::chrono::duration<double, std::milli>(et1 - et0).count();
 
+					auto rt0 = std::chrono::high_resolution_clock::now();
 					world.update(world);
+					auto rt1 = std::chrono::high_resolution_clock::now();
+					renderAccMs += std::chrono::duration<double, std::milli>(rt1 - rt0).count();
+
+					if (++frameCount % 60 == 0)
+					{
+						OP_LOG_INFO("main: {:.2f} ms | render: {:.2f} ms | extract: {:.2f} ms",
+							mainAccMs / 60.0, renderAccMs / 60.0, extractAccMs / 60.0);
+						mainAccMs = 0.0;
+						renderAccMs = 0.0;
+						extractAccMs = 0.0;
+					}
 				}
 			}
 		}

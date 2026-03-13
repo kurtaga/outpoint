@@ -44,6 +44,18 @@ public:
 	}
 
 	template<typename T>
+	RenderGraphResource create(T data, std::string_view label = "")
+	{
+		uint32_t index = static_cast<uint32_t>(entries_.size());
+		entries_.push_back(RenderGraphResourceEntry{
+			.label = std::string(label),
+			.type = RenderGraphResourceType::Transient,
+			.data = std::move(data)
+		});
+		return index;
+	}
+
+	template<typename T>
 	T& get(RenderGraphResource handle)
 	{
 		return std::get<T>(entries_[handle].data);

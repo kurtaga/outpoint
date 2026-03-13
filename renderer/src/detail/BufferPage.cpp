@@ -27,14 +27,14 @@ uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple)
 
 BufferPage::BufferPage(Buffer buffer)
 	: buffer_(std::move(buffer)), capacityBytes_(buffer_.size())
-	, usedBytes_(0)
+	, usedBytes_(0), largestFreeRangeBytes_(buffer_.size())
 {
 	freeRanges_.push_back(BufferRange{ 0, capacityBytes_ });
 }
 
 std::optional<BufferSegment> BufferPage::allocate(uint64_t sizeBytes, uint64_t alignmentBytes)
 {
-	if (sizeBytes == 0)
+	if (sizeBytes == 0 || sizeBytes > largestFreeRangeBytes_)
 	{
 		return std::nullopt;
 	}
@@ -46,6 +46,7 @@ std::optional<BufferSegment> BufferPage::allocate(uint64_t sizeBytes, uint64_t a
 	}
 
 	BufferRange& range = freeRanges_[*rangeIndex];
+	uint64_t originalRangeSize = range.sizeBytes;
 
 	uint64_t rangeStart = range.offsetBytes;
 	uint64_t rangeEnd = range.offsetBytes + range.sizeBytes;
@@ -84,6 +85,10 @@ std::optional<BufferSegment> BufferPage::allocate(uint64_t sizeBytes, uint64_t a
 	}
 
 	usedBytes_ += sizeBytes;
+
+	// Only rescan if we split what might have been the largest range.
+	if (originalRangeSize == largestFreeRangeBytes_)
+		updateLargestFreeRange();
 
 	return BufferSegment{ this, alignedOffset, sizeBytes };
 }
@@ -135,6 +140,7 @@ void BufferPage::free(const BufferSegment& segment)
 	}
 
 	usedBytes_ -= segment.sizeBytes;
+	largestFreeRangeBytes_ = std::max(largestFreeRangeBytes_, it->sizeBytes);
 }
 
 
@@ -143,7 +149,7 @@ bool BufferPage::fits(uint64_t sizeBytes, uint64_t alignmentBytes) const noexcep
 	return findFreeRangeIndex(sizeBytes, alignmentBytes).has_value();
 }
 
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 BufferPageMetrics BufferPage::metrics() const
 {
 	BufferPageMetrics metrics;
@@ -192,14 +198,16 @@ float BufferPage::utilization() const
 
 uint64_t BufferPage::largestFreeRangeBytes() const noexcept
 {
-	uint64_t largest = 0;
+	return largestFreeRangeBytes_;
+}
 
+void BufferPage::updateLargestFreeRange() noexcept
+{
+	largestFreeRangeBytes_ = 0;
 	for (const BufferRange& range : freeRanges_)
 	{
-		largest = std::max(largest, range.sizeBytes);
+		largestFreeRangeBytes_ = std::max(largestFreeRangeBytes_, range.sizeBytes);
 	}
-
-	return largest;
 }
 
 float BufferPage::fragmentation() const noexcept

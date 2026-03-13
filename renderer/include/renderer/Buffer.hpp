@@ -21,6 +21,7 @@ enum class BufferUsage : uint8_t
 	Storage, // storage buffer for compute read/write
 	Vertex, // vertex buffer
 	Index, // index buffer
+	Indirect, // indirect draw/dispatch args buffer
 };
 
 constexpr wgpu::BufferUsage to_wgpu(BufferUsage usage)
@@ -36,9 +37,12 @@ constexpr wgpu::BufferUsage to_wgpu(BufferUsage usage)
 	case BufferUsage::Storage:
 		return wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
 	case BufferUsage::Vertex:
-		return wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst;
+		// TODO: below storage is a tem porary hack.
+		return wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::Storage;
 	case BufferUsage::Index:
 		return wgpu::BufferUsage::Index | wgpu::BufferUsage::CopyDst;
+	case BufferUsage::Indirect:
+		return wgpu::BufferUsage::Indirect | wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst;
 	default:
 		return wgpu::BufferUsage::None;
 	}
@@ -60,6 +64,8 @@ constexpr const char* to_string(BufferUsage usage)
 		return "Vertex";
 	case BufferUsage::Index:
 		return "Index";
+	case BufferUsage::Indirect:
+		return "Indirect";
 	default:
 		return "Unknown";
 	}

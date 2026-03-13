@@ -105,10 +105,13 @@ private:
 
 	static uint64_t alignOffset(uint64_t offsetBytes, uint64_t alignmentBytes) noexcept;
 
+	void updateLargestFreeRange() noexcept;
+
 	Buffer buffer_;
 
 	uint64_t capacityBytes_;
 	uint64_t usedBytes_;
+	uint64_t largestFreeRangeBytes_ = 0;
 
 	// Non-overlapping and sorted by offsetBytes.
 	std::vector<BufferRange> freeRanges_;

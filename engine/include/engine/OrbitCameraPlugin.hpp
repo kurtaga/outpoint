@@ -23,6 +23,7 @@ struct OrbitCameraControl
 	}
 
 	glm::dvec3 target{ 0.0 };
+	glm::dvec3 up{ 0.0, 1.0, 0.0 };
 	double distance = 10.0;
 	double yaw = 0.0;
 	double pitch = 0.0;
@@ -33,18 +34,27 @@ namespace // anonymous
 
 glm::dmat4 to_matrix(const OrbitCameraControl& control)
 {
-	// Forward direction (camera to target).
-	glm::dvec3 forward{
-		std::cos(control.pitch) * std::sin(control.yaw),
-		-std::sin(control.pitch),
-		std::cos(control.pitch) * std::cos(control.yaw)
-	};
+	// Build a local basis from the surface up direction.
+	glm::dvec3 localUp = control.up;
+
+	// Pick an arbitrary right seed that isn't parallel to up.
+	glm::dvec3 seed = (std::abs(glm::dot(localUp, glm::dvec3(0, 0, 1))) < 0.99)
+		? glm::dvec3(0, 0, 1) : glm::dvec3(1, 0, 0);
+	glm::dvec3 localRight = glm::normalize(glm::cross(localUp, seed));
+	glm::dvec3 localForward = glm::cross(localRight, localUp);
+
+	// Apply yaw (around local up) then pitch (around local right).
+	// Rotation: start looking along localForward, rotate by yaw and pitch.
+	glm::dvec3 dir = localForward * std::cos(control.pitch) * std::cos(control.yaw)
+		+ localRight * std::cos(control.pitch) * std::sin(control.yaw)
+		+ localUp * std::sin(control.pitch);
 
 	// Camera position.
-	glm::dvec3 position = control.target - forward * control.distance;
+	glm::dvec3 position = control.target - dir * control.distance;
 
-	// Basis vectors.
-	glm::dvec3 right = glm::normalize(glm::cross(forward, glm::dvec3(0, 1, 0)));
+	// Camera basis.
+	glm::dvec3 forward = glm::normalize(dir);
+	glm::dvec3 right = glm::normalize(glm::cross(forward, localUp));
 	glm::dvec3 up = glm::cross(right, forward);
 
 	// Transform matrix (columns).
@@ -89,13 +99,18 @@ void update_orbit_camera_control(entt::registry& registry,
 		{
 			double panScale = orbitControl.distance * 0.002;
 
-			glm::dvec3 forward{
-				std::cos(orbitControl.pitch) * std::sin(orbitControl.yaw),
-				-std::sin(orbitControl.pitch),
-				std::cos(orbitControl.pitch) * std::cos(orbitControl.yaw)
-			};
-			glm::dvec3 right = glm::normalize(
-				glm::cross(forward, glm::dvec3(0, 1, 0)));
+			glm::dvec3 localUp = orbitControl.up;
+			glm::dvec3 seed = (std::abs(glm::dot(localUp, glm::dvec3(0, 0, 1))) < 0.99)
+				? glm::dvec3(0, 0, 1) : glm::dvec3(1, 0, 0);
+			glm::dvec3 localRight = glm::normalize(glm::cross(localUp, seed));
+			glm::dvec3 localForward = glm::cross(localRight, localUp);
+
+			glm::dvec3 dir = localForward * std::cos(orbitControl.pitch) * std::cos(orbitControl.yaw)
+				+ localRight * std::cos(orbitControl.pitch) * std::sin(orbitControl.yaw)
+				+ localUp * std::sin(orbitControl.pitch);
+
+			glm::dvec3 forward = glm::normalize(dir);
+			glm::dvec3 right = glm::normalize(glm::cross(forward, localUp));
 			glm::dvec3 up = glm::cross(right, forward);
 
 			orbitControl.target -= right * mouseMotion.deltaX * panScale;
@@ -107,13 +122,25 @@ void update_orbit_camera_control(entt::registry& registry,
 		{
 			orbitControl.distance *= std::pow(1.1, -mouseScroll.deltaY);
 			orbitControl.distance = glm::clamp(orbitControl.distance,
-				0.1, 10000.0);
+				0.1, 1000000.0);
 		}
 
 		registry.patch<Transform>(mainEntity, [&](Transform& t)
 			{
 				t.matrix = to_matrix(orbitControl);
 			});
+	}
+
+	if (keyButtonState.isJustPressed(platform::Key::P))
+	{
+		auto view = registry.view<OrbitCameraControl>();
+		for (auto [e, o] : view.each())
+		{
+			OP_LOG_INFO("orbit: distance={:.2f} yaw={:.4f} pitch={:.4f} "
+				"target=({:.2f}, {:.2f}, {:.2f})",
+				o.distance, o.yaw, o.pitch,
+				o.target.x, o.target.y, o.target.z);
+		}
 	}
 }
 

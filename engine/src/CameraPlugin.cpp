@@ -106,6 +106,9 @@ void prepare_views(entt::registry& registry,
 		glm::mat4 worldToClipMatrix =
 			renderView.viewToClipMatrix * worldToViewMatrix;
 
+		float width = renderView.viewport.width;
+		float height = renderView.viewport.height;
+
 		ViewUniform uniform{
 			.worldToViewMatrix = worldToViewMatrix,
 			.viewToClipMatrix = renderView.viewToClipMatrix,
@@ -113,8 +116,11 @@ void prepare_views(entt::registry& registry,
 			.position = glm::vec3(renderView.position),
 			.forward = renderView.rotationMatrix[2] * -1.0f,
 			.up = renderView.rotationMatrix[1],
-			.width = static_cast<uint32_t>(renderView.viewport.width),
-			.height = static_cast<uint32_t>(renderView.viewport.height),
+			.width = static_cast<uint32_t>(width),
+			.height = static_cast<uint32_t>(height),
+			.focal = glm::vec2(
+				renderView.viewToClipMatrix[0][0] * width * 0.5f,
+				renderView.viewToClipMatrix[1][1] * height * 0.5f),
 		};
 
 		viewDynamicBuffer.push(uniform);

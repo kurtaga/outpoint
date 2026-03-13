@@ -33,7 +33,7 @@ struct Tileset3dDesc
 	// If uri not set, load from Cesium ion.
 	std::optional<IonSource> ion;
 
-	double maxScreenSpaceError = 16.0;
+	double maxScreenSpaceError = 2.0;
 	uint32_t maxSimultaneousLoads = 8;
 
 	static void on_construct(entt::registry& registry, entt::entity entity)

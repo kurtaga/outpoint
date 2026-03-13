@@ -12,9 +12,10 @@ void BufferPool::addPage(Buffer buffer)
 
 std::optional<BufferSegment> BufferPool::allocate(uint64_t sizeBytes, uint64_t alignmentBytes)
 {
-	for (std::unique_ptr<BufferPage>& page : pages_)
+	// Search newest page first — most likely to have free space.
+	for (auto it = pages_.rbegin(); it != pages_.rend(); ++it)
 	{
-		std::optional<BufferSegment> segment = page->allocate(sizeBytes, alignmentBytes);
+		std::optional<BufferSegment> segment = (*it)->allocate(sizeBytes, alignmentBytes);
 
 		if (segment.has_value())
 		{
@@ -46,7 +47,7 @@ uint64_t BufferPool::reclaim()
 	return reclaimedBytes;
 }
 
-#if RENDERER_ENABLE_METRICS
+#if OP_RENDERER_ENABLE_METRICS
 BufferPoolMetrics BufferPool::metrics() const
 {
 	BufferPoolMetrics metrics;
