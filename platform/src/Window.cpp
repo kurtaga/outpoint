@@ -7,9 +7,8 @@
 
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
-#endif
-
 #include <GLFW/glfw3native.h>
+#endif
 
 #include "platform/detail/GlfwInputMappings.hpp"
 #include "platform/detail/GlfwLifetime.hpp"

@@ -254,7 +254,7 @@ BindGroup Device::createBindGroup(const BindGroupLayout& layout, const BindGroup
 
 ShaderModule Device::createShaderModule(const ShaderModuleDesc& desc)
 {
-	wgpu::ShaderModuleWGSLDescriptor wgslDesc{};
+	wgpu::ShaderSourceWGSL wgslDesc{};
 	wgslDesc.code = desc.source;
 
 	wgpu::ShaderModuleDescriptor moduleDesc{};
@@ -465,8 +465,13 @@ void Device::requestAdapter(WgpuInstance& instance, const Surface* compatibleSur
 		instance.handle(),
 		[&](auto callback, void* userdata)
 		{
+#ifdef __EMSCRIPTEN__
+			instance.handle().RequestAdapter(&options, wgpu::CallbackMode::AllowSpontaneous,
+				callback, userdata);
+#else
 			instance.handle().RequestAdapter(&options, wgpu::CallbackMode::AllowProcessEvents,
 				callback, userdata);
+#endif
 		}
 	);
 
@@ -519,7 +524,11 @@ void Device::requestDevice(WgpuInstance& instance, const DeviceDesc& desc)
 		{
 			adapter_.RequestDevice(
 				&deviceDesc,
+#ifdef __EMSCRIPTEN__
+				wgpu::CallbackMode::AllowSpontaneous,
+#else
 				wgpu::CallbackMode::AllowProcessEvents,
+#endif
 				callback,
 				userdata
 			);

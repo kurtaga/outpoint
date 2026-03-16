@@ -168,7 +168,7 @@ public:
 	template<typename WorldTag, typename StageTag, auto Func>
 	void addSystem(const char* label = nullptr)
 	{
-		schedule<WorldTag, StageTag>().addSystem<Func>(label);
+		schedule<WorldTag, StageTag>().template addSystem<Func>(label);
 	}
 
 
@@ -235,48 +235,58 @@ public:
 			});
 	}
 
-	void run()
+	void start()
 	{
 		for (auto& pluginFinisher : pluginFinishers_)
 		{
 			pluginFinisher(*this);
 		}
+	}
 
+	void tick()
+	{
 		constexpr entt::id_type mainId = entt::type_hash<Main>::value();
+
+		auto& main = worlds_.at(mainId);
+		main.update(main);
+
+		for (auto& [id, world] : worlds_)
+		{
+			if (id == mainId)
+			{
+				continue;
+			}
+
+			if (world.thread)
+			{
+				world.thread->worldFinished.acquire();
+
+				if (world.extract)
+				{
+					world.extract(main.registry, world.registry);
+				}
+
+				world.thread->extractFinished.release();
+			}
+			else
+			{
+				if (world.extract)
+				{
+					world.extract(main.registry, world.registry);
+				}
+
+				world.update(world);
+			}
+		}
+	}
+
+	void run()
+	{
+		start();
 
 		while (isRunning_)
 		{
-			auto& main = worlds_.at(mainId);
-			main.update(main);
-
-			for (auto& [id, world] : worlds_)
-			{
-				if (id == mainId)
-				{
-					continue;
-				}
-
-				if (world.thread)
-				{
-					world.thread->worldFinished.acquire();
-
-					if (world.extract)
-					{
-						world.extract(main.registry, world.registry);
-					}
-
-					world.thread->extractFinished.release();
-				}
-				else
-				{
-					if (world.extract)
-					{
-						world.extract(main.registry, world.registry);
-					}
-
-					world.update(world);
-				}
-			}
+			tick();
 		}
 	}
 

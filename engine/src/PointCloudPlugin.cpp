@@ -345,7 +345,7 @@ void draw_point_clouds(entt::registry& render)
 					.view = colorTexture.view,
 					.loadOp = wgpu::LoadOp::Clear,
 					.storeOp = wgpu::StoreOp::Store,
-					.clearValue = { 0.05, 0.05, 0.05, 1.0 }
+					.clearValue = { 1.0, 1.0, 1.0, 1.0 }
 				};
 
 				wgpu::RenderPassDepthStencilAttachment depthAttachment{};
@@ -444,9 +444,7 @@ void PointCloudPlugin::finish(Engine& engine)
 	auto& layoutCache = registry.ctx().get<PipelineLayoutCache>();
 
 	// Load shader (resolves #include directives).
-	auto source = renderer::shader::load(
-		"D:/projects/outpoint/assets"
-		"/shaders/point_cloud/render.wgsl");
+	auto source = renderer::shader::load("assets/shaders/point_cloud/render.wgsl");
 
 	shaderCache.load(
 		SHADER_KEY,

@@ -15,15 +15,17 @@ namespace platform
 {
 
 // Native handle abstraction (cross-platform)
-#ifdef _WIN32
 struct NativeWindowHandle
 {
-    void* hwnd;
-    void* hinstance;
+#ifdef _WIN32
+	void* hwnd = nullptr;
+	void* hinstance = nullptr;
 #elif defined(__APPLE__)
-    // TODO
+	// TODO
 #elif defined(__linux__)
-    // TODO
+	// TODO
+#elif defined(__EMSCRIPTEN__)
+	// On web, the surface is created from a canvas selector, not a native handle.
 #endif
 };
 struct ResizeEvent
