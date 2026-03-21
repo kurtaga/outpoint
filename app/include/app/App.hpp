@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Settings.hpp"
+#include "engine/Engine.hpp"
 
 namespace app
 {
@@ -9,13 +10,12 @@ namespace app
 	public:
 		App(Settings settings);
 
-		~App() = default;
-
 		void run();
 
 	private:
 		void init();
 
 		Settings settings_;
+		engine::Engine engine_;
 	};
 }

@@ -10,7 +10,7 @@
 namespace math
 {
 
-// Result of querying if the frustum intersects with a bbox
+// Result of querying if the frustum intersects with a bbox.
 enum class FrustumTest
 {
 	Outside,

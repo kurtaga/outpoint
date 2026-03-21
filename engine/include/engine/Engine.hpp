@@ -7,6 +7,10 @@
 
 #include <entt/entt.hpp>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#endif
+
 #include "core/Log.hpp"
 #include "engine/World.hpp"
 #include "engine/Plugin.hpp"
@@ -235,18 +239,10 @@ public:
 			});
 	}
 
-	void start()
-	{
-		for (auto& pluginFinisher : pluginFinishers_)
-		{
-			pluginFinisher(*this);
-		}
-	}
-
 	void tick()
 	{
+		// Update Main world first.
 		constexpr entt::id_type mainId = entt::type_hash<Main>::value();
-
 		auto& main = worlds_.at(mainId);
 		main.update(main);
 
@@ -257,6 +253,7 @@ public:
 				continue;
 			}
 
+			// Pipelined world, update happens in a separate thread.
 			if (world.thread)
 			{
 				world.thread->worldFinished.acquire();
@@ -268,6 +265,7 @@ public:
 
 				world.thread->extractFinished.release();
 			}
+			// Non-pipelined world, update happens in main thread.
 			else
 			{
 				if (world.extract)
@@ -282,12 +280,24 @@ public:
 
 	void run()
 	{
-		start();
+		// Finish plugins.
+		for (auto& pluginFinisher : pluginFinishers_)
+		{
+			pluginFinisher(*this);
+		}
 
+#ifdef __EMSCRIPTEN__
+		// Engine must be heap-allocated (not a stack local) because
+		// simulate_infinite_loop=true throws to stop the caller.
+		emscripten_set_main_loop_arg(
+			[](void* arg) { static_cast<Engine*>(arg)->tick(); },
+			this, 0, true);
+#else
 		while (isRunning_)
 		{
 			tick();
 		}
+#endif
 	}
 
 	void onExit(EngineExitEvent event)

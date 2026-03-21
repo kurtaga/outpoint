@@ -11,7 +11,7 @@ struct Rect
     float width = 0.0f;
     float height = 0.0f;
 
-    // Far edge coordinates (x + width, y + height).
+    // Accessors.
     [[nodiscard]] constexpr float maxX() const noexcept
         { return x + width; }
     [[nodiscard]] constexpr float maxY() const noexcept

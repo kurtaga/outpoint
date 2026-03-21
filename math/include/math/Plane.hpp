@@ -12,7 +12,7 @@ class Plane
 public:
     Plane() = default;
 
-    // Construct from equation ax + by + cz + d = 0
+    // Construct from equation ax + by + cz + d = 0.
     Plane(const glm::vec3& normal, float d)
     {
         float len = glm::length(normal);
@@ -27,7 +27,7 @@ public:
         }
     }
 
-    // Construct from a normal and a point on the plane
+    // Construct from a normal and a point on the plane.
     Plane(const glm::vec3& normal, const glm::vec3& point)
     {
         normal_ = glm::normalize(normal);
@@ -39,7 +39,7 @@ public:
         return glm::dot(normal_, point) + d_;
     }
 
-    // Getters
+    // Getters.
     const glm::vec3& normal() const { return normal_; }
     float d() const { return d_; }
 

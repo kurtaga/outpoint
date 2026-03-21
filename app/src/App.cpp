@@ -1,7 +1,6 @@
 #include "app/App.hpp"
 
 #include <iostream>
-#include <memory>
 #include <thread>
 
 #include <glm/glm.hpp>
@@ -26,20 +25,13 @@
 #include "engine/PointCloudPlugin.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
-
-#ifndef OUTPOINT_WEB
+#ifndef __EMSCRIPTEN__
 #include "engine/PipelinedPlugin.hpp"
-// #include "tiles3d/Tiles3dPlugin.hpp"
-#endif
-
-#ifdef OUTPOINT_WEB
-#include <emscripten/emscripten.h>
 #endif
 
 namespace
 {
 
-//#ifdef OUTPOINT_WEB
 renderer::Buffer g_demoPointBuffer;
 bool g_demoBufferReady = false;
 
@@ -125,7 +117,7 @@ void extract_demo_points(entt::registry& render)
 }
 //#endif
 
-// #ifndef OUTPOINT_WEB
+// #ifndef __EMSCRIPTEN__
 // void on_tileset_loaded(entt::registry& registry,
 // 	const tiles3d::Tileset3dLoadEvent& event)
 // {
@@ -156,61 +148,7 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<engine::Relation<engine::RendersTo>>(
 		camera, primaryWindow);
 	registry.emplace<engine::Relation<engine::InViewGroup>>(camera, viewGroup);
-
-#ifndef OUTPOINT_WEB
-	// Listen for tileset root load to center camera.
-	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
-	// dispatcher.sink<tiles3d::Tileset3dLoadEvent>()
-	// 	.connect<&on_tileset_loaded>(registry);
-
-	// Test tileset.
-	// auto& tilesetContext =
-	// 	registry.ctx().get<tiles3d::TilesetContext>();
-	// entt::entity tileset = registry.create();
-	// registry.emplace<engine::Transform>(tileset);
-	// registry.emplace<tiles3d::Tileset3dDesc>(tileset, tiles3d::Tileset3dDesc{
-	// 	.ion = tiles3d::IonSource{
-	// 		.assetId = 4513987,
-	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
-	// 	} });
-
-	// // Second window.
-	entt::entity window2 = registry.create();
-	registry.emplace<engine::WindowDesc>(window2, engine::WindowDesc{
-		.width = 800, .height = 600, .title = "Second Window"
-	});
-
-	entt::entity viewGroup2 = registry.create();
-	registry.emplace<engine::ViewGroup>(viewGroup2);
-
-	entt::entity camera2 = registry.create();
-	registry.emplace<engine::SyncTo<engine::Render>>(camera2);
-	registry.emplace<engine::ActiveCamera>(camera2);
-	registry.emplace<engine::Camera>(camera2);
-	registry.emplace<engine::PerspectiveProjection>(camera2);
-	registry.emplace<engine::OrbitCameraControl>(camera2);
-	registry.emplace<engine::Relation<engine::RendersTo>>(
-		camera2, window2);
-	registry.emplace<engine::Relation<engine::InViewGroup>>(camera2, viewGroup2);
-#endif
 }
-
-#ifdef OUTPOINT_WEB
-std::unique_ptr<engine::Engine> g_engine;
-
-void main_loop()
-{
-	try
-	{
-		g_engine->tick();
-	}
-	catch (const std::exception& e)
-	{
-		std::cerr << "tick() exception: " << e.what() << std::endl;
-		emscripten_cancel_main_loop();
-	}
-}
-#endif
 
 } // anonymous namespace
 
@@ -227,15 +165,10 @@ void App::run()
 {
 	using namespace engine;
 
-#ifdef OUTPOINT_WEB
-	g_engine = std::make_unique<Engine>();
-	auto& engine = *g_engine;
-#else
-	Engine engine;
-#endif
+	auto& engine = engine_;
 
 	engine.addPlugin(TimePlugin{});
-#ifndef OUTPOINT_WEB
+#ifndef __EMSCRIPTEN__
 	engine.addPlugin(ThreadPoolPlugin{});
 #endif
 	engine.addPlugin(GlfwPlugin{});
@@ -244,7 +177,7 @@ void App::run()
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
-#ifndef OUTPOINT_WEB
+#ifndef __EMSCRIPTEN__
 	engine.addPlugin(PipelinedPlugin<Render>{});
 #endif
 	engine.addPlugin(CameraPlugin{});
@@ -252,21 +185,13 @@ void App::run()
 	engine.addPlugin(OrbitCameraControlPlugin{});
 	engine.addPlugin(RenderGraphPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
-#ifndef OUTPOINT_WEB
-	// engine.addPlugin(tiles3d::Tiles3dPlugin{});
-#endif
 
 	engine.addSystem<Main, Startup, &setup_scene>();
 
 	engine.addSystem<Render, Prepare, &create_demo_points>();
 	engine.addSystem<Render, Extract, &extract_demo_points>();
-#ifdef OUTPOINT_WEB
 
-	engine.start();
-	emscripten_set_main_loop(main_loop, 0, true);
-#else
 	engine.run();
-#endif
 }
 
 void App::init()

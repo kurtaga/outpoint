@@ -7,7 +7,6 @@ target_include_directories(app PRIVATE include)
 
 if(EMSCRIPTEN)
 	target_link_libraries(app PRIVATE engine)
-	target_compile_definitions(app PRIVATE OUTPOINT_WEB)
 	target_link_options(app PRIVATE
 		"-sJSPI"
 		"-sALLOW_MEMORY_GROWTH"
