@@ -6,13 +6,7 @@
 int main()
 {
 	Settings settings{};
-
-	// Heap-allocated because on Emscripten, emscripten_set_main_loop
-	// throws to simulate an infinite loop. Stack objects would be
-	// destroyed during unwinding, but heap objects survive.
-	auto* app = new app::App{ settings };
-	app->run();
-
-	delete app;
+	app::App app{ settings };
+	app.run();
 	return 0;
 }

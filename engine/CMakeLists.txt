@@ -18,8 +18,3 @@ add_library(engine STATIC
 target_include_directories(engine PUBLIC include)
 
 target_link_libraries(engine PUBLIC core math renderer platform EnTT::EnTT)
-
-if(EMSCRIPTEN)
-	target_compile_options(engine PUBLIC -fwasm-exceptions)
-	target_link_options(engine PUBLIC -fwasm-exceptions)
-endif()

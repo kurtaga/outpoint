@@ -7,11 +7,4 @@ add_library(platform STATIC
 
 target_include_directories(platform PUBLIC include)
 
-target_link_libraries(platform PUBLIC core)
-
-if(NOT EMSCRIPTEN)
-	target_link_libraries(platform PUBLIC glfw)
-else()
-	target_compile_options(platform PUBLIC "-sUSE_GLFW=3")
-	target_link_options(platform PUBLIC "-sUSE_GLFW=3")
-endif()
+target_link_libraries(platform PUBLIC core glfw)

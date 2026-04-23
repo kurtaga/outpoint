@@ -6,10 +6,6 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
-#endif
-
 namespace renderer
 {
 
@@ -49,11 +45,7 @@ inline void wgpu_await(wgpu::Instance& instance,
     // TODO: burns CPU.
     while (!state.done)
     {
-#ifdef __EMSCRIPTEN__
-        emscripten_sleep(0);
-#else
         instance.ProcessEvents();
-#endif
     }
 
     if (!state.error.empty())
@@ -92,11 +84,7 @@ inline Result wgpu_await(wgpu::Instance& instance,
 
     while (!state.done)
     {
-#ifdef __EMSCRIPTEN__
-        emscripten_sleep(0);
-#else
         instance.ProcessEvents();
-#endif
     }
 
     if (!state.error.empty())
@@ -136,11 +124,7 @@ inline void wgpu_await(wgpu::Device& device,
 
     while (!state.done)
     {
-#ifdef __EMSCRIPTEN__
-        emscripten_sleep(0);
-#else
         device.Tick();
-#endif
     }
 
     if (!state.error.empty())
@@ -180,11 +164,7 @@ inline Result wgpu_await(wgpu::Device& device,
 
     while (!state.done)
     {
-#ifdef __EMSCRIPTEN__
-        emscripten_sleep(0);
-#else
         device.Tick();
-#endif
     }
 
     if (!state.error.empty())

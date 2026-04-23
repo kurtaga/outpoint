@@ -8,6 +8,7 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumGltf/Model.h>
 #include <Cesium3DTilesSelection/Tile.h>
+#include <Cesium3DTilesSelection/TileID.h>
 
 #include "renderer/Device.hpp"
 #include "engine/PointCloudPlugin.hpp"
@@ -46,8 +47,6 @@ ResourcePreparer::prepareInLoadThread(const CesiumAsync::AsyncSystem& asyncSyste
 
 	auto data = std::make_unique<LoadThreadResult>(content::load(*model, tileTransform));
 
-	OP_LOG_DEBUG("tiles3d: prepareInLoadThread — {} primitives", data->size());
-
 	out.pRenderResources = data.release();
 	return asyncSystem.createResolvedFuture(std::move(out));
 }
@@ -57,6 +56,25 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 {
 	OP_LOG_TRACE("tiles3d: prepareInMainThread called, pLoadThreadResult={}",
 		pLoadThreadResult);
+
+	// DEBUG: dump tile's tree-propagated computedTransform with URI
+	// for side-by-side comparison with Cesium.js Sandcastle logs.
+	{
+		const auto& m = tile.getTransform();
+		const std::string uri =
+			Cesium3DTilesSelection::TileIdUtilities::createTileIdString(
+				tile.getTileID());
+		OP_LOG_INFO("TILETX cpp uri={} "
+			"|{:>14.3f} {:>14.3f} {:>14.3f} {:>14.3f}"
+			"|{:>14.3f} {:>14.3f} {:>14.3f} {:>14.3f}"
+			"|{:>14.3f} {:>14.3f} {:>14.3f} {:>14.3f}"
+			"|{:>14.3f} {:>14.3f} {:>14.3f} {:>14.3f}|",
+			uri,
+			m[0].x, m[1].x, m[2].x, m[3].x,
+			m[0].y, m[1].y, m[2].y, m[3].y,
+			m[0].z, m[1].z, m[2].z, m[3].z,
+			m[0].w, m[1].w, m[2].w, m[3].w);
+	}
 
 	auto* primitives = static_cast<LoadThreadResult*>(pLoadThreadResult);
 	if (!primitives || primitives->empty())

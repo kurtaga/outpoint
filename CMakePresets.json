@@ -1,0 +1,59 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Visual Studio 18 2026",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "VCPKG_MANIFEST_MODE": "ON",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-static-md",
+        "VCPKG_HOST_TRIPLET": "x64-windows-static-md"
+      },
+      "environment": {
+        "CMAKE_POLICY_VERSION_MINIMUM": "3.5",
+        "VCPKG_KEEP_ENV_VARS": "CMAKE_POLICY_VERSION_MINIMUM"
+      }
+    },
+    {
+      "name": "default",
+      "displayName": "Release (x64-windows-static-md, MSVC)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Release",
+        "DAWN_DIR": "C:/Users/alen/dev/dawn/install/Release",
+        "CESIUM_NATIVE_DIR": "C:/Users/alen/dev/cesium-native/install/Release"
+      }
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug (x64-windows-static-md, MSVC)",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_CONFIGURATION_TYPES": "Debug",
+        "DAWN_DIR": "C:/Users/alen/dev/dawn/install/Debug",
+        "CESIUM_NATIVE_DIR": "C:/Users/alen/dev/cesium-native/install/Debug"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default",
+      "configuration": "Release"
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "configuration": "Debug"
+    }
+  ]
+}

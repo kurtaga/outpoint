@@ -46,8 +46,8 @@ struct PerspectiveProjection
 {
 	float verticalFov = glm::radians(60.0f);
 
-	float nearPlane = 0.1f; 
-	float farPlane = 1000.0f;
+	float nearPlane = 0.1f;
+	float farPlane = 100000.0f;
 };
 
 struct ExtractedCamera

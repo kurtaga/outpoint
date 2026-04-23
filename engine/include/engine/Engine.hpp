@@ -7,10 +7,6 @@
 
 #include <entt/entt.hpp>
 
-#ifdef __EMSCRIPTEN__
-#include <emscripten/emscripten.h>
-#endif
-
 #include "core/Log.hpp"
 #include "engine/World.hpp"
 #include "engine/Plugin.hpp"
@@ -286,18 +282,10 @@ public:
 			pluginFinisher(*this);
 		}
 
-#ifdef __EMSCRIPTEN__
-		// Engine must be heap-allocated (not a stack local) because
-		// simulate_infinite_loop=true throws to stop the caller.
-		emscripten_set_main_loop_arg(
-			[](void* arg) { static_cast<Engine*>(arg)->tick(); },
-			this, 0, true);
-#else
 		while (isRunning_)
 		{
 			tick();
 		}
-#endif
 	}
 
 	void onExit(EngineExitEvent event)

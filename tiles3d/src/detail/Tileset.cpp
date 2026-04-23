@@ -16,6 +16,8 @@
 #include <Cesium3DTilesContent/registerAllTileContentTypes.h>
 #include <CesiumCurl/CurlAssetAccessor.h>
 
+#include <spdlog/spdlog.h>
+
 #include "core/Log.hpp"
 #undef near
 #undef far
@@ -44,6 +46,7 @@ struct TilesetContext::Impl
 		: assetAccessor(std::make_shared<CesiumCurl::CurlAssetAccessor>())
 		, asyncSystem(std::make_shared<TaskProcessor>(threadPool))
 		, resourcePreparer(std::make_shared<ResourcePreparer>(device))
+		, logger(spdlog::default_logger())
 	{
 		Cesium3DTilesContent::registerAllTileContentTypes();
 	}
@@ -146,6 +149,18 @@ Tileset& Tileset::operator=(Tileset&&) noexcept = default;
 
 bool Tileset::tick()
 {
+	auto& externals = impl_->cesium->getExternals();
+
+	// Pump cesium's main-thread task queue first so that continuations
+	// scheduled by worker-thread fetches (e.g. parsing tileset.json)
+	// actually execute, which is what eventually populates getRootTile().
+	externals.asyncSystem.dispatchMainThreadTasks();
+
+	// Process HTTP responses + completed tile loads.
+	// Must happen BEFORE updateGroup so newly loaded tiles
+	// are available for selection.
+	externals.pAssetAccessor->tick();
+
 	// Check if root just loaded this frame.
 	bool rootJustLoaded = false;
 	if (!impl_->rootLoaded)
@@ -165,11 +180,6 @@ bool Tileset::tick()
 				impl_->rootCenterYUp.z);
 		}
 	}
-
-	// Process HTTP responses + completed tile loads.
-	// Must happen BEFORE updateGroup so newly loaded tiles
-	// are available for selection.
-	impl_->cesium->getExternals().pAssetAccessor->tick();
 
 	return rootJustLoaded;
 }

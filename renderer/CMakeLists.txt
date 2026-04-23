@@ -21,11 +21,4 @@ add_library(renderer STATIC
 
 target_include_directories(renderer PUBLIC include)
 
-target_link_libraries(renderer PUBLIC core math)
-
-if(NOT EMSCRIPTEN)
-	target_link_libraries(renderer PUBLIC dawn::webgpu_dawn)
-else()
-	target_compile_options(renderer PUBLIC "--use-port=emdawnwebgpu")
-	target_link_options(renderer PUBLIC "--use-port=emdawnwebgpu")
-endif()
+target_link_libraries(renderer PUBLIC core math dawn::webgpu_dawn)

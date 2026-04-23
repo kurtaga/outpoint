@@ -25,9 +25,8 @@
 #include "engine/PointCloudPlugin.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
-#ifndef __EMSCRIPTEN__
 #include "engine/PipelinedPlugin.hpp"
-#endif
+#include "tiles3d/Tiles3dPlugin.hpp"
 
 namespace
 {
@@ -115,21 +114,19 @@ void extract_demo_points(entt::registry& render)
 			.push_back(entity);
 	}
 }
-//#endif
 
-// #ifndef __EMSCRIPTEN__
-// void on_tileset_loaded(entt::registry& registry,
-// 	const tiles3d::Tileset3dLoadEvent& event)
-// {
-// 	for (auto [entity, orbit] :
-// 		registry.view<engine::OrbitCameraControl>().each())
-// 	{
-// 		// Camera orbits around tileset center in ECEF.
-// 		// Camera-relative rendering in Prepare handles precision.
-// 		orbit.target = event.center;
-// 	}
-// }
-// #endif
+void on_tileset_loaded(entt::registry& registry,
+	const tiles3d::Tileset3dLoadEvent& event)
+{
+	for (auto [entity, orbit] :
+		registry.view<engine::OrbitCameraControl>().each())
+	{
+		// Camera orbits around tileset center in ECEF.
+		// Camera-relative rendering in Prepare handles precision.
+		orbit.target = event.center;
+		orbit.up = glm::normalize(event.center); // ECEF: surface up is radial
+	}
+}
 
 void setup_scene(entt::registry& registry)
 {
@@ -144,10 +141,40 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<engine::ActiveCamera>(camera);
 	registry.emplace<engine::Camera>(camera);
 	registry.emplace<engine::PerspectiveProjection>(camera);
-	registry.emplace<engine::OrbitCameraControl>(camera);
+	registry.emplace<engine::OrbitCameraControl>(camera,
+		engine::OrbitCameraControl{
+			.target = glm::dvec3(-4126144.27, -3890641.58, -2901040.69),
+			.up = glm::normalize(glm::dvec3(-4126144.27, -3890641.58, -2901040.69)),
+			.distance = 470.77,
+			.yaw = -2.8500,
+			.pitch = -0.1433
+		});
 	registry.emplace<engine::Relation<engine::RendersTo>>(
 		camera, primaryWindow);
 	registry.emplace<engine::Relation<engine::InViewGroup>>(camera, viewGroup);
+
+	// Test tileset (Cesium ion).
+	entt::entity tileset = registry.create();
+	registry.emplace<engine::Transform>(tileset);
+	registry.emplace<tiles3d::Tileset3dDesc>(tileset, tiles3d::Tileset3dDesc{
+		//.ion = tiles3d::IonSource{
+		//	//.assetId = 4513411, // ljubljana
+		//	.assetId = 4513857, // stadium
+		//	.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA"
+
+		//	//.assetId = 4513987,
+		//	//.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
+		//},
+
+		.uri = "file:///C:/Users/alen/dev/lidar-data/tokyo-out/tileset.json",
+		//.uri = "file:///C:/Users/alen/dev/lidar-data/out/tileset.json",
+		//.uri = "file:///C:/Users/alen/dev/lidar-data/autzen-out/tileset.json",
+		.maxScreenSpaceError = 64.0
+	});
+
+	registry.ctx().get<entt::dispatcher>()
+		.sink<tiles3d::Tileset3dLoadEvent>()
+		.connect<&on_tileset_loaded>(registry);
 }
 
 } // anonymous namespace
@@ -168,28 +195,25 @@ void App::run()
 	auto& engine = engine_;
 
 	engine.addPlugin(TimePlugin{});
-#ifndef __EMSCRIPTEN__
 	engine.addPlugin(ThreadPoolPlugin{});
-#endif
 	engine.addPlugin(GlfwPlugin{});
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(WindowPlugin{});
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
-#ifndef __EMSCRIPTEN__
-	engine.addPlugin(PipelinedPlugin<Render>{});
-#endif
+	//engine.addPlugin(PipelinedPlugin<Render>{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(OrbitCameraControlPlugin{});
 	engine.addPlugin(RenderGraphPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
+	engine.addPlugin(tiles3d::Tiles3dPlugin{});
 
 	engine.addSystem<Main, Startup, &setup_scene>();
 
-	engine.addSystem<Render, Prepare, &create_demo_points>();
-	engine.addSystem<Render, Extract, &extract_demo_points>();
+	//engine.addSystem<Render, Prepare, &create_demo_points>();
+	//engine.addSystem<Render, Extract, &extract_demo_points>();
 
 	engine.run();
 }

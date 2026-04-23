@@ -1,0 +1,10 @@
+{
+  "name": "outpoint",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "spdlog",
+    "glm",
+    "entt",
+    "glfw3"
+  ]
+}

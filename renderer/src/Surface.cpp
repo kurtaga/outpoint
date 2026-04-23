@@ -28,18 +28,6 @@ Surface::Surface(WgpuInstance& instance, SurfaceWindowHandle handle)
 	{
 		throw std::runtime_error("Failed to create WebGPU surface for Windows");
 	}
-#elif defined(__EMSCRIPTEN__)
-	wgpu::EmscriptenSurfaceSourceCanvasHTMLSelector canvasDesc{};
-	canvasDesc.selector = "#canvas";
-
-	wgpu::SurfaceDescriptor desc{};
-	desc.nextInChain = &canvasDesc;
-
-	surface_ = instance.handle().CreateSurface(&desc);
-	if (!surface_)
-	{
-		throw std::runtime_error("Failed to create WebGPU surface for canvas");
-	}
 #else
 	throw std::runtime_error("Unsupported platform for Surface creation");
 #endif
@@ -98,9 +86,7 @@ SurfaceTarget Surface::acquireTarget()
 
 void Surface::present()
 {
-#ifndef __EMSCRIPTEN__
 	surface_.Present();
-#endif
 }
 
 wgpu::TextureView Surface::acquireTextureView()

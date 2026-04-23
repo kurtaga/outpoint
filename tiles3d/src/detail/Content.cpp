@@ -166,29 +166,30 @@ std::vector<Primitive> load(const CesiumGltf::Model& model, const glm::dmat4& ti
 
 	// TODO: understand better CESIUM_RTC extension and
 	// how it is applied here.
-	glm::dmat4 rootMatrix = CesiumGltfContent::GltfUtilities::
-		applyRtcCenter(model, tileTransform);
+	glm::dmat4 rootMatrix = CesiumGltfContent::GltfUtilities::applyRtcCenter(model, tileTransform);
 
 	rootMatrix = CesiumGltfContent::GltfUtilities::
 		applyGltfUpAxisTransform(model, rootMatrix);
 
-	gltf::traverse_primitives(model,
-		[&](const CesiumGltf::MeshPrimitive& primitive, const glm::dmat4& nodeMatrix)
+	model.forEachPrimitiveInScene(-1,
+		[&](const CesiumGltf::Model& gltf_,
+			const CesiumGltf::Node& /*node*/,
+			const CesiumGltf::Mesh& /*mesh*/,
+			const CesiumGltf::MeshPrimitive& primitive,
+			const glm::dmat4& nodeTransform)
 		{
-			if (is_point_cloud(primitive))
-			{
-				auto points = extract_points(model, primitive);
-				if (!points.empty())
-				{
-					// fullTransform (Z-up ECEF) = rootTransform * nodeTransform
-					glm::dmat4 worldZUp = rootMatrix * nodeMatrix;
+			if (!is_point_cloud(primitive)) return;
 
-					// Convert to Y-up for our engine.
-					glm::dmat4 worldYUp = coords::Z_UP_TO_Y_UP * worldZUp;
+			auto points = extract_points(gltf_, primitive);
+			if (points.empty()) return;
 
-					out.push_back({ worldYUp, std::move(points) });
-				}
-			}
+			// fullTransform (Z-up ECEF) = rootTransform * nodeTransform
+			glm::dmat4 worldZUp = rootMatrix * nodeTransform;
+
+			// Convert to Y-up for our engine.
+			glm::dmat4 worldYUp = coords::Z_UP_TO_Y_UP * worldZUp;
+
+			out.push_back({ worldYUp, std::move(points) });
 		}
 	);
 

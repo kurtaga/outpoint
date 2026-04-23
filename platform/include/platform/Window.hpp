@@ -24,8 +24,6 @@ struct NativeWindowHandle
 	// TODO
 #elif defined(__linux__)
 	// TODO
-#elif defined(__EMSCRIPTEN__)
-	// On web, the surface is created from a canvas selector, not a native handle.
 #endif
 };
 struct ResizeEvent
