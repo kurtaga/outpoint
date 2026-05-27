@@ -62,10 +62,10 @@ private:
 	// We often work around this by capturing a std::shared_ptr,
 	// since shared_ptr is copyable, making the lambda copyable again.
 	// TODO: think about C++23 std::move_only_function.
-	std::queue<std::function<void()> > jobs_;
+	std::queue<std::function<void()>> jobs_;
 
 	// Mutex to synchronize access to shared data.
-	std::mutex queue_mutex_;
+	std::mutex queueMutex_;
 
 	// A condition variable is a synchronization primitive that
 	// lets threads wait for something to become true, and lets

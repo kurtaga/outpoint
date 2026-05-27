@@ -5,7 +5,7 @@
 
 int main()
 {
-	Settings settings{};
+	app::Settings settings{};
 
 	app::App app{ settings };
 	app.run();

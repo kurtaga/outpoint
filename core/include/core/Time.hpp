@@ -33,6 +33,8 @@ private:
 
     Clock::time_point lastTick_;
 
+    // We use deque since we need to append new frame times to the back
+    // and also remove old frame times from the front.
     std::deque<double> frameTimesSec_;
     double durationSec_ = 0.0;
 };

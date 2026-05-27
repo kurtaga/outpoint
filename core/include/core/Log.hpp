@@ -28,7 +28,7 @@ void log_message(LogLevel level, const char* file, int line,
 
 } // namespace core
 
-// Use "do" for the macros to behave like a single statements.
+// Use "do while" for the macros to behave like a single statements.
 // Enables unbraced control statements (e.g. single-line if).
 // Drop semicolon at the end, user provides it.
 // "..." accepts any number of arguments.
@@ -36,74 +36,25 @@ void log_message(LogLevel level, const char* file, int line,
 // OP_LOG_TRACE("x = {}, y = {}", x, y);
 // __VA_ARGS__ = "x = {}, y = {}", x, y
 
-#ifdef NDEBUG
-
-// Expand to no-op.
-
-#define OP_LOG_TRACE(...) ((void)0)
-
-#define OP_LOG_DEBUG(...) ((void)0)
-
-#else
-
-#define OP_LOG_TRACE(...) \
+#define OP_LOG(level, ...) \
 	do \
 	{ \
-		if (::core::log_enabled(::core::LogLevel::Trace)) \
+		if (::core::log_enabled(level)) \
 		{ \
-			::core::log_message(::core::LogLevel::Trace, __FILE__, __LINE__, \
-				__func__, std::format(__VA_ARGS__)); \
-		} \
-	} while (0) 
-
-#define OP_LOG_DEBUG(...) \
-	do \
-	{ \
-		if (::core::log_enabled(::core::LogLevel::Debug)) \
-		{ \
-			::core::log_message(::core::LogLevel::Debug, __FILE__, __LINE__, \
-				__func__, std::format(__VA_ARGS__)); \
+			::core::log_message(level, __FILE__, __LINE__, __func__, std::format(__VA_ARGS__)); \
 		} \
 	} while (0)
 
+#ifdef NDEBUG
+// Expand to no-op in release.
+#define OP_LOG_TRACE(...) ((void)0)
+#define OP_LOG_DEBUG(...) ((void)0)
+#else
+#define OP_LOG_TRACE(...) OP_LOG(::core::LogLevel::Trace, __VA_ARGS__)
+#define OP_LOG_DEBUG(...) OP_LOG(::core::LogLevel::Debug, __VA_ARGS__)
 #endif
 
-#define OP_LOG_INFO(...) \
-	do \
-	{ \
-		if (::core::log_enabled(::core::LogLevel::Info)) \
-		{ \
-			::core::log_message(::core::LogLevel::Info, __FILE__, __LINE__, \
-				__func__, std::format(__VA_ARGS__)); \
-		} \
-	} while (0)
-
-#define OP_LOG_WARN(...) \
-	do \
-	{ \
-		if (::core::log_enabled(::core::LogLevel::Warn)) \
-		{ \
-			::core::log_message(::core::LogLevel::Warn, __FILE__, __LINE__, \
-				__func__, std::format(__VA_ARGS__)); \
-		} \
-	} while (0)
-
-#define OP_LOG_ERROR(...) \
-	do \
-	{ \
-		if (::core::log_enabled(::core::LogLevel::Error)) \
-		{ \
-			::core::log_message(::core::LogLevel::Error, __FILE__, __LINE__, \
-				__func__, std::format(__VA_ARGS__)); \
-		} \
-	} while (0)
-
-#define OP_LOG_CRITICAL(...) \
-	do \
-	{ \
-		if (::core::log_enabled(::core::LogLevel::Critical)) \
-		{ \
-			::core::log_message(::core::LogLevel::Critical, __FILE__, __LINE__, \
-				__func__, std::format(__VA_ARGS__)); \
-		} \
-	} while (0)
+#define OP_LOG_INFO(...) OP_LOG(::core::LogLevel::Info, __VA_ARGS__)
+#define OP_LOG_WARN(...) OP_LOG(::core::LogLevel::Warn, __VA_ARGS__)
+#define OP_LOG_ERROR(...) OP_LOG(::core::LogLevel::Error, __VA_ARGS__)
+#define OP_LOG_CRITICAL(...) OP_LOG(::core::LogLevel::Critical, __VA_ARGS__)

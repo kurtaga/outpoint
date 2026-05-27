@@ -4,18 +4,20 @@
 
 namespace app
 {
-	class App
-	{
-	public:
-		App(Settings settings);
 
-		~App() = default;
+class App
+{
+public:
+	App(Settings settings);
 
-		void run();
+	~App() = default;
 
-	private:
-		void init();
+	void run();
 
-		Settings settings_;
-	};
+private:
+	void init();
+
+	Settings settings_;
+};
+
 }

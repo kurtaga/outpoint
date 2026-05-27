@@ -15,15 +15,16 @@ namespace platform
 {
 
 // Native handle abstraction (cross-platform)
-#ifdef _WIN32
 struct NativeWindowHandle
 {
+#ifdef _WIN32
     void* hwnd;
     void* hinstance;
 #elif defined(__APPLE__)
     // TODO
 #elif defined(__linux__)
-    // TODO
+    void* display;
+    unsigned long window;
 #endif
 };
 struct ResizeEvent

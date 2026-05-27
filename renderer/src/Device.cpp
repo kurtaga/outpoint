@@ -1,6 +1,7 @@
 #include "renderer/Device.hpp"
 
 #include <iostream>
+#include <cstring>
 
 #include "renderer/WgpuInstance.hpp"
 #include "renderer/WgpuAsync.hpp"
@@ -254,7 +255,7 @@ BindGroup Device::createBindGroup(const BindGroupLayout& layout, const BindGroup
 
 ShaderModule Device::createShaderModule(const ShaderModuleDesc& desc)
 {
-	wgpu::ShaderModuleWGSLDescriptor wgslDesc{};
+	wgpu::ShaderSourceWGSL wgslDesc{};
 	wgslDesc.code = desc.source;
 
 	wgpu::ShaderModuleDescriptor moduleDesc{};

@@ -21,8 +21,11 @@ renderer::SurfaceWindowHandle native_to_agnostic_handle(
 #ifdef _WIN32
 		.window = native.hwnd,
 		.display = native.hinstance
+#elif defined(__linux__)
+		.window = reinterpret_cast<void*>(native.window),
+		.display = native.display
 #else
-		// TODO: support all platforms.
+		// TODO: macOS support.
 #endif
 	};
 }

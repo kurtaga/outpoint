@@ -16,13 +16,9 @@ void assert_fail(const char* expr, const char* file,
 // site could shadow the real one, since macros expand in the caller's scope.
 
 #ifdef NDEBUG
-
-// Expand to no-op in debug.
-
+// Expand to no-op in release.
 #define OP_ASSERT(expr) ((void)0)
-
 #else
-
 #define OP_ASSERT(expr) \
 	do \
 	{ \

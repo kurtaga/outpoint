@@ -168,7 +168,7 @@ public:
 	template<typename WorldTag, typename StageTag, auto Func>
 	void addSystem(const char* label = nullptr)
 	{
-		schedule<WorldTag, StageTag>().addSystem<Func>(label);
+		schedule<WorldTag, StageTag>().template addSystem<Func>(label);
 	}
 
 

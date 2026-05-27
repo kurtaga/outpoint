@@ -3,6 +3,9 @@
 #include <string>
 #include <cstdint>
 
+namespace app
+{
+
 struct Version
 {
 	int major;
@@ -36,7 +39,7 @@ struct Settings
 	uint32_t windowWidth = 1'920;
 	uint32_t windowHeight = 1'080;
 	bool windowResizable = true;
-	
+
 	// Camera settings.
 	float fov = 80.0f;
 	float nearPlane = 0.1f;
@@ -45,3 +48,5 @@ struct Settings
 	// Thread pool settings.
 	size_t threadPoolThreadCount = 4; // number of worker threads in thread pool
 };
+
+} // namespace app

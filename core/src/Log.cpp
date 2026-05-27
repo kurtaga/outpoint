@@ -7,7 +7,7 @@
 
 namespace core
 {
-
+	
 namespace // anonymous
 {
 

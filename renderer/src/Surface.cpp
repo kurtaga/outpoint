@@ -6,10 +6,6 @@
 #include "renderer/Device.hpp"
 #include "renderer/WgpuInstance.hpp"
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
-
 namespace renderer
 {
 
@@ -28,10 +24,24 @@ Surface::Surface(WgpuInstance& instance, SurfaceWindowHandle handle)
 	{
 		throw std::runtime_error("Failed to create WebGPU surface for Windows");
 	}
+#elif defined(__APPLE__)
+	// TODO
+#elif defined(__linux__)
+	wgpu::SurfaceSourceXlibWindow xlibDesc{};
+	xlibDesc.display = handle.display;
+	xlibDesc.window = reinterpret_cast<uint64_t>(handle.window);
+
+	wgpu::SurfaceDescriptor desc{};
+	desc.nextInChain = &xlibDesc;
+
+	surface_ = instance.handle().CreateSurface(&desc);
+	if (!surface_)
+	{
+		throw std::runtime_error("Failed to create WebGPU surface for Linux/X11");
+	}
 #else
 	throw std::runtime_error("Unsupported platform for Surface creation");
 #endif
-
 	std::cout << "Created WebGPU surface for window: " << handle.window << std::endl;
 }
 

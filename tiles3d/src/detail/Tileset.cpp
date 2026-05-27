@@ -9,6 +9,8 @@
 
 #include <glm/glm.hpp>
 
+#include <spdlog/spdlog.h>
+
 #include <Cesium3DTilesSelection/Tileset.h>
 #include <Cesium3DTilesSelection/TilesetViewGroup.h>
 #include <Cesium3DTilesSelection/Tile.h>
@@ -44,6 +46,7 @@ struct TilesetContext::Impl
 		: assetAccessor(std::make_shared<CesiumCurl::CurlAssetAccessor>())
 		, asyncSystem(std::make_shared<TaskProcessor>(threadPool))
 		, resourcePreparer(std::make_shared<ResourcePreparer>(device))
+		, logger(spdlog::default_logger())
 	{
 		Cesium3DTilesContent::registerAllTileContentTypes();
 	}

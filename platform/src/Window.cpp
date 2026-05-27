@@ -7,6 +7,10 @@
 
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
+#elif defined(__APPLE__)
+// TODO
+#elif defined(__linux__)
+#define GLFW_EXPOSE_NATIVE_X11
 #endif
 
 #include <GLFW/glfw3native.h>
@@ -127,9 +131,14 @@ NativeWindowHandle Window::nativeHandle() const noexcept
         .hwnd = glfwGetWin32Window(window_),
         .hinstance = GetModuleHandle(nullptr)
     };
-#else
+#elif defined(__APPLE__)
     // TODO
     return NativeWindowHandle{};
+#elif defined(__linux__)
+    return NativeWindowHandle{
+        .display = glfwGetX11Display(),
+        .window = glfwGetX11Window(window_)
+    };
 #endif
 }
 

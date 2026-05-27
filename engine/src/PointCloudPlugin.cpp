@@ -444,9 +444,10 @@ void PointCloudPlugin::finish(Engine& engine)
 	auto& layoutCache = registry.ctx().get<PipelineLayoutCache>();
 
 	// Load shader (resolves #include directives).
+	// Relative to cwd. Works whether you run from project root (uses repo assets/)
+	// or from build/<preset>/app/ (uses copied assets/ next to the binary).
 	auto source = renderer::shader::load(
-		"D:/projects/outpoint/assets"
-		"/shaders/point_cloud/render.wgsl");
+		"assets/shaders/point_cloud/render.wgsl");
 
 	shaderCache.load(
 		SHADER_KEY,

@@ -28,7 +28,7 @@ ThreadPool::ThreadPool(size_t threadCount)
 					{
 						// Locking the queue, this worker is the next
 						// one to take the job.
-						std::unique_lock<std::mutex> lock{ queue_mutex_ };
+						std::unique_lock<std::mutex> lock{ queueMutex_ };
 
 						// Waiting until there is a job to execute
 						// or the pool is stopped.
@@ -62,6 +62,8 @@ ThreadPool::ThreadPool(size_t threadCount)
 					{
 						job();
 					}
+					// "..." in the catch clause is called ellipsis catch.
+					// Ellipsis overload has the lowest possible priority in overload resolution.
 					catch (...)
 					{
 						OP_LOG_ERROR("Unhandled exception in ThreadPool job");
@@ -81,7 +83,7 @@ ThreadPool::~ThreadPool()
 	// Set the stop flag under lock so no worker can miss it.
 	// Lock is released before notify so woken threads can acquire it.
 	{
-		std::unique_lock<std::mutex> lock(queue_mutex_);
+		std::unique_lock<std::mutex> lock(queueMutex_);
 		shouldStop_ = true;
 	}
 
@@ -102,7 +104,7 @@ ThreadPool::~ThreadPool()
 void ThreadPool::enqueue(std::function<void()> job)
 {
 	{
-		std::unique_lock<std::mutex> lock(queue_mutex_);
+		std::unique_lock<std::mutex> lock(queueMutex_);
 		jobs_.push(std::move(job));
 	}
 
@@ -112,7 +114,7 @@ void ThreadPool::enqueue(std::function<void()> job)
 #if OP_CORE_ENABLE_METRICS
 ThreadPoolMetrics ThreadPool::metrics()
 {
-	std::scoped_lock lock(queue_mutex_);
+	std::scoped_lock lock(queueMutex_);
 
 	std::vector<ThreadMetrics> threads(threadState_.size());
 	for (size_t i = 0; i < threadState_.size(); i++)
