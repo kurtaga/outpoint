@@ -160,12 +160,13 @@ std::vector<engine::Point> extract_points(const CesiumGltf::Model& model,
 namespace content
 {
 
-std::vector<Primitive> load(const CesiumGltf::Model& model, const glm::dmat4& tileTransform)
+std::vector<Primitive> load(const CesiumGltf::Model& model,
+	const glm::dmat4& tileTransform)
 {
 	std::vector<Primitive> out;
 
-	// TODO: understand better CESIUM_RTC extension and
-	// how it is applied here.
+	// TODO: understand better CESIUM_RTC extension
+	// and how it is applied here.
 	glm::dmat4 rootMatrix = CesiumGltfContent::GltfUtilities::
 		applyRtcCenter(model, tileTransform);
 

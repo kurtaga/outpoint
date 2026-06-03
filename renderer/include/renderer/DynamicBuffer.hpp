@@ -75,13 +75,16 @@ public:
 
 	// Flush all pending data to the GPU buffer.
 	// Creates or resizes the buffer if needed.
-	void flush()
+	// Returns whether it reallocated the buffer due to size increase.
+	bool flush()
 	{
 		OP_ASSERT(device_);
 
+		bool hasReallocated = false;
+
 		if (cpuStaging_.empty())
 		{
-			return;
+			return hasReallocated;
 		}
 
 		uint64_t required = cpuStaging_.size();
@@ -100,6 +103,8 @@ public:
 				.usage = usage_,
 				.label = label_.c_str()
 			});
+
+			hasReallocated = true;
 		}
 
 		// Upload data.
@@ -107,6 +112,8 @@ public:
 			reinterpret_cast<const std::byte*>(cpuStaging_.data()),
 			cpuStaging_.size()
 		});
+
+		return hasReallocated;
 	}
 
 	// Reset for next frame.
@@ -118,13 +125,13 @@ public:
 	}
 
 	// Getters.
-	bool hasBuffer() const { return static_cast<bool>(buffer_); }
+	[[nodiscard]] bool hasBuffer() const { return static_cast<bool>(buffer_); }
 	Buffer& buffer() { OP_ASSERT(hasBuffer()); return buffer_; }
-	const Buffer& buffer() const { OP_ASSERT(hasBuffer()); return buffer_; }
-	uint64_t alignment() const { return alignment_; }
-	uint32_t alignedSize() const { return alignedSize_; }
-	uint32_t count() const { return count_; }
-	bool empty() const { return count_ == 0; }
+	[[nodiscard]] const Buffer& buffer() const { OP_ASSERT(hasBuffer()); return buffer_; }
+	[[nodiscard]] uint64_t alignment() const { return alignment_; }
+	[[nodiscard]] uint32_t alignedSize() const { return alignedSize_; }
+	[[nodiscard]] uint32_t count() const { return count_; }
+	[[nodiscard]] bool empty() const { return count_ == 0; }
 
 private:
 	Device* device_ = nullptr;

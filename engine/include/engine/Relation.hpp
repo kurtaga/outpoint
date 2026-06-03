@@ -39,25 +39,29 @@ namespace detail
 {
 
 // Inverse relation maintenance.
+// Called when a Relation<Tag> is added on source entity.
+// Adds the InverseRelation<Tag> to target entity.
 template<typename RelationTag>
 void add_inverse(entt::registry& registry, entt::entity source,
 	entt::entity target)
 {
 	if constexpr (multi_source_v<RelationTag>)
 	{
+		// Append.
 		auto& inverse =
 			registry.get_or_emplace<InverseRelation<RelationTag>>(target);
-
 		inverse.sources.push_back(source);
 	}
 	else
 	{
+		// Overwrite.
 		registry.emplace_or_replace<InverseRelation<RelationTag>>(target,
 			InverseRelation<RelationTag>{ .source = source });
 	}
 }
 
-// Inverse relation maintenance.
+// Called when a Relation<Tag> component is removed on source entity.
+// Removes the InverseRelation<Tag> from target entity.
 template<typename RelationTag>
 void remove_inverse(entt::registry& registry, entt::entity source,
 	entt::entity target)
@@ -66,7 +70,7 @@ void remove_inverse(entt::registry& registry, entt::entity source,
 
 	if (!inverse)
 	{
-		return;
+		return; // re-entrant resolve
 	}
 
 	if constexpr (multi_source_v<RelationTag>)
@@ -76,8 +80,7 @@ void remove_inverse(entt::registry& registry, entt::entity source,
 
 		if (it == sources.end())
 		{
-			// Re-entrant resolve.
-			return;
+			return; // re-entrant resolve
 		}
 
 		// Swap-and-pop.
@@ -103,7 +106,9 @@ void remove_inverse(entt::registry& registry, entt::entity source,
 	}
 }
 
-// Relation cleanup.
+// Called when the InverseRelation<Tag> is removed on target entity.
+// Removes the Relation<Tag> component from source entity.
+// This results in re-entry.
 template<typename RelationTag>
 void remove_relations(entt::registry& registry, entt::entity target)
 {

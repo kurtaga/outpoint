@@ -15,7 +15,7 @@ class ShaderModule;
 // Non-owning view - caller must keep strings alive during creation.
 struct ComputePipelineDesc
 {
-	const ShaderModule* module = nullptr;
+	const ShaderModule* shaderModule = nullptr;
 	std::string_view entryPoint = "main";
 	std::string_view label = {};
 };

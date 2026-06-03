@@ -40,7 +40,7 @@ struct WorldThread
 
 		extractFinished.release();
 
-		// ~jthread will then join
+		// std::jthread dtor will then join.
 	}
 };
 
@@ -52,7 +52,7 @@ struct World
 
 	// Stage order.
 	std::vector<entt::id_type> startupOrder;
-	std::vector<entt::id_type> order;
+	std::vector<entt::id_type> frameOrder;
 	bool hasStarted = false;
 
 	// unique_ptr because WorldThread is non-movable.

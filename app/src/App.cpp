@@ -7,7 +7,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <entt/entt.hpp>
 
-#include "platform/Glfw.hpp"
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
 #include "engine/TimePlugin.hpp"
@@ -22,8 +21,10 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/OrbitCameraPlugin.hpp"
+#include "engine/ObjectPlugin.hpp"
 #include "engine/RenderGraphPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "engine/HelloTrianglePlugin.hpp"
 #include "renderer/Device.hpp"
 #include "renderer/Buffer.hpp"
 #include "tiles3d/Tiles3dPlugin.hpp"
@@ -159,13 +160,13 @@ void setup_scene(entt::registry& registry)
 		registry.ctx().get<tiles3d::TilesetContext>();
 	entt::entity tileset = registry.create();
 	registry.emplace<engine::Transform>(tileset);
-	registry.emplace<tiles3d::Tileset3dDesc>(tileset, tiles3d::Tileset3dDesc{
-		.ion = tiles3d::IonSource{
-			.assetId = 4513987,
-			//.assetId = 4224725,
-			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-			"eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9."
-			"cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
+	// registry.emplace<tiles3d::Tileset3dDesc>(tileset, tiles3d::Tileset3dDesc{
+	// 	.ion = tiles3d::IonSource{
+	// 		.assetId = 4513987,
+	// 		//.assetId = 4224725,
+	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+	// 		"eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9."
+	// 		"cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
 			//.accessToken =
 			//	"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
 			//	"eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2Uz"
@@ -173,10 +174,10 @@ void setup_scene(entt::registry& registry)
 			//	"4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA"
 			}
 		//.uri = "file:///D:/Projects/outpoint/assets/tilesets/demo/tileset.json"
-		});
+		// });
 
 	// Second window.
-	entt::entity window2 = registry.create();
+	/*entt::entity window2 = registry.create();
 	registry.emplace<engine::WindowDesc>(window2, engine::WindowDesc{
 		.width = 800, .height = 600, .title = "Second Window"
 	});
@@ -189,9 +190,7 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<engine::OrbitCameraControl>(camera2);
 	registry.emplace<engine::Relation<engine::RendersTo>>(
 		camera2, window2);
-	registry.emplace<engine::Relation<engine::InViewGroup>>(camera2, viewGroup2);
-
-}
+	registry.emplace<engine::Relation<engine::InViewGroup>>(camera2, viewGroup2);*/
 
 } // anonymous namespace
 
@@ -210,6 +209,7 @@ void App::run()
 
 	Engine engine;
 
+
 	engine.addPlugin(TimePlugin{});
 	engine.addPlugin(ThreadPoolPlugin{});
 	engine.addPlugin(GlfwPlugin{});
@@ -218,9 +218,14 @@ void App::run()
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
-	engine.addPlugin(PipelinedPlugin<Render>{});
+	engine.addPlugin(ObjectPlugin{});
+	//engine.addPlugin(PipelinedPlugin<Render>{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
+
+	// Must run after reset_render_visibility and before extract_point_clouds.
+	engine.addSystem<Render, Extract, &extract_demo_points>();
+
 	engine.addPlugin(OrbitCameraControlPlugin{});
 	engine.addPlugin(RenderGraphPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
@@ -228,9 +233,7 @@ void App::run()
 
 	engine.addSystem<Main, Startup, &setup_scene>();
 
-	// Demo point cloud — 100x100x100 grid until tiles3d is integrated.
 	engine.addSystem<Render, Prepare, &create_demo_points>();
-	engine.addSystem<Render, Extract, &extract_demo_points>();
 
 	engine.run();
 }

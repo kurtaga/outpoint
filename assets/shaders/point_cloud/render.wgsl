@@ -1,7 +1,7 @@
 #include "../common/view_uniforms.wgsl"
 
 struct PointCloudModel {
-    localToCameraMatrix: mat4x4f,
+    localToWorldMatrix: mat4x4f,
 }
 
 struct PointCloudMaterial {
@@ -13,7 +13,7 @@ struct PointCloudMaterial {
 
 @group(0) @binding(0) var<uniform> view: PerView;
 @group(1) @binding(0) var<uniform> model: PointCloudModel;
-@group(2) @binding(0) var<uniform> material: PointCloudMaterial;
+//@group(2) @binding(0) var<uniform> material: PointCloudMaterial;
 
 // Quad corners for point billboards.
 const QUAD_CORNERS = array<vec2f, 6>(
@@ -44,16 +44,16 @@ fn unpackRgba(c: u32) -> vec4f {
 }
 
 @vertex
-fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOutput {
+fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
 
     let corner = QUAD_CORNERS[vertexIndex % 6];
 
-    // Transform point to camera-relative world space.
-    let worldPosition = (model.localToCameraMatrix * vec4f(in.position, 1.0)).xyz;
+    // Transform point to world space.
+    let worldPosition = (model.localToWorldMatrix * vec4f(in.position, 1.0)).xyz;
 
-    // Distance-based LOD (camera is at origin in camera-relative space).
-    let dist = length(worldPosition);
+    // Distance-based LOD.
+    let dist = length(worldPosition - view.position);
     let targetSpacing = dist * 0.005;
 
     // Screen-center falloff: higher density at screen center.
@@ -66,7 +66,8 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOu
     let effectiveSpacing = targetSpacing / densityFactor;
 
     // LOD ratio: how much of this tile's points should be visible.
-    let lodRatio = clamp(material.pointSpacingMeters / effectiveSpacing, 0.0, 1.0);
+    // let lodRatio = clamp(material.pointSpacingMeters / effectiveSpacing, 0.0, 1.0);
+    let lodRatio = clamp(1.0 / effectiveSpacing, 0.0, 1.0);
 
     // Randomized CLOD dithering (cheap hash, no sin).
     let hashVal = fract(dot(in.position, vec3f(127.1, 311.7, 74.7)) * 43758.5453);
@@ -77,7 +78,6 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOu
     }
 
     // Billboard: view-aligned quad.
-    // In camera-relative space, camera is at origin.
     let toCamera = -view.forward;
     let right = normalize(cross(view.up, toCamera));
     let up = cross(toCamera, right);
@@ -96,6 +96,6 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOu
 }
 
 @fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4f {
+fn fragment(in: VertexOutput) -> @location(0) vec4f {
     return in.color;
 }

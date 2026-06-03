@@ -4,7 +4,7 @@ namespace engine
 {
 
 const std::vector<entt::organizer::vertex>&
-	Schedule::graph(entt::registry& registry)
+	Schedule::buildGraph(entt::registry& registry)
 {
 	if (isDirty_)
 	{
@@ -26,7 +26,7 @@ namespace schedule
 
 void run_sequential(Schedule& schedule, entt::registry& registry)
 {
-	for (const auto& vertex : schedule.graph(registry))
+	for (const auto& vertex : schedule.buildGraph(registry))
 	{
 		vertex.callback()(vertex.data(), registry);
 	}

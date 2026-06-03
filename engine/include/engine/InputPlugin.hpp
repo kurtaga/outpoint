@@ -1,17 +1,17 @@
 #pragma once
 
 #include "platform/InputCodes.hpp"
-#include "engine/ButtonState.hpp"
+#include "core/ButtonState.hpp"
 
 namespace engine
 {
 
 class Engine;
 
-using KeyState = ButtonState<platform::Key, platform::KeyCount>;
+using KeyState = core::ButtonState<platform::Key, platform::KeyCount>;
 
 using MouseButtonState =
-    ButtonState<platform::MouseButton, platform::MouseButtonCount>;
+    core::ButtonState<platform::MouseButton, platform::MouseButtonCount>;
 
 struct MouseMotion
 {

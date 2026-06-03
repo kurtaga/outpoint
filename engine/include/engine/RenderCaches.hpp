@@ -28,7 +28,7 @@ struct SamplerLoader
 	}
 };
 
-struct ShaderLoader
+struct ShaderModuleLoader
 {
 	using result_type = std::shared_ptr<renderer::ShaderModule>;
 
@@ -104,8 +104,8 @@ struct TextureLoader
 
 using SamplerCache =
 	entt::resource_cache<renderer::Sampler, SamplerLoader>;
-using ShaderCache =
-	entt::resource_cache<renderer::ShaderModule, ShaderLoader>;
+using ShaderModuleCache =
+	entt::resource_cache<renderer::ShaderModule, ShaderModuleLoader>;
 using BindGroupLayoutCache =
 	entt::resource_cache<renderer::BindGroupLayout, BindGroupLayoutLoader>;
 using PipelineLayoutCache =

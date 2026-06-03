@@ -9,13 +9,12 @@
 namespace engine
 {
 
-struct TransformChanged
-{
-	entt::reactive_mixin<entt::storage<void>> storage;
-};
+using namespace entt::literals;
 
 namespace // anonymous
 {
+
+constexpr entt::id_type TRANSFORM_CHANGED = "transform_changed"_hs;
 
 void propagate_to_children(entt::registry& registry,
 	const glm::dmat4& parentGlobal, entt::entity parent)
@@ -46,17 +45,12 @@ void propagate_to_children(entt::registry& registry,
 
 void update_global_transforms(entt::registry& registry)
 {
-	auto& changed = registry.ctx().get<TransformChanged>();
+	auto& changed = registry.storage<entt::reactive>(TRANSFORM_CHANGED);
 
 	// Deduplicate by root before propagating.
-	std::unordered_set<entt::entity> roots; 
-	for (auto entity : changed.storage)
+	std::unordered_set<entt::entity> roots;
+	for (auto entity : changed)
 	{
-		if (!registry.valid(entity))
-		{
-			continue;
-		}
-
 		auto current = entity;
 		while (auto* parent = registry.try_get<Relation<ChildOf>>(current))
 		{
@@ -66,7 +60,7 @@ void update_global_transforms(entt::registry& registry)
 		roots.insert(current);
 	}
 
-	changed.storage.clear();
+	changed.clear();
 
 	for (auto root : roots)
 	{
@@ -96,10 +90,9 @@ void TransformPlugin::build(Engine& engine)
 {
 	auto& registry = engine.registry<Main>();
 
-	auto& changed = registry.ctx().emplace<TransformChanged>();
-	changed.storage.bind(registry);
-	changed.storage.on_construct<Transform>();
-	changed.storage.on_update<Transform>();
+	registry.storage<entt::reactive>(TRANSFORM_CHANGED)
+		.on_construct<Transform>()
+		.on_update<Transform>();
 
 	engine.addSystem<Main, PostUpdate, &update_global_transforms>();
 }

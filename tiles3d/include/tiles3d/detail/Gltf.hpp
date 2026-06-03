@@ -31,21 +31,23 @@ namespace tiles3d::gltf
 {
 
 // Returns the active scene index for a glTF model.
-// glTF models can contain multiple scenes. The model.scene field specifies which
-// one to use by default. If not set (-1), we default to scene 0.
-// Returns -1 if the model has no scenes at all.
+// glTF models can contain multiple scenes. The model.scene field specifies
+// which one to use by default.
 inline int32_t active_scene_index(const CesiumGltf::Model& model)
 {
-    if (model.scene >= 0 && model.scene < static_cast<int32_t>(model.scenes.size()))
+    if (model.scene >= 0
+        && model.scene < static_cast<int32_t>(model.scenes.size()))
     {
         return model.scene;
     }
 
+    // If not set (-1), we default to scene 0.
     if (!model.scenes.empty())
     {
         return 0;
     }
 
+    // Returns -1 if the model has no scenes at all.
     return -1;
 }
 

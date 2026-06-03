@@ -25,11 +25,8 @@ struct ViewGroup
 {
 };
 
-// Do not use relations here.
-// Relations are for structural, stable links between entities.
-// While visibility is a transient state that can change every frame.
-// We do not really need backlinks from entities to view groups, 
-// so why pay for it?
+// Visible to at least one view.
+// Used to gate extraction (don't extract entities no camera sees)
 struct Visibility
 {
 	bool visible = false;
@@ -40,8 +37,14 @@ struct VisibilityClass
 	entt::id_type id;
 };
 
+// Do not use relations here.
+// Relations are for structural, stable links between entities.
+// While visibility is a transient state that can change every frame.
+// We do not really need backlinks from entities to view groups,
+// so why pay for it?
 struct VisibleEntities
 {
+	// Ids that reference entities in main world.
 	entt::dense_map<entt::id_type, std::vector<entt::entity>> entities;
 };
 

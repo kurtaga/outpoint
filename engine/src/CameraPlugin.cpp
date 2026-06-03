@@ -3,18 +3,14 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "core/Assert.hpp"
+#include "renderer/SingleBuffer.hpp"
 #include "engine/RenderCaches.hpp"
 #include "engine/Engine.hpp"
 #include "engine/TransformPlugin.hpp"
-#include "engine/RenderPlugin.hpp"
+#include "engine/BindGroupPlugin.hpp"
 
 namespace engine
 {
-
-struct ViewUniforms
-{
-	renderer::DynamicBuffer<ViewUniform> dynamicBuffer;
-};
 
 namespace // anonymous
 {
@@ -27,8 +23,7 @@ void extract_cameras(entt::registry& renderRegistry,
 	for (const auto& [mainEntity, camera, rendersTo,
 		projection, globalTransform] : view.each())
 	{
-		auto* synced =
-			mainRegistry->try_get<SyncedTo<Render>>(mainEntity);
+		auto* synced = mainRegistry->try_get<SyncedTo<Render>>(mainEntity);
 		if (!synced)
 		{
 			continue;
@@ -81,27 +76,21 @@ void extract_cameras(entt::registry& renderRegistry,
 }
 
 void prepare_views(entt::registry& registry,
-	BindGroupLayoutCache& bindGroupLayoutCache,
 	entt::view<entt::get_t<View, Relation<RendersTo>>> view)
 {
 	auto& device = registry.ctx().get<renderer::Device>();
-	auto& viewDynamicBuffer =
-		registry.ctx().get<ViewUniforms>().dynamicBuffer;
-
-	viewDynamicBuffer.reset();
 
 	for (const auto& [renderEntity, renderView, rendersTo] : view.each())
 	{
-		// Camera relative rendering.
-		// Translation is applied by shifting entities
-		// in the opposite diretion of the camera position.
-		// That's why we remove translation from the view matrix and
-		// only use rotation.
+		// TODO: camera-relative rendering for large-world precision.
+
 		glm::mat3 inverseRotation =
 			glm::transpose(renderView.rotationMatrix);
 
+		glm::vec3 viewPosition = glm::vec3(renderView.position);
+
 		glm::mat4 worldToViewMatrix(inverseRotation);
-		worldToViewMatrix[3] = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+		worldToViewMatrix[3] = glm::vec4(-inverseRotation * viewPosition, 1.0f);
 
 		glm::mat4 worldToClipMatrix =
 			renderView.viewToClipMatrix * worldToViewMatrix;
@@ -117,90 +106,57 @@ void prepare_views(entt::registry& registry,
 			.height = static_cast<uint32_t>(renderView.viewport.height),
 		};
 
-		viewDynamicBuffer.push(uniform);
-	}
+		if (!registry.all_of<renderer::SingleBuffer<ViewUniform>>(renderEntity))
+		{
+			auto& buffer = registry.emplace<renderer::SingleBuffer<ViewUniform>>
+				(renderEntity, device, renderer::BufferUsage::Uniform);
 
-	if (viewDynamicBuffer.empty())
-	{
-		return;
-	}
+			registry.emplace<BindGroup<PerView>>(renderEntity,
+				renderer::bg::buffer(0, buffer.buffer(), 0,
+					sizeof(ViewUniform)));
+		}
 
-	viewDynamicBuffer.flush();
-
-	uint32_t index = 0;
-	for (const auto& [renderEntity, renderView, rendersTo] : view.each())
-	{
-		uint32_t offset = index * viewDynamicBuffer.alignedSize();
-
-		registry.emplace_or_replace<ViewBindGroup>(renderEntity,
-			ViewBindGroup{
-				.bindGroup = device.createBindGroup(
-					bindGroupLayoutCache[VIEW_KEY],
-					renderer::BindGroupDesc{
-						.entries = std::array<wgpu::BindGroupEntry, 1>{
-							renderer::bg::buffer(
-								0,
-								viewDynamicBuffer.buffer(),
-								0,
-								viewDynamicBuffer.alignedSize())
-						},
-						.label = "view_bind_group"
-					}),
-			});
-
-		registry.emplace_or_replace<Offset<ViewUniform>>(renderEntity,
-			Offset<ViewUniform>{ offset });
-
-		index++;
+		auto& buffer =
+			registry.get<renderer::SingleBuffer<ViewUniform>>(renderEntity);
+		buffer.set(uniform);
+		buffer.flush();
 	}
 }
 
 } // anonymous namespace
 
+namespace bind
+{
+
+void view(wgpu::RenderPassEncoder& pass, uint32_t group, entt::handle view)
+{
+	OP_ASSERT(view.valid() && "Invalid entt::handle");
+
+	pass.SetBindGroup(
+		group,
+		view.get<BindGroup<PerView>>().instance.handle(),
+		0,
+		nullptr
+		);
+}
+
+} // namespace bind
 
 void CameraPlugin::require(Engine& engine)
 {
 	OP_CHECK(engine.hasPlugin<TransformPlugin>() &&
 		"CameraPlugin requires TransformPlugin");
-	
+
 	OP_CHECK(engine.hasPlugin<RenderPlugin>() &&
 		"CameraPlugin requires RenderPlugin");
 }
 
 void CameraPlugin::build(Engine& engine)
 {
+	engine.addPlugin(BindGroupPlugin<PerView>{});
+
 	engine.addSystem<Render, Extract, &extract_cameras>();
 	engine.addSystem<Render, Prepare, &prepare_views>();
-}
-
-void CameraPlugin::finish(Engine& engine)
-{
-	auto& registry = engine.registry<Render>();
-
-	auto& device = registry.ctx().get<renderer::Device>();
-	auto& bindGroupLayoutCache = 
-		registry.ctx().get<BindGroupLayoutCache>();
-
-	registry.ctx().emplace<ViewUniforms>(ViewUniforms{
-		.dynamicBuffer = renderer::DynamicBuffer<ViewUniform>(
-			device,
-			device.limits().minUniformOffsetAlignmentBytes,
-			renderer::BufferUsage::Uniform,
-			"view_dynamic_buffer")
-	});
-
-	bindGroupLayoutCache.load(VIEW_KEY, device,
-		renderer::BindGroupLayoutDesc{
-			.entries = std::array<wgpu::BindGroupLayoutEntry, 1>{
-				renderer::bgl::uniform(
-					0,
-					wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
-					sizeof(ViewUniform),
-					true // entry has dynamic offset
-				)
-			},
-			.label = "view_bind_group_layout"
-		});
 }
 
 } // namespace engine

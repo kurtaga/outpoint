@@ -19,7 +19,7 @@ public:
 	}
 
 	const std::vector<entt::organizer::vertex>&
-		graph(entt::registry& registry);
+		buildGraph(entt::registry& registry);
 
 private:
 	entt::organizer organizer_;

@@ -133,7 +133,7 @@ public:
 	template<typename WorldTag, typename ScheduleTag>
 	void addSchedule()
 	{
-		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
 		
 		world.schedules[entt::type_hash<ScheduleTag>::value()] = {};
 	}
@@ -141,7 +141,7 @@ public:
 	template<typename WorldTag, typename ScheduleTag>
 	Schedule& schedule()
 	{
-		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
 
 		return world.schedules.at(entt::type_hash<ScheduleTag>::value());
 	}
@@ -150,7 +150,7 @@ public:
 	template <typename WorldTag, typename... StartupStageTags>
 	void startupOrder()
 	{
-		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
 
 		world.startupOrder =
 			{ entt::type_hash<StartupStageTags>::value()... };
@@ -159,9 +159,9 @@ public:
 	template <typename WorldTag, typename... StageTags>
 	void order()
 	{
-		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
+		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
 
-		world.order = { entt::type_hash<StageTags>::value()... };
+		world.frameOrder = { entt::type_hash<StageTags>::value()... };
 	}
 
 

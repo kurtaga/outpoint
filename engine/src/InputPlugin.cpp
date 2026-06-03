@@ -1,7 +1,7 @@
 #include "engine/InputPlugin.hpp"
 
 #include "core/Assert.hpp"
-#include "engine/ButtonState.hpp"
+#include "../../core/include/core/ButtonState.hpp"
 #include "engine/Engine.hpp"
 #include "engine/WindowPlugin.hpp"
 

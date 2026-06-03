@@ -19,7 +19,7 @@ struct Point
 
 struct PointCloud
 {
-	// TODO: main world component.
+	std::vector<Point> points;
 };
 
 struct ExtractedPointCloud
@@ -35,8 +35,6 @@ struct PointCloudPlugin
 	void require(Engine& engine);
 
 	void build(Engine& engine);
-
-	void finish(Engine& engine);
 };
 
 } // namespace engine

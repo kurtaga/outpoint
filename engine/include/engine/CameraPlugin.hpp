@@ -1,20 +1,16 @@
 #pragma once
 
+#include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
 #include "math/Rect.hpp"
 #include "renderer/Viewport.hpp"
 #include "renderer/DynamicBuffer.hpp"
 #include "renderer/BindGroup.hpp"
-#include "renderer/BindGroupLayout.hpp"
 #include "engine/Relation.hpp"
 
 namespace engine
 {
-
-using namespace entt::literals;
-
-static constexpr entt::hashed_string VIEW_KEY = "view"_hs;
 
 class Engine;
 
@@ -96,18 +92,30 @@ struct ViewUniform
 };
 static_assert(sizeof(ViewUniform) % 16 == 0);
 
-struct ViewBindGroup
+struct PerView
 {
-	renderer::BindGroup bindGroup;
+	static constexpr std::array entries = {
+		renderer::bgl::uniform(
+			0,
+			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
+			sizeof(ViewUniform),
+			/*dynamic=*/false
+			)
+	};
 };
+
+namespace bind
+{
+
+void view(wgpu::RenderPassEncoder& pass, uint32_t group, entt::handle view);
+
+} // namespace bind
 
 struct CameraPlugin
 {
 	void require(Engine& engine);
 
 	void build(Engine& engine);
-
-	void finish(Engine& engine);
 };
 
 } // namespace engine

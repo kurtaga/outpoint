@@ -16,7 +16,7 @@ void default_update(World& world)
         world.hasStarted = true;
     }
 
-    for (auto scheduleId : world.order)
+    for (auto scheduleId : world.frameOrder)
     {
         schedule::run_sequential(world.schedules.at(scheduleId),
             world.registry);

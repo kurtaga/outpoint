@@ -7,9 +7,15 @@ target_include_directories(app PRIVATE include)
 
 target_link_libraries(app PRIVATE engine tiles3d)
 
-# Copy shaders next to executable so app finds them at runtime.
 add_custom_command(TARGET app POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_SOURCE_DIR}/assets/shaders"
-        "$<TARGET_FILE_DIR:app>/assets/shaders"
+        # Ensure the parent exists,
+        # as create_symlink does not create missing parent directories.
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+                "$<TARGET_FILE_DIR:app>/assets"
+        COMMAND ${CMAKE_COMMAND} -E rm -rf
+                "$<TARGET_FILE_DIR:app>/assets/shaders"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+                "${CMAKE_SOURCE_DIR}/assets/shaders"
+                "$<TARGET_FILE_DIR:app>/assets/shaders"
+        VERBATIM
 )

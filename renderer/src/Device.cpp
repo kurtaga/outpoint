@@ -235,7 +235,8 @@ BindGroupLayout Device::createBindGroupLayout(const BindGroupLayoutDesc& desc)
 	return BindGroupLayout(std::move(handle), std::string(desc.label));
 }
 
-BindGroup Device::createBindGroup(const BindGroupLayout& layout, const BindGroupDesc& desc)
+BindGroup Device::createBindGroup(const BindGroupLayout& layout,
+	const BindGroupDesc& desc)
 {
 	wgpu::BindGroupDescriptor wgpuDesc{};
 	wgpuDesc.layout = layout.handle();
@@ -292,7 +293,7 @@ PipelineLayout Device::createPipelineLayout(const PipelineLayoutDesc& desc)
 RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 	const PipelineLayout* layout)
 {
-	if (!desc.vertex.module)
+	if (!desc.vertex.shaderModule)
 	{
 		throw std::runtime_error("RenderPipeline requires a vertex shader module");
 	}
@@ -302,11 +303,11 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 	std::vector<std::vector<wgpu::VertexAttribute>> attributeStorage;
 	std::vector<wgpu::VertexBufferLayout> vertexBuffers;
 
-	for (const auto& buffer : desc.vertex.buffers)
+	for (const auto& bufferLayout : desc.vertex.bufferLayouts)
 	{
 		// Each buffer slot can have multiple attributes (e.g., position + normal interleaved).
 		auto& attrs = attributeStorage.emplace_back();
-		for (const auto& attr : buffer.attributes)
+		for (const auto& attr : bufferLayout.attributes)
 		{
 			attrs.push_back({
 				.format = attr.format,
@@ -316,15 +317,15 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 		}
 
 		vertexBuffers.push_back({
-			.stepMode = buffer.stepMode,  // Vertex (per-vertex) or Instance (per-instance).
-			.arrayStride = buffer.stride,
+			.stepMode = bufferLayout.stepMode,  // Vertex (per-vertex) or Instance (per-instance).
+			.arrayStride = bufferLayout.stride,
 			.attributeCount = attrs.size(),
 			.attributes = attrs.data(),
 		});
 	}
 
 	wgpu::VertexState vertexState{};
-	vertexState.module = desc.vertex.module->handle();
+	vertexState.module = desc.vertex.shaderModule->handle();
 	vertexState.entryPoint = desc.vertex.entryPoint;
 	vertexState.bufferCount = vertexBuffers.size();
 	vertexState.buffers = vertexBuffers.data();
@@ -346,7 +347,7 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 	std::vector<wgpu::ColorTargetState> colorTargets;
 	std::vector<wgpu::BlendState> blendStates;
 	wgpu::FragmentState fragmentState{};
-	bool hasFragment = desc.fragment.has_value() && desc.fragment->module;
+	bool hasFragment = desc.fragment.has_value() && desc.fragment->shaderModule;
 
 	if (hasFragment)
 	{
@@ -375,7 +376,7 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 			colorTargets.push_back(colorTarget);
 		}
 
-		fragmentState.module = frag.module->handle();
+		fragmentState.module = frag.shaderModule->handle();
 		fragmentState.entryPoint = frag.entryPoint;
 		fragmentState.targetCount = colorTargets.size();
 		fragmentState.targets = colorTargets.data();
@@ -416,7 +417,7 @@ RenderPipeline Device::createRenderPipeline(const RenderPipelineDesc& desc,
 ComputePipeline Device::createComputePipeline(const ComputePipelineDesc& desc,
 	const PipelineLayout* layout)
 {
-	if (!desc.module)
+	if (!desc.shaderModule)
 	{
 		throw std::runtime_error("ComputePipeline requires a shader module");
 	}
@@ -425,7 +426,7 @@ ComputePipeline Device::createComputePipeline(const ComputePipelineDesc& desc,
 	wgpu::ComputePipelineDescriptor pipelineDesc{};
 	pipelineDesc.label = desc.label;
 	pipelineDesc.layout = layout ? layout->handle() : nullptr;
-	pipelineDesc.compute.module = desc.module->handle();
+	pipelineDesc.compute.module = desc.shaderModule->handle();
 	pipelineDesc.compute.entryPoint = desc.entryPoint;
 
 	wgpu::ComputePipeline handle = device_.CreateComputePipeline(&pipelineDesc);

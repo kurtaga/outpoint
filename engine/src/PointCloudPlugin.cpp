@@ -1,14 +1,16 @@
 #include "engine/PointCloudPlugin.hpp"
 
-#include <vector>
+#include <entt/entt.hpp>
 
 #include "core/Assert.hpp"
-#include "renderer/DynamicBuffer.hpp"
 #include "renderer/BindGroup.hpp"
-#include "renderer/ShaderModule.hpp"
+#include "engine/Engine.hpp"
+#include "engine/Type.hpp"
 #include "engine/RenderCaches.hpp"
-#include "engine/PipelineCacheKey.hpp"
+#include "engine/PipelineFamily.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "engine/BindGroupPlugin.hpp"
+#include "engine/ObjectPlugin.hpp"
 #include "engine/RenderGraphPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
@@ -16,237 +18,93 @@
 namespace engine
 {
 
-using namespace entt::literals;
-
-constexpr entt::hashed_string MODEL_KEY = "point_cloud_model"_hs;
-constexpr entt::hashed_string MATERIAL_KEY = "point_cloud_material"_hs;
-constexpr entt::hashed_string SHADER_KEY = "point_cloud_shader"_hs;
-constexpr entt::hashed_string LAYOUT_KEY = "point_cloud_layout"_hs;
-
-struct ModelUniform
+struct PointCloudView
 {
-	glm::mat4 localToCameraMatrix{ 1.0f };
-};
-static_assert(sizeof(ModelUniform) % 16 == 0);
-
-struct MaterialUniform
-{
-	float pointSpacingMeters = 1.0f;
-	float _pad0[3] = { 0.0f };
-};
-static_assert(sizeof(MaterialUniform) % 16 == 0);
-
-struct ModelUniforms
-{
-	renderer::DynamicBuffer<ModelUniform> dynamicBuffer;
-};
-
-struct MaterialUniforms
-{
-	renderer::DynamicBuffer<MaterialUniform> dynamicBuffer;
-};
-
-struct ModelBindGroup
-{
-	renderer::BindGroup bindGroup;
-};
-
-struct MaterialBindGroup
-{
-	renderer::BindGroup bindGroup;
-};
-
-struct PointCloudDrawItem
-{
-	entt::id_type pipelineKey;
-	renderer::BufferSpan points;
-	uint32_t count;
-	uint32_t modelOffset;
-	uint32_t materialOffset;
-};
-
-struct PointCloudDrawList
-{
-	std::vector<PointCloudDrawItem> items;
+	const renderer::RenderPipeline* pipeline;
 };
 
 namespace // anonymous
 {
 
-void prepare_point_cloud_materials(entt::registry& registry,
-	MaterialUniforms& materialUniforms)
+struct PointCloudRenderPipelineFamily
 {
-	materialUniforms.dynamicBuffer.reset();
-
-	for (auto [entity, ex] : registry.view<ExtractedPointCloud>().each())
+	struct Key
 	{
-		uint32_t offset = materialUniforms.dynamicBuffer.push(MaterialUniform{
-			.pointSpacingMeters = ex.pointSpacingMeters
-		});
+		wgpu::TextureFormat colorFormat;
+		wgpu::TextureFormat depthFormat;
+	};
 
-		registry.emplace_or_replace<Offset<MaterialUniform>>(entity,
-			Offset<MaterialUniform>{ .offset = offset });
+	static entt::id_type hash(Key key)
+	{
+		std::size_t seed = 0;
+		core::hash::field(seed, key.colorFormat);
+		core::hash::field(seed, key.depthFormat);
+
+		return core::hash::fold_64_to_32(seed);
 	}
 
-	if (!materialUniforms.dynamicBuffer.empty())
+	static RenderPipelineVariant specialize(Key key)
 	{
-		materialUniforms.dynamicBuffer.flush();
-	}
-}
-
-void prepare_point_cloud_models(entt::registry& registry,
-	ModelUniforms& modelUniforms)
-{
-	modelUniforms.dynamicBuffer.reset();
-
-	auto renderViews = registry.view<View, Relation<RendersTo>>();
-
-	for (auto [viewEntity, renderView, rendersTo] : renderViews.each())
-	{
-		auto* visible = registry.try_get<RenderVisibleEntities>(viewEntity);
-		if (!visible) continue;
-
-		auto it = visible->entities.find(PointCloudClass);
-		if (it == visible->entities.end()) continue;
-
-		for (auto pcEntity : it->second)
-		{
-			auto& exPointCloud = registry.get<ExtractedPointCloud>(pcEntity);
-
-			// Subtract camera position in double precision, then cast to float32.
-			glm::dmat4 cameraRelative = exPointCloud.localToWorldMatrix;
-			cameraRelative[3] -= glm::dvec4(renderView.position, 0.0);
-
-			modelUniforms.dynamicBuffer.push(ModelUniform{
-				.localToCameraMatrix = glm::mat4(cameraRelative),
-			});
-		}
-	}
-
-	if (!modelUniforms.dynamicBuffer.empty())
-	{
-		modelUniforms.dynamicBuffer.flush();
-	}
-}
-
-void prepare_point_cloud_bind_groups(entt::registry& registry,
-	ModelUniforms& modelUniforms, MaterialUniforms& materialUniforms,
-	ModelBindGroup& modelBindGroup, MaterialBindGroup& materialBindGroup,
-	BindGroupLayoutCache& bindGroupLayoutCache)
-{
-	auto& device = registry.ctx().get<renderer::Device>();
-
-	if (!modelUniforms.dynamicBuffer.empty())
-	{
-		modelBindGroup.bindGroup = device.createBindGroup(
-			bindGroupLayoutCache[MODEL_KEY],
-			renderer::BindGroupDesc{
-				.entries = std::array<wgpu::BindGroupEntry, 1>{
-					renderer::bg::buffer(0,
-						modelUniforms.dynamicBuffer.buffer(),
-						0, modelUniforms.dynamicBuffer.alignedSize())
-				},
-				.label = "point_cloud_model_bind_group"
-			});
-	}
-
-	if (!materialUniforms.dynamicBuffer.empty())
-	{
-		materialBindGroup.bindGroup = device.createBindGroup(
-			bindGroupLayoutCache[MATERIAL_KEY],
-			renderer::BindGroupDesc{
-				.entries = std::array<wgpu::BindGroupEntry, 1>{
-					renderer::bg::buffer(0,
-						materialUniforms.dynamicBuffer.buffer(),
-						0, materialUniforms.dynamicBuffer.alignedSize())
-				},
-				.label = "point_cloud_material_bind_group"
-			});
-	}
-}
-
-void prepare_point_cloud_pipelines(entt::registry& registry,
-	ShaderCache& shaders, PipelineLayoutCache& layouts,
-	RenderPipelineCache& pipelines)
-{
-	auto& device = registry.ctx().get<renderer::Device>();
-
-	for (auto [entity, target] :
-		registry.view<ColorTarget>().each())
-	{
-		auto* depth = registry.try_get<DepthTarget>(entity);
-		wgpu::TextureFormat depthFormat = depth
-			? depth->texture.format()
-			: wgpu::TextureFormat::Undefined;
-
-		auto pipelineKey = pipeline::key(RenderPipelineVariant{
-			.shaderKey = SHADER_KEY,
-			.layoutKey = LAYOUT_KEY,
-			.colorFormat = target.format,
-			.depthFormat = depthFormat });
-
-		if (pipelines.contains(pipelineKey))
-		{
-			continue;
-		}
-
-		auto& shader = *shaders[SHADER_KEY];
-		auto& layout = *layouts[LAYOUT_KEY];
-
-		renderer::VertexAttribute attrs[] = {
-			{ 0, wgpu::VertexFormat::Float32x3, 0 },
-			{ 1, wgpu::VertexFormat::Uint32, 12 },
+		RenderPipelineVariant variant{
+			.vertexShaderPath = "assets/shaders/point_cloud/render.wgsl",
+			.vertexBufferLayouts = {
+				renderer::VertexBufferLayout{
+					.stride = sizeof(Point),
+					.stepMode = wgpu::VertexStepMode::Instance,
+					.attributes = {
+						{
+							0,
+							wgpu::VertexFormat::Float32x3,
+							offsetof(Point, position)
+						},
+						{
+							1,
+							wgpu::VertexFormat::Uint32,
+							offsetof(Point, rgba8)
+						},
+					}
+				}
+			},
+			.fragmentShaderPath = "assets/shaders/point_cloud/render.wgsl",
+			.colorTargetStates = { { .format = key.colorFormat } },
+			.bindGroupLayoutIds = {
+				type::id<PerView>(),
+				type::id<PerObject>(),
+			},
+			.label = "point_cloud"
 		};
 
-		renderer::VertexBufferLayout vertexLayout{
-			.stride = sizeof(Point),
-			.stepMode = wgpu::VertexStepMode::Instance,
-			.attributes = attrs
-		};
-
-		renderer::ColorTargetState colorTarget{
-			.format = target.format };
-
-		std::optional<renderer::DepthStencilState> depthStencil;
-		if (depthFormat != wgpu::TextureFormat::Undefined)
+		if (key.depthFormat != wgpu::TextureFormat::Undefined)
 		{
-			depthStencil = renderer::DepthStencilState{
-				.format = depthFormat,
+			variant.depthStencilState = renderer::DepthStencilState{
+				.format = key.depthFormat,
 				.depthWriteEnabled = true,
-				.depthCompare = wgpu::CompareFunction::Less
+				.depthCompare = wgpu::CompareFunction::Less,
 			};
 		}
 
-		pipelines.load(pipelineKey, device,
-			renderer::RenderPipelineDesc{
-				.vertex = {
-					.module = &shader,
-					.entryPoint = "vs_main",
-					.buffers = { &vertexLayout, 1 }
-				},
-				.fragment = renderer::FragmentState{
-					.module = &shader,
-					.entryPoint = "fs_main",
-					.targets = { &colorTarget, 1 }
-				},
-				.depthStencil = depthStencil,
-				.label = "point_cloud_pipeline"
-			}, layout);
+		return variant;
+	}
+};
+
+void extract_point_clouds(entt::registry& render)
+{
+	for (auto&& [entity, extractedPointCloud] :
+		render.view<ExtractedPointCloud>().each())
+	{
+		render.emplace_or_replace<Object>(entity,
+			extractedPointCloud.localToWorldMatrix);
 	}
 }
 
 void queue_point_clouds(entt::registry& render,
-	RenderPipelineCache& pipelines, ModelUniforms& modelUniforms)
+	RenderPipelineCache& pipelines, ShaderModuleCache& shaderModules,
+	BindGroupLayoutCache& bindGroupLayouts, PipelineLayoutCache& layouts)
 {
-	if (modelUniforms.dynamicBuffer.empty())
-	{
-		return;
-	}
+	auto& device = render.ctx().get<renderer::Device>();
 
-	auto views = render.view<View, Relation<RendersTo>>();
-
-	uint32_t globalModelIndex = 0;
-	for (auto [viewEntity, renderView, rendersTo] : views.each())
+	for (auto [viewEntity, renderView, rendersTo] :
+		render.view<View, Relation<RendersTo>>().each())
 	{
 		auto* visible = render.try_get<RenderVisibleEntities>(viewEntity);
 		if (!visible) continue;
@@ -254,8 +112,7 @@ void queue_point_clouds(entt::registry& render,
 		auto it = visible->entities.find(PointCloudClass);
 		if (it == visible->entities.end() || it->second.empty()) continue;
 
-		auto* target =
-			render.try_get<ColorTarget>(rendersTo.target);
+		auto* target = render.try_get<ColorTarget>(rendersTo.target);
 		if (!target) continue;
 
 		auto* depth = render.try_get<DepthTarget>(rendersTo.target);
@@ -263,42 +120,16 @@ void queue_point_clouds(entt::registry& render,
 			? depth->texture.format()
 			: wgpu::TextureFormat::Undefined;
 
-		auto pipelineKey = pipeline::key(RenderPipelineVariant{
-			.shaderKey = SHADER_KEY,
-			.layoutKey = LAYOUT_KEY,
+		PointCloudRenderPipelineFamily::Key key{
 			.colorFormat = target->format,
-			.depthFormat = depthFormat });
+			.depthFormat = depthFormat };
 
-		if (!pipelines.contains(pipelineKey)) continue;
+		const renderer::RenderPipeline& pipeline =
+			pipeline::get_or_create<PointCloudRenderPipelineFamily>(key, device,
+				pipelines, shaderModules, bindGroupLayouts, layouts);
 
-		// Build draw list.
-		PointCloudDrawList drawList;
-		auto& pcEntities = it->second;
-
-		for (uint32_t i = 0; i < pcEntities.size(); i++)
-		{
-			auto& ex = render.get<ExtractedPointCloud>(pcEntities[i]);
-
-			uint32_t modelOffset = (globalModelIndex + i) *
-				static_cast<uint32_t>(
-					modelUniforms.dynamicBuffer.alignedSize());
-
-			uint32_t materialOffset =
-				render.get<Offset<MaterialUniform>>(pcEntities[i]).offset;
-
-			drawList.items.push_back(PointCloudDrawItem{
-				.pipelineKey = pipelineKey,
-				.points = ex.points,
-				.count = ex.count,
-				.modelOffset = modelOffset,
-				.materialOffset = materialOffset,
-			});
-		}
-
-		globalModelIndex += static_cast<uint32_t>(pcEntities.size());
-
-		render.emplace_or_replace<PointCloudDrawList>(
-			viewEntity, std::move(drawList));
+		render.emplace_or_replace<PointCloudView>(viewEntity,
+			PointCloudView{ .pipeline = &pipeline });
 	}
 }
 
@@ -307,13 +138,14 @@ void draw_point_clouds(entt::registry& render)
 	auto& renderGraph = render.ctx().get<renderer::RenderGraph>();
 	auto& device = render.ctx().get<renderer::Device>();
 
-	auto views = render.view<PointCloudDrawList, ViewBindGroup,
-		Offset<ViewUniform>, Relation<RendersTo>>();
-
-	for (auto [viewEntity, drawList, viewBindGroup,
-		viewOffset, rendersTo] : views.each())
+	for (auto [viewEntity, pointCloudView, rendersTo] :
+		render.view<PointCloudView, Relation<RendersTo>>().each())
 	{
-		if (drawList.items.empty()) continue;
+		auto* visible = render.try_get<RenderVisibleEntities>(viewEntity);
+		if (!visible) continue;
+
+		auto it = visible->entities.find(PointCloudClass);
+		if (it == visible->entities.end() || it->second.empty()) continue;
 
 		auto* graphColor =
 			render.try_get<RenderGraphColorTarget>(rendersTo.target);
@@ -327,13 +159,18 @@ void draw_point_clouds(entt::registry& render)
 			? std::optional{ graphDepth->resource }
 			: std::nullopt;
 
+		const renderer::RenderPipeline* pipeline = pointCloudView.pipeline;
+
 		renderGraph.addPass("point_cloud",
 			[colorHandle, depthHandle](renderer::RenderGraphBuilder& builder)
 			{
 				builder.write(colorHandle);
-				if (depthHandle) builder.write(*depthHandle);
+				if (depthHandle)
+				{
+					builder.write(*depthHandle);
+				}
 			},
-			[&render, &device, colorHandle, depthHandle, viewEntity]
+			[&render, &device, colorHandle, depthHandle, viewEntity, pipeline]
 			(renderer::RenderGraphResources& resources)
 			{
 				auto& colorTexture =
@@ -351,8 +188,8 @@ void draw_point_clouds(entt::registry& render)
 				wgpu::RenderPassDepthStencilAttachment depthAttachment{};
 				if (depthHandle)
 				{
-					auto& depthTexture =
-						resources.get<renderer::RenderGraphTexture>(*depthHandle);
+					auto& depthTexture = resources
+						.get<renderer::RenderGraphTexture>(*depthHandle);
 					depthAttachment.view = depthTexture.view;
 					depthAttachment.depthLoadOp = wgpu::LoadOp::Clear;
 					depthAttachment.depthStoreOp = wgpu::StoreOp::Store;
@@ -368,40 +205,26 @@ void draw_point_clouds(entt::registry& render)
 
 				auto pass = encoder.BeginRenderPass(&passDesc);
 
-				auto& dl =
-					render.get<PointCloudDrawList>(viewEntity);
-				auto& pipelines =
-					render.ctx().get<RenderPipelineCache>();
-				auto& vbg =
-					render.get<ViewBindGroup>(viewEntity);
-				auto& vOffset =
-					render.get<Offset<ViewUniform>>(viewEntity);
-				auto& modelBg =
-					render.ctx().get<ModelBindGroup>();
-				auto& materialBg =
-					render.ctx().get<MaterialBindGroup>();
+				pass.SetPipeline(pipeline->handle());
 
-				pass.SetBindGroup(0, vbg.bindGroup.handle(),
-					1, &vOffset.offset);
+				bind::view(pass, 0, { render, viewEntity });
 
-				for (auto& item : dl.items)
+				auto& visibleEntities =
+					render.get<RenderVisibleEntities>(viewEntity).entities;
+				auto vit = visibleEntities.find(PointCloudClass);
+
+				for (auto pcEntity : vit->second)
 				{
-					if (!pipelines.contains(item.pipelineKey)) continue;
+					auto& ex = render.get<ExtractedPointCloud>(pcEntity);
 
-					pass.SetPipeline(pipelines[item.pipelineKey]->handle());
-
-					pass.SetBindGroup(1, modelBg.bindGroup.handle(),
-						1, &item.modelOffset);
-
-					pass.SetBindGroup(2, materialBg.bindGroup.handle(),
-						1, &item.materialOffset);
+					bind::object(pass, 1, { render, pcEntity });
 
 					pass.SetVertexBuffer(0,
-						item.points.buffer->handle(),
-						item.points.offsetBytes,
-						item.points.sizeBytes);
+						ex.points.buffer->handle(),
+						ex.points.offsetBytes,
+						ex.points.sizeBytes);
 
-					pass.Draw(6, item.count);
+					pass.Draw(6, ex.count);
 				}
 
 				pass.End();
@@ -414,7 +237,6 @@ void draw_point_clouds(entt::registry& render)
 
 } // anonymous namespace
 
-
 void PointCloudPlugin::require(Engine& engine)
 {
 	OP_CHECK(engine.hasPlugin<RenderGraphPlugin>() &&
@@ -422,99 +244,16 @@ void PointCloudPlugin::require(Engine& engine)
 
 	OP_CHECK(engine.hasPlugin<VisibilityPlugin>() &&
 		"PointCloudPlugin requires VisibilityPlugin");
+
+	OP_CHECK(engine.hasPlugin<ObjectPlugin>() &&
+		"PointCloudPlugin requires ObjectPlugin");
 }
 
 void PointCloudPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Prepare, &prepare_point_cloud_materials>();
-	engine.addSystem<Render, Prepare, &prepare_point_cloud_models>();
-	engine.addSystem<Render, Prepare, &prepare_point_cloud_bind_groups>();
-	engine.addSystem<Render, Prepare, &prepare_point_cloud_pipelines>();
+	engine.addSystem<Render, Extract, &extract_point_clouds>();
 	engine.addSystem<Render, Queue, &queue_point_clouds>();
 	engine.addSystem<Render, Draw, &draw_point_clouds>();
-}
-
-void PointCloudPlugin::finish(Engine& engine)
-{
-	auto& registry = engine.registry<Render>();
-
-	auto& device = registry.ctx().get<renderer::Device>();
-	auto& shaderCache = registry.ctx().get<ShaderCache>();
-	auto& bindGroupLayoutCache = registry.ctx().get<BindGroupLayoutCache>();
-	auto& layoutCache = registry.ctx().get<PipelineLayoutCache>();
-
-	// Load shader (resolves #include directives).
-	// Relative to cwd. Works whether you run from project root (uses repo assets/)
-	// or from build/<preset>/app/ (uses copied assets/ next to the binary).
-	auto source = renderer::shader::load(
-		"assets/shaders/point_cloud/render.wgsl");
-
-	shaderCache.load(
-		SHADER_KEY,
-		device,
-		renderer::ShaderModuleDesc{
-			.source = source,
-			.label = "point_cloud_shader"
-		});
-
-	registry.ctx().emplace<ModelUniforms>(
-		ModelUniforms{
-			.dynamicBuffer = renderer::DynamicBuffer<ModelUniform>{
-				device,
-				device.limits().minUniformOffsetAlignmentBytes,
-				renderer::BufferUsage::Uniform,
-				"point_cloud_model_dynamic_buffer"
-			}});
-
-	registry.ctx().emplace<MaterialUniforms>(
-		MaterialUniforms{
-			.dynamicBuffer = renderer::DynamicBuffer<MaterialUniform>{
-				device,
-				device.limits().minUniformOffsetAlignmentBytes,
-				renderer::BufferUsage::Uniform,
-				"point_cloud_material_dynamic_buffer"
-			}});
-
-	registry.ctx().emplace<ModelBindGroup>();
-	registry.ctx().emplace<MaterialBindGroup>();
-
-	bindGroupLayoutCache.load(
-		MODEL_KEY,
-		device,
-		renderer::BindGroupLayoutDesc{
-			.entries = std::array<wgpu::BindGroupLayoutEntry, 1>{
-				renderer::bgl::uniform(0,
-				wgpu::ShaderStage::Vertex,
-				sizeof(ModelUniform),
-				true)
-			},
-			.label = "point_cloud_model_bind_group_layout"
-		});
-
-	bindGroupLayoutCache.load(
-		MATERIAL_KEY,
-		device,
-		renderer::BindGroupLayoutDesc{
-			.entries = std::array<wgpu::BindGroupLayoutEntry, 1>{
-				renderer::bgl::uniform(0,
-				wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
-				sizeof(MaterialUniform),
-				true)
-			},
-			.label = "point_cloud_material_bind_group_layout"
-		});
-
-	std::array<wgpu::BindGroupLayout, 3> bindGroupLayouts = {
-		bindGroupLayoutCache[VIEW_KEY]->handle(),
-		bindGroupLayoutCache[MODEL_KEY]->handle(),
-		bindGroupLayoutCache[MATERIAL_KEY]->handle()
-	};
-
-	layoutCache.load(LAYOUT_KEY, device,
-		renderer::PipelineLayoutDesc{
-			.bindGroupLayouts = bindGroupLayouts,
-			.label = "point_cloud_layout"
-		});
 }
 
 } // namespace engine

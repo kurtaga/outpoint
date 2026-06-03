@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
@@ -59,7 +58,7 @@ namespace bgl
 // hasDynamicOffset: allows passing a runtime offset when setting the bind
 // group, which is useful for batching  multiple objects' uniforms in one buffer,
 // then use dynamic offset to select which object's data to use.
-inline wgpu::BindGroupLayoutEntry uniform(uint32_t binding,
+constexpr wgpu::BindGroupLayoutEntry uniform(uint32_t binding,
 	wgpu::ShaderStage visibility, uint64_t minBindingSize = 0,
 	bool hasDynamicOffset = false)
 {
@@ -79,7 +78,7 @@ inline wgpu::BindGroupLayoutEntry uniform(uint32_t binding,
 // Less aggressively cached, so prefer uniforms for small read-only data.
 // readOnly: shader can only read. Enables GPU optimizations and allows
 // the buffer to be bound to multiple shader stages simultaneously.
-inline wgpu::BindGroupLayoutEntry storage(uint32_t binding,
+constexpr wgpu::BindGroupLayoutEntry storage(uint32_t binding,
 	wgpu::ShaderStage visibility, uint64_t minBindingSize = 0,
 	bool readOnly = false, bool hasDynamicOffset = false)
 {
@@ -103,7 +102,7 @@ inline wgpu::BindGroupLayoutEntry storage(uint32_t binding,
 // - Filtering: interpolation enabled (most common)
 // - NonFiltering: no interpolation (integer textures, exact pixel reads)
 // - Comparison: returns 0/1 based on depth comparison (shadow mapping)
-inline wgpu::BindGroupLayoutEntry sampler(
+constexpr wgpu::BindGroupLayoutEntry sampler(
 	uint32_t binding,
 	wgpu::ShaderStage visibility,
 	wgpu::SamplerBindingType type = wgpu::SamplerBindingType::Filtering)
@@ -121,7 +120,7 @@ inline wgpu::BindGroupLayoutEntry sampler(
 // - UnfilterableFloat: HDR formats that can't use linear filtering
 // - Depth: depth textures (for shadow sampling, depth reads)
 // - Sint/Uint: integer textures (IDs, indices, raw data)
-inline wgpu::BindGroupLayoutEntry texture_2D(uint32_t binding,
+constexpr wgpu::BindGroupLayoutEntry texture_2D(uint32_t binding,
 	wgpu::ShaderStage visibility, wgpu::TextureSampleType sampleType,
 	bool multisampled = false)
 {
@@ -136,7 +135,7 @@ inline wgpu::BindGroupLayoutEntry texture_2D(uint32_t binding,
 }
 
 // Cubemap texture (6 faces, for skyboxes, environment reflections).
-inline wgpu::BindGroupLayoutEntry texture_cube(uint32_t binding,
+constexpr wgpu::BindGroupLayoutEntry texture_cube(uint32_t binding,
 	wgpu::ShaderStage visibility, wgpu::TextureSampleType sampleType)
 {
 	wgpu::BindGroupLayoutEntry entry{};
@@ -151,7 +150,7 @@ inline wgpu::BindGroupLayoutEntry texture_cube(uint32_t binding,
 
 // Storage texture (compute shaders that write directly to textures).
 // Unlike sampled textures, these support direct pixel read/write access.
-inline wgpu::BindGroupLayoutEntry storage_texture_2D(uint32_t binding,
+constexpr wgpu::BindGroupLayoutEntry storage_texture_2D(uint32_t binding,
 	wgpu::ShaderStage visibility, wgpu::TextureFormat format,
 	wgpu::StorageTextureAccess access = wgpu::StorageTextureAccess::WriteOnly)
 {

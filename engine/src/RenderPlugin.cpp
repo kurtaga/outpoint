@@ -72,12 +72,7 @@ void extract_windows(entt::registry& render, entt::registry*& main)
 void prepare_surfaces(entt::registry& render)
 {
 	auto& wgpu = render.ctx().get<renderer::WgpuInstance>();
-	auto* device = render.ctx().find<renderer::Device>();
-
-	if (!device)
-	{
-		return;
-	}
+	auto& device = render.ctx().get<renderer::Device>();
 
 	const auto& view = render.view<ExtractedWindow>();
 	for (auto [entity, exWindow] : view.each())
@@ -89,7 +84,7 @@ void prepare_surfaces(entt::registry& render)
 		{
 			renderer::Surface surface{ wgpu, exWindow.agnosticHandle };
 
-			surface.configure(*device, renderer::SurfaceConfig{
+			surface.configure(device, renderer::SurfaceConfig{
 				.width = exWindow.width, .height = exWindow.height });
 
 			windowSurface = &render.emplace<WindowSurface>(entity,
@@ -99,7 +94,7 @@ void prepare_surfaces(entt::registry& render)
 			windowSurface->surface.height() != exWindow.height)
 		{
 			windowSurface->surface
-				.resize(*device, exWindow.width, exWindow.height);
+				.resize(device, exWindow.width, exWindow.height);
 		}
 
 		// Color target (acquired from surface each frame).
@@ -119,7 +114,7 @@ void prepare_surfaces(entt::registry& render)
 		{
 			render.emplace_or_replace<DepthTarget>(entity,
 				DepthTarget{ 
-					.texture = device->createTexture(
+					.texture = device.createTexture(
 						renderer::TextureDesc{
 							.width = target.width,
 							.height = target.height,
@@ -148,21 +143,24 @@ void present_surfaces(entt::registry& render)
 
 void RenderPlugin::build(Engine& engine)
 {
-	// Create render world with stages.
+	// Create render world.
 	engine.addWorld<Render>();
 
+	// Add stages.
 	engine.addSchedule<Render, PreStartup>();
 	engine.addSchedule<Render, Startup>();
 	engine.addSchedule<Render, PostStartup>();
 	engine.addSchedule<Render, Prepare>();
+	engine.addSchedule<Render, Build>();
 	engine.addSchedule<Render, Queue>();
 	engine.addSchedule<Render, PreDraw>();
 	engine.addSchedule<Render, Draw>();
 	engine.addSchedule<Render, PostDraw>();
 	engine.addSchedule<Render, Present>();
 
+	// Order stages.
 	engine.startupOrder<Render, PreStartup, Startup, PostStartup>();
-	engine.order<Render, Prepare, Queue, PreDraw, Draw, PostDraw, Present>();
+	engine.order<Render, Prepare, Build, Queue, PreDraw, Draw, PostDraw, Present>();
 
 	// Add extract infrastructure.
 	engine.addPlugin(ExtractPlugin<Render, Extract>{});
@@ -170,10 +168,17 @@ void RenderPlugin::build(Engine& engine)
 	auto& mainRegistry = engine.registry<Main>();
 	auto& renderRegistry = engine.registry<Render>();
 
-	renderRegistry.ctx().emplace<renderer::WgpuInstance>();
+	auto& wgpu = renderRegistry.ctx().emplace<renderer::WgpuInstance>();
+
+	// FIXME: dropped compatible surface heuristic for adapter selection
+	// due to additional complexity it introduces.
+	// On single GPU devices there should be no difference,
+	// while multi GPU environments could cause issues.
+	renderRegistry.ctx()
+		.emplace<renderer::Device>(wgpu, renderer::DeviceDesc{});
 
 	renderRegistry.ctx().emplace<SamplerCache>();
-	renderRegistry.ctx().emplace<ShaderCache>();
+	renderRegistry.ctx().emplace<ShaderModuleCache>();
 	renderRegistry.ctx().emplace<BindGroupLayoutCache>();
 	renderRegistry.ctx().emplace<PipelineLayoutCache>();
 	renderRegistry.ctx().emplace<RenderPipelineCache>();
@@ -181,6 +186,7 @@ void RenderPlugin::build(Engine& engine)
 	renderRegistry.ctx().emplace<TextureCache>();
 
 	engine.addSystem<Render, Extract, &clear_temporaries>();
+
 
 	if (engine.hasPlugin<WindowPlugin>())
 	{
@@ -200,33 +206,5 @@ void RenderPlugin::build(Engine& engine)
 		OP_LOG_INFO("RenderPlugin in headless mode");
 	}
 }
-
-void RenderPlugin::finish(Engine& engine)
-{
-	auto& mainRegistry = engine.registry<Main>();
-	auto& renderRegistry = engine.registry<Render>();
-
-	auto& wgpu = renderRegistry.ctx().get<renderer::WgpuInstance>();
-
-	if (engine.hasPlugin<WindowPlugin>())
-	{
-		const auto& primaryWindow =
-			mainRegistry.view<PrimaryWindow, Window>().front();
-
-		auto& window = mainRegistry.get<Window>(primaryWindow);
-
-		renderer::Surface surface{ wgpu, native_to_agnostic_handle(
-				window.instance.nativeHandle()) };
-
-		renderRegistry.ctx().emplace<renderer::Device>(wgpu, surface,
-			renderer::DeviceDesc{});
-	}
-	else
-	{
-		renderRegistry.ctx()
-			.emplace<renderer::Device>(wgpu,renderer::DeviceDesc{});
-	}
-}
-
 
 } // namespace engine

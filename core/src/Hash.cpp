@@ -56,6 +56,14 @@ void field(std::size_t& seed, double value)
 	combine(seed, static_cast<std::size_t>(std::bit_cast<uint64_t>(value)));
 }
 
+void field(std::size_t& seed, std::string_view value)
+{
+	for (char c : value)
+	{
+		core::hash::field(seed, c);
+	}
+}
+
 // Fold a 64-bit hash to 32-bit by XORing high and low halves.
 // Preserves more entropy than simple truncation.
 std::uint32_t fold_64_to_32(std::size_t hash)

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <string_view>
 
 namespace core::hash
 {
@@ -41,6 +42,8 @@ void field(std::size_t& seed, bool value);
 void field(std::size_t& seed, float value);
 
 void field(std::size_t& seed, double value);
+
+void field(std::size_t& seed, std::string_view value);
 
 // Safe to call even if input is already 32-bit (high half is zero).
 std::uint32_t fold_64_to_32(std::size_t hash);

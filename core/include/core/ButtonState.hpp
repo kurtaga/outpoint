@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <array>
 
-namespace engine
+namespace core
 {
 
 template<typename T, size_t N>

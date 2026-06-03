@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "platform/Window.hpp"
 #include "renderer/Surface.hpp"
 #include "renderer/Texture.hpp"
 #include "engine/ExtractPlugin.hpp"
@@ -22,6 +23,10 @@ struct Extract
 };
 
 struct Prepare
+{
+};
+
+struct Build
 {
 };
 
@@ -63,7 +68,7 @@ struct ExtractedWindow
 struct WindowSurface
 {
     static constexpr bool in_place_delete = true;
-
+	std::shared_ptr<platform::Window> window; // keep alive
 	renderer::Surface surface;
 };
 
@@ -82,17 +87,9 @@ struct DepthTarget
 	renderer::Texture texture;
 };
 
-template <typename T>
-struct Offset
-{
-	uint32_t offset = 0;
-};
-
 struct RenderPlugin
 {
 	void build(Engine& engine);
-
-	void finish(Engine& engine);
 };
 
 } // namespace engine

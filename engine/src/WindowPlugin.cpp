@@ -11,6 +11,15 @@ namespace engine
 namespace // anonymous
 {
 
+void spawn_primary_window(entt::registry& registry,
+	WindowDesc& primaryWindowDesc)
+{
+	entt::entity entity = registry.create();
+	registry.emplace<WindowDesc>(entity, primaryWindowDesc);
+	registry.emplace<PrimaryWindow>(entity);
+}
+
+
 void flush_platform_events(entt::dispatcher& dispatcher,
 	entt::view<entt::get_t<Window>> view)
 {
@@ -125,18 +134,10 @@ void WindowPlugin::build(Engine& engine)
 	registry.ctx().get<entt::dispatcher>().sink<WindowCloseEvent>()
 		.connect<&on_window_close>(registry);
 
+	engine.addSystem<Main, PreStartup, &spawn_primary_window>();
 	engine.addSystem<Main, Input, &flush_platform_events>();
 	engine.addSystem<Main, PostUpdate, &dispatch_window_close>();
 	engine.addSystem<Main, PostUpdate, &check_primary_window_closed>();
-}
-
-void WindowPlugin::finish(Engine& engine)
-{
-	auto& registry = engine.registry<Main>();
-
-	entt::entity entity = registry.create();
-	registry.emplace<WindowDesc>(entity, primaryWindowDesc);
-	registry.emplace<PrimaryWindow>(entity);
 }
 
 } // namespace engine

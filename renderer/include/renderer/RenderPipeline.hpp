@@ -1,6 +1,6 @@
 #pragma once
 
-#include <cstdint>
+#include <vector>
 #include <optional>
 #include <span>
 #include <string>
@@ -16,27 +16,27 @@ class ShaderModule;
 // Vertex attribute within a buffer.
 struct VertexAttribute
 {
-	uint32_t shaderLocation;          // @location(N) in shader
-	wgpu::VertexFormat format;        // Float32x3, Float32x2, etc.
-	uint64_t offset;                  // byte offset within vertex
+	uint32_t shaderLocation; // @location(N) in shader
+	wgpu::VertexFormat format; // Float32x3, Float32x2, etc.
+	uint64_t offset; // byte offset within vertex
 };
 
 // Layout of a single vertex buffer.
-// Non-owning view - caller must keep attributes alive during creation.
+// Owns "attributes" as it is reused in engine::PipelineVariant,
+// which is owning.
 struct VertexBufferLayout
 {
 	uint64_t stride; // bytes per vertex
 	wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
-	std::span<const VertexAttribute> attributes;
+	std::vector<VertexAttribute> attributes;
 };
 
 // Vertex shader stage.
-// Non-owning view - caller must keep data alive during creation.
 struct VertexState
 {
-	const ShaderModule* module = nullptr;
+	const ShaderModule* shaderModule = nullptr;
 	std::string_view entryPoint = "vs_main";
-	std::span<const VertexBufferLayout> buffers;
+	std::span<const VertexBufferLayout> bufferLayouts;
 };
 
 // Blend component (for color or alpha).
@@ -111,7 +111,7 @@ inline BlendState premultiplied_alpha()
 // Single color attachment output.
 struct ColorTargetState
 {
-	wgpu::TextureFormat format;
+	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;;
 	std::optional<BlendState> blend = std::nullopt;
 	wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
 };
@@ -120,7 +120,7 @@ struct ColorTargetState
 // Non-owning view - caller must keep data alive during creation.
 struct FragmentState
 {
-	const ShaderModule* module = nullptr;
+	const ShaderModule* shaderModule = nullptr;
 	std::string_view entryPoint = "fs_main";
 	std::span<const ColorTargetState> targets;
 };
