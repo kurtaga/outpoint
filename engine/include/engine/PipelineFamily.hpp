@@ -96,6 +96,20 @@ const renderer::RenderPipeline& get_or_create(const typename Family::Key& key,
 		shaderModules, bindGroupLayouts, layouts);
 }
 
+// Convenience: pull the device + caches from the registry context.
+template <RenderPipelineFamily Family>
+const renderer::RenderPipeline& get_or_create(entt::registry& registry,
+	const typename Family::Key& key)
+{
+	auto& ctx = registry.ctx();
+	return get_or_create<Family>(key,
+		ctx.get<renderer::Device>(),
+		ctx.get<RenderPipelineCache>(),
+		ctx.get<ShaderModuleCache>(),
+		ctx.get<BindGroupLayoutCache>(),
+		ctx.get<PipelineLayoutCache>());
+}
+
 } // namespace pipeline
 
 } // namespace engine

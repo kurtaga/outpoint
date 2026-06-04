@@ -68,12 +68,15 @@ struct ExtractedWindow
 struct WindowSurface
 {
     static constexpr bool in_place_delete = true;
+
 	std::shared_ptr<platform::Window> window; // keep alive
 	renderer::Surface surface;
 };
 
 struct ColorTarget
 {
+	static constexpr bool in_place_delete = true;
+
 	wgpu::TextureView view;
 	wgpu::TextureFormat format;
 	uint32_t width;

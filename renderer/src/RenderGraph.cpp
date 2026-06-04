@@ -3,51 +3,36 @@
 namespace renderer
 {
 
-void RenderGraph::addPass(std::string_view label,
-	std::function<void(RenderGraphBuilder&)> setup,
-	std::function<void(RenderGraphResources&)> execute)
-{
-	RenderGraphPass& pass = passes_.emplace_back(RenderGraphPass{
-		.label = std::string(label),
-		.execute = std::move(execute)
-	});
-
-	RenderGraphBuilder builder(*this, pass);
-	setup(builder);
-}
-
 void RenderGraph::compile()
 {
-	auto& entries = resources_.entries_;
+	auto& nodes = resources_.nodes_;
 
-	// Step 1: Count readers for each resource.
-	for (auto& entry : entries)
+	// Count.
+	for (uint32_t passIndex = 0; passIndex < passes_.size(); passIndex++)
 	{
-		entry.readerCount = 0;
-	}
+		RenderGraphPass& pass = passes_[passIndex];
 
-	for (auto& pass : passes_)
-	{
-		for (auto handle : pass.reads)
+		for (RenderGraphResource handle : pass.reads)
 		{
-			entries[handle].readerCount++;
+			nodes[handle].readerCount++;
 		}
-	}
 
-	// Step 2: Initialize pass output counts.
-	for (auto& pass : passes_)
-	{
+		for (RenderGraphResource handle : pass.writes)
+		{
+			// NOTE: write produces a new node always.
+			nodes[handle].producer = static_cast<int32_t>(passIndex);
+		}
+
 		pass.outputReaderCount = static_cast<uint32_t>(pass.writes.size());
 	}
 
-	// Step 3: Cull - flood fill from unreferenced resources.
+	// Cull (from unreferenced resources).
 	std::vector<RenderGraphResource> unreferenced;
-	for (uint32_t i = 0; i < entries.size(); ++i)
+	for (uint32_t nodeIndex = 0; nodeIndex < nodes.size(); nodeIndex++)
 	{
-		if (entries[i].type == RenderGraphResourceType::Transient
-			&& entries[i].readerCount == 0)
+		if (nodes[nodeIndex].readerCount == 0)
 		{
-			unreferenced.push_back(i);
+			unreferenced.push_back(nodeIndex);
 		}
 	}
 
@@ -56,29 +41,31 @@ void RenderGraph::compile()
 		auto handle = unreferenced.back();
 		unreferenced.pop_back();
 
-		for (auto& pass : passes_)
+		int32_t producerPassIndex = nodes[handle].producer;
+
+		if (producerPassIndex < 0)
 		{
-			for (auto written : pass.writes)
+			continue;
+		}
+
+		RenderGraphPass& producerPass = passes_[producerPassIndex];
+
+		if (producerPass.hasSideEffect)
+		{
+			continue;
+		}
+
+		producerPass.outputReaderCount--;
+
+		if (producerPass.outputReaderCount == 0)
+		{
+			for (RenderGraphResource previousHandle : producerPass.reads)
 			{
-				if (written != handle)
+				nodes[previousHandle].readerCount--;
+
+				if (nodes[previousHandle].readerCount == 0)
 				{
-					continue;
-				}
-
-				pass.outputReaderCount--;
-
-				if (pass.outputReaderCount == 0 && !pass.hasSideEffect)
-				{
-					for (auto read : pass.reads)
-					{
-						entries[read].readerCount--;
-
-						if (entries[read].type == RenderGraphResourceType::Transient
-							&& entries[read].readerCount == 0)
-						{
-							unreferenced.push_back(read);
-						}
-					}
+					unreferenced.push_back(previousHandle);
 				}
 			}
 		}
@@ -94,25 +81,41 @@ void RenderGraph::execute()
 	{
 		if (entry.type == RenderGraphResourceType::Transient)
 		{
-			std::visit([&](auto& resource) { resource.create(device_); }, entry.data);
+			std::visit(
+				[&](auto& resource)
+				{
+					resource.create(device_);
+				}, entry.data);
 		}
 	}
+
+	// Create command encoder.
+	wgpu::CommandEncoder encoder = device_.createCommandEncoder("render_graph");
+	RenderGraphContext context{ resources_, encoder };
 
 	// Run surviving passes in registration order.
 	for (auto& pass : passes_)
 	{
 		if (pass.outputReaderCount > 0 || pass.hasSideEffect)
 		{
-			pass.execute(resources_);
+			pass.execute(context);
 		}
 	}
+
+	// Submit commands.
+	wgpu::CommandBuffer commands = encoder.Finish();
+	device_.submit({ &commands, 1});
 
 	// Destroy all transient resources.
 	for (auto& entry : entries)
 	{
 		if (entry.type == RenderGraphResourceType::Transient)
 		{
-			std::visit([&](auto& resource) { resource.destroy(); }, entry.data);
+			std::visit(
+				[&](auto& resource)
+				{
+					resource.destroy();
+				}, entry.data);
 		}
 	}
 }
@@ -120,6 +123,7 @@ void RenderGraph::execute()
 void RenderGraph::reset()
 {
 	passes_.clear();
+	resources_.nodes_.clear();
 	resources_.entries_.clear();
 }
 

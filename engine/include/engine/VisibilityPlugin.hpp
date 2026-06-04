@@ -1,10 +1,13 @@
 #pragma once
 
+#include <span>
+
 #include "core/Assert.hpp"
 #include "engine/RenderLayers.hpp"
 #include "engine/Relation.hpp"
 #include "engine/Engine.hpp"
 #include "engine/CameraPlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
 
 namespace engine
 {
@@ -72,15 +75,6 @@ void reset_visibility(entt::registry& registry,
 	}
 }
 
-void reset_render_visibility(entt::registry& registry,
-	entt::view<entt::get_t<RenderVisibleEntities>> visibleView)
-{
-	for (auto [entity, renderVisible] : visibleView.each())
-	{
-		renderVisible.entities.clear();
-	}
-}
-
 void check_visibility(entt::registry& registry,
 	entt::view<entt::get_t<const ActiveCamera,
 	const Camera, VisibleEntities>> camerasView,
@@ -114,6 +108,44 @@ void check_visibility(entt::registry& registry,
 	}
 }
 
+void reset_render_visibility(entt::registry& registry,
+	entt::view<entt::get_t<RenderVisibleEntities>> visibleView)
+{
+	for (auto [entity, renderVisible] : visibleView.each())
+	{
+		renderVisible.entities.clear();
+	}
+}
+
+void extract_visibility(entt::registry& renderRegistry,
+	entt::registry*& mainRegistry)
+{
+	for (auto&& [mainCamera, visible, synced] :
+		mainRegistry->view<VisibleEntities, SyncedTo<Render>>().each())
+	{
+		entt::entity renderCamera = synced;
+
+		auto& renderVisible =
+			renderRegistry.get_or_emplace<RenderVisibleEntities>(renderCamera);
+
+		for (auto&& [classId, mainEntities] : visible.entities)
+		{
+			auto& renderEntities = renderVisible.entities[classId];
+
+			for (auto mainEntity : mainEntities)
+			{
+				auto* renderEntity =
+					mainRegistry->try_get<SyncedTo<Render>>(mainEntity);
+
+				if (renderEntity)
+				{
+					renderEntities.push_back(*renderEntity);
+				}
+			}
+		}
+	}
+}
+
 } // anonymous namespace
 
 struct VisibilityPlugin
@@ -129,6 +161,7 @@ struct VisibilityPlugin
 		engine.addSystem<Main, PostUpdate, &reset_visibility>();
 		engine.addSystem<Main, PostUpdate, &check_visibility>();
 		engine.addSystem<Render, Extract, &reset_render_visibility>();
+		engine.addSystem<Render, Extract, &extract_visibility>();
 	}
 };
 

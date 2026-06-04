@@ -3,6 +3,7 @@
 #include "core/Assert.hpp"
 #include "engine/Engine.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "engine/RenderCaches.hpp"
 
 namespace engine
 {
@@ -24,7 +25,9 @@ void begin_render_graph(entt::registry& registry,
 		registry.emplace_or_replace<RenderGraphColorTarget>(entity,
 			RenderGraphColorTarget{
 				.resource = renderGraph.resources().import(
-					renderer::RenderGraphTexture{ .view = colorTarget.view })
+					renderer::RenderGraphTexture{
+						.desc = { .format = colorTarget.format },
+						.view = colorTarget.view })
 			});
 
 		if (auto* depth = registry.try_get<DepthTarget>(entity))
@@ -33,6 +36,7 @@ void begin_render_graph(entt::registry& registry,
 				RenderGraphDepthTarget{
 					.resource = renderGraph.resources().import(
 						renderer::RenderGraphTexture{
+							.desc = { .format = depth->texture.format() },
 							.view = depth->texture.createView()
 						})
 				});

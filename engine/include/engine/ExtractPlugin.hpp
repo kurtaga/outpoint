@@ -43,12 +43,18 @@ struct SyncedTo
 			removed.storage.emplace(entity, syncedTo.entity);
 		}
 	}
+
+	constexpr operator entt::entity() const noexcept { return entity; }
 };
 
+// Specialize as we don't want to destroy entities in the main world,
+// when the synced entity gets destroyed in the target world.
 template<>
 struct SyncedTo<Main>
 {
 	entt::entity entity = entt::null;
+
+	constexpr operator entt::entity() const noexcept { return entity; }
 };
 
 namespace detail

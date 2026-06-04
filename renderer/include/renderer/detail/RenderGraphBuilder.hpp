@@ -16,34 +16,35 @@ public:
 	template<typename T>
 	RenderGraphResource create(std::string_view label, T data)
 	{
-		auto& entries = graph_.resources_.entries_;
-		uint32_t index = static_cast<uint32_t>(entries.size());
-		entries.push_back(RenderGraphResourceEntry{
-			.label = std::string(label),
-			.type = RenderGraphResourceType::Transient,
-			.data = std::move(data)
-		});
-		pass_.creates.push_back(index);
-		return index;
+		RenderGraphResource handle =
+			graph_.resources_.create(std::move(data), label);
+
+		pass_.creates.push_back(handle);
+
+		return handle;
 	}
 
-	RenderGraphResource read(RenderGraphResource resource)
+	RenderGraphResource read(RenderGraphResource handle)
 	{
-		pass_.reads.push_back(resource);
-		return resource;
+		pass_.reads.push_back(handle);
+
+		return handle;
 	}
 
-	RenderGraphResource write(RenderGraphResource resource)
+	void write(RenderGraphResource& handle)
 	{
-		pass_.writes.push_back(resource);
+		RenderGraphResourceEntry& entry = graph_.resources_.entry(handle);
 
-		auto& entries = graph_.resources_.entries_;
-		if (entries[resource].type == RenderGraphResourceType::Imported)
+		if (entry.type == RenderGraphResourceType::Imported)
 		{
 			pass_.hasSideEffect = true;
 		}
 
-		return resource;
+		pass_.reads.push_back(handle); // writing reads the prior version first
+		RenderGraphResource next = graph_.resources_.bump(handle);
+		pass_.writes.push_back(next);
+
+		handle = next; // advance the caller's handle to the new version
 	}
 
 	void setSideEffect()

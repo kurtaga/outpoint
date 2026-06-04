@@ -2,14 +2,11 @@
 
 #include <glm/glm.hpp>
 
-#include "renderer/BufferSpan.hpp"
+#include "renderer/Buffer.hpp"
 #include "engine/Engine.hpp"
 
 namespace engine
 {
-
-inline constexpr entt::id_type PointCloudClass =
-	entt::hashed_string::value("point_cloud");
 
 struct Point
 {
@@ -17,17 +14,27 @@ struct Point
 	uint32_t rgba8;
 };
 
+struct Points
+{
+	std::vector<Point> data;
+};
+
+struct PointsBuffer
+{
+	renderer::Buffer points;
+	uint32_t count = 0;
+};
+
 struct PointCloud
 {
-	std::vector<Point> points;
+	// TODO: point spacing...
+	uint32_t notTag = 0;
 };
 
 struct ExtractedPointCloud
 {
-	renderer::BufferSpan points;
-	uint32_t count;
-	float pointSpacingMeters = 1.0f;
-	glm::dmat4 localToWorldMatrix{ 1.0 };
+	// TODO: point spacing...
+	uint32_t notTag = 0;
 };
 
 struct PointCloudPlugin

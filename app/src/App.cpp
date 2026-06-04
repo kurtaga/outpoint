@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <thread>
+#include <vector>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -25,25 +26,16 @@
 #include "engine/RenderGraphPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/HelloTrianglePlugin.hpp"
-#include "renderer/Device.hpp"
-#include "renderer/Buffer.hpp"
-#include "tiles3d/Tiles3dPlugin.hpp"
+#include "engine/Type.hpp"
 
 namespace
 {
 
-renderer::Buffer g_demoPointBuffer;
-bool g_demoBufferReady = false;
-
-void create_demo_points(entt::registry& render)
+std::vector<engine::Point> make_grid_points()
 {
-	if (g_demoBufferReady) return;
-
-	auto* device = render.ctx().find<renderer::Device>();
-	if (!device) return;
-
 	constexpr uint32_t N = 100;
 	constexpr uint32_t count = N * N * N;
+
 	std::vector<engine::Point> points;
 	points.reserve(count);
 
@@ -70,62 +62,7 @@ void create_demo_points(entt::registry& render)
 		}
 	}
 
-	g_demoPointBuffer = device->createBuffer(renderer::BufferDesc{
-		.size = count * sizeof(engine::Point),
-		.usage = renderer::BufferUsage::Vertex,
-		.label = "demo_points"
-	});
-
-	device->writeBuffer(g_demoPointBuffer, 0,
-		std::as_bytes(std::span{ points }));
-
-	g_demoBufferReady = true;
-
-	std::cout << "Created demo point cloud: " << count << " points" << std::endl;
-}
-
-void extract_demo_points(entt::registry& render)
-{
-	if (!g_demoBufferReady) return;
-
-	constexpr uint32_t count = 100 * 100 * 100;
-
-	auto cameras = render.view<engine::View,
-		engine::Relation<engine::RendersTo>>();
-
-	for (auto [camEntity, view, rendersTo] : cameras.each())
-	{
-		auto entity = render.create();
-		render.emplace<engine::Temporary>(entity);
-		render.emplace<engine::ExtractedPointCloud>(entity,
-			engine::ExtractedPointCloud{
-				.points = renderer::BufferSpan{
-					.buffer = &g_demoPointBuffer,
-					.offsetBytes = 0,
-					.sizeBytes = count * sizeof(engine::Point)
-				},
-				.count = count,
-				.pointSpacingMeters = 1.0f,
-				.localToWorldMatrix = glm::dmat4{ 1.0 }
-			});
-
-		auto& visible = render.get_or_emplace<
-			engine::RenderVisibleEntities>(camEntity);
-		visible.entities[engine::PointCloudClass]
-			.push_back(entity);
-	}
-}
-
-void on_tileset_loaded(entt::registry& registry,
-	const tiles3d::Tileset3dLoadEvent& event)
-{
-	for (auto [entity, orbit] :
-		registry.view<engine::OrbitCameraControl>().each())
-	{
-		// Camera orbits around tileset center in ECEF.
-		// Camera-relative rendering in Prepare handles precision.
-		orbit.target = event.center;
-	}
+	return points;
 }
 
 void setup_scene(entt::registry& registry)
@@ -136,61 +73,28 @@ void setup_scene(entt::registry& registry)
 	entt::entity viewGroup = registry.create();
 	registry.emplace<engine::ViewGroup>(viewGroup);
 
-	entt::entity viewGroup2 = registry.create();
-	registry.emplace<engine::ViewGroup>(viewGroup2);
-
 	entt::entity camera = registry.create();
 	registry.emplace<engine::SyncTo<engine::Render>>(camera);
 	registry.emplace<engine::ActiveCamera>(camera);
 	registry.emplace<engine::Camera>(camera);
+	registry.emplace<engine::VisibleEntities>(camera);
 	registry.emplace<engine::PerspectiveProjection>(camera);
 	registry.emplace<engine::OrbitCameraControl>(camera);
 	registry.emplace<engine::Relation<engine::RendersTo>>(
 		camera, primaryWindow);
 	registry.emplace<engine::Relation<engine::InViewGroup>>(camera, viewGroup);
 
-
-	// Listen for tileset root load to center camera.
-	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
-	dispatcher.sink<tiles3d::Tileset3dLoadEvent>()
-		.connect<&on_tileset_loaded>(registry);
-
-	// Test tileset.
-	auto& tilesetContext =
-		registry.ctx().get<tiles3d::TilesetContext>();
-	entt::entity tileset = registry.create();
-	registry.emplace<engine::Transform>(tileset);
-	// registry.emplace<tiles3d::Tileset3dDesc>(tileset, tiles3d::Tileset3dDesc{
-	// 	.ion = tiles3d::IonSource{
-	// 		.assetId = 4513987,
-	// 		//.assetId = 4224725,
-	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-	// 		"eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9."
-	// 		"cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
-			//.accessToken =
-			//	"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
-			//	"eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2Uz"
-			//	"MzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9."
-			//	"4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA"
-			}
-		//.uri = "file:///D:/Projects/outpoint/assets/tilesets/demo/tileset.json"
-		// });
-
-	// Second window.
-	/*entt::entity window2 = registry.create();
-	registry.emplace<engine::WindowDesc>(window2, engine::WindowDesc{
-		.width = 800, .height = 600, .title = "Second Window"
-	});
-
-	entt::entity camera2 = registry.create();
-	registry.emplace<engine::SyncTo<engine::Render>>(camera2);
-	registry.emplace<engine::ActiveCamera>(camera2);
-	registry.emplace<engine::Camera>(camera2);
-	registry.emplace<engine::PerspectiveProjection>(camera2);
-	registry.emplace<engine::OrbitCameraControl>(camera2);
-	registry.emplace<engine::Relation<engine::RendersTo>>(
-		camera2, window2);
-	registry.emplace<engine::Relation<engine::InViewGroup>>(camera2, viewGroup2);*/
+	// Manual point cloud: spawned in the main world. Extract hands the CPU
+	// points to the render world; prepare uploads them to a GPU buffer.
+	entt::entity cloud = registry.create();
+	registry.emplace<engine::PointCloud>(cloud);
+	registry.emplace<engine::Points>(cloud, make_grid_points());
+	registry.emplace<engine::Transform>(cloud);
+	registry.emplace<engine::Visibility>(cloud);
+	registry.emplace<engine::VisibilityClass>(cloud,
+		engine::VisibilityClass{ engine::type::id<engine::PointCloud>() });
+	registry.emplace<engine::SyncTo<engine::Render>>(cloud);
+}
 
 } // anonymous namespace
 
@@ -209,7 +113,6 @@ void App::run()
 
 	Engine engine;
 
-
 	engine.addPlugin(TimePlugin{});
 	engine.addPlugin(ThreadPoolPlugin{});
 	engine.addPlugin(GlfwPlugin{});
@@ -222,18 +125,11 @@ void App::run()
 	//engine.addPlugin(PipelinedPlugin<Render>{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
-
-	// Must run after reset_render_visibility and before extract_point_clouds.
-	engine.addSystem<Render, Extract, &extract_demo_points>();
-
 	engine.addPlugin(OrbitCameraControlPlugin{});
 	engine.addPlugin(RenderGraphPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
-	engine.addPlugin(tiles3d::Tiles3dPlugin{});
 
 	engine.addSystem<Main, Startup, &setup_scene>();
-
-	engine.addSystem<Render, Prepare, &create_demo_points>();
 
 	engine.run();
 }
@@ -241,7 +137,8 @@ void App::run()
 void App::init()
 {
 	std::cout << "App name: " << settings_.appName << std::endl;
-	std::cout << "App version: " << std::string(settings_.appVersion) << std::endl;
+	std::cout << "App version: "
+		<< std::string(settings_.appVersion) << std::endl;
 }
 
 } // namespace app
