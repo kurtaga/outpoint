@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 #include "renderer/RenderGraph.hpp"
 
 namespace renderer
@@ -14,10 +16,10 @@ public:
 	}
 
 	template<typename T>
-	RenderGraphResource create(std::string_view label, T data)
+	[[nodiscard]] RenderGraphResource create(T data)
 	{
 		RenderGraphResource handle =
-			graph_.resources_.create(std::move(data), label);
+			graph_.resources_.create(std::move(data));
 
 		pass_.creates.push_back(handle);
 
@@ -31,20 +33,29 @@ public:
 		return handle;
 	}
 
-	void write(RenderGraphResource& handle)
+	[[nodiscard]] RenderGraphResource write(RenderGraphResource handle)
 	{
 		RenderGraphResourceEntry& entry = graph_.resources_.entry(handle);
 
 		if (entry.type == RenderGraphResourceType::Imported)
 		{
-			pass_.hasSideEffect = true;
+			setSideEffect();
 		}
 
-		pass_.reads.push_back(handle); // writing reads the prior version first
-		RenderGraphResource next = graph_.resources_.bump(handle);
+		// Created by this pass?
+		bool created = std::ranges::find(pass_.creates,
+			handle) != pass_.creates.end();
+
+		if (!created)
+		{
+			pass_.reads.push_back(handle); // edge to prior version
+		}
+
+		const RenderGraphResource next = graph_.resources_.bump(handle);
 		pass_.writes.push_back(next);
 
-		handle = next; // advance the caller's handle to the new version
+		return next; // advance the caller's handle to the new version
+
 	}
 
 	void setSideEffect()

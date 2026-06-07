@@ -3,6 +3,20 @@
 namespace renderer
 {
 
+void RenderGraph::addPass(std::string_view label,
+	std::function<void(RenderGraphBuilder&)> setup,
+	std::function<void(RenderGraphContext&)> execute)
+{
+	RenderGraphPass& pass = passes_.emplace_back(RenderGraphPass{
+		.label = std::string(label) });
+
+	pass.execute = std::move(execute);
+
+	// setup runs now: it records this pass's reads/writes/creates.
+	RenderGraphBuilder builder(*this, pass);
+	setup(builder);
+}
+
 void RenderGraph::compile()
 {
 	auto& nodes = resources_.nodes_;

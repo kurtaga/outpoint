@@ -10,25 +10,6 @@
 namespace renderer
 {
 
-struct ColorAttachment
-{
-	RenderGraphResource handle;
-	wgpu::Color clearColor = { 0.0f, 0.0f, 0.0f, 1.0f };
-};
-
-struct DepthAttachment
-{
-	RenderGraphResource handle;
-	float clearDepth = 1.0f;
-};
-
-// Reusable pass Data for a standard 3D pass: one color + one depth target.
-struct RenderTargets
-{
-	RenderGraphResource color;
-	RenderGraphResource depth;
-};
-
 class RenderGraphContext
 {
 public:
@@ -39,37 +20,39 @@ public:
 	}
 
 	wgpu::RenderPassEncoder beginRenderPass(
-		std::initializer_list<ColorAttachment> colorAttachments,
-		std::optional<DepthAttachment> depthAttachment = std::nullopt)
+		std::initializer_list<RenderGraphResource> colorAttachments,
+		std::optional<RenderGraphResource> depthAttachment = std::nullopt)
 	{
 		std::array<wgpu::RenderPassColorAttachment, 8> wgpuColorAttachments{};
 		uint32_t colorAttachmentsCount = 0;
-		for (const ColorAttachment& attachment : colorAttachments)
+		for (RenderGraphResource handle : colorAttachments)
 		{
-			bool first = resources_.node(attachment.handle).version == 1;
+			RenderGraphTexture& texture =
+				resources_.data<RenderGraphTexture>(handle);
+			bool first = resources_.node(handle).version == 1;
 
 			wgpuColorAttachments[colorAttachmentsCount++] =
 				wgpu::RenderPassColorAttachment{
-				.view = resources_
-					.data<RenderGraphTexture>(attachment.handle).view,
+				.view = texture.view,
 				.loadOp = first ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load,
 				.storeOp = wgpu::StoreOp::Store,
-				.clearValue = attachment.clearColor
+				.clearValue = texture.clearColor
 				};
 		}
 
 		wgpu::RenderPassDepthStencilAttachment wgpuDepthAttachment{};
 		if (depthAttachment)
 		{
-			bool first = resources_.node(depthAttachment->handle).version == 1;
+			RenderGraphTexture& texture =
+				resources_.data<RenderGraphTexture>(*depthAttachment);
+			bool first = resources_.node(*depthAttachment).version == 1;
 
-			wgpuDepthAttachment.view = resources_
-				.data<RenderGraphTexture>(depthAttachment->handle).view;
+			wgpuDepthAttachment.view = texture.view;
 			wgpuDepthAttachment.depthLoadOp = first ?
 				wgpu::LoadOp::Clear :
 				wgpu::LoadOp::Load;
 			wgpuDepthAttachment.depthStoreOp = wgpu::StoreOp::Store;
-			wgpuDepthAttachment.depthClearValue = depthAttachment->clearDepth;
+			wgpuDepthAttachment.depthClearValue = texture.clearDepth;
 		}
 
 		wgpu::RenderPassDescriptor desc{

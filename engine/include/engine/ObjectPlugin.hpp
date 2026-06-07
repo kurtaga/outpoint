@@ -30,7 +30,7 @@ struct PerObject
 			0,
 			wgpu::ShaderStage::Vertex,
 			sizeof(ObjectUniform),
-			/*dynamicOffset=*/true
+			/*hasDynamicOffset=*/true
 			)
 	};
 };

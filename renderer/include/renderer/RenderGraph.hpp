@@ -32,10 +32,13 @@ public:
 
 	RenderGraphResources& resources() { return resources_; }
 
-	template<typename Data>
-	const Data& addPass(std::string_view label,
-		std::function<void(RenderGraphBuilder&, Data&)> setup,
-		std::function<void(const Data&, RenderGraphContext&)> execute);
+	// setup records the pass's reads/writes (runs synchronously here); execute
+	// records GPU work later, during execute(). How you carry data from setup to
+	// execute is up to you (capture it, or stash it in a component) — the graph
+	// doesn't impose a Data type.
+	void addPass(std::string_view label,
+		std::function<void(RenderGraphBuilder&)> setup,
+		std::function<void(RenderGraphContext&)> execute);
 
 	void compile();
 
@@ -54,32 +57,6 @@ private:
 
 } // namespace renderer
 
+// Make <renderer/RenderGraph.hpp> the single entry point: anyone including it
+// gets the builder (and, through RenderGraphPass, the context) too.
 #include "renderer/detail/RenderGraphBuilder.hpp"
-
-namespace renderer
-{
-
-// Defined out-of-line so RenderGraphBuilder/RenderGraphContext are complete here.
-template<typename Data>
-const Data& RenderGraph::addPass(std::string_view label,
-	std::function<void(RenderGraphBuilder&, Data&)> setup,
-	std::function<void(const Data&, RenderGraphContext&)> execute)
-{
-	auto data = std::make_shared<Data>();
-
-	RenderGraphPass& pass = passes_.emplace_back(RenderGraphPass{
-		.label = std::string(label) });
-
-	pass.execute = [execute = std::move(execute), data]
-		(RenderGraphContext& context)
-	{
-		execute(*data, context);
-	};
-
-	RenderGraphBuilder builder(*this, pass);
-	setup(builder, *data);
-
-	return *data;
-}
-
-} // namespace renderer

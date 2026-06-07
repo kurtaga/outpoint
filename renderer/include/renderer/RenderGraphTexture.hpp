@@ -3,32 +3,22 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "renderer/Device.hpp"
+#include "renderer/Texture.hpp"
 
 namespace renderer
 {
 
-struct RenderGraphTextureDesc
-{
-	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
-	TextureUsage usage = TextureUsage::RenderTarget;
-	uint32_t width = 0;
-	uint32_t height = 0;
-};
-
 struct RenderGraphTexture
 {
-	RenderGraphTextureDesc desc; // transient set this
+	TextureDesc desc; // transient set this
 	Texture texture;
 	wgpu::TextureView view; // imported set this
+	wgpu::Color clearColor = { 0.0, 0.0, 0.0, 1.0 };
+	float clearDepth = 1.0;
 
 	void create(Device& device)
 	{
-		texture = device.createTexture({
-			.width = desc.width,
-			.height = desc.height,
-			.format = desc.format,
-			.usage = desc.usage
-		});
+		texture = device.createTexture(desc);
 		view = texture.createView();
 	}
 

@@ -176,6 +176,8 @@ struct Relation
 
 		detail::remove_inverse<RelationTag>(registry, entity, relation.target);
 	}
+
+	constexpr operator entt::entity() const noexcept { return target; }
 };
 
 template<typename RelationTag>
@@ -195,6 +197,8 @@ struct InverseRelation<RelationTag, false>
 
 		detail::remove_relations<RelationTag>(registry, entity);
 	}
+
+	constexpr operator entt::entity() const noexcept { return source; }
 };
 
 template<typename RelationTag>

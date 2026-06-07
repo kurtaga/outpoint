@@ -7,12 +7,12 @@ namespace engine
 
 class Engine;
 
-struct RenderGraphColorTarget
+struct RenderGraphFinalTarget
 {
 	renderer::RenderGraphResource resource;
 };
 
-struct RenderGraphDepthTarget
+struct RenderGraphIntermediateTarget
 {
 	renderer::RenderGraphResource resource;
 };

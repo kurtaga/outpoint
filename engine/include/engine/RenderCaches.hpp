@@ -17,6 +17,18 @@
 namespace engine
 {
 
+template <typename CacheTag>
+struct CacheIdGenerator
+{
+	entt::id_type next = 1;
+};
+
+template <typename CacheTag>
+struct CacheId
+{
+	entt::id_type id = 0;
+};
+
 struct SamplerLoader
 {
 	using result_type = std::shared_ptr<renderer::Sampler>;
@@ -27,6 +39,8 @@ struct SamplerLoader
 		return std::make_shared<renderer::Sampler>(device.createSampler(desc));
 	}
 };
+
+using SamplerCache = entt::resource_cache<renderer::Sampler, SamplerLoader>;
 
 struct ShaderModuleLoader
 {
@@ -40,6 +54,9 @@ struct ShaderModuleLoader
 	}
 };
 
+using ShaderModuleCache =
+	entt::resource_cache<renderer::ShaderModule, ShaderModuleLoader>;
+
 struct BindGroupLayoutLoader
 {
 	using result_type = std::shared_ptr<renderer::BindGroupLayout>;
@@ -52,6 +69,9 @@ struct BindGroupLayoutLoader
 	}
 };
 
+using BindGroupLayoutCache =
+	entt::resource_cache<renderer::BindGroupLayout, BindGroupLayoutLoader>;
+
 struct PipelineLayoutLoader
 {
 	using result_type = std::shared_ptr<renderer::PipelineLayout>;
@@ -63,6 +83,9 @@ struct PipelineLayoutLoader
 			device.createPipelineLayout(desc));
 	}
 };
+
+using PipelineLayoutCache =
+	entt::resource_cache<renderer::PipelineLayout, PipelineLayoutLoader>;
 
 struct ComputePipelineLoader
 {
@@ -77,6 +100,9 @@ struct ComputePipelineLoader
 	}
 };
 
+using ComputePipelineCache =
+	entt::resource_cache<renderer::ComputePipeline, ComputePipelineLoader>;
+
 struct RenderPipelineLoader
 {
 	using result_type = std::shared_ptr<renderer::RenderPipeline>;
@@ -90,6 +116,9 @@ struct RenderPipelineLoader
 	}
 };
 
+using RenderPipelineCache =
+	entt::resource_cache<renderer::RenderPipeline, RenderPipelineLoader>;
+
 struct TextureLoader
 {
 	using result_type = std::shared_ptr<renderer::Texture>;
@@ -102,19 +131,35 @@ struct TextureLoader
 	}
 };
 
-using SamplerCache =
-	entt::resource_cache<renderer::Sampler, SamplerLoader>;
-using ShaderModuleCache =
-	entt::resource_cache<renderer::ShaderModule, ShaderModuleLoader>;
-using BindGroupLayoutCache =
-	entt::resource_cache<renderer::BindGroupLayout, BindGroupLayoutLoader>;
-using PipelineLayoutCache =
-	entt::resource_cache<renderer::PipelineLayout, PipelineLayoutLoader>;
-using ComputePipelineCache =
-	entt::resource_cache<renderer::ComputePipeline, ComputePipelineLoader>;
-using RenderPipelineCache =
-	entt::resource_cache<renderer::RenderPipeline, RenderPipelineLoader>;
-using TextureCache =
-	entt::resource_cache<renderer::Texture, TextureLoader>;
+using TextureCache = entt::resource_cache<renderer::Texture, TextureLoader>;
+
+namespace cache
+{
+
+template <typename Cache, typename... Args>
+CacheId<Cache> load(entt::registry& registry, Args&&... args)
+{
+	auto& ctx = registry.ctx();
+
+	auto* generator = ctx.find<CacheIdGenerator<Cache>>();
+	if (!generator)
+	{
+		generator = &ctx.emplace<CacheIdGenerator<Cache>>();
+	}
+
+	entt::id_type id = generator->next++;
+
+	ctx.get<Cache>().load(id, std::forward<Args>(args)...);
+
+	return CacheId<Cache>{ id };
+}
+
+template <typename Cache>
+Cache::result_type get(entt::registry& registry, CacheId<Cache> cacheId)
+{
+	return registry.ctx().get<Cache>()[cacheId.id];
+}
+
+}
 
 } // namespace engine

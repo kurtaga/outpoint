@@ -11,7 +11,7 @@ namespace // anonymous
 {
 
 void begin_render_graph(entt::registry& registry,
-	entt::view<entt::get_t<const ColorTarget>> view)
+	entt::view<entt::get_t<const FinalTarget>> view)
 {
 	// NOTE: can not have render graph as context variable,
 	// as organizer default constructs it when we call addSystem().
@@ -20,27 +20,18 @@ void begin_render_graph(entt::registry& registry,
 
 	renderGraph.reset();
 
-	for (auto [entity, colorTarget] : view.each())
+	for (auto [entity, finalTarget] : view.each())
 	{
-		registry.emplace_or_replace<RenderGraphColorTarget>(entity,
-			RenderGraphColorTarget{
-				.resource = renderGraph.resources().import(
+		renderer::RenderGraphResource finalResource =
+			renderGraph.resources().import(
 					renderer::RenderGraphTexture{
-						.desc = { .format = colorTarget.format },
-						.view = colorTarget.view })
-			});
-
-		if (auto* depth = registry.try_get<DepthTarget>(entity))
-		{
-			registry.emplace_or_replace<RenderGraphDepthTarget>(entity,
-				RenderGraphDepthTarget{
-					.resource = renderGraph.resources().import(
-						renderer::RenderGraphTexture{
-							.desc = { .format = depth->texture.format() },
-							.view = depth->texture.createView()
-						})
-				});
-		}
+						.desc = {
+							.format = finalTarget.format
+						},
+						.view = finalTarget.view
+					});
+		registry.emplace_or_replace<RenderGraphFinalTarget>(entity,
+			finalResource);
 	}
 }
 

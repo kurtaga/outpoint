@@ -73,7 +73,7 @@ struct WindowSurface
 	renderer::Surface surface;
 };
 
-struct ColorTarget
+struct FinalTarget
 {
 	static constexpr bool in_place_delete = true;
 
@@ -81,13 +81,6 @@ struct ColorTarget
 	wgpu::TextureFormat format;
 	uint32_t width;
 	uint32_t height;
-};
-
-struct DepthTarget
-{
-	static constexpr bool in_place_delete = true;
-
-	renderer::Texture texture;
 };
 
 struct RenderPlugin

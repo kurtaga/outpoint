@@ -10,7 +10,7 @@
 #include "engine/Engine.hpp"
 #include "engine/Type.hpp"
 #include "engine/RenderCaches.hpp"
-#include "engine/PipelineFamily.hpp"
+#include "engine/PipelineVariant.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/RenderGraphPlugin.hpp"
@@ -24,65 +24,37 @@ namespace engine
 namespace // anonymous
 {
 
-struct PointCloudRenderPipelineFamily
+struct PointCloudPassResources
 {
-	struct Key
-	{
-		wgpu::TextureFormat colorFormat;
-		wgpu::TextureFormat depthFormat;
-	};
+	renderer::RenderGraphResource color;
+	renderer::RenderGraphResource depth;
+};
 
-	static entt::id_type hash(Key key)
-	{
-		std::size_t seed = 0;
-		core::hash::field(seed, key.colorFormat);
-		core::hash::field(seed, key.depthFormat);
-
-		return core::hash::fold_64_to_32(seed);
-	}
-
-	static RenderPipelineVariant specialize(Key key)
-	{
-		RenderPipelineVariant variant{
-			.vertexShaderPath = "assets/shaders/point_cloud/render.wgsl",
-			.vertexBufferLayouts = {
-				renderer::VertexBufferLayout{
-					.stride = sizeof(Point),
-					.stepMode = wgpu::VertexStepMode::Instance,
-					.attributes = {
-						{
-							0,
-							wgpu::VertexFormat::Float32x3,
-							offsetof(Point, position)
-						},
-						{
-							1,
-							wgpu::VertexFormat::Uint32,
-							offsetof(Point, rgba8)
-						},
-					}
-				}
-			},
-			.fragmentShaderPath = "assets/shaders/point_cloud/render.wgsl",
-			.colorTargetStates = { { .format = key.colorFormat } },
-			.bindGroupLayoutIds = {
-				type::id<PerView>(),
-				type::id<PerObject>(),
-			},
-			.label = "point_cloud"
-		};
-
-		if (key.depthFormat != wgpu::TextureFormat::Undefined)
-		{
-			variant.depthStencilState = renderer::DepthStencilState{
-				.format = key.depthFormat,
-				.depthWriteEnabled = true,
-				.depthCompare = wgpu::CompareFunction::Less,
-			};
+// No need for "static" keyword as anonymous namespace
+// already gives it internal linkage.
+const RenderPipelineVariant POINT_CLOUD_VARIANT{
+	.vertexShaderPath = "assets/shaders/point_cloud/render.wgsl",
+	.vertexBufferLayouts = {
+		renderer::VertexBufferLayout{
+			.stride = sizeof(Point),
+			.stepMode = wgpu::VertexStepMode::Instance,
+			.attributes = {
+				{ 0, wgpu::VertexFormat::Float32x3, offsetof(Point, position) },
+				{ 1, wgpu::VertexFormat::Uint32, offsetof(Point, rgba8) },
+			}
 		}
-
-		return variant;
-	}
+	},
+	.fragmentShaderPath = "assets/shaders/point_cloud/render.wgsl",
+	.bindGroupLayoutIds = {
+		type::id<PerView>(),
+		type::id<PerObject>()
+	},
+	.depthStencilState = renderer::DepthStencilState{
+		.format = wgpu::TextureFormat::Depth32Float,
+		.depthWriteEnabled = true,
+		.depthCompare = wgpu::CompareFunction::Less,
+	},
+	.label = "point_cloud"
 };
 
 void extract_point_clouds(entt::registry& renderRegistry,
@@ -106,7 +78,7 @@ void extract_point_clouds(entt::registry& renderRegistry,
 	}
 }
 
-void prepare_point_clouds(entt::registry& renderRegistry)
+void prepare_point_cloud_buffers(entt::registry& renderRegistry)
 {
 	auto& device = renderRegistry.ctx().get<renderer::Device>();
 
@@ -130,51 +102,56 @@ void prepare_point_clouds(entt::registry& renderRegistry)
 	}
 }
 
-void draw_point_clouds(entt::registry& render)
+void draw_point_clouds(entt::registry& registry)
 {
-	auto& graph = render.ctx().get<renderer::RenderGraph>();
+	auto& graph = registry.ctx().get<renderer::RenderGraph>();
 
 	for (auto [viewEntity, visible, rendersTo] :
-		render.view<RenderVisibleEntities, Relation<RendersTo>>().each())
+		registry.view<RenderVisibleEntities, Relation<RendersTo>>().each())
 	{
-		auto it = visible.entities.find(type::id<PointCloud>());
-		if (it == visible.entities.end() || it->second.empty()) continue;
-
-		const std::vector<entt::entity>* clouds = &it->second;
-		entt::entity target = rendersTo.target;
-
-		graph.addPass<renderer::RenderTargets>("point_cloud",
-			[&render, target](renderer::RenderGraphBuilder& b, renderer::RenderTargets& t)
+		graph.addPass("point_cloud",
+			[&](renderer::RenderGraphBuilder& builder)
 			{
-				t.color = render.get<RenderGraphColorTarget>(target).resource;
-				t.depth = render.get<RenderGraphDepthTarget>(target).resource;
+				auto& resources = registry
+					.emplace_or_replace<PointCloudPassResources>(viewEntity);
 
-				b.write(t.color);
-				b.write(t.depth);
+				resources.color = builder.write(
+					registry.get<RenderGraphIntermediateTarget>(rendersTo).resource);
+
+				resources.depth = builder.create(renderer::RenderGraphTexture{
+					.desc = {
+						.width = registry.get<FinalTarget>(rendersTo).width,
+						.height = registry.get<FinalTarget>(rendersTo).height,
+						.format = wgpu::TextureFormat::Depth32Float,
+						.usage = renderer::TextureUsage::DepthStencil
+					}});
+
+				resources.depth = builder.write(resources.depth);
 			},
-			[&render, viewEntity, clouds]
-			(const renderer::RenderTargets& t, renderer::RenderGraphContext& ctx)
+			[&, viewEntity](renderer::RenderGraphContext& context)
 			{
-				auto& pipeline = pipeline::get_or_create<PointCloudRenderPipelineFamily>(
-					render, { .colorFormat = ctx.resources().format(t.color),
-					          .depthFormat = ctx.resources().format(t.depth) });
+				auto& resources = registry.get<PointCloudPassResources>(viewEntity);
 
-				auto pass = ctx.beginRenderPass(
-					{ { t.color, { 0.05, 0.05, 0.05, 1.0 } } },
-					renderer::DepthAttachment{ t.depth, 1.0f });
+				auto pass = context.beginRenderPass({ resources.color },
+					resources.depth);
 
-				pass.SetPipeline(pipeline.handle());
-				bind::view(pass, 0, { render, viewEntity });
+				variant::set(pass, POINT_CLOUD_VARIANT, registry);
 
-				for (entt::entity cloud : *clouds)
+				bind::view(pass, 0, { registry, viewEntity });
+
+				for (entt::entity cloud :
+					registry.get<RenderVisibleEntities>(viewEntity)
+						.entities[type::id<PointCloud>()])
 				{
-					auto* gpu = render.try_get<PointsBuffer>(cloud);
-					if (!gpu) continue;
+					if (auto* buffer = registry.try_get<PointsBuffer>(cloud))
+					{
+						pass.SetVertexBuffer(0, buffer->points.handle(), 0,
+							buffer->count * sizeof(Point));
 
-					bind::object(pass, 1, { render, cloud });
-					pass.SetVertexBuffer(0, gpu->points.handle(), 0,
-						gpu->count * sizeof(Point));
-					pass.Draw(6, gpu->count);
+						bind::object(pass, 1, { registry, cloud });
+
+						pass.Draw(6, buffer->count);
+					}
 				}
 
 				pass.End();
@@ -199,7 +176,7 @@ void PointCloudPlugin::require(Engine& engine)
 void PointCloudPlugin::build(Engine& engine)
 {
 	engine.addSystem<Render, Extract, &extract_point_clouds>();
-	engine.addSystem<Render, Prepare, &prepare_point_clouds>();
+	engine.addSystem<Render, Prepare, &prepare_point_cloud_buffers>();
 	engine.addSystem<Render, Draw, &draw_point_clouds>();
 }
 

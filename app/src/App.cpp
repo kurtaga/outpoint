@@ -24,8 +24,8 @@
 #include "engine/OrbitCameraPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/RenderGraphPlugin.hpp"
+#include "engine/IntermediateTargetPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
-#include "engine/HelloTrianglePlugin.hpp"
 #include "engine/Type.hpp"
 
 namespace
@@ -128,6 +128,7 @@ void App::run()
 	engine.addPlugin(OrbitCameraControlPlugin{});
 	engine.addPlugin(RenderGraphPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
+	engine.addPlugin(IntermediateTargetPlugin{});
 
 	engine.addSystem<Main, Startup, &setup_scene>();
 

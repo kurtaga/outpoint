@@ -99,44 +99,26 @@ void prepare_surfaces(entt::registry& render)
 
 		// Color target (acquired from surface each frame).
 		auto target = windowSurface->surface.acquireTarget();
-		render.emplace_or_replace<ColorTarget>(entity,
-			ColorTarget{
+		render.emplace_or_replace<FinalTarget>(entity,
+			FinalTarget{
 				.view = target.view,
 				.format = target.format,
 				.width = target.width,
 				.height = target.height
 			});
-
-		// Depth target (created once, recreated on resize).
-		auto* depthTarget = render.try_get<DepthTarget>(entity);
-		if (!depthTarget ||  depthTarget->texture.width() != target.width ||
-			depthTarget->texture.height() != target.height)
-		{
-			render.emplace_or_replace<DepthTarget>(entity,
-				DepthTarget{ 
-					.texture = device.createTexture(
-						renderer::TextureDesc{
-							.width = target.width,
-							.height = target.height,
-							.format = wgpu::TextureFormat::Depth24Plus,
-							.usage = renderer::TextureUsage::DepthStencil,
-							.label = "depth_texture"
-						})
-					});
-		}
 	}
 }
 
 void present_surfaces(entt::registry& render)
 {
-	const auto& view = render.view<WindowSurface, ColorTarget>();
+	const auto& view = render.view<WindowSurface, FinalTarget>();
 
 	for (auto [entity, windowSurface, renderTarget] : view.each())
 	{
 		windowSurface.surface.present();
 	}
 
-	render.clear<ColorTarget>();
+	render.clear<FinalTarget>();
 }
 
 } // anonymous namespace

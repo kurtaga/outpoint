@@ -102,7 +102,7 @@ void draw_triangle(entt::registry& registry, RenderPipelineCache& pipelines,
 	auto& device = registry.ctx().get<renderer::Device>();
 
 	for (auto [entity, colorTarget] :
-		registry.view<ColorTarget>().each())
+		registry.view<FinalTarget>().each())
 	{
 		HelloRenderPipelineFamily::Key key{
 			.colorTargetFormat = colorTarget.format };

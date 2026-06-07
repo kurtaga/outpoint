@@ -4,6 +4,7 @@ add_library(engine STATIC
     src/HierarchyPlugin.cpp
     src/InputPlugin.cpp
     src/RenderGraphPlugin.cpp
+    src/IntermediateTargetPlugin.cpp
     src/RenderLayers.cpp
     src/RenderPlugin.cpp
     src/Schedule.cpp
@@ -12,11 +13,9 @@ add_library(engine STATIC
     src/TransformPlugin.cpp
     src/WindowPlugin.cpp
     src/World.cpp
-    src/HelloTrianglePlugin.cpp
-    src/PipelineFamily.cpp
+    src/PipelineVariant.cpp
     src/PointCloudPlugin.cpp
-src/ObjectPlugin.cpp
-include/engine/Type.hpp
+    src/ObjectPlugin.cpp
 )
 
 target_include_directories(engine PUBLIC include)
