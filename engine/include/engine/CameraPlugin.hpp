@@ -104,13 +104,6 @@ struct PerView
 	};
 };
 
-namespace bind
-{
-
-void view(wgpu::RenderPassEncoder& pass, uint32_t group, entt::handle view);
-
-} // namespace bind
-
 struct CameraPlugin
 {
 	void require(Engine& engine);

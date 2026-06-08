@@ -10,6 +10,7 @@
 #include "engine/Engine.hpp"
 #include "engine/Type.hpp"
 #include "engine/RenderCaches.hpp"
+#include "engine/BindGroupPlugin.hpp"
 #include "engine/PipelineVariant.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
@@ -137,7 +138,7 @@ void draw_point_clouds(entt::registry& registry)
 
 				variant::set(pass, POINT_CLOUD_VARIANT, registry);
 
-				bind::view(pass, 0, { registry, viewEntity });
+				bind::group<PerView>(pass, 0, { registry, viewEntity });
 
 				for (entt::entity cloud :
 					registry.get<RenderVisibleEntities>(viewEntity)
@@ -148,7 +149,7 @@ void draw_point_clouds(entt::registry& registry)
 						pass.SetVertexBuffer(0, buffer->points.handle(), 0,
 							buffer->count * sizeof(Point));
 
-						bind::object(pass, 1, { registry, cloud });
+						bind::group<PerObject>(pass, 1, { registry, cloud });
 
 						pass.Draw(6, buffer->count);
 					}

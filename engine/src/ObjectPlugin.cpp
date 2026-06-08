@@ -69,7 +69,8 @@ void prepare_objects(entt::registry& registry)
 namespace bind
 {
 
-void object(wgpu::RenderPassEncoder& pass, uint32_t group, entt::handle object)
+void Binder<PerObject>::set(wgpu::RenderPassEncoder& pass, uint32_t slot,
+	entt::handle object)
 {
 	OP_ASSERT(object.valid() && "Invalid entt::handle");
 
@@ -79,7 +80,7 @@ void object(wgpu::RenderPassEncoder& pass, uint32_t group, entt::handle object)
 	uint32_t offset = object.get<DynamicOffset<ObjectUniform>>().offset;
 
 	pass.SetBindGroup(
-		group,
+		slot,
 		registry.get<BindGroup<PerObject>>(host).instance.handle(),
 		1,
 		&offset

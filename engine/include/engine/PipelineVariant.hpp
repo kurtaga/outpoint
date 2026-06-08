@@ -25,7 +25,7 @@ struct RenderPipelineVariant
 		{ wgpu::TextureFormat::RGBA16Float }
 	};
 
-	std::vector<entt::id_type> bindGroupLayoutIds;
+	std::vector<entt::id_type> bindGroupLayoutIds; // cache ids
 
 	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
 	wgpu::CullMode cullMode = wgpu::CullMode::None;
@@ -40,10 +40,10 @@ struct RenderPipelineVariant
 namespace variant
 {
 
-const renderer::RenderPipeline& get_or_create(entt::registry& registry,
-	const RenderPipelineVariant& variant);
+const renderer::RenderPipeline& pipeline(const RenderPipelineVariant& variant,
+	entt::registry& registry);
 
-void set(wgpu::RenderPassEncoder& pass,
+void set(const wgpu::RenderPassEncoder& pass,
 	const RenderPipelineVariant& variant, entt::registry& registry);
 
 } // namespace variant

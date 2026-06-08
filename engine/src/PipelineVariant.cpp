@@ -13,9 +13,10 @@ namespace engine::variant
 namespace // anonymous
 {
 
-const renderer::ShaderModule& load_shader(renderer::Device& device,
-	ShaderModuleCache& shaderModules, const std::filesystem::path& path)
+const renderer::ShaderModule& load_shader(const std::filesystem::path& path,
+	renderer::Device& device, ShaderModuleCache& shaderModules)
 {
+	// Hash the path.
 	std::size_t seed = 0;
 	core::hash::field(seed, path.string());
 	const entt::id_type id = core::hash::fold_64_to_32(seed);
@@ -33,15 +34,16 @@ const renderer::ShaderModule& load_shader(renderer::Device& device,
 }
 
 // Lowers the owning RenderPipelineVariant to a non-owning RenderPipelineDesc.
-renderer::RenderPipelineDesc make_desc(const RenderPipelineVariant& variant,
-	renderer::Device& device, ShaderModuleCache& shaderModules)
+renderer::RenderPipelineDesc make_pipeline_desc(
+	const RenderPipelineVariant& variant, renderer::Device& device,
+	ShaderModuleCache& shaderModules)
 {
 	std::optional<renderer::FragmentState> fragment = std::nullopt;
 	if (!variant.colorTargetStates.empty())
 	{
 		fragment = renderer::FragmentState{
 			.shaderModule =
-				&load_shader(device, shaderModules, variant.fragmentShaderPath),
+				&load_shader(variant.fragmentShaderPath, device, shaderModules),
 			.entryPoint = variant.fragmentEntryPoint,
 			.targets = variant.colorTargetStates
 		};
@@ -50,7 +52,7 @@ renderer::RenderPipelineDesc make_desc(const RenderPipelineVariant& variant,
 	return renderer::RenderPipelineDesc{
 		.vertex = {
 			.shaderModule =
-				&load_shader(device, shaderModules, variant.vertexShaderPath),
+				&load_shader(variant.vertexShaderPath, device, shaderModules),
 			.entryPoint = variant.vertexEntryPoint,
 			.bufferLayouts = variant.vertexBufferLayouts
 		},
@@ -64,23 +66,20 @@ renderer::RenderPipelineDesc make_desc(const RenderPipelineVariant& variant,
 	};
 }
 
-entt::id_type layout_id(std::span<const entt::id_type> bindGroupLayoutIds)
+const renderer::PipelineLayout& make_pipeline_layout(
+	std::span<const entt::id_type> bindGroupLayoutIds, renderer::Device& device,
+	BindGroupLayoutCache& bindGroupLayouts,
+	PipelineLayoutCache& pipelineLayouts)
 {
+	// Hash bind group layout cache ids,
+	// as they uniquely define the pipeline layout.
 	std::size_t seed = 0;
 	for (auto id : bindGroupLayoutIds)
 	{
 		core::hash::field(seed, id);
 	}
 
-	return core::hash::fold_64_to_32(seed);
-}
-
-const renderer::PipelineLayout& make_layout(
-	std::span<const entt::id_type> bindGroupLayoutIds, renderer::Device& device,
-	BindGroupLayoutCache& bindGroupLayouts,
-	PipelineLayoutCache& pipelineLayouts)
-{
-	const entt::id_type id = layout_id(bindGroupLayoutIds);
+	const entt::id_type id = core::hash::fold_64_to_32(seed);
 
 	if (!pipelineLayouts.contains(id))
 	{
@@ -102,9 +101,9 @@ const renderer::PipelineLayout& make_layout(
 	return *pipelineLayouts[id];
 }
 
-// Content hash of everything that affects the pipeline. The label is a debug
-// name and is intentionally excluded so it doesn't split otherwise-identical
-// pipelines.
+// Content hash of everything that affects the pipeline.
+// The label is a debug name and is intentionally excluded
+// so it doesn't split otherwise-identical pipelines.
 entt::id_type hash(const RenderPipelineVariant& variant)
 {
 	std::size_t seed = 0;
@@ -112,39 +111,40 @@ entt::id_type hash(const RenderPipelineVariant& variant)
 	core::hash::field(seed, variant.vertexShaderPath.string());
 	core::hash::field(seed, variant.vertexEntryPoint);
 
-	for (const renderer::VertexBufferLayout& layout : variant.vertexBufferLayouts)
+	for (const auto& [stride, stepMode, attributes] :
+		variant.vertexBufferLayouts)
 	{
-		core::hash::field(seed, layout.stride);
-		core::hash::field(seed, layout.stepMode);
+		core::hash::field(seed, stride);
+		core::hash::field(seed, stepMode);
 
-		for (const renderer::VertexAttribute& attribute : layout.attributes)
+		for (const auto&[shaderLocation, format, offset] : attributes)
 		{
-			core::hash::field(seed, attribute.shaderLocation);
-			core::hash::field(seed, attribute.format);
-			core::hash::field(seed, attribute.offset);
+			core::hash::field(seed, shaderLocation);
+			core::hash::field(seed, format);
+			core::hash::field(seed, offset);
 		}
 	}
 
 	core::hash::field(seed, variant.fragmentShaderPath.string());
 	core::hash::field(seed, variant.fragmentEntryPoint);
 
-	for (const renderer::ColorTargetState& target : variant.colorTargetStates)
+	for (const auto& [format, blend, writeMask] : variant.colorTargetStates)
 	{
-		core::hash::field(seed, target.format);
-		core::hash::field(seed, target.writeMask);
+		core::hash::field(seed, format);
+		core::hash::field(seed, writeMask);
 
-		if (target.blend)
+		if (blend)
 		{
-			core::hash::field(seed, target.blend->color.operation);
-			core::hash::field(seed, target.blend->color.srcFactor);
-			core::hash::field(seed, target.blend->color.dstFactor);
-			core::hash::field(seed, target.blend->alpha.operation);
-			core::hash::field(seed, target.blend->alpha.srcFactor);
-			core::hash::field(seed, target.blend->alpha.dstFactor);
+			core::hash::field(seed, blend->color.operation);
+			core::hash::field(seed, blend->color.srcFactor);
+			core::hash::field(seed, blend->color.dstFactor);
+			core::hash::field(seed, blend->alpha.operation);
+			core::hash::field(seed, blend->alpha.srcFactor);
+			core::hash::field(seed, blend->alpha.dstFactor);
 		}
 	}
 
-	for (entt::id_type id : variant.bindGroupLayoutIds)
+	for (const entt::id_type id : variant.bindGroupLayoutIds)
 	{
 		core::hash::field(seed, id);
 	}
@@ -167,13 +167,13 @@ entt::id_type hash(const RenderPipelineVariant& variant)
 
 } // anonymous namespace
 
-const renderer::RenderPipeline& get_or_create(entt::registry& registry,
-	const RenderPipelineVariant& variant)
+const renderer::RenderPipeline& pipeline(const RenderPipelineVariant& variant,
+	entt::registry& registry)
 {
 	auto& ctx = registry.ctx();
 	auto& pipelines = ctx.get<RenderPipelineCache>();
 
-	entt::id_type id = hash(variant);
+	const entt::id_type id = hash(variant);
 
 	if (pipelines.contains(id))
 	{
@@ -182,22 +182,22 @@ const renderer::RenderPipeline& get_or_create(entt::registry& registry,
 
 	auto& device = ctx.get<renderer::Device>();
 
-	renderer::RenderPipelineDesc desc =
-		make_desc(variant, device, ctx.get<ShaderModuleCache>());
+	renderer::RenderPipelineDesc pipelineDesc =
+		make_pipeline_desc(variant, device, ctx.get<ShaderModuleCache>());
 
-	const renderer::PipelineLayout& layout =
-		make_layout(variant.bindGroupLayoutIds, device,
+	const renderer::PipelineLayout& pipelineLayout =
+		make_pipeline_layout(variant.bindGroupLayoutIds, device,
 			ctx.get<BindGroupLayoutCache>(), ctx.get<PipelineLayoutCache>());
 
-	pipelines.load(id, device, desc, layout);
+	pipelines.load(id, device, pipelineDesc, pipelineLayout);
 
 	return *pipelines[id];
 }
 
-void set(wgpu::RenderPassEncoder& pass,
+void set(const wgpu::RenderPassEncoder& pass,
 	const RenderPipelineVariant& variant, entt::registry& registry)
 {
-	pass.SetPipeline(get_or_create(registry, variant).handle());
+	pass.SetPipeline(pipeline(variant, registry).handle());
 }
 
 } // namespace engine::variant

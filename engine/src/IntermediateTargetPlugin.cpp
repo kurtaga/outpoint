@@ -1,7 +1,6 @@
 #include "engine/IntermediateTargetPlugin.hpp"
 
 #include <array>
-#include <memory>
 
 #include <entt/entt.hpp>
 
@@ -23,7 +22,7 @@ namespace engine
 namespace // anonymous
 {
 
-struct BlitSource
+struct BlitInput
 {
 	static constexpr std::array<wgpu::BindGroupLayoutEntry, 2> entries = {
 		renderer::bgl::texture_2D(0, wgpu::ShaderStage::Fragment,
@@ -32,18 +31,23 @@ struct BlitSource
 	};
 };
 
+struct BlitPassResources
+{
+	renderer::RenderGraphResource color;
+};
+
 RenderPipelineVariant blit_variant(wgpu::TextureFormat format)
 {
 	return RenderPipelineVariant{
 		.vertexShaderPath = "assets/shaders/common/blit.wgsl",
 		.fragmentShaderPath = "assets/shaders/common/blit.wgsl",
 		.colorTargetStates = { { .format = format } },
-		.bindGroupLayoutIds = { type::id<BlitSource>() },
+		.bindGroupLayoutIds = { type::id<BlitInput>() },
 		.label = "blit"
 	};
 }
 
-void create_intermediate(entt::registry& render)
+void prepare_intermediate_target(entt::registry& render)
 {
 	auto& device = render.ctx().get<renderer::Device>();
 
@@ -74,26 +78,21 @@ void create_intermediate(entt::registry& render)
 	}
 }
 
-void prepare_blit_inputs(entt::registry& render)
+void prepare_blit_bind_group(entt::registry& render)
 {
-	auto& device = render.ctx().get<renderer::Device>();
-	auto& samplers = render.ctx().get<SamplerCache>();
-
-	samplers.load(type::id<BlitSource>(), device,
-		renderer::sampler::linear_clamp());
-
 	for (auto [entity, intermediate] : render.view<IntermediateTarget>().each())
 	{
-		auto* inputs = render.try_get<BindGroup<BlitSource>>(entity);
+		auto* inputs = render.try_get<BindGroup<BlitInput>>(entity);
 		if (inputs && inputs->entries[0].textureView.Get()
 			== intermediate.view.Get())
 		{
 			continue;
 		}
 
-		render.emplace_or_replace<BindGroup<BlitSource>>(entity,
+		render.emplace_or_replace<BindGroup<BlitInput>>(entity,
 			renderer::bg::texture(0, intermediate.view),
-			renderer::bg::sampler(1, *samplers[type::id<BlitSource>()]));
+			renderer::bg::sampler(1,
+				sampler::get(render, renderer::sampler::linear_clamp())));
 	}
 }
 
@@ -105,38 +104,39 @@ void import_intermediate(entt::registry& render)
 	{
 		render.emplace_or_replace<RenderGraphIntermediateTarget>(entity,
 			graph.resources().import(renderer::RenderGraphTexture{
-				.desc = { .format = intermediate.texture.format() },
 				.view = intermediate.view,
 				.clearColor = intermediate.clearColor }));
 	}
 }
 
-void add_resolve_pass(entt::registry& render)
+void add_blit_pass(entt::registry& render)
 {
 	auto& graph = render.ctx().get<renderer::RenderGraph>();
 
-	for (auto [entity, intermediate, final, inputs] :
+	for (entt::entity entity :
 		render.view<RenderGraphIntermediateTarget, RenderGraphFinalTarget,
-			BindGroup<BlitSource>>().each())
+			BindGroup<BlitInput>>())
 	{
-		auto finalColor = std::make_shared<renderer::RenderGraphResource>();
-
-		graph.addPass("intermediate_resolve",
-			[&render, entity, finalColor](renderer::RenderGraphBuilder& builder)
+		graph.addPass("blit",
+			[&](renderer::RenderGraphBuilder& builder)
 			{
+				auto& resources =
+					render.emplace_or_replace<BlitPassResources>(entity);
+
 				builder.read(
 					render.get<RenderGraphIntermediateTarget>(entity).resource);
-				*finalColor = builder.write(
+				resources.color = builder.write(
 					render.get<RenderGraphFinalTarget>(entity).resource);
 			},
-			[&render, entity, finalColor](renderer::RenderGraphContext& ctx)
+			[&, entity](renderer::RenderGraphContext& ctx)
 			{
-				auto pass = ctx.beginRenderPass({ *finalColor });
+				auto& resources = render.get<BlitPassResources>(entity);
+
+				auto pass = ctx.beginRenderPass({ resources.color });
 				variant::set(pass,
 					blit_variant(render.get<FinalTarget>(entity).format),
 					render);
-				pass.SetBindGroup(0,
-					render.get<BindGroup<BlitSource>>(entity).instance.handle());
+				bind::group<BlitInput>(pass, 0, { render, entity });
 				pass.Draw(3);
 				pass.End();
 			});
@@ -153,18 +153,21 @@ void IntermediateTargetPlugin::require(Engine& engine)
 
 void IntermediateTargetPlugin::build(Engine& engine)
 {
-	engine.addPlugin(BindGroupPlugin<BlitSource>{});
+	engine.addPlugin(BindGroupPlugin<BlitInput>{});
 
-	engine.addSystem<Render, Prepare, &create_intermediate>();
-	engine.addSystem<Render, Prepare, &prepare_blit_inputs>();
+	engine.addSystem<Render, Prepare, &prepare_intermediate_target>();
+	engine.addSystem<Render, Prepare, &prepare_blit_bind_group>();
 	engine.addSystem<Render, PreDraw, &import_intermediate>();
 }
 
 void IntermediateTargetPlugin::finish(Engine& engine)
 {
+
 	if (engine.hasPlugin<RenderGraphPlugin>())
 	{
-		engine.addSystem<Render, Draw, &add_resolve_pass>();
+		// Registered in finish so the resolve pass
+		// is added after every other pass.
+		engine.addSystem<Render, Draw, &add_blit_pass>();
 	}
 }
 

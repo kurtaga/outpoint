@@ -2,6 +2,7 @@
 
 #include <entt/entt.hpp>
 
+#include "core/Assert.hpp"
 #include "renderer/BindGroup.hpp"
 #include "renderer/BindGroupLayout.hpp"
 #include "engine/Engine.hpp"
@@ -107,5 +108,32 @@ struct BindGroupPlugin
 			&detail::build_dirty_bind_groups<BindGroupLayout>>();
 	}
 };
+
+namespace bind
+{
+
+// How an entity's BindGroup<T> is bound at draw time.
+// In the default case the entity holds its own group (see PerView).
+// Specialize for bind groups that have dynamic offsets (see PerObject).
+template <typename T>
+struct Binder
+{
+	static void set(wgpu::RenderPassEncoder& pass, uint32_t slot,
+		entt::handle entity)
+	{
+		OP_ASSERT(entity.valid() && "Invalid entt::handle");
+
+		pass.SetBindGroup(slot,
+			entity.get<BindGroup<T>>().instance.handle(), 0, nullptr);
+	}
+};
+
+template <typename T>
+void group(wgpu::RenderPassEncoder& pass, uint32_t slot, entt::handle entity)
+{
+	Binder<T>::set(pass, slot, entity);
+}
+
+} // namespace bind
 
 } // namespace engine

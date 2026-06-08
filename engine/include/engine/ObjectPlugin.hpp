@@ -6,6 +6,7 @@
 #include <glm/glm.hpp>
 
 #include "renderer/BindGroupLayout.hpp"
+#include "engine/BindGroupPlugin.hpp"
 
 namespace engine
 {
@@ -38,7 +39,14 @@ struct PerObject
 namespace bind
 {
 
-void object(wgpu::RenderPassEncoder& pass, uint32_t group, entt::handle object);
+// PerObject lives on a shared host entity and binds with a per-object
+// dynamic offset, so it overrides the default entity-local binding.
+template <>
+struct Binder<PerObject>
+{
+	static void set(wgpu::RenderPassEncoder& pass, uint32_t slot,
+		entt::handle object);
+};
 
 } // namespace bind
 

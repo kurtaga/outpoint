@@ -2,9 +2,12 @@
 
 #include <cstdint>
 
+#include <entt/entt.hpp>
+
 #include "platform/Window.hpp"
 #include "renderer/Surface.hpp"
 #include "renderer/Texture.hpp"
+#include "renderer/Sampler.hpp"
 #include "engine/ExtractPlugin.hpp"
 
 namespace engine
@@ -87,5 +90,15 @@ struct RenderPlugin
 {
 	void build(Engine& engine);
 };
+
+namespace sampler
+{
+
+// Content-addressed: identical descs share one cached sampler, so callers
+// never load by hand - they just ask for the desc they want.
+const renderer::Sampler& get(entt::registry& registry,
+	const renderer::SamplerDesc& desc);
+
+} // namespace sampler
 
 } // namespace engine

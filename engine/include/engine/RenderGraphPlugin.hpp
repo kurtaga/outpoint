@@ -22,8 +22,6 @@ struct RenderGraphPlugin
 	void require(Engine& engine);
 
 	void build(Engine& engine);
-
-	void finish(Engine& engine);
 };
 
 } // namespace engine

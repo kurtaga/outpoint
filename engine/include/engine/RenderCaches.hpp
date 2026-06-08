@@ -17,18 +17,6 @@
 namespace engine
 {
 
-template <typename CacheTag>
-struct CacheIdGenerator
-{
-	entt::id_type next = 1;
-};
-
-template <typename CacheTag>
-struct CacheId
-{
-	entt::id_type id = 0;
-};
-
 struct SamplerLoader
 {
 	using result_type = std::shared_ptr<renderer::Sampler>;
@@ -132,34 +120,5 @@ struct TextureLoader
 };
 
 using TextureCache = entt::resource_cache<renderer::Texture, TextureLoader>;
-
-namespace cache
-{
-
-template <typename Cache, typename... Args>
-CacheId<Cache> load(entt::registry& registry, Args&&... args)
-{
-	auto& ctx = registry.ctx();
-
-	auto* generator = ctx.find<CacheIdGenerator<Cache>>();
-	if (!generator)
-	{
-		generator = &ctx.emplace<CacheIdGenerator<Cache>>();
-	}
-
-	entt::id_type id = generator->next++;
-
-	ctx.get<Cache>().load(id, std::forward<Args>(args)...);
-
-	return CacheId<Cache>{ id };
-}
-
-template <typename Cache>
-Cache::result_type get(entt::registry& registry, CacheId<Cache> cacheId)
-{
-	return registry.ctx().get<Cache>()[cacheId.id];
-}
-
-}
 
 } // namespace engine

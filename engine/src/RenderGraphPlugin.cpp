@@ -56,12 +56,8 @@ void RenderGraphPlugin::build(Engine& engine)
 {
 	engine.addSystem<Render, PreDraw, &begin_render_graph>();
 	engine.addSystem<Render, PostDraw, &execute_render_graph>();
-}
 
-void RenderGraphPlugin::finish(Engine& engine)
-{
-	auto& device =
-		engine.registry<Render>().ctx().get<renderer::Device>();
+	auto& device = engine.registry<Render>().ctx().get<renderer::Device>();
 
 	engine.registry<Render>().ctx()
 		.emplace<renderer::RenderGraph>(renderer::RenderGraph{ device });

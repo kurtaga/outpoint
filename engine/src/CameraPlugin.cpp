@@ -125,23 +125,6 @@ void prepare_views(entt::registry& registry,
 
 } // anonymous namespace
 
-namespace bind
-{
-
-void view(wgpu::RenderPassEncoder& pass, uint32_t group, entt::handle view)
-{
-	OP_ASSERT(view.valid() && "Invalid entt::handle");
-
-	pass.SetBindGroup(
-		group,
-		view.get<BindGroup<PerView>>().instance.handle(),
-		0,
-		nullptr
-		);
-}
-
-} // namespace bind
-
 void CameraPlugin::require(Engine& engine)
 {
 	OP_CHECK(engine.hasPlugin<TransformPlugin>() &&

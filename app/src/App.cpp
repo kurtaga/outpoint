@@ -94,6 +94,8 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<engine::VisibilityClass>(cloud,
 		engine::VisibilityClass{ engine::type::id<engine::PointCloud>() });
 	registry.emplace<engine::SyncTo<engine::Render>>(cloud);
+	registry.emplace<engine::RenderLayers>(cloud, engine::RenderLayers{ 0 });
+
 }
 
 } // anonymous namespace
