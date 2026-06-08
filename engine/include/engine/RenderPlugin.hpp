@@ -94,8 +94,6 @@ struct RenderPlugin
 namespace sampler
 {
 
-// Content-addressed: identical descs share one cached sampler, so callers
-// never load by hand - they just ask for the desc they want.
 const renderer::Sampler& get(entt::registry& registry,
 	const renderer::SamplerDesc& desc);
 

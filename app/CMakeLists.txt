@@ -14,8 +14,11 @@ add_custom_command(TARGET app POST_BUILD
                 "$<TARGET_FILE_DIR:app>/assets"
         COMMAND ${CMAKE_COMMAND} -E rm -rf
                 "$<TARGET_FILE_DIR:app>/assets/shaders"
+        # TODO: symlink works for now, as there is only engine's shaders folder.
+        # The moment we add another shaders folder (for example in app)
+        # we should probably copy-merge.
         COMMAND ${CMAKE_COMMAND} -E create_symlink
-                "${CMAKE_SOURCE_DIR}/assets/shaders"
+                "${CMAKE_SOURCE_DIR}/engine/assets/shaders"
                 "$<TARGET_FILE_DIR:app>/assets/shaders"
         VERBATIM
 )
