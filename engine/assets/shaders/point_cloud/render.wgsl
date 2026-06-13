@@ -1,18 +1,15 @@
-#include "../common/view_uniforms.wgsl"
+#include "../common/view_uniform.wgsl"
+#include "../common/object_uniform.wgsl"
 
-struct PointCloudModel {
-    localToWorldMatrix: mat4x4f,
-}
+//struct PointCloudMaterial {
+//    pointSpacingMeters: f32,
+//    _pad0: f32,
+//    _pad1: f32,
+//    _pad2: f32,
+//}
 
-struct PointCloudMaterial {
-    pointSpacingMeters: f32,
-    _pad0: f32,
-    _pad1: f32,
-    _pad2: f32,
-}
-
-@group(0) @binding(0) var<uniform> view: PerView;
-@group(1) @binding(0) var<uniform> model: PointCloudModel;
+@group(0) @binding(0) var<uniform> view: ViewUniform;
+@group(1) @binding(0) var<uniform> model: ObjectUniform;
 //@group(2) @binding(0) var<uniform> material: PointCloudMaterial;
 
 // Quad corners for point billboards.

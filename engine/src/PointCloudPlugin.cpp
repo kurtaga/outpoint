@@ -15,6 +15,7 @@
 #include "engine/RenderPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/RenderGraphPlugin.hpp"
+#include "engine/RenderGraphTargetsPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
@@ -24,12 +25,6 @@ namespace engine
 
 namespace // anonymous
 {
-
-struct PointCloudPassResources
-{
-	renderer::RenderGraphResource color;
-	renderer::RenderGraphResource depth;
-};
 
 // No need for "static" keyword as anonymous namespace
 // already gives it internal linkage.
@@ -105,40 +100,35 @@ void prepare_point_cloud_buffers(entt::registry& renderRegistry)
 
 void draw_point_clouds(entt::registry& registry)
 {
+	struct PassData
+	{
+		renderer::RenderGraphResource color;
+		renderer::RenderGraphResource depth;
+	};
+
 	auto& graph = registry.ctx().get<renderer::RenderGraph>();
 
 	for (auto [viewEntity, visible, rendersTo] :
 		registry.view<RenderVisibleEntities, Relation<RendersTo>>().each())
 	{
-		graph.addPass("point_cloud",
-			[&](renderer::RenderGraphBuilder& builder)
+		graph.addPass<PassData>("point_cloud",
+			[&](PassData& resources, renderer::RenderGraphBuilder& builder)
 			{
-				auto& resources = registry
-					.emplace_or_replace<PointCloudPassResources>(viewEntity);
+				resources.color =
+					registry.get<RenderGraphIntermediateTarget>(rendersTo).write(builder);
 
-				resources.color = builder.write(
-					registry.get<RenderGraphIntermediateTarget>(rendersTo).resource);
-
-				resources.depth = builder.create(renderer::RenderGraphTexture{
-					.desc = {
-						.width = registry.get<FinalTarget>(rendersTo).width,
-						.height = registry.get<FinalTarget>(rendersTo).height,
-						.format = wgpu::TextureFormat::Depth32Float,
-						.usage = renderer::TextureUsage::DepthStencil
-					}});
-
-				resources.depth = builder.write(resources.depth);
+				resources.depth = registry
+					.get<RenderGraphDepthTarget>(rendersTo).write(builder);
 			},
-			[&, viewEntity](renderer::RenderGraphContext& context)
+			[&, viewEntity](const PassData& resources,
+				renderer::RenderGraphContext& context)
 			{
-				auto& resources = registry.get<PointCloudPassResources>(viewEntity);
-
 				auto pass = context.beginRenderPass({ resources.color },
 					resources.depth);
 
 				variant::set(pass, POINT_CLOUD_VARIANT, registry);
 
-				bind::group<PerView>(pass, 0, { registry, viewEntity });
+				bind::group<PerView>(pass, 0, registry, viewEntity);
 
 				for (entt::entity cloud :
 					registry.get<RenderVisibleEntities>(viewEntity)
@@ -149,7 +139,7 @@ void draw_point_clouds(entt::registry& registry)
 						pass.SetVertexBuffer(0, buffer->points.handle(), 0,
 							buffer->count * sizeof(Point));
 
-						bind::group<PerObject>(pass, 1, { registry, cloud });
+						bind::group<PerObject>(pass, 1, registry, cloud);
 
 						pass.Draw(6, buffer->count);
 					}

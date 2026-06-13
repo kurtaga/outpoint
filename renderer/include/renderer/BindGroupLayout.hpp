@@ -120,7 +120,7 @@ constexpr wgpu::BindGroupLayoutEntry sampler(
 // - UnfilterableFloat: HDR formats that can't use linear filtering
 // - Depth: depth textures (for shadow sampling, depth reads)
 // - Sint/Uint: integer textures (IDs, indices, raw data)
-constexpr wgpu::BindGroupLayoutEntry texture_2D(uint32_t binding,
+constexpr wgpu::BindGroupLayoutEntry texture_2d(uint32_t binding,
 	wgpu::ShaderStage visibility, wgpu::TextureSampleType sampleType,
 	bool multisampled = false)
 {
@@ -150,7 +150,7 @@ constexpr wgpu::BindGroupLayoutEntry texture_cube(uint32_t binding,
 
 // Storage texture (compute shaders that write directly to textures).
 // Unlike sampled textures, these support direct pixel read/write access.
-constexpr wgpu::BindGroupLayoutEntry storage_texture_2D(uint32_t binding,
+constexpr wgpu::BindGroupLayoutEntry storage_texture_2d(uint32_t binding,
 	wgpu::ShaderStage visibility, wgpu::TextureFormat format,
 	wgpu::StorageTextureAccess access = wgpu::StorageTextureAccess::WriteOnly)
 {

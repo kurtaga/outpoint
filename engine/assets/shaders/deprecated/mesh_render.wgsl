@@ -1,5 +1,5 @@
 #include "../structs/camera_uniform.wgsl"
-#include "../structs/transform_uniform.wgsl"
+#include "../structs/object_uniform.wgsl"
 #include "../utils.wgsl"
 
 @group(0) @binding(0) var<uniform> camera : CameraUniform;

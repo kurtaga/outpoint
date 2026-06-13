@@ -31,10 +31,35 @@ struct BindGroup
 	BindGroup(Entries... entries_)
 		: entries{ entries_... }
 	{
-		static_assert(sizeof...(Entries) == BindGroupLayout::entries.size(),
+		static_assert(sizeof...(Entries) == BindGroupLayout::layoutEntries.size(),
 			"Entry count does not match");
 	}
 };
+
+namespace bind
+{
+
+// How a BindGroup<T> is bound to a render pass.
+template <typename T>
+struct Binder
+{
+	static void set(wgpu::RenderPassEncoder& pass, uint32_t slot,
+		entt::registry& registry, entt::entity entity)
+	{
+		OP_ASSERT(registry.valid(entity) && "Invalid entity");
+
+		pass.SetBindGroup(slot,
+			registry.get<BindGroup<T>>(entity).instance.handle(), 0, nullptr);
+	}
+};
+
+template <typename T, typename... Args>
+void group(wgpu::RenderPassEncoder& pass, uint32_t slot, Args&&... args)
+{
+	Binder<T>::set(pass, slot, std::forward<Args>(args)...);
+}
+
+} // namespace bind
 
 namespace detail
 {
@@ -49,7 +74,7 @@ void build_bind_group_layouts(entt::registry& registry,
 		type::id<BindGroupLayout>(),
 		device,
 		renderer::BindGroupLayoutDesc{
-			.entries = BindGroupLayout::entries,
+			.entries = BindGroupLayout::layoutEntries,
 			.label = type::label<BindGroupLayout>()
 		});
 }
@@ -108,32 +133,5 @@ struct BindGroupPlugin
 			&detail::build_dirty_bind_groups<BindGroupLayout>>();
 	}
 };
-
-namespace bind
-{
-
-// How an entity's BindGroup<T> is bound at draw time.
-// In the default case the entity holds its own group (see PerView).
-// Specialize for bind groups that have dynamic offsets (see PerObject).
-template <typename T>
-struct Binder
-{
-	static void set(wgpu::RenderPassEncoder& pass, uint32_t slot,
-		entt::handle entity)
-	{
-		OP_ASSERT(entity.valid() && "Invalid entt::handle");
-
-		pass.SetBindGroup(slot,
-			entity.get<BindGroup<T>>().instance.handle(), 0, nullptr);
-	}
-};
-
-template <typename T>
-void group(wgpu::RenderPassEncoder& pass, uint32_t slot, entt::handle entity)
-{
-	Binder<T>::set(pass, slot, entity);
-}
-
-} // namespace bind
 
 } // namespace engine

@@ -26,7 +26,7 @@ static_assert(sizeof(ObjectUniform) % 16 == 0);
 
 struct PerObject
 {
-	static constexpr std::array entries = {
+	static constexpr std::array layoutEntries = {
 		renderer::bgl::uniform(
 			0,
 			wgpu::ShaderStage::Vertex,
@@ -39,13 +39,13 @@ struct PerObject
 namespace bind
 {
 
-// PerObject lives on a shared host entity and binds with a per-object
-// dynamic offset, so it overrides the default entity-local binding.
+// PerObject lives on a shared host entity and binds with a dynamic offset,
+// so it overrides the default binding.
 template <>
 struct Binder<PerObject>
 {
 	static void set(wgpu::RenderPassEncoder& pass, uint32_t slot,
-		entt::handle object);
+		entt::registry& registry, entt::entity object);
 };
 
 } // namespace bind

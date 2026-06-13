@@ -94,12 +94,12 @@ static_assert(sizeof(ViewUniform) % 16 == 0);
 
 struct PerView
 {
-	static constexpr std::array entries = {
+	static constexpr std::array layoutEntries = {
 		renderer::bgl::uniform(
 			0,
 			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
 			sizeof(ViewUniform),
-			/*dynamic=*/false
+			/*hasDynamicOffset=*/false
 			)
 	};
 };

@@ -39,7 +39,10 @@ struct VertexState
 	std::span<const VertexBufferLayout> bufferLayouts;
 };
 
-// Blend component (for color or alpha).
+
+// result = (src * srcFactor) `operation` (dst * dstFactor)
+// src: the fragment shader's output.
+// dst: the pixel already in the target.
 struct BlendComponent
 {
 	wgpu::BlendOperation operation = wgpu::BlendOperation::Add;
@@ -85,6 +88,22 @@ inline BlendState additive()
 		.alpha = {
 			.operation = wgpu::BlendOperation::Add,
 			.srcFactor = wgpu::BlendFactor::One,
+			.dstFactor = wgpu::BlendFactor::One,
+		}
+	};
+}
+
+inline BlendState multiply()
+{
+	return {
+		.color = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::Zero,
+			.dstFactor = wgpu::BlendFactor::Src,
+		},
+		.alpha = {
+			.operation = wgpu::BlendOperation::Add,
+			.srcFactor = wgpu::BlendFactor::Zero,
 			.dstFactor = wgpu::BlendFactor::One,
 		}
 	};

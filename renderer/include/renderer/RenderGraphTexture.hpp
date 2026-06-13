@@ -4,30 +4,33 @@
 
 #include "renderer/Device.hpp"
 #include "renderer/Texture.hpp"
+#include "renderer/TexturePool.hpp"
 
 namespace renderer
 {
 
 struct RenderGraphTexture
 {
-	TextureDesc desc; // transient set this
-	Texture texture;
-	wgpu::TextureView view; // imported set this
+	// Transient: realized from the pool in create() (keyed on desc).
+	// Imported: caller sets view directly (desc carries format etc.).
+	TextureDesc desc;
+	wgpu::TextureView view;
+
 	wgpu::Color clearColor = { 0.0, 0.0, 0.0, 1.0 };
 	float clearDepth = 1.0;
 
-	// TODO: textures are (re)created and destroyed every frame.
-	// There should be some kind of pooling behind it.
-	void create(Device& device)
+	// Transient lifecycle. The pool is the allocator seam: create() borrows a
+	// texture, the pass uses it, destroy() returns it. The pool owns it across
+	// frames, so the node only holds the view.
+	void create(TexturePool& pool, Device& device)
 	{
-		texture = device.createTexture(desc);
-		view = texture.createView();
+		view = pool.acquire(device, desc);
 	}
 
-	void destroy()
+	void destroy(TexturePool& pool)
 	{
+		pool.release(desc, view);
 		view = {};
-		texture = {};
 	}
 };
 

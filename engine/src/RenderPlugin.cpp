@@ -124,6 +124,38 @@ void present_surfaces(entt::registry& render)
 
 } // anonymous namespace
 
+namespace sampler
+{
+
+const renderer::Sampler& get(entt::registry& registry,
+	const renderer::SamplerDesc& desc)
+{
+	std::size_t seed = 0;
+	core::hash::field(seed, desc.addressU);
+	core::hash::field(seed, desc.addressV);
+	core::hash::field(seed, desc.addressW);
+	core::hash::field(seed, desc.minFilter);
+	core::hash::field(seed, desc.magFilter);
+	core::hash::field(seed, desc.mipmapFilter);
+	core::hash::field(seed, desc.lodMinClamp);
+	core::hash::field(seed, desc.lodMaxClamp);
+	core::hash::field(seed, desc.compare);
+	core::hash::field(seed, desc.maxAnisotropy);
+	const entt::id_type id = core::hash::fold_64_to_32(seed);
+
+	auto& ctx = registry.ctx();
+	auto& cache = ctx.get<SamplerCache>();
+
+	if (!cache.contains(id))
+	{
+		cache.load(id, ctx.get<renderer::Device>(), desc);
+	}
+
+	return *cache[id];
+}
+
+} // namespace sampler
+
 void RenderPlugin::build(Engine& engine)
 {
 	// Create render world.
@@ -166,7 +198,6 @@ void RenderPlugin::build(Engine& engine)
 	renderRegistry.ctx().emplace<PipelineLayoutCache>();
 	renderRegistry.ctx().emplace<RenderPipelineCache>();
 	renderRegistry.ctx().emplace<ComputePipelineCache>();
-	renderRegistry.ctx().emplace<TextureCache>();
 
 	engine.addSystem<Render, Extract, &clear_temporaries>();
 
@@ -189,37 +220,5 @@ void RenderPlugin::build(Engine& engine)
 		OP_LOG_INFO("RenderPlugin in headless mode");
 	}
 }
-
-namespace sampler
-{
-
-const renderer::Sampler& get(entt::registry& registry,
-	const renderer::SamplerDesc& desc)
-{
-	std::size_t seed = 0;
-	core::hash::field(seed, desc.addressU);
-	core::hash::field(seed, desc.addressV);
-	core::hash::field(seed, desc.addressW);
-	core::hash::field(seed, desc.minFilter);
-	core::hash::field(seed, desc.magFilter);
-	core::hash::field(seed, desc.mipmapFilter);
-	core::hash::field(seed, desc.lodMinClamp);
-	core::hash::field(seed, desc.lodMaxClamp);
-	core::hash::field(seed, desc.compare);
-	core::hash::field(seed, desc.maxAnisotropy);
-	const entt::id_type id = core::hash::fold_64_to_32(seed);
-
-	auto& ctx = registry.ctx();
-	auto& cache = ctx.get<SamplerCache>();
-
-	if (!cache.contains(id))
-	{
-		cache.load(id, ctx.get<renderer::Device>(), desc);
-	}
-
-	return *cache[id];
-}
-
-} // namespace sampler
 
 } // namespace engine

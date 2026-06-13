@@ -1,4 +1,4 @@
-#include "../uniforms/view_uniforms.wgsl"
+#include "../uniforms/view_uniform.wgsl"
 #include "../uniforms/point_cloud_uniforms.wgsl"
 
 @group(0) @binding(0) var<uniform> view: ViewUniforms;

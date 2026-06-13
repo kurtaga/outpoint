@@ -12,7 +12,6 @@ struct RenderGraphPass
 {
 	std::string label;
 
-	std::vector<RenderGraphResource> creates;
 	std::vector<RenderGraphResource> reads;
 	std::vector<RenderGraphResource> writes;
 

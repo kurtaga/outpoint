@@ -1,29 +1,18 @@
 #pragma once
 
-#include <algorithm>
-
 #include "renderer/RenderGraph.hpp"
 
 namespace renderer
 {
 
+// Pure usage recorder: declares how one pass touches resources that already
+// exist in the graph (RenderGraph create/import). It never creates anything.
 class RenderGraphBuilder
 {
 public:
 	RenderGraphBuilder(RenderGraph& graph, RenderGraphPass& pass)
 		: graph_(graph), pass_(pass)
 	{
-	}
-
-	template<typename T>
-	[[nodiscard]] RenderGraphResource create(T data)
-	{
-		RenderGraphResource handle =
-			graph_.resources_.create(std::move(data));
-
-		pass_.creates.push_back(handle);
-
-		return handle;
 	}
 
 	RenderGraphResource read(RenderGraphResource handle)
@@ -42,20 +31,12 @@ public:
 			setSideEffect();
 		}
 
-		// Created by this pass?
-		bool created = std::ranges::find(pass_.creates,
-			handle) != pass_.creates.end();
-
-		if (!created)
-		{
-			pass_.reads.push_back(handle); // edge to prior version
-		}
+		pass_.reads.push_back(handle); // edge to the prior version
 
 		const RenderGraphResource next = graph_.resources_.bump(handle);
 		pass_.writes.push_back(next);
 
 		return next; // advance the caller's handle to the new version
-
 	}
 
 	void setSideEffect()

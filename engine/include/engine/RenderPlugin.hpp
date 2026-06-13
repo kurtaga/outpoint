@@ -81,14 +81,9 @@ struct FinalTarget
 	static constexpr bool in_place_delete = true;
 
 	wgpu::TextureView view;
-	wgpu::TextureFormat format;
-	uint32_t width;
-	uint32_t height;
-};
-
-struct RenderPlugin
-{
-	void build(Engine& engine);
+	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
+	uint32_t width = 0;
+	uint32_t height = 0;
 };
 
 namespace sampler
@@ -98,5 +93,11 @@ const renderer::Sampler& get(entt::registry& registry,
 	const renderer::SamplerDesc& desc);
 
 } // namespace sampler
+
+struct RenderPlugin
+{
+	void build(Engine& engine);
+};
+
 
 } // namespace engine

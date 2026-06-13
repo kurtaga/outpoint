@@ -70,14 +70,14 @@ namespace bind
 {
 
 void Binder<PerObject>::set(wgpu::RenderPassEncoder& pass, uint32_t slot,
-	entt::handle object)
+	entt::registry& registry, entt::entity object)
 {
-	OP_ASSERT(object.valid() && "Invalid entt::handle");
+	OP_ASSERT(registry.valid(object) && "Invalid entity");
 
-	auto& registry = *object.registry();
-	entt::entity host = registry.ctx().get<BindGroupHost>().entity;
+	const entt::entity host = registry.ctx().get<BindGroupHost>().entity;
 
-	uint32_t offset = object.get<DynamicOffset<ObjectUniform>>().offset;
+	const uint32_t offset =
+		registry.get<DynamicOffset<ObjectUniform>>(object).offset;
 
 	pass.SetBindGroup(
 		slot,

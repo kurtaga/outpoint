@@ -10,8 +10,7 @@ namespace engine
 namespace // anonymous
 {
 
-void begin_render_graph(entt::registry& registry,
-	entt::view<entt::get_t<const FinalTarget>> view)
+void begin_render_graph(entt::registry& registry)
 {
 	// NOTE: can not have render graph as context variable,
 	// as organizer default constructs it when we call addSystem().
@@ -19,20 +18,6 @@ void begin_render_graph(entt::registry& registry,
 	auto& renderGraph = registry.ctx().get<renderer::RenderGraph>();
 
 	renderGraph.reset();
-
-	for (auto [entity, finalTarget] : view.each())
-	{
-		renderer::RenderGraphResource finalResource =
-			renderGraph.resources().import(
-					renderer::RenderGraphTexture{
-						.desc = {
-							.format = finalTarget.format
-						},
-						.view = finalTarget.view
-					});
-		registry.emplace_or_replace<RenderGraphFinalTarget>(entity,
-			finalResource);
-	}
 }
 
 void execute_render_graph(entt::registry& render)

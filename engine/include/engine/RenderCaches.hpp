@@ -107,18 +107,4 @@ struct RenderPipelineLoader
 using RenderPipelineCache =
 	entt::resource_cache<renderer::RenderPipeline, RenderPipelineLoader>;
 
-struct TextureLoader
-{
-	using result_type = std::shared_ptr<renderer::Texture>;
-
-	result_type operator()(renderer::Device& device,
-		const renderer::TextureDesc& desc) const
-	{
-		return std::make_shared<renderer::Texture>(
-			device.createTexture(desc));
-	}
-};
-
-using TextureCache = entt::resource_cache<renderer::Texture, TextureLoader>;
-
 } // namespace engine

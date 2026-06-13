@@ -24,7 +24,8 @@
 #include "engine/OrbitCameraPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/RenderGraphPlugin.hpp"
-#include "engine/IntermediateTargetPlugin.hpp"
+#include "engine/RenderGraphTargetsPlugin.hpp"
+#include "engine/EdlPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/Type.hpp"
 
@@ -65,11 +66,11 @@ std::vector<engine::Point> make_grid_points()
 	return points;
 }
 
-void setup_scene(entt::registry& registry)
+// Spawns a camera rendering to the given window, optionally with EDL.
+// Each camera gets its own view group so the two views are independent.
+entt::entity spawn_camera(entt::registry& registry, entt::entity window,
+	bool edl)
 {
-	auto primaryWindow =
-		registry.view<engine::PrimaryWindow>().front();
-
 	entt::entity viewGroup = registry.create();
 	registry.emplace<engine::ViewGroup>(viewGroup);
 
@@ -80,9 +81,29 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<engine::VisibleEntities>(camera);
 	registry.emplace<engine::PerspectiveProjection>(camera);
 	registry.emplace<engine::OrbitCameraControl>(camera);
-	registry.emplace<engine::Relation<engine::RendersTo>>(
-		camera, primaryWindow);
+	registry.emplace<engine::Relation<engine::RendersTo>>(camera, window);
 	registry.emplace<engine::Relation<engine::InViewGroup>>(camera, viewGroup);
+
+	if (edl)
+	{
+		registry.emplace<engine::Edl>(camera);
+	}
+
+	return camera;
+}
+
+void setup_scene(entt::registry& registry)
+{
+	auto primaryWindow =
+		registry.view<engine::PrimaryWindow>().front();
+
+	// Second window for side-by-side comparison: same scene, no EDL.
+	entt::entity secondaryWindow = registry.create();
+	registry.emplace<engine::WindowDesc>(secondaryWindow, engine::WindowDesc{
+		.title = "Outpoint (no EDL)" });
+
+	spawn_camera(registry, primaryWindow, /*edl=*/true);
+	spawn_camera(registry, secondaryWindow, /*edl=*/false);
 
 	// Manual point cloud: spawned in the main world. Extract hands the CPU
 	// points to the render world; prepare uploads them to a GPU buffer.
@@ -130,7 +151,8 @@ void App::run()
 	engine.addPlugin(OrbitCameraControlPlugin{});
 	engine.addPlugin(RenderGraphPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
-	engine.addPlugin(IntermediateTargetPlugin{});
+	engine.addPlugin(EdlPlugin{});
+	engine.addPlugin(RenderGraphTargetsPlugin{});
 
 	engine.addSystem<Main, Startup, &setup_scene>();
 

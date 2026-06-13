@@ -7,16 +7,6 @@ namespace engine
 
 class Engine;
 
-struct RenderGraphFinalTarget
-{
-	renderer::RenderGraphResource resource;
-};
-
-struct RenderGraphIntermediateTarget
-{
-	renderer::RenderGraphResource resource;
-};
- 
 struct RenderGraphPlugin
 {
 	void require(Engine& engine);
