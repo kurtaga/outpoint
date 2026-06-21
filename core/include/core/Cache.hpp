@@ -1,5 +1,6 @@
 #pragma once
 
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <unordered_map>
@@ -7,8 +8,15 @@
 
 #include "core/Assert.hpp"
 
-namespace graphics
+namespace core
 {
+
+// Types with std::hash<T> specialization.
+template<typename T>
+concept Hashable = requires(const T& value)
+{
+	{ std::hash<T>{}(value) } -> std::convertible_to<std::size_t>;
+};
 
 template<typename Resource, typename Loader>
 class Cache
@@ -16,7 +24,7 @@ class Cache
 public:
 	enum class Id : size_t {};
 
-	template<typename Key, typename... Args>
+	template<Hashable Key, typename... Args>
 	[[nodiscard]] Id load(const Key& key, Args&&... args)
 	{
 		const Id id = static_cast<Id>(std::hash<Key>{}(key));
@@ -43,4 +51,4 @@ private:
 	std::unordered_map<Id, Resource> map_;
 };
 
-} // namespace graphics
+} // namespace core

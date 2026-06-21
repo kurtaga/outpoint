@@ -27,8 +27,7 @@ namespace engine
 namespace // anonymous
 {
 
-// No need for "static" keyword as anonymous namespace
-// already gives it internal linkage.
+
 struct PointsBuffer
 {
 	wgpu::Buffer buffer;

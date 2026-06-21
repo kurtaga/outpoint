@@ -2,7 +2,6 @@
      src/WgpuInstance.cpp
      src/Surface.cpp
      src/Device.cpp
-     src/Descriptors.cpp
  src/Wgsl.cpp
      src/PipelineCache.cpp
 #     src/BufferAllocation.cpp

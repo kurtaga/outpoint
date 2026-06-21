@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -39,17 +38,3 @@ struct PipelineLayoutDescriptor
 };
 
 } // namespace graphics
-
-template<>
-struct std::hash<graphics::ShaderSourceDescriptor>
-{
-	std::size_t operator()(
-		const graphics::ShaderSourceDescriptor& source) const;
-};
-
-template<>
-struct std::hash<graphics::BindGroupLayoutDescriptor>
-{
-	std::size_t operator()(
-		const graphics::BindGroupLayoutDescriptor& desc) const;
-};

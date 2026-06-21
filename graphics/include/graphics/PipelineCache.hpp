@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
-#include <string>
+#include <string_view>
 #include <vector>
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "graphics/detail/Cache.hpp"
+#include "core/Cache.hpp"
 #include "graphics/Descriptors.hpp"
 
 namespace graphics
@@ -19,18 +19,18 @@ class Device;
 
 struct RenderPipelineKey
 {
-	std::string label;
+	std::string_view label;
 
 	std::vector<BindGroupLayoutDescriptor> bindGroupLayouts;
 
 	ShaderSourceDescriptor vertexShaderSource;
-	std::string vertexEntryPoint;
+	std::string_view vertexEntryPoint;
 	wgpu::VertexStepMode vertexStepMode = wgpu::VertexStepMode::Vertex;
 	uint64_t vertexBufferStride = 0;
 	std::vector<wgpu::VertexAttribute> vertexAttributes;
 
 	ShaderSourceDescriptor fragmentShaderSource;
-	std::string fragmentEntryPoint;
+	std::string_view fragmentEntryPoint;
 	std::vector<wgpu::ColorTargetState> colorTargetStates;
 
 	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
@@ -54,7 +54,7 @@ struct BindGroupLayoutLoader
 };
 
 using CachedBindGroupLayoutId =
-	Cache<wgpu::BindGroupLayout, BindGroupLayoutLoader>::Id;
+	core::Cache<wgpu::BindGroupLayout, BindGroupLayoutLoader>::Id;
 
 struct PipelineLayoutKey
 {
@@ -78,7 +78,7 @@ struct RenderPipelineLoader
 };
 
 using CachedRenderPipelineId =
-	Cache<wgpu::RenderPipeline, RenderPipelineLoader>::Id;
+	core::Cache<wgpu::RenderPipeline, RenderPipelineLoader>::Id;
 
 class PipelineCache
 {
@@ -102,13 +102,27 @@ public:
 private:
 	Device& device_;
 
-	Cache<wgpu::ShaderModule, ShaderModuleLoader> shaderModules_;
-	Cache<wgpu::BindGroupLayout, BindGroupLayoutLoader> bindGroupLayouts_;
-	Cache<wgpu::PipelineLayout, PipelineLayoutLoader> pipelineLayouts_;
-	Cache<wgpu::RenderPipeline, RenderPipelineLoader> renderPipelines_;
+	core::Cache<wgpu::ShaderModule, ShaderModuleLoader> shaderModules_;
+	core::Cache<wgpu::BindGroupLayout, BindGroupLayoutLoader> bindGroupLayouts_;
+	core::Cache<wgpu::PipelineLayout, PipelineLayoutLoader> pipelineLayouts_;
+	core::Cache<wgpu::RenderPipeline, RenderPipelineLoader> renderPipelines_;
 };
 
 } // namespace graphics
+
+template<>
+struct std::hash<graphics::ShaderSourceDescriptor>
+{
+	std::size_t operator()(
+		const graphics::ShaderSourceDescriptor& source) const;
+};
+
+template<>
+struct std::hash<graphics::BindGroupLayoutDescriptor>
+{
+	std::size_t operator()(
+		const graphics::BindGroupLayoutDescriptor& desc) const;
+};
 
 template<>
 struct std::hash<graphics::PipelineLayoutKey>
