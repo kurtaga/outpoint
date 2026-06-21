@@ -252,7 +252,7 @@ struct Tiles3dPlugin
 		auto& mainRegistry = engine.registry<engine::Main>();
 		auto& renderRegistry = engine.registry<engine::Render>();
 
-		auto& device = renderRegistry.ctx().get<renderer::Device>();
+		auto& device = renderRegistry.ctx().get<graphics::Device>();
 		auto& threadPool = mainRegistry.ctx().get<core::ThreadPool>();
 
 		mainRegistry.ctx().emplace<TilesetContext>(device, threadPool);

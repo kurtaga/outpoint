@@ -1,7 +1,7 @@
 #include "engine/SurfacePlugin.hpp"
 
-#include "renderer/WgpuInstance.hpp"
-#include "renderer/Device.hpp"
+#include "graphics/WgpuInstance.hpp"
+#include "graphics/Device.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -14,10 +14,10 @@ namespace engine
 namespace // anonymous
 {
 
-renderer::SurfaceWindowHandle native_to_agnostic_handle(
+graphics::SurfaceWindowHandle native_to_agnostic_handle(
 	platform::NativeWindowHandle native)
 {
-	return renderer::SurfaceWindowHandle{
+	return graphics::SurfaceWindowHandle{
 #ifdef _WIN32
 		.window = native.hwnd,
 		.display = native.hinstance
@@ -60,8 +60,8 @@ void extract_windows(entt::registry& renderRegistry)
 
 void prepare_surfaces(entt::registry& renderRegistry)
 {
-	auto& wgpuInstance = renderRegistry.ctx().get<renderer::WgpuInstance>();
-	auto& device = renderRegistry.ctx().get<renderer::Device>();
+	auto& wgpuInstance = renderRegistry.ctx().get<graphics::WgpuInstance>();
+	auto& device = renderRegistry.ctx().get<graphics::Device>();
 
 	for (auto [entity, exWindow] : renderRegistry.view<ExtractedWindow>().each())
 	{
@@ -77,7 +77,7 @@ void prepare_surfaces(entt::registry& renderRegistry)
 		}
 
 		bool isReconfigured =
-			windowSurface->surface.configure(device, renderer::SurfaceConfig{
+			windowSurface->surface.configure(device, graphics::SurfaceConfig{
 				.width = exWindow.width,
 				.height = exWindow.height
 				});

@@ -6,9 +6,9 @@
 #include <unordered_map>
 #include <utility>
 
-#include "renderer/Device.hpp"
-#include "renderer/ShaderSource.hpp"
-#include "renderer/PipelineCache.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/Wgsl.hpp"
+#include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
 #include "engine/Assets.hpp"
 #include "engine/MainPlugin.hpp"
@@ -35,16 +35,16 @@ struct PointsBuffer
 	uint32_t count = 0;
 };
 
-renderer::RenderPipelineDescriptor point_cloud_pipeline(entt::registry& registry,
+graphics::RenderPipelineKey point_cloud_pipeline(entt::registry& registry,
 	wgpu::TextureFormat colorFormat)
 {
-	const renderer::ShaderSource& shader =
-		*registry.ctx().get<Assets<renderer::ShaderSource>>()
+	const graphics::ShaderSourceDescriptor& shader =
+		*registry.ctx().get<Assets<graphics::ShaderSourceDescriptor>>()
 			.loadPersistent("assets/shaders/point_cloud/render.wgsl");
 
-	return renderer::RenderPipelineDescriptor{
+	return graphics::RenderPipelineKey{
 		.label = "point_cloud",
-		.pipelineLayout = { VIEW_LAYOUT_DESC, OBJECT_LAYOUT_DESC },
+		.bindGroupLayouts = { VIEW_LAYOUT_DESC, OBJECT_LAYOUT_DESC },
 		.vertexShaderSource = shader,
 		.vertexEntryPoint = "vertex",
 		.vertexStepMode = wgpu::VertexStepMode::Instance,
@@ -97,7 +97,7 @@ void extract_point_clouds(entt::registry& render)
 
 void upload_points(entt::registry& registry)
 {
-	auto& device = registry.ctx().get<renderer::Device>();
+	auto& device = registry.ctx().get<graphics::Device>();
 
 	for (auto [entity, points] : registry.view<Points>().each())
 	{
@@ -108,7 +108,7 @@ void upload_points(entt::registry& registry)
 		});
 
 		device.writeBuffer(
-			renderer::BufferSpan{ buffer, 0, buffer.GetSize() },
+			graphics::BufferSpan{ buffer, 0, buffer.GetSize() },
 			0,
 			std::as_bytes(std::span{ points.data }));
 
@@ -121,8 +121,8 @@ void upload_points(entt::registry& registry)
 
 void draw_point_clouds(entt::registry& registry)
 {
-	auto& device = registry.ctx().get<renderer::Device>();
-	auto& pipelines = registry.ctx().get<renderer::PipelineCache>();
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& pipelines = registry.ctx().get<graphics::PipelineCache>();
 	const wgpu::BindGroup& objectGroup = registry.ctx()
 		.get<ObjectBindGroup>().group;
 
@@ -159,9 +159,9 @@ void draw_point_clouds(entt::registry& registry)
 
 		wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
 
-		wgpu::RenderPipeline pipeline = pipelines.getOrCreateRenderPipeline(
+		const graphics::CachedRenderPipelineId pipelineId = pipelines.load(
 			point_cloud_pipeline(registry, target->texture.GetFormat()));
-		pass.SetPipeline(pipeline);
+		pass.SetPipeline(pipelines[pipelineId]);
 
 		pass.SetBindGroup(0, view->group);
 

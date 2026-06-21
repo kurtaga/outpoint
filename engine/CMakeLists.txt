@@ -20,5 +20,5 @@ add_library(engine STATIC
 
 target_include_directories(engine PUBLIC include)
 
-target_link_libraries(engine PUBLIC core math renderer platform EnTT::EnTT)
+target_link_libraries(engine PUBLIC core math graphics platform EnTT::EnTT)
 

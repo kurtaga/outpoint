@@ -5,9 +5,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <webgpu/webgpu_cpp.h>
 
-#include "renderer/Device.hpp"
-#include "renderer/SingleBuffer.hpp"
-#include "renderer/PipelineCache.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/SingleBuffer.hpp"
+#include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
 #include "engine/RenderPlugin.hpp"
 
@@ -19,36 +19,38 @@ namespace // anonymous
 
 void init_views(entt::registry& registry)
 {
-	auto& device = registry.ctx().get<renderer::Device>();
-	auto& pipelineCache = registry.ctx().get<renderer::PipelineCache>();
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	for (const entt::entity entity :
-		registry.view<View>(entt::exclude<renderer::SingleBuffer<ViewUniform>>))
+		registry.view<View>(entt::exclude<graphics::SingleBuffer<ViewUniform>>))
 	{
-		auto& buffer = registry.emplace<renderer::SingleBuffer<ViewUniform>>(
+		auto& buffer = registry.emplace<graphics::SingleBuffer<ViewUniform>>(
 			entity, device,
 			wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst);
 
+		std::array entries{
+			wgpu::BindGroupEntry{
+				.binding = 0,
+				.buffer = static_cast<wgpu::Buffer>(buffer),
+				.offset = 0,
+				.size = buffer.size()
+			}
+		};
+
 		registry.emplace<ViewBindGroup>(entity,
-			device.createBindGroup(
-				pipelineCache.getOrCreateBindGroupLayout(VIEW_LAYOUT_DESC),
-				std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.buffer = static_cast<wgpu::Buffer>(buffer),
-						.offset = 0,
-						.size = buffer.size()
-					}
-				},
-				"view"
-				));
+			device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = "view",
+				.layout = pipelineCache[pipelineCache.load(VIEW_LAYOUT_DESC)],
+				.entries = entries,
+			}));
 	}
 }
 
 void prepare_views(entt::registry& registry)
 {
 	for (auto [entity, view, buffer] :
-		registry.view<View, renderer::SingleBuffer<ViewUniform>>().each())
+		registry.view<View, graphics::SingleBuffer<ViewUniform>>().each())
 	{
 		// TODO: camera-relative rendering for large-world precision.
 		const glm::mat3 inverseRotation = glm::transpose(view.rotationMatrix);
@@ -84,7 +86,7 @@ void ViewPlugin::require(Engine& engine)
 void ViewPlugin::build(Engine& engine)
 {
 	entt::registry& registry = engine.registry<Render>();
-	auto& device = registry.ctx().get<renderer::Device>();
+	auto& device = registry.ctx().get<graphics::Device>();
 
 	// registry.ctx().emplace<ViewBindGroupLayout>(
 	// 	device.createBindGroupLayout(VIEW_LAYOUT_DESC));

@@ -9,7 +9,7 @@
 #include <CesiumGltf/Model.h>
 #include <Cesium3DTilesSelection/Tile.h>
 
-#include "renderer/Device.hpp"
+#include "graphics/Device.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "core/Log.hpp"
 
@@ -24,7 +24,7 @@ using LoadThreadResult = std::vector<Primitive>;
 
 } // anonymous namespace
 
-ResourcePreparer::ResourcePreparer(renderer::Device& device)
+ResourcePreparer::ResourcePreparer(graphics::Device& device)
 	: device_(&device)
 {
 }
@@ -86,8 +86,8 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 				if (!data.empty())
 				{
 					// Create GPU buffer for points.
-					renderer::Buffer vertexBuffer = device_->createBuffer(
-						renderer::BufferDesc{
+					graphics::Buffer vertexBuffer = device_->createBuffer(
+						graphics::BufferDesc{
 							.size = data.size() * sizeof(engine::Point),
 							.usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
 							.label = "tile_point_cloud"

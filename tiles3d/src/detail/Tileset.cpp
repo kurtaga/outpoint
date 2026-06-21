@@ -24,7 +24,7 @@
 
 #include "core/Assert.hpp"
 #include "core/ThreadPool.hpp"
-#include "renderer/Device.hpp"
+#include "graphics/Device.hpp"
 #include "tiles3d/detail/Coords.hpp"
 #include "tiles3d/detail/TaskProcessor.hpp"
 #include "tiles3d/detail/ResourcePreparer.hpp"
@@ -42,7 +42,7 @@ struct TilesetContext::Impl
 	std::shared_ptr<ResourcePreparer> resourcePreparer;
 	std::shared_ptr<spdlog::logger> logger;
 
-	Impl(renderer::Device& device, core::ThreadPool& threadPool)
+	Impl(graphics::Device& device, core::ThreadPool& threadPool)
 		: assetAccessor(std::make_shared<CesiumCurl::CurlAssetAccessor>())
 		, asyncSystem(std::make_shared<TaskProcessor>(threadPool))
 		, resourcePreparer(std::make_shared<ResourcePreparer>(device))
@@ -52,7 +52,7 @@ struct TilesetContext::Impl
 	}
 };
 
-TilesetContext::TilesetContext(renderer::Device& device,
+TilesetContext::TilesetContext(graphics::Device& device,
 	core::ThreadPool& threadPool)
 	: impl_(std::make_unique<Impl>(device, threadPool))
 {
@@ -240,7 +240,7 @@ std::vector<VisibleTile> Tileset::collectVisibleTiles(
 			for (auto& primitive : res->primitives)
 			{
 				result.push_back(VisibleTile{
-					.points = renderer::BufferSpan{
+					.points = graphics::BufferSpan{
 						.buffer = &primitive.vertexBuffer,
 						.offsetBytes = 0,
 						.sizeBytes = static_cast<uint64_t>(

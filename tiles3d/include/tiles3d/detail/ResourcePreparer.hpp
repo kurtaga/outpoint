@@ -5,14 +5,14 @@
 #include <glm/glm.hpp>
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
 
-#include "renderer/Buffer.hpp"
+#include "graphics/Buffer.hpp"
 
-namespace renderer
+namespace graphics
 {
 
 class Device;
 
-} // namespace renderer
+} // namespace graphics
 
 namespace tiles3d
 {
@@ -21,7 +21,7 @@ namespace tiles3d
 // Stored in TileResource and accessed via Tileset::visibleTiles().
 struct TilePrimitive
 {
-	renderer::Buffer vertexBuffer;
+	graphics::Buffer vertexBuffer;
 	uint32_t count = 0;
 	float pointSpacingMeters = 1.0f;
 	glm::dmat4 localTransform{ 1.0 };
@@ -40,7 +40,7 @@ class ResourcePreparer final :
 	public Cesium3DTilesSelection::IPrepareRendererResources
 {
 public:
-	explicit ResourcePreparer(renderer::Device& device);
+	explicit ResourcePreparer(graphics::Device& device);
 
 	// Tile content loading
 	CesiumAsync::Future<Cesium3DTilesSelection::TileLoadResultAndRenderResources>
@@ -75,7 +75,7 @@ public:
 		void*) noexcept override {}
 
 private:
-	renderer::Device* device_;
+	graphics::Device* device_;
 };
 
 } // namespace tiles3d

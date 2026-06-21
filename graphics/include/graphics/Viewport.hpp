@@ -1,0 +1,50 @@
+#pragma once
+
+#include <cstdint>
+
+namespace graphics
+{
+
+// Pixel-based viewport for render passes.
+// Defines the region of the render target to draw into.
+struct Viewport
+{
+    // WebGPU's setViewport() takes floats.
+    // Thus use floats (no casting).
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+
+    // Create from normalized (0-1) coordinates.
+    [[nodiscard]] static Viewport fromNormalized(float nx, float ny, float nw,
+    	float nh, uint32_t widthPixels, uint32_t heightPixels) noexcept
+    {
+        return {
+        	nx * widthPixels,
+        	ny * heightPixels,
+            nw * widthPixels,
+        	nh * heightPixels
+        };
+    }
+
+    // Create full sized viewport.
+    [[nodiscard]] static Viewport fromFull(uint32_t widthPixels,
+        uint32_t heightPixels) noexcept
+    {
+        return fromNormalized(0.0f, 0.0f, 1.0f, 1.0f,
+        	widthPixels, heightPixels);
+    }
+
+    [[nodiscard]] float aspectRatio() const noexcept
+    {
+        return height > 0.0f ? width / height : 1.0f;
+    }
+
+    [[nodiscard]] bool containsPixel(float px, float py) const noexcept
+    {
+        return px >= x && px < x + width && py >= y && py < y + height;
+    }
+};
+
+} // namespace graphics

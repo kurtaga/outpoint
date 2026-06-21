@@ -2,9 +2,9 @@
 
 #include <array>
 
-#include "renderer/Device.hpp"
-#include "renderer/DynamicBuffer.hpp"
-#include "renderer/PipelineCache.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/DynamicBuffer.hpp"
+#include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -36,10 +36,10 @@ void extract_objects(entt::registry& renderRegistry)
 
 void prepare_objects(entt::registry& registry)
 {
-	auto& device = registry.ctx().get<renderer::Device>();
+	auto& device = registry.ctx().get<graphics::Device>();
 	// auto& layout = registry.ctx().get<ObjectBindGroupLayout>().layout;
-	auto& buffer = registry.ctx().get<renderer::DynamicBuffer<ObjectUniform>>();
-	auto& pipelineCache = registry.ctx().get<renderer::PipelineCache>();
+	auto& buffer = registry.ctx().get<graphics::DynamicBuffer<ObjectUniform>>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	buffer.reset();
 
@@ -61,20 +61,22 @@ void prepare_objects(entt::registry& registry)
 
 	if (!registry.ctx().contains<ObjectBindGroup>() || reallocated)
 	{
+		std::array entries{
+			wgpu::BindGroupEntry{
+				.binding = 0,
+				.buffer = static_cast<wgpu::Buffer>(buffer),
+				.offset = 0,
+				.size = sizeof(ObjectUniform)
+			}
+		};
+
 		registry.ctx().insert_or_assign<ObjectBindGroup>(
 			ObjectBindGroup{
-				device.createBindGroup(
-					pipelineCache.getOrCreateBindGroupLayout(OBJECT_LAYOUT_DESC),
-					std::array{
-						wgpu::BindGroupEntry{
-							.binding = 0,
-							.buffer = static_cast<wgpu::Buffer>(buffer),
-							.offset = 0,
-							.size = sizeof(ObjectUniform)
-						}
-					},
-					"object"
-					)});
+				device.createBindGroup(graphics::BindGroupDescriptor{
+					.label = "object",
+					.layout = pipelineCache[pipelineCache.load(OBJECT_LAYOUT_DESC)],
+					.entries = entries,
+				})});
 	}
 }
 
@@ -92,12 +94,12 @@ void ObjectPlugin::build(Engine& engine)
 		.connect<&sync_object>();
 
 	entt::registry& registry = engine.registry<Render>();
-	auto& device = registry.ctx().get<renderer::Device>();
+	auto& device = registry.ctx().get<graphics::Device>();
 
 	// registry.ctx().emplace<ObjectBindGroupLayout>(
 	// 	device.createBindGroupLayout(OBJECT_LAYOUT_DESC));
 
-	registry.ctx().emplace<renderer::DynamicBuffer<ObjectUniform>>(
+	registry.ctx().emplace<graphics::DynamicBuffer<ObjectUniform>>(
 		device,
 		device.limits().minUniformBufferOffsetAlignment,
 		wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst,

@@ -5,8 +5,8 @@
 
 #include <glm/glm.hpp>
 
-#include "renderer/Device.hpp"
-#include "renderer/BindGroupLayoutCache.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/Descriptors.hpp"
 
 namespace engine
 {
@@ -33,7 +33,7 @@ struct ObjectOffset
 	uint32_t value = 0;
 };
 
-inline const renderer::BindGroupLayoutDescriptor OBJECT_LAYOUT_DESC = {
+inline const graphics::BindGroupLayoutDescriptor OBJECT_LAYOUT_DESC = {
 	.label = "object",
 	.entries = {
 		wgpu::BindGroupLayoutEntry{

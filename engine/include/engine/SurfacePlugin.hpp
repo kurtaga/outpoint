@@ -6,7 +6,7 @@
 #include <entt/entt.hpp>
 
 #include "platform/Window.hpp"
-#include "renderer/Surface.hpp"
+#include "graphics/Surface.hpp"
 
 namespace engine
 {
@@ -15,7 +15,7 @@ class Engine;
 
 struct ExtractedWindow
 {
-	renderer::SurfaceWindowHandle agnosticHandle;
+	graphics::SurfaceWindowHandle agnosticHandle;
 
 	uint32_t width = 0;
 	uint32_t height = 0;
@@ -28,7 +28,7 @@ struct WindowSurface
 	static constexpr bool in_place_delete = true;
 
 	std::shared_ptr<platform::Window> window; // keep alive
-	renderer::Surface surface;
+	graphics::Surface surface;
 };
 
 struct SwapchainTarget

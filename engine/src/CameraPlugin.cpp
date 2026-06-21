@@ -2,7 +2,7 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "renderer/Viewport.hpp"
+#include "graphics/Viewport.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -59,8 +59,8 @@ void extract_cameras(entt::registry& renderRegistry)
 			continue;
 		}
 
-		const renderer::Viewport pixelsViewport =
-			renderer::Viewport::fromNormalized(
+		const graphics::Viewport pixelsViewport =
+			graphics::Viewport::fromNormalized(
 				camera.viewport.x,
 				camera.viewport.y,
 				camera.viewport.width,

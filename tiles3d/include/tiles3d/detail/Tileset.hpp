@@ -10,14 +10,14 @@
 #include <glm/glm.hpp>
 #include <entt/entt.hpp>
 
-#include "renderer/BufferSpan.hpp"
+#include "graphics/BufferSpan.hpp"
 
-namespace renderer
+namespace graphics
 {
 
 class Device;
 
-} // namespace renderer
+} // namespace graphics
 
 namespace core
 {
@@ -61,7 +61,7 @@ struct TilesetViewState
 // Visible tile data returned by visibleTiles().
 struct VisibleTile
 {
-	renderer::BufferSpan points;
+	graphics::BufferSpan points;
 	uint32_t count = 0;
 	float pointSpacingMeters = 1.0f;
 	glm::dmat4 localTransform{ 1.0 };
@@ -73,7 +73,7 @@ struct VisibleTile
 class TilesetContext
 {
 public:
-	TilesetContext(renderer::Device& device, core::ThreadPool& threadPool);
+	TilesetContext(graphics::Device& device, core::ThreadPool& threadPool);
 	~TilesetContext();
 
 	// Non-copyable.

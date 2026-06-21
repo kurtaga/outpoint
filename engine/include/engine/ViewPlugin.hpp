@@ -5,9 +5,9 @@
 
 #include <glm/glm.hpp>
 
-#include "renderer/Device.hpp"
-#include "renderer/Viewport.hpp"
-#include "renderer/BindGroupLayoutCache.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/Viewport.hpp"
+#include "graphics/Descriptors.hpp"
 
 namespace engine
 {
@@ -21,7 +21,7 @@ struct View
 	glm::mat3 rotationMatrix{ 1.0f }; // not a space-to-space transform
 	glm::mat4 viewToClipMatrix{ 1.0f }; // projection matrix
 
-	renderer::Viewport viewport;
+	graphics::Viewport viewport;
 };
 
 // GPU uniform data for a view (std140 layout).
@@ -56,7 +56,7 @@ struct ViewUniform
 static_assert(sizeof(ViewUniform) % 16 == 0);
 
 
-inline const renderer::BindGroupLayoutDescriptor VIEW_LAYOUT_DESC = {
+inline const graphics::BindGroupLayoutDescriptor VIEW_LAYOUT_DESC = {
 	.label = "view",
 	.entries = {
 		wgpu::BindGroupLayoutEntry{
