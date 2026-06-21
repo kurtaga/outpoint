@@ -100,7 +100,8 @@ struct WindowDesc
 
 struct WindowPlugin
 {
-	WindowDesc primaryWindowDesc;
+	// Default to default window descriptor.
+	std::optional<WindowDesc> primaryWindowDesc = WindowDesc{};
 
 	void require(Engine& engine);
 

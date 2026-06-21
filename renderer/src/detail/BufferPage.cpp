@@ -26,7 +26,7 @@ uint64_t round_up_to_multiple(uint64_t value, uint64_t multiple)
 } // anonymous namespace
 
 BufferPage::BufferPage(Buffer buffer)
-	: buffer_(std::move(buffer)), capacityBytes_(buffer_.size())
+	: buffer_(std::move(buffer)), capacityBytes_(buffer_.GetSize())
 	, usedBytes_(0)
 {
 	freeRanges_.push_back(BufferRange{ 0, capacityBytes_ });

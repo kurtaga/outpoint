@@ -2,12 +2,13 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "core/Assert.hpp"
-#include "renderer/SingleBuffer.hpp"
-#include "engine/RenderCaches.hpp"
+#include "renderer/Viewport.hpp"
 #include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
+#include "engine/SurfacePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
-#include "engine/BindGroupPlugin.hpp"
 
 namespace engine
 {
@@ -15,111 +16,72 @@ namespace engine
 namespace // anonymous
 {
 
-void extract_cameras(entt::registry& renderRegistry,
-	entt::registry*& mainRegistry)
+// Mirror camera entities into the render world.
+void sync_camera(entt::registry& mainRegistry, entt::entity entity)
 {
-	const auto& view = mainRegistry->view<ActiveCamera, Camera,
-		Relation<RendersTo>, PerspectiveProjection, GlobalTransform>();
-	for (const auto& [mainEntity, camera, rendersTo,
-		projection, globalTransform] : view.each())
+	mainRegistry.emplace<SyncToRender>(entity);
+}
+
+void extract_cameras(entt::registry& renderRegistry)
+{
+	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
+
+	// Synced active cameras (RenderEntity = they've been mirrored to render).
+	for (auto [mainEntity, camera, rendersTo, projection, transform, renderEntity] :
+		mainRegistry.view<ActiveCamera, Camera, Relation<RendersTo>,
+			PerspectiveProjection, GlobalTransform, RenderEntity>().each())
 	{
-		auto* synced = mainRegistry->try_get<SyncedTo<Render>>(mainEntity);
-		if (!synced)
+		// The window the camera renders to must be synced too.
+		const auto* targetRender =
+			mainRegistry.try_get<RenderEntity>(rendersTo.target);
+		if (!targetRender)
 		{
 			continue;
 		}
 
-		auto* rendersToSynced = mainRegistry->
-			try_get<SyncedTo<Render>>(rendersTo.target);
-		if (!rendersToSynced)
+		const entt::entity cameraRender = renderEntity.entity;
+		const entt::entity windowRender = targetRender->entity;
+
+		if (!renderRegistry.all_of<Relation<RendersTo>>(cameraRender))
 		{
-			continue;
+			renderRegistry
+				.emplace<Relation<RendersTo>>(cameraRender, windowRender);
 		}
 
-		renderRegistry.remove<Relation<RendersTo>>(synced->entity);
-		renderRegistry.emplace<Relation<RendersTo>>(synced->entity,
-			rendersToSynced->entity);
-
-		renderRegistry.emplace_or_replace<ExtractedCamera>(synced->entity,
+		renderRegistry.emplace_or_replace<ExtractedCamera>(cameraRender,
 			ExtractedCamera{ .order = camera.order });
 
-		auto* extractedWindow =
-			renderRegistry.try_get<ExtractedWindow>(rendersToSynced->entity);
+		// Need the target window's pixel size for the viewport / aspect.
+		const auto* extractedWindow =
+			renderRegistry.try_get<ExtractedWindow>(windowRender);
 		if (!extractedWindow)
 		{
 			continue;
 		}
-		uint32_t surfaceWidth = extractedWindow->width;
-		uint32_t surfaceHeight = extractedWindow->height;
 
-		math::Rect& viewport = camera.viewport;
-		renderer::Viewport pixelsViewport = renderer::Viewport::
-			fromNormalized(viewport.x, viewport.y, viewport.width,
-				viewport.height, surfaceWidth, surfaceHeight);
+		const renderer::Viewport pixelsViewport =
+			renderer::Viewport::fromNormalized(
+				camera.viewport.x,
+				camera.viewport.y,
+				camera.viewport.width,
+				camera.viewport.height,
+				extractedWindow->width,
+				extractedWindow->height
+				);
 
-		glm::dvec3 position = glm::dvec3(globalTransform.matrix[3]);
+		const glm::dvec3 position = glm::dvec3(transform.matrix[3]);
+		const glm::mat3 rotationMatrix = glm::mat3(transform.matrix);
 
-		glm::mat3 rotationMatrix = glm::mat3(globalTransform.matrix);
-
-		glm::mat4 viewToClipMatrix = glm::perspectiveZO(
+		const glm::mat4 viewToClipMatrix = glm::perspectiveZO(
 			projection.verticalFov, pixelsViewport.aspectRatio(),
 			projection.nearPlane, projection.farPlane);
 
-		renderRegistry.emplace_or_replace<View>(synced->entity,
-			View{
-				.position = position,
-				.rotationMatrix = rotationMatrix,
-				.viewToClipMatrix = viewToClipMatrix,
-				.viewport = pixelsViewport
-			});
-	}
-}
-
-void prepare_views(entt::registry& registry,
-	entt::view<entt::get_t<View, Relation<RendersTo>>> view)
-{
-	auto& device = registry.ctx().get<renderer::Device>();
-
-	for (const auto& [renderEntity, renderView, rendersTo] : view.each())
-	{
-		// TODO: camera-relative rendering for large-world precision.
-
-		glm::mat3 inverseRotation =
-			glm::transpose(renderView.rotationMatrix);
-
-		glm::vec3 viewPosition = glm::vec3(renderView.position);
-
-		glm::mat4 worldToViewMatrix(inverseRotation);
-		worldToViewMatrix[3] = glm::vec4(-inverseRotation * viewPosition, 1.0f);
-
-		glm::mat4 worldToClipMatrix =
-			renderView.viewToClipMatrix * worldToViewMatrix;
-
-		ViewUniform uniform{
-			.worldToViewMatrix = worldToViewMatrix,
-			.viewToClipMatrix = renderView.viewToClipMatrix,
-			.worldToClipMatrix = worldToClipMatrix,
-			.position = glm::vec3(renderView.position),
-			.forward = renderView.rotationMatrix[2] * -1.0f,
-			.up = renderView.rotationMatrix[1],
-			.width = static_cast<uint32_t>(renderView.viewport.width),
-			.height = static_cast<uint32_t>(renderView.viewport.height),
-		};
-
-		if (!registry.all_of<renderer::SingleBuffer<ViewUniform>>(renderEntity))
-		{
-			auto& buffer = registry.emplace<renderer::SingleBuffer<ViewUniform>>
-				(renderEntity, device, renderer::BufferUsage::Uniform);
-
-			registry.emplace<BindGroup<PerView>>(renderEntity,
-				renderer::bg::buffer(0, buffer.buffer(), 0,
-					sizeof(ViewUniform)));
-		}
-
-		auto& buffer =
-			registry.get<renderer::SingleBuffer<ViewUniform>>(renderEntity);
-		buffer.set(uniform);
-		buffer.flush();
+		renderRegistry.emplace_or_replace<View>(cameraRender, View{
+			.position = position,
+			.rotationMatrix = rotationMatrix,
+			.viewToClipMatrix = viewToClipMatrix,
+			.viewport = pixelsViewport,
+		});
 	}
 }
 
@@ -127,19 +89,17 @@ void prepare_views(entt::registry& registry,
 
 void CameraPlugin::require(Engine& engine)
 {
-	OP_CHECK(engine.hasPlugin<TransformPlugin>() &&
-		"CameraPlugin requires TransformPlugin");
-
-	OP_CHECK(engine.hasPlugin<RenderPlugin>() &&
-		"CameraPlugin requires RenderPlugin");
+	OP_REQUIRE_PLUGIN(CameraPlugin, ExtractPlugin);
+	OP_REQUIRE_PLUGIN(CameraPlugin, ViewPlugin);
+	OP_REQUIRE_PLUGIN(CameraPlugin, TransformPlugin);
 }
 
 void CameraPlugin::build(Engine& engine)
 {
-	engine.addPlugin(BindGroupPlugin<PerView>{});
+	engine.registry<Main>().on_construct<Camera>()
+		.connect<&sync_camera>();
 
-	engine.addSystem<Render, Extract, &extract_cameras>();
-	engine.addSystem<Render, Prepare, &prepare_views>();
+	engine.addSystem<Render, Extract>(extract_cameras);
 }
 
 } // namespace engine

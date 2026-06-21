@@ -2,30 +2,30 @@
 
 // NOTE: WebGPU is not hidden (across renderer) behind PIMPL because:
 // - WebGPU backend already abstracts D3D12/Vulkan/Metal,
-// - users need wgpu:: types for bindgroups, command encoding, etc.
+// - users need wgpu:: types for texture/buffer usages, command encoding, etc.
 // - hiding it would add complexity without much benefit.
 #include <webgpu/webgpu_cpp.h>
 
 namespace renderer
 {
 
+class Surface;
+struct SurfaceWindowHandle;
+
 class WgpuInstance
 {
 public:
 	WgpuInstance();
-	~WgpuInstance();
 
-	// Non-copyable.
-	WgpuInstance(const WgpuInstance&) = delete;
-	WgpuInstance& operator=(const WgpuInstance&) = delete;
+	// Explicitly access wgpu.
+	explicit operator wgpu::Instance&() { return instance_; }
+	explicit operator const wgpu::Instance&() const { return instance_; }
 
-	// Moveable.
-	WgpuInstance(WgpuInstance&&) noexcept = default;
-	WgpuInstance& operator=(WgpuInstance&&) noexcept = default;
+	[[nodiscard]] Surface createSurface(SurfaceWindowHandle handle);
 
-	// Getters
-	wgpu::Instance& handle() { return instance_; }
-	const wgpu::Instance& handle() const { return instance_; }
+	[[nodiscard]] wgpu::Adapter requestAdapter();
+
+	void await(wgpu::Future future) const;
 
 private:
 	wgpu::Instance instance_;

@@ -33,7 +33,7 @@ public:
 	BufferAllocator& operator=(BufferAllocator&&) noexcept = default;
 
 	// Allocate without writing data.
-	[[nodiscard]] std::optional<BufferAllocation> allocate(BufferUsage usage,
+	[[nodiscard]] std::optional<BufferAllocation> allocate(wgpu::BufferUsage usage,
 		uint64_t sizeBytes);
 
 	// TODO: remove, go through device.

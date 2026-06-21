@@ -1,40 +1,33 @@
 #pragma once
 
-#include <glm/glm.hpp>
+#include <cstdint>
+#include <vector>
 
-#include "renderer/Buffer.hpp"
-#include "engine/Engine.hpp"
+#include <glm/glm.hpp>
 
 namespace engine
 {
 
+class Engine;
+
+// A single point: position and packed RGBA8 color.
 struct Point
 {
 	glm::vec3 position;
 	uint32_t rgba8;
 };
 
+// CPU-side point data. Uploaded to a GPU vertex buffer on extract, then dropped.
 struct Points
 {
 	std::vector<Point> data;
 };
 
-struct PointsBuffer
-{
-	renderer::Buffer points;
-	uint32_t count = 0;
-};
-
+// Marks an entity as a point cloud. On construction the plugin gives it an
+// Object (per-object transform) and a VisibilityClass, so a point cloud entity
+// only needs PointCloud + Points + Transform.
 struct PointCloud
 {
-	// TODO: point spacing...
-	uint32_t notTag = 0;
-};
-
-struct ExtractedPointCloud
-{
-	// TODO: point spacing...
-	uint32_t notTag = 0;
 };
 
 struct PointCloudPlugin

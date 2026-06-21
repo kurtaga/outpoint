@@ -1,8 +1,7 @@
 #include "engine/InputPlugin.hpp"
 
-#include "core/Assert.hpp"
-#include "../../core/include/core/ButtonState.hpp"
 #include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 
 namespace engine
@@ -21,6 +20,9 @@ void on_key(KeyState& keys, const WindowKeyEvent& event)
 	{
 		keys.release(event.key);
 	}
+
+	OP_LOG_TRACE("action {} on key {}", static_cast<int>(event.action),
+		static_cast<int>(event.key));
 }
 
 void on_mouse_button(MouseButtonState& mouseButtons,
@@ -34,6 +36,9 @@ void on_mouse_button(MouseButtonState& mouseButtons,
 	{
 		mouseButtons.release(event.button);
 	}
+
+	OP_LOG_TRACE("action {} on mouse button {}", static_cast<int>(event.action),
+		static_cast<int>(event.button));
 }
 
 void on_mouse_move(MouseMotion& mouseMotion,
@@ -50,31 +55,33 @@ void on_mouse_scroll(MouseScroll& mouseScroll,
 {
 	mouseScroll.deltaX += event.dx;
 	mouseScroll.deltaY += event.dy;
+
+	OP_LOG_TRACE("scroll dx {}, dy {}", event.dx, event.dy);
 }
 
-void dispatch_input_events(entt::dispatcher& dispatcher)
+void clear_input_state(entt::registry& registry)
 {
+	registry.ctx().get<KeyState>().clear();
+	registry.ctx().get<MouseButtonState>().clear();
+	registry.ctx().get<MouseMotion>().clear();
+	registry.ctx().get<MouseScroll>().clear();
+}
+
+void dispatch_input_events(entt::registry& registry)
+{
+	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
+
 	dispatcher.update<WindowKeyEvent>();
 	dispatcher.update<WindowMouseButtonEvent>();
 	dispatcher.update<WindowMouseMoveEvent>();
 	dispatcher.update<WindowScrollEvent>();
 }
 
-void clear_input_state(KeyState& keys, MouseButtonState& mouseButtons,
-	MouseMotion& mouseMotion, MouseScroll& mouseScroll)
-{
-	keys.clear();
-	mouseButtons.clear();
-	mouseMotion.clear();
-	mouseScroll.clear();
-}
-
 } // anonymous namespace
 
 void InputPlugin::require(Engine& engine)
 {
-	OP_CHECK(engine.hasPlugin<WindowPlugin>() &&
-		"InputPlugin requires WindowPlugin");
+	OP_REQUIRE_PLUGIN(InputPlugin, WindowPlugin);
 }
 
 void InputPlugin::build(Engine& engine)
@@ -96,8 +103,8 @@ void InputPlugin::build(Engine& engine)
 	dispatcher.sink<WindowScrollEvent>()
 		.connect<&on_mouse_scroll>(mouseScroll);
 
-	engine.addSystem<Main, Input, &dispatch_input_events>();
-	engine.addSystem<Main, First, &clear_input_state>();
+	engine.addSystem<Main, PreUpdate>(clear_input_state);
+	engine.addSystem<Main, PreUpdate>(dispatch_input_events);
 }
 
 } // namespace engine

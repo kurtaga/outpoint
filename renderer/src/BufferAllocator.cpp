@@ -10,7 +10,7 @@ BufferAllocator::BufferAllocator(Device& device, BufferArenaConfig config)
 {
 }
 
-std::optional<BufferAllocation> BufferAllocator::allocate(BufferUsage usage,
+std::optional<BufferAllocation> BufferAllocator::allocate(wgpu::BufferUsage usage,
 	uint64_t sizeBytes)
 {
 	std::optional<BufferSegment> segment = arena_.allocate(usage, sizeBytes);

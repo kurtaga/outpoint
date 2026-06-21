@@ -1,23 +1,24 @@
 #include "engine/PointCloudPlugin.hpp"
 
+#include <array>
+#include <cstddef>
 #include <span>
-#include <vector>
+#include <unordered_map>
+#include <utility>
 
-#include <entt/entt.hpp>
-
-#include "core/Assert.hpp"
-#include "renderer/BindGroup.hpp"
+#include "renderer/Device.hpp"
+#include "renderer/ShaderSource.hpp"
+#include "renderer/PipelineCache.hpp"
 #include "engine/Engine.hpp"
-#include "engine/Type.hpp"
-#include "engine/RenderCaches.hpp"
-#include "engine/BindGroupPlugin.hpp"
-#include "engine/PipelineVariant.hpp"
+#include "engine/Assets.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
+#include "engine/Relation.hpp"
+#include "engine/ViewPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
-#include "engine/RenderGraphPlugin.hpp"
-#include "engine/RenderGraphTargetsPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "engine/TransformPlugin.hpp"
+#include "engine/SurfacePlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 
 namespace engine
@@ -28,147 +29,184 @@ namespace // anonymous
 
 // No need for "static" keyword as anonymous namespace
 // already gives it internal linkage.
-const RenderPipelineVariant POINT_CLOUD_VARIANT{
-	.vertexShaderPath = "assets/shaders/point_cloud/render.wgsl",
-	.vertexBufferLayouts = {
-		renderer::VertexBufferLayout{
-			.stride = sizeof(Point),
-			.stepMode = wgpu::VertexStepMode::Instance,
-			.attributes = {
-				{ 0, wgpu::VertexFormat::Float32x3, offsetof(Point, position) },
-				{ 1, wgpu::VertexFormat::Uint32, offsetof(Point, rgba8) },
-			}
-		}
-	},
-	.fragmentShaderPath = "assets/shaders/point_cloud/render.wgsl",
-	.bindGroupLayoutIds = {
-		type::id<PerView>(),
-		type::id<PerObject>()
-	},
-	.depthStencilState = renderer::DepthStencilState{
-		.format = wgpu::TextureFormat::Depth32Float,
-		.depthWriteEnabled = true,
-		.depthCompare = wgpu::CompareFunction::Less,
-	},
-	.label = "point_cloud"
+struct PointsBuffer
+{
+	wgpu::Buffer buffer;
+	uint32_t count = 0;
 };
 
-void extract_point_clouds(entt::registry& renderRegistry,
-	entt::registry*& mainRegistry)
+renderer::RenderPipelineDescriptor point_cloud_pipeline(entt::registry& registry,
+	wgpu::TextureFormat colorFormat)
 {
-	for (auto&& [mainEntity, pointCloud, transform, synced] :
-		mainRegistry->view<PointCloud, GlobalTransform,
-			SyncedTo<Render>>().each())
-	{
-		renderRegistry.emplace_or_replace<Object>(synced, transform.matrix);
+	const renderer::ShaderSource& shader =
+		*registry.ctx().get<Assets<renderer::ShaderSource>>()
+			.loadPersistent("assets/shaders/point_cloud/render.wgsl");
 
-		renderRegistry.emplace_or_replace<ExtractedPointCloud>(synced);
-	}
+	return renderer::RenderPipelineDescriptor{
+		.label = "point_cloud",
+		.pipelineLayout = { VIEW_LAYOUT_DESC, OBJECT_LAYOUT_DESC },
+		.vertexShaderSource = shader,
+		.vertexEntryPoint = "vertex",
+		.vertexStepMode = wgpu::VertexStepMode::Instance,
+		.vertexBufferStride = sizeof(Point),
+		.vertexAttributes = {
+			wgpu::VertexAttribute{
+				.format = wgpu::VertexFormat::Float32x3,
+				.offset = offsetof(Point, position),
+				.shaderLocation = 0,
+			},
+			wgpu::VertexAttribute{
+				.format = wgpu::VertexFormat::Uint32,
+				.offset = offsetof(Point, rgba8),
+				.shaderLocation = 1,
+			},
+		},
+		.fragmentShaderSource = shader,
+		.fragmentEntryPoint = "fragment",
+		.colorTargetStates = {
+			wgpu::ColorTargetState{ .format = colorFormat },
+		},
+		.depthStencilState = wgpu::DepthStencilState{
+			.format = DEPTH_FORMAT,
+			.depthWriteEnabled = true,
+			.depthCompare = wgpu::CompareFunction::Less,
+		},
+	};
+}
 
-	for (auto&& [mainEntity, points, synced] :
-		mainRegistry->view<Points, SyncedTo<Render>>().each())
+void setup_point_cloud(entt::registry& registry, entt::entity entity)
+{
+	registry.emplace<Object>(entity);
+	registry.emplace<VisibilityClass>(entity,
+		VisibilityClass{ entt::type_hash<PointCloud>::value() });
+}
+
+void extract_point_clouds(entt::registry& render)
+{
+	entt::registry& main = render.ctx().get<MainRegistry>();
+
+	for (auto [mainEntity, points, renderEntity] :
+		main.view<Points, RenderEntity>().each())
 	{
-		// Just move the component from main to render world.
-		renderRegistry.emplace<Points>(synced, std::move(points.data));
-		mainRegistry->remove<Points>(mainEntity);
+		render.emplace_or_replace<Points>(renderEntity.entity,
+			std::move(points.data));
+
+		main.remove<Points>(mainEntity);
 	}
 }
 
-void prepare_point_cloud_buffers(entt::registry& renderRegistry)
+void upload_points(entt::registry& registry)
 {
-	auto& device = renderRegistry.ctx().get<renderer::Device>();
+	auto& device = registry.ctx().get<renderer::Device>();
 
-	for (auto&& [renderEntity, points] : renderRegistry.view<Points>().each())
+	for (auto [entity, points] : registry.view<Points>().each())
 	{
-		renderer::Buffer buffer = device.createBuffer(renderer::BufferDesc{
+		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
+			.label = "point_cloud",
+			.usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
 			.size = points.data.size() * sizeof(Point),
-			.usage = renderer::BufferUsage::Vertex
-			});
+		});
 
-		device.writeBuffer(buffer, 0, std::as_bytes(std::span{ points.data }));
+		device.writeBuffer(
+			renderer::BufferSpan{ buffer, 0, buffer.GetSize() },
+			0,
+			std::as_bytes(std::span{ points.data }));
 
-		renderRegistry.emplace<PointsBuffer>(
-			renderEntity,
-			std::move(buffer),
-			static_cast<uint32_t>(points.data.size())
-			);
-
-		// TODO: (removing components while iterating) research if its safe.
-		renderRegistry.remove<Points>(renderEntity);
+		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer),
+			static_cast<uint32_t>(points.data.size()));
 	}
+
+	registry.clear<Points>();
 }
 
 void draw_point_clouds(entt::registry& registry)
 {
-	struct PassData
-	{
-		renderer::RenderGraphResource color;
-		renderer::RenderGraphResource depth;
-	};
+	auto& device = registry.ctx().get<renderer::Device>();
+	auto& pipelines = registry.ctx().get<renderer::PipelineCache>();
+	const wgpu::BindGroup& objectGroup = registry.ctx()
+		.get<ObjectBindGroup>().group;
 
-	auto& graph = registry.ctx().get<renderer::RenderGraph>();
+	wgpu::CommandEncoder encoder = device.createCommandEncoder("point_cloud");
 
-	for (auto [viewEntity, visible, rendersTo] :
+	for (auto [camera, visible, rendersTo] :
 		registry.view<RenderVisibleEntities, Relation<RendersTo>>().each())
 	{
-		graph.addPass<PassData>("point_cloud",
-			[&](PassData& resources, renderer::RenderGraphBuilder& builder)
+		const auto* target = registry.try_get<SwapchainTarget>(rendersTo.target);
+		const auto* depth = registry.try_get<DepthTarget>(rendersTo.target);
+		const auto* view = registry.try_get<ViewBindGroup>(camera);
+		if (!target || !depth || !view)
+		{
+			continue;
+		}
+
+		wgpu::RenderPassColorAttachment color{
+			.view = target->view,
+			.loadOp = wgpu::LoadOp::Clear,
+			.storeOp = wgpu::StoreOp::Store,
+			.clearValue = { 0.0, 0.0, 0.0, 1.0 },
+		};
+		wgpu::RenderPassDepthStencilAttachment depthAttachment{
+			.view = depth->view,
+			.depthLoadOp = wgpu::LoadOp::Clear,
+			.depthStoreOp = wgpu::StoreOp::Store,
+			.depthClearValue = 1.0f,
+		};
+		wgpu::RenderPassDescriptor desc{
+			.colorAttachmentCount = 1,
+			.colorAttachments = &color,
+			.depthStencilAttachment = &depthAttachment,
+		};
+
+		wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
+
+		wgpu::RenderPipeline pipeline = pipelines.getOrCreateRenderPipeline(
+			point_cloud_pipeline(registry, target->texture.GetFormat()));
+		pass.SetPipeline(pipeline);
+
+		pass.SetBindGroup(0, view->group);
+
+		for (const entt::entity cloud :
+			visible.entities[entt::type_hash<PointCloud>::value()])
+		{
+			const auto* buffer = registry.try_get<PointsBuffer>(cloud);
+			const auto* offset = registry.try_get<ObjectOffset>(cloud);
+			if (!buffer || !offset)
 			{
-				resources.color =
-					registry.get<RenderGraphIntermediateTarget>(rendersTo).write(builder);
+				continue;
+			}
 
-				resources.depth = registry
-					.get<RenderGraphDepthTarget>(rendersTo).write(builder);
-			},
-			[&, viewEntity](const PassData& resources,
-				renderer::RenderGraphContext& context)
-			{
-				auto pass = context.beginRenderPass({ resources.color },
-					resources.depth);
+			pass.SetVertexBuffer(0, buffer->buffer, 0,
+				buffer->count * sizeof(Point));
 
-				variant::set(pass, POINT_CLOUD_VARIANT, registry);
+			pass.SetBindGroup(1, objectGroup, 1, &offset->value);
 
-				bind::group<PerView>(pass, 0, registry, viewEntity);
+			pass.Draw(6, buffer->count);
+		}
 
-				for (entt::entity cloud :
-					registry.get<RenderVisibleEntities>(viewEntity)
-						.entities[type::id<PointCloud>()])
-				{
-					if (auto* buffer = registry.try_get<PointsBuffer>(cloud))
-					{
-						pass.SetVertexBuffer(0, buffer->points.handle(), 0,
-							buffer->count * sizeof(Point));
-
-						bind::group<PerObject>(pass, 1, registry, cloud);
-
-						pass.Draw(6, buffer->count);
-					}
-				}
-
-				pass.End();
-			});
+		pass.End();
 	}
+
+	wgpu::CommandBuffer commands = encoder.Finish();
+	device.submit({ &commands, 1 });
 }
 
 } // anonymous namespace
 
 void PointCloudPlugin::require(Engine& engine)
 {
-	OP_CHECK(engine.hasPlugin<RenderGraphPlugin>() &&
-		"PointCloudPlugin requires RenderGraphPlugin");
-
-	OP_CHECK(engine.hasPlugin<VisibilityPlugin>() &&
-		"PointCloudPlugin requires VisibilityPlugin");
-
-	OP_CHECK(engine.hasPlugin<ObjectPlugin>() &&
-		"PointCloudPlugin requires ObjectPlugin");
+	OP_REQUIRE_PLUGIN(PointCloudPlugin, ObjectPlugin);
+	OP_REQUIRE_PLUGIN(PointCloudPlugin, CameraPlugin);
+	OP_REQUIRE_PLUGIN(PointCloudPlugin, VisibilityPlugin);
 }
 
 void PointCloudPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Extract, &extract_point_clouds>();
-	engine.addSystem<Render, Prepare, &prepare_point_cloud_buffers>();
-	engine.addSystem<Render, Draw, &draw_point_clouds>();
+	engine.registry<Main>().on_construct<PointCloud>()
+		.connect<&setup_point_cloud>();
+
+	engine.addSystem<Render, Extract>(extract_point_clouds);
+	engine.addSystem<Render, Prepare>(upload_points);
+	engine.addSystem<Render, Draw>(draw_point_clouds);
 }
 
 } // namespace engine

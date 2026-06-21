@@ -1,10 +1,15 @@
 #include "engine/ObjectPlugin.hpp"
 
-#include "engine/Engine.hpp"
+#include <array>
 
+#include "renderer/Device.hpp"
 #include "renderer/DynamicBuffer.hpp"
+#include "renderer/PipelineCache.hpp"
+#include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/BindGroupPlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
+#include "engine/TransformPlugin.hpp"
 
 namespace engine
 {
@@ -12,95 +17,95 @@ namespace engine
 namespace // anonymous
 {
 
-struct BindGroupHost
+void sync_object(entt::registry& mainRegistry, entt::entity entity)
 {
-	entt::entity entity = entt::null;
-};
+	mainRegistry.emplace<SyncToRender>(entity);
+}
 
-void init(entt::registry& registry)
+void extract_objects(entt::registry& renderRegistry)
 {
-	auto& device = registry.ctx().get<renderer::Device>();
+	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	registry.ctx().emplace<renderer::DynamicBuffer<ObjectUniform>>(
-		device,
-		device.limits().minUniformOffsetAlignmentBytes,
-		renderer::BufferUsage::Uniform
-		);
-
-	registry.ctx().emplace<BindGroupHost>(registry.create());
+	for (auto [mainEntity, transform, renderEntity] :
+		mainRegistry.view<Object, GlobalTransform, RenderEntity>().each())
+	{
+		renderRegistry.emplace_or_replace<ExtractedObject>(renderEntity.entity,
+			ExtractedObject{ .worldMatrix = transform.matrix });
+	}
 }
 
 void prepare_objects(entt::registry& registry)
 {
+	auto& device = registry.ctx().get<renderer::Device>();
+	// auto& layout = registry.ctx().get<ObjectBindGroupLayout>().layout;
 	auto& buffer = registry.ctx().get<renderer::DynamicBuffer<ObjectUniform>>();
+	auto& pipelineCache = registry.ctx().get<renderer::PipelineCache>();
 
 	buffer.reset();
 
-	for (auto&& [entity, object] : registry.view<Object>().each())
+	for (auto [entity, extracted] : registry.view<ExtractedObject>().each())
 	{
-		uint32_t offset = buffer.push(
-			ObjectUniform{
-				.localToWorldMatrix = glm::mat4(object.localToWorldMatrix)
-				});
+		const uint32_t offset = buffer.push(ObjectUniform{
+			.modelMatrix = glm::mat4(extracted.worldMatrix),
+		});
 
-		registry.emplace_or_replace<DynamicOffset<ObjectUniform>>(
-			entity,
-			offset
-			);
+		registry.emplace_or_replace<ObjectOffset>(entity, ObjectOffset{ offset });
 	}
 
-	if (buffer.flush())
-	{
-		entt::entity host = registry.ctx().get<BindGroupHost>().entity;
+	const bool reallocated = buffer.flush();
 
-		registry.emplace_or_replace<BindGroup<PerObject>>(
-			host,
-			renderer::bg::buffer(
-				0,
-				buffer.buffer(),
-				0,
-				buffer.alignedSize()
-				));
+	if (buffer.empty())
+	{
+		return;
+	}
+
+	if (!registry.ctx().contains<ObjectBindGroup>() || reallocated)
+	{
+		registry.ctx().insert_or_assign<ObjectBindGroup>(
+			ObjectBindGroup{
+				device.createBindGroup(
+					pipelineCache.getOrCreateBindGroupLayout(OBJECT_LAYOUT_DESC),
+					std::array{
+						wgpu::BindGroupEntry{
+							.binding = 0,
+							.buffer = static_cast<wgpu::Buffer>(buffer),
+							.offset = 0,
+							.size = sizeof(ObjectUniform)
+						}
+					},
+					"object"
+					)});
 	}
 }
 
 } // anonymous namespace
 
-namespace bind
-{
-
-void Binder<PerObject>::set(wgpu::RenderPassEncoder& pass, uint32_t slot,
-	entt::registry& registry, entt::entity object)
-{
-	OP_ASSERT(registry.valid(object) && "Invalid entity");
-
-	const entt::entity host = registry.ctx().get<BindGroupHost>().entity;
-
-	const uint32_t offset =
-		registry.get<DynamicOffset<ObjectUniform>>(object).offset;
-
-	pass.SetBindGroup(
-		slot,
-		registry.get<BindGroup<PerObject>>(host).instance.handle(),
-		1,
-		&offset
-		);
-}
-
-} // namespace bind
-
 void ObjectPlugin::require(Engine& engine)
 {
-	OP_CHECK(engine.hasPlugin<RenderPlugin>() &&
-		"ObjectPlugin requires RenderPlugin");
+	OP_REQUIRE_PLUGIN(ObjectPlugin, ExtractPlugin);
+	OP_REQUIRE_PLUGIN(ObjectPlugin, TransformPlugin);
 }
 
 void ObjectPlugin::build(Engine& engine)
 {
-	engine.addPlugin(BindGroupPlugin<PerObject>{});
+	engine.registry<Main>().on_construct<Object>()
+		.connect<&sync_object>();
 
-	engine.addSystem<Render, Startup, &init>();
-	engine.addSystem<Render, Prepare, &prepare_objects>();
+	entt::registry& registry = engine.registry<Render>();
+	auto& device = registry.ctx().get<renderer::Device>();
+
+	// registry.ctx().emplace<ObjectBindGroupLayout>(
+	// 	device.createBindGroupLayout(OBJECT_LAYOUT_DESC));
+
+	registry.ctx().emplace<renderer::DynamicBuffer<ObjectUniform>>(
+		device,
+		device.limits().minUniformBufferOffsetAlignment,
+		wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst,
+		"object"
+		);
+
+	engine.addSystem<Render, Extract>(extract_objects);
+	engine.addSystem<Render, Prepare>(prepare_objects);
 }
 
 } // namespace engine

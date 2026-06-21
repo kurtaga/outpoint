@@ -5,7 +5,8 @@ add_executable(app
 
 target_include_directories(app PRIVATE include)
 
-target_link_libraries(app PRIVATE engine tiles3d)
+# target_link_libraries(app PRIVATE engine tiles3d)
+target_link_libraries(app PRIVATE engine)
 
 add_custom_command(TARGET app POST_BUILD
         # Ensure the parent exists,

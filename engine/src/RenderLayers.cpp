@@ -19,6 +19,9 @@ RenderLayers::RenderLayers(std::initializer_list<size_t> layers)
 
 RenderLayers RenderLayers::with(size_t index) const
 {
+	OP_CHECK(index < MAX_RENDER_LAYERS &&
+		"Render layer index exceeded max");
+
 	RenderLayers layers = *this;
 
 	layers.mask.set(index);

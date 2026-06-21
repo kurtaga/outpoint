@@ -89,7 +89,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 					renderer::Buffer vertexBuffer = device_->createBuffer(
 						renderer::BufferDesc{
 							.size = data.size() * sizeof(engine::Point),
-							.usage = renderer::BufferUsage::Vertex,
+							.usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
 							.label = "tile_point_cloud"
 						});
 

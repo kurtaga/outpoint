@@ -1,14 +1,8 @@
 #pragma once
 
-#include <cstdint>
-
 #include <entt/entt.hpp>
 
-#include "platform/Window.hpp"
-#include "renderer/Surface.hpp"
-#include "renderer/Texture.hpp"
-#include "renderer/Sampler.hpp"
-#include "engine/ExtractPlugin.hpp"
+#include "engine/StartupPhases.hpp"
 
 namespace engine
 {
@@ -20,7 +14,7 @@ struct Render
 {
 };
 
-// Stages.
+// Frame phase tags.
 struct Extract
 {
 };
@@ -53,51 +47,13 @@ struct Present
 {
 };
 
-// Components.
-struct Temporary
-{
-};
-
-struct ExtractedWindow
-{
-	renderer::SurfaceWindowHandle agnosticHandle;
-
-	uint32_t width = 0;
-	uint32_t height = 0;
-
-	bool isPrimary = false;
-};
-
-struct WindowSurface
-{
-    static constexpr bool in_place_delete = true;
-
-	std::shared_ptr<platform::Window> window; // keep alive
-	renderer::Surface surface;
-};
-
-struct FinalTarget
-{
-	static constexpr bool in_place_delete = true;
-
-	wgpu::TextureView view;
-	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
-	uint32_t width = 0;
-	uint32_t height = 0;
-};
-
-namespace sampler
-{
-
-const renderer::Sampler& get(entt::registry& registry,
-	const renderer::SamplerDesc& desc);
-
-} // namespace sampler
-
+// The render core: the render world, its phases, and the GPU device/caches.
+// Headless-capable; window presentation lives in SurfacePlugin.
 struct RenderPlugin
 {
+	void require(Engine& engine);
+
 	void build(Engine& engine);
 };
-
 
 } // namespace engine

@@ -5,6 +5,7 @@
 #include "core/Assert.hpp"
 #include "engine/Engine.hpp"
 #include "engine/HierarchyPlugin.hpp"
+#include "engine/MainPlugin.hpp"
 
 namespace engine
 {
@@ -82,8 +83,7 @@ void Transform::on_construct(entt::registry& registry,
 
 void TransformPlugin::require(Engine& engine)
 {
-	OP_CHECK(engine.hasPlugin<HierarchyPlugin>() &&
-		"TransformPlugin requires HierarchyPlugin");
+	OP_REQUIRE_PLUGIN(TransformPlugin, HierarchyPlugin);
 }
 
 void TransformPlugin::build(Engine& engine)
@@ -94,7 +94,7 @@ void TransformPlugin::build(Engine& engine)
 		.on_construct<Transform>()
 		.on_update<Transform>();
 
-	engine.addSystem<Main, PostUpdate, &update_global_transforms>();
+	engine.addSystem<Main, PostUpdate>(update_global_transforms);
 }
 
 } // namespace engine

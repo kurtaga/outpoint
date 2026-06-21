@@ -1,22 +1,21 @@
 add_library(engine STATIC
-    src/CameraPlugin.cpp
-    src/GlfwPlugin.cpp
-    src/HierarchyPlugin.cpp
-    src/InputPlugin.cpp
-    src/RenderGraphPlugin.cpp
-    src/RenderGraphTargetsPlugin.cpp
-    src/RenderLayers.cpp
-    src/RenderPlugin.cpp
     src/Schedule.cpp
-    src/ThreadPoolPlugin.cpp
+    src/MainPlugin.cpp
     src/TimePlugin.cpp
-    src/TransformPlugin.cpp
+    src/GlfwPlugin.cpp
     src/WindowPlugin.cpp
-    src/World.cpp
-    src/PipelineVariant.cpp
-    src/PointCloudPlugin.cpp
+    src/InputPlugin.cpp
+    src/HierarchyPlugin.cpp
+    src/TransformPlugin.cpp
+    src/RenderPlugin.cpp
+    src/ExtractPlugin.cpp
+    src/SurfacePlugin.cpp
+    src/ViewPlugin.cpp
+    src/CameraPlugin.cpp
+    src/RenderLayers.cpp
+    src/VisibilityPlugin.cpp
     src/ObjectPlugin.cpp
-    src/EdlPlugin.cpp
+    src/PointCloudPlugin.cpp
 )
 
 target_include_directories(engine PUBLIC include)

@@ -5,7 +5,7 @@
 namespace renderer
 {
 
-// Pixel-based viewport for GPU render passes.
+// Pixel-based viewport for render passes.
 // Defines the region of the render target to draw into.
 struct Viewport
 {

@@ -3,6 +3,7 @@
 #include "core/Assert.hpp"
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/GlfwPlugin.hpp"
 
 namespace engine
@@ -11,19 +12,20 @@ namespace engine
 namespace // anonymous
 {
 
-void spawn_primary_window(entt::registry& registry,
-	WindowDesc& primaryWindowDesc)
+void spawn_primary_window(entt::registry& registry)
 {
+	auto& primaryWindowDesc = registry.ctx().get<WindowDesc>();
+
 	entt::entity entity = registry.create();
 	registry.emplace<WindowDesc>(entity, primaryWindowDesc);
 	registry.emplace<PrimaryWindow>(entity);
 }
 
-
-void flush_platform_events(entt::dispatcher& dispatcher,
-	entt::view<entt::get_t<Window>> view)
+void flush_platform_events(entt::registry& registry)
 {
-	for (auto [entity, window] : view.each())
+	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
+
+	for (auto [entity, window] : registry.view<Window>().each())
 	{
 		for (const auto& event : window.instance.events())
 		{
@@ -84,9 +86,9 @@ void flush_platform_events(entt::dispatcher& dispatcher,
 	}
 }
 
-void dispatch_window_close(entt::dispatcher& dispatcher)
+void dispatch_window_close(entt::registry& registry)
 {
-	dispatcher.update<WindowCloseEvent>();
+	registry.ctx().get<entt::dispatcher>().update<WindowCloseEvent>();
 }
 
 void on_window_close(entt::registry& registry,
@@ -98,13 +100,12 @@ void on_window_close(entt::registry& registry,
 	}
 }
 
-void check_primary_window_closed(entt::registry& registry,
-	entt::view<entt::get_t<PrimaryWindow>> view)
+void check_primary_window_closed(entt::registry& registry)
 {
-	if (view.size() == 0)
+	if (registry.view<PrimaryWindow>().size() == 0)
 	{
 		registry.ctx().get<entt::dispatcher>()
-			.enqueue<EngineExitEvent>();
+			.trigger<EngineStopEvent>(); // trigger fires immediately
 	}
 }
 
@@ -123,8 +124,8 @@ void WindowDesc::on_construct(entt::registry& registry,
 
 void WindowPlugin::require(Engine& engine)
 {
-	OP_CHECK(engine.hasPlugin<GlfwPlugin>() &&
-		"WindowPlugin requires GlfwPlugin");
+	OP_REQUIRE_PLUGIN(WindowPlugin, MainPlugin);
+	OP_REQUIRE_PLUGIN(WindowPlugin, GlfwPlugin);
 }
 
 void WindowPlugin::build(Engine& engine)
@@ -134,10 +135,13 @@ void WindowPlugin::build(Engine& engine)
 	registry.ctx().get<entt::dispatcher>().sink<WindowCloseEvent>()
 		.connect<&on_window_close>(registry);
 
-	engine.addSystem<Main, PreStartup, &spawn_primary_window>();
-	engine.addSystem<Main, Input, &flush_platform_events>();
-	engine.addSystem<Main, PostUpdate, &dispatch_window_close>();
-	engine.addSystem<Main, PostUpdate, &check_primary_window_closed>();
+	// If WindowDesc is in context, it's to spawn primary window.
+	registry.ctx().emplace<WindowDesc>(*primaryWindowDesc);
+
+	engine.addSystem<Main, Startup>(spawn_primary_window);
+	engine.addSystem<Main, PreUpdate>(flush_platform_events);
+	engine.addSystem<Main, PostUpdate>(dispatch_window_close);
+	engine.addSystem<Main, PostUpdate>(check_primary_window_closed);
 }
 
 } // namespace engine

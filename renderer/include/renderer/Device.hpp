@@ -2,59 +2,23 @@
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "renderer/Buffer.hpp"
-#include "renderer/Texture.hpp"
-#include "renderer/Sampler.hpp"
-#include "renderer/BindGroupLayout.hpp"
-#include "renderer/BindGroup.hpp"
-#include "renderer/ShaderModule.hpp"
-#include "renderer/PipelineLayout.hpp"
-#include "renderer/RenderPipeline.hpp"
-#include "renderer/ComputePipeline.hpp"   
+#include "renderer/WgpuInstance.hpp"
+#include "renderer/BufferSpan.hpp"
 
 namespace renderer
 {
 
 class WgpuInstance;
-class Surface;
-
-struct DeviceLimits
-{
-	// Minimum alignment (in bytes) required when binding a subrange of a
-	// uniform/storage buffer (e.g., bindGroupEntry.offset).
-	uint64_t minUniformOffsetAlignmentBytes = 0;
-	uint64_t minStorageOffsetAlignmentBytes = 0;
-
-	// Maximum allowed buffer size that can be created on this device.
-	uint64_t maxBufferSizeBytes = 0;
-};
-
-// TODO: I don't know if this should basically be
-// the same as limits or what to do with this.
-// struct DeviceRequirements
-// {
-//	
-// };
-
-struct DeviceDesc
-{
-	//DeviceRequirements requirements;
-	DeviceLimits requiredLimits = {};
-};
 
 class Device
 {
 public:
-	// Ctor for headless mode with no surface.
-	// Used for offscreen rendering or compute-only.
-	explicit Device(WgpuInstance& instance, const DeviceDesc& desc = {});
-	
-	Device(WgpuInstance& instance, const Surface& compatibleSurface,
-		const DeviceDesc& desc = {});
+	Device(WgpuInstance& instance);
 
 	~Device() = default;
 
@@ -63,77 +27,73 @@ public:
 	Device& operator=(const Device& other) = delete;
 
 	// Moveable.
-	Device(Device&& other) = default;
-	Device& operator=(Device&& other) = default;
+	Device(Device&& other)  noexcept = default;
+	Device& operator=(Device&& other)  noexcept = default;
 
-	// Buffers
-	[[nodiscard]] Buffer createBuffer(const BufferDesc& desc);
+	explicit operator wgpu::Device&() noexcept { return device_; }
 
-	void writeBuffer(Buffer& dst, uint64_t offset, std::span<const std::byte> data);
+	[[nodiscard]] wgpu::Buffer createBuffer(
+		const wgpu::BufferDescriptor& desc);
+	
+	[[nodiscard]] wgpu::Texture createTexture(
+		const wgpu::TextureDescriptor& desc);
 
-	void writeBuffer(BufferSpan dst, std::span<const std::byte> data);
+	[[nodiscard]] wgpu::Sampler createSampler(
+		const wgpu::SamplerDescriptor& desc);
 
-	void copyBuffer(const Buffer& src, uint64_t srcOffset, Buffer& dst,
-		uint64_t dstOffset, uint64_t size);
+	[[nodiscard]] wgpu::ShaderModule createShaderModule(
+		std::string_view wgslCode,
+		std::string_view label = {});
 
-	[[nodiscard]] std::vector<uint8_t> readBuffer(Buffer& src, uint64_t offset, uint64_t size);
+	[[nodiscard]] wgpu::BindGroupLayout createBindGroupLayout(
+		std::span<const wgpu::BindGroupLayoutEntry> entries,
+		std::string_view label = {});
 
-	// Textures
-	[[nodiscard]] Texture createTexture(const TextureDesc& desc);
+	[[nodiscard]] wgpu::BindGroup createBindGroup(
+		const wgpu::BindGroupLayout& layout,
+		std::span<const wgpu::BindGroupEntry> entries,
+		std::string_view label = {});
 
-	// Write pixel data to a specific region of a texture.
-	void writeTexture(Texture& dst, std::span<const std::byte> data,
-		uint32_t x, uint32_t y, uint32_t width, uint32_t height, uint32_t mipLevel = 0);
+	[[nodiscard]] wgpu::PipelineLayout createPipelineLayout(
+		std::span<const wgpu::BindGroupLayout> bindGroupLayouts,
+		std::string_view label = {});
 
-	// Samplers
-	[[nodiscard]] Sampler createSampler(const SamplerDesc& desc = {});
+	[[nodiscard]] wgpu::RenderPipeline createRenderPipeline(
+		const wgpu::RenderPipelineDescriptor& desc);
 
-	// Bind group layouts
-	[[nodiscard]] BindGroupLayout createBindGroupLayout(const BindGroupLayoutDesc& desc);
+	[[nodiscard]] wgpu::ComputePipeline createComputePipeline(
+		const wgpu::ComputePipelineDescriptor& desc);
 
-	// Bind groups
-	[[nodiscard]] BindGroup createBindGroup(const BindGroupLayout& layout, const BindGroupDesc& desc);
+	// Create encoder to record GPU commands.
+	// Call encoder.Finish() to get CommandBuffer, then Device::submit.
+	[[nodiscard]] wgpu::CommandEncoder createCommandEncoder(
+		std::string_view label = {}) const;
 
-	// Shaders
-	[[nodiscard]] ShaderModule createShaderModule(const ShaderModuleDesc& desc);
+	void writeBuffer(BufferSpan dst, uint64_t offsetBytes,
+		std::span<const std::byte> data);
 
-	// Pipeline layouts
-	[[nodiscard]] PipelineLayout createPipelineLayout(const PipelineLayoutDesc& desc);
+	void copyBuffer(const wgpu::Buffer& src, uint64_t srcOffsetBytes,
+		wgpu::Buffer& dst, uint64_t dstOffsetBytes, uint64_t sizeBytes);
 
-	// Pipelines
-	// layout = nullptr: auto layout (inferred from shader reflection).
-	// layout != nullptr: explicit layout when sharing layouts across pipelines.
-	[[nodiscard]] RenderPipeline createRenderPipeline(const RenderPipelineDesc& desc,
-		const PipelineLayout* layout = nullptr);
-
-	[[nodiscard]] ComputePipeline createComputePipeline(const ComputePipelineDesc& desc,
-		const PipelineLayout* layout = nullptr);
-
-	// Commands
-	// Create encoder to record GPU commands. Call encoder.Finish() to get CommandBuffer, then submit().
-	[[nodiscard]] wgpu::CommandEncoder createCommandEncoder(const char* label = nullptr);
+	[[nodiscard]] std::vector<uint8_t> readBuffer(wgpu::Buffer& src,
+		uint64_t offset, uint64_t size);
 
 	// Submit recorded command buffers to the GPU queue for execution.
 	void submit(std::span<const wgpu::CommandBuffer> commands);
 
-	// Getters
-	[[nodiscard]] const DeviceLimits& limits() const { return limits_; };
+	[[nodiscard]] wgpu::Limits limits() const;
 
-	// Raw handle access (needed for interop with passes, surface config, etc.)
-	[[nodiscard]] wgpu::Device& handle() noexcept { return device_; }
 	[[nodiscard]] wgpu::Queue& queue() noexcept { return queue_; }
 
 private:
-	// Initialization helpers (called in sequence by constructors).
-	void requestAdapter(WgpuInstance& instance, const Surface* compatibleSurface);
-	void requestDevice(WgpuInstance& instance, const DeviceDesc& desc);
-	void queryAndStoreLimits();
+	void requestDevice(WgpuInstance& instance);
 
-	wgpu::Adapter adapter_;
+	// TODO: conceptually it is kind of awkward
+	// that the device is storing the instance.
+	// But it's needed for the async::await.
+	WgpuInstance instance_;
 	wgpu::Device device_;
 	wgpu::Queue queue_;
-
-	DeviceLimits limits_;
 };
 
 } // namespace renderer

@@ -1,104 +1,23 @@
 #pragma once
 
-#include <vector>
 #include <functional>
-#include <memory>
-#include <unordered_set>
-
-#include <entt/entt.hpp>
+#include <algorithm>
 
 #include "core/Log.hpp"
 #include "engine/World.hpp"
 #include "engine/Plugin.hpp"
+#include "engine/Type.hpp"
 
 namespace engine
 {
 
-// World tag.
-struct Main
-{
-};
-
-// Stages.
-struct PreStartup
-{
-};
-
-struct Startup
-{
-};
-
-
-struct PostStartup
-{
-};
-
-struct First
-{
-};
-
-struct Input
-{
-};
-
-struct PreUpdate
-{
-};
-
-struct Update
-{
-};
-
-struct PostUpdate
-{
-};
-
-struct Last
-{
-};
-
-struct EngineExitEvent
-{
-};
-
-namespace // anonymous
-{
-
-void dispatch_engine_exit(entt::dispatcher& dispatcher)
-{
-	dispatcher.update<EngineExitEvent>();
-}
-
-} // anonymous namespace
-
+// Engine is a god-object on purpose.
 class Engine
 {
 public:
 	Engine()
 	{
 		core::log_init();
-
-		addWorld<Main>();
-
-		addSchedule<Main, PreStartup>();
-		addSchedule<Main, Startup>();
-		addSchedule<Main, PostStartup>();
-		addSchedule<Main, First>();
-		addSchedule<Main, Input>();
-		addSchedule<Main, PreUpdate>();
-		addSchedule<Main, Update>();
-		addSchedule<Main, PostUpdate>();
-		addSchedule<Main, Last>();
-
-		startupOrder<Main, PreStartup, Startup, PostStartup>();
-		order<Main, First, Input, PreUpdate, Update, PostUpdate, Last>();
-
-		auto& dispatcher = registry<Main>().ctx().emplace<entt::dispatcher>();
-
-		dispatcher.sink<EngineExitEvent>()
-			.connect<&Engine::onExit>(*this);
-
-		addSystem<Main, Last, &dispatch_engine_exit>();
 	}
 
 	~Engine()
@@ -107,191 +26,163 @@ public:
 	}
 
 	template<typename WorldTag>
-	void addWorld()
+	Engine& addWorld()
 	{
-		auto& world = worlds_[entt::type_hash<WorldTag>::value()];
+		const auto id = type::id<WorldTag>();
+
+		if (worlds_.try_emplace(id).second)
+		{
+			worldOrder_.push_back(id);
+		}
+
+		OP_LOG_DEBUG("added world: {}", type::label<WorldTag>());
+
+		return *this;
 	}
 
 	template<typename WorldTag>
-	bool hasWorld() const
+	[[nodiscard]] bool hasWorld() const
 	{
-		return worlds_.contains(entt::type_hash<WorldTag>::value());
+		return worlds_.contains(type::id<WorldTag>());
 	}
 
 	template<typename WorldTag>
-	World& world()
+	[[nodiscard]] World& world()
 	{
-		return worlds_.at(entt::type_hash<WorldTag>::value());
+		return worlds_.at(type::id<WorldTag>());
 	}
 
 	template<typename WorldTag>
-	entt::registry& registry()
+	[[nodiscard]] entt::registry& registry()
 	{
-		return worlds_.at(entt::type_hash<WorldTag>::value()).registry;
+		return world<WorldTag>().registry;
 	}
 
-	template<typename WorldTag, typename ScheduleTag>
-	void addSchedule()
+	template<typename WorldTag, typename... PhaseTags>
+	void setStartupPhases()
 	{
-		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
-		
-		world.schedules[entt::type_hash<ScheduleTag>::value()] = {};
+		(world<WorldTag>().schedules.try_emplace(type::id<PhaseTags>()), ...);
+
+		world<WorldTag>().startupOrder = { type::id<PhaseTags>()... };
+
+		OP_LOG_DEBUG("set startup phases for world {}:", type::label<WorldTag>());
+		std::size_t index = 0;
+		for (auto label : { type::label<PhaseTags>()... })
+		{
+			OP_LOG_DEBUG("{} {}", index++, label);
+		}
 	}
 
-	template<typename WorldTag, typename ScheduleTag>
-	Schedule& schedule()
+	template<typename WorldTag, typename... PhaseTags>
+	void setFramePhases()
 	{
-		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
+		(world<WorldTag>().schedules.try_emplace(type::id<PhaseTags>()), ...);
 
-		return world.schedules.at(entt::type_hash<ScheduleTag>::value());
+		world<WorldTag>().frameOrder = { type::id<PhaseTags>()... };
+
+		OP_LOG_DEBUG("set frame phases for world {}:", type::label<WorldTag>());
+		std::size_t index = 0;
+		for (auto label : { type::label<PhaseTags>()... })
+		{
+			OP_LOG_DEBUG("{} {}", index++, label);
+		}
 	}
 
-
-	template <typename WorldTag, typename... StartupStageTags>
-	void startupOrder()
+	template<typename WorldTag, typename PhaseTag>
+	SystemBuilder addSystem(RunFn run)
 	{
-		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
+		const SystemBuilder builder =
+				world<WorldTag>().schedules.at(type::id<PhaseTag>())
+					.addSystem(run);
 
-		world.startupOrder =
-			{ entt::type_hash<StartupStageTags>::value()... };
+		// TODO: would be nice if label of the system would
+		// somehow be displayed here as welly.
+		OP_LOG_DEBUG("added system to phase {} in world {}",
+				type::label<PhaseTag>(), type::label<WorldTag>());
+
+		return builder;
 	}
 
-	template <typename WorldTag, typename... StageTags>
-	void order()
-	{
-		World& world = worlds_.at(entt::type_hash<WorldTag>::value());
-
-		world.frameOrder = { entt::type_hash<StageTags>::value()... };
-	}
-
-
-	template<typename WorldTag, typename StageTag, auto Func>
-	void addSystem(const char* label = nullptr)
-	{
-		schedule<WorldTag, StageTag>().template addSystem<Func>(label);
-	}
-
-
-	template<typename WorldTag>
-	void setExtract(ExtractFn fn)
-	{
-		worlds_.at(entt::type_hash<WorldTag>::value()).extract =
-			std::move(fn);
-	}
 
 	template<Plugin P>
 	Engine& addPlugin(P plugin)
 	{
-		plugins_.insert(entt::type_hash<P>::value());
+		AnyPlugin& any = plugins_.emplace_back(std::move(plugin));
 
-		if constexpr (requires { plugin.require(*this); })
-		{
-			plugin.require(*this);
-		}
+		OP_LOG_DEBUG("added plugin: {}", type::label<P>());
 
-		plugin.build(*this);
+		any.require(*this);
+		any.build(*this);
 
-		if constexpr (requires { plugin.finish(*this); })
-		{
-			pluginFinishers_.push_back(
-				[plugin = std::move(plugin)](Engine& engine) mutable
-				{
-					plugin.finish(engine);
-				});
-		}
+		OP_LOG_DEBUG("built plugin: {}", type::label<P>());
 
 		return *this;
 	}
 
 	template<Plugin P>
-	bool hasPlugin() const
+	[[nodiscard]] bool hasPlugin() const
 	{
-		return plugins_.contains(entt::type_hash<P>::value());
-	}
+		const auto id = type::id<P>();
 
-	template<typename WorldTag>
-	void attachThread()
-	{
-		auto& world = worlds_.at(entt::type_hash<WorldTag>::value());
-
-		world.thread = std::make_unique<WorldThread>();
-
-		world.thread->thread = std::jthread(
-			[&world](std::stop_token stop)
+		return std::ranges::any_of(plugins_,
+			[id](const AnyPlugin& plugin)
 			{
-				while (!stop.stop_requested())
-				{
-					world.thread->extractFinished.acquire();
-
-					if (stop.stop_requested())
-					{
-						break;
-					}
-
-					world.update(world);
-
-					world.thread->worldFinished.release();
-				}
+				return plugin.id() == id;
 			});
 	}
 
+
 	void run()
 	{
-		for (auto& pluginFinisher : pluginFinishers_)
+		// Finish plugins.
+		for (AnyPlugin& plugin : plugins_)
 		{
-			pluginFinisher(*this);
+			if (plugin.hasFinish())
+			{
+				plugin.finish(*this);
+
+				OP_LOG_DEBUG("finished plugin: {}", plugin.label());
+			}
 		}
 
-		constexpr entt::id_type mainId = entt::type_hash<Main>::value();
+		isRunning_ = true;
 
+		// The first world added (Main) is the source
+		// other worlds extract from.
+		World& source = worlds_.at(worldOrder_.front());
+
+		// Main loop.
+		OP_LOG_DEBUG("main loop running");
 		while (isRunning_)
 		{
-			auto& main = worlds_.at(mainId);
-			main.update(main);
+			source.update();
 
-			for (auto& [id, world] : worlds_)
+			for (std::size_t i = 1; i < worldOrder_.size(); i++)
 			{
-				if (id == mainId)
-				{
-					continue;
-				}
+				World& target = worlds_.at(worldOrder_[i]);
 
-				if (world.thread)
-				{
-					world.thread->worldFinished.acquire();
-
-					if (world.extract)
-					{
-						world.extract(main.registry, world.registry);
-					}
-
-					world.thread->extractFinished.release();
-				}
-				else
-				{
-					if (world.extract)
-					{
-						world.extract(main.registry, world.registry);
-					}
-
-					world.update(world);
-				}
+				target.update();
 			}
 		}
 	}
 
-	void onExit(EngineExitEvent event)
+	void stop()
 	{
 		isRunning_ = false;
+
+		OP_LOG_DEBUG("main loop stopped");
 	}
 
 private:
-	bool isRunning_ = true;
-
 	std::unordered_map<entt::id_type, World> worlds_;
+	// TODO: not sure if this order belongs here,
+	// or if engine should be aware of what a source and target worlds are,
+	// or how to run.
+	std::vector<entt::id_type> worldOrder_;
 
-	std::unordered_set<entt::id_type> plugins_;
-	std::vector<std::function<void(Engine&)>> pluginFinishers_;
+	std::deque<AnyPlugin> plugins_;
+
+	bool isRunning_ = true;
 };
 
 } // namespace engine

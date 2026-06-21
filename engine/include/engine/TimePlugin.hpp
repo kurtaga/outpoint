@@ -7,6 +7,8 @@ class Engine;
 
 struct TimePlugin
 {
+	void require(Engine& engine);
+
 	void build(Engine& engine);
 };
 

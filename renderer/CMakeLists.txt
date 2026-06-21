@@ -1,22 +1,15 @@
  add_library(renderer STATIC
-     src/BindGroup.cpp
-     src/BindGroupLayout.cpp
-     src/Buffer.cpp
-     src/BufferAllocation.cpp
-     src/BufferAllocator.cpp
-     src/ComputePipeline.cpp
-     src/Device.cpp
-     src/PipelineLayout.cpp
-     src/RenderGraph.cpp
-     src/RenderPipeline.cpp
-     src/Sampler.cpp
-     src/ShaderModule.cpp
-     src/Surface.cpp
-     src/Texture.cpp
      src/WgpuInstance.cpp
-     src/detail/BufferArena.cpp
-     src/detail/BufferPage.cpp
-     src/detail/BufferPool.cpp
+     src/Surface.cpp
+     src/Device.cpp
+     src/ShaderSource.cpp
+     src/ShaderModuleCache.cpp
+     src/PipelineCache.cpp
+#     src/BufferAllocation.cpp
+#     src/BufferAllocator.cpp
+#     src/detail/BufferArena.cpp
+#     src/detail/BufferPage.cpp
+#     src/detail/BufferPool.cpp
  )
 
  target_include_directories(renderer PUBLIC include)

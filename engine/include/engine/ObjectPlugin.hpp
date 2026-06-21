@@ -1,12 +1,12 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 
-#include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include "renderer/BindGroupLayout.hpp"
-#include "engine/BindGroupPlugin.hpp"
+#include "renderer/Device.hpp"
+#include "renderer/BindGroupLayoutCache.hpp"
 
 namespace engine
 {
@@ -15,40 +15,43 @@ class Engine;
 
 struct Object
 {
-	glm::dmat4 localToWorldMatrix{ 1.0 };
+};
+
+struct ExtractedObject
+{
+	glm::dmat4 worldMatrix{ 1.0 };
 };
 
 struct ObjectUniform
 {
-	glm::mat4 localToWorldMatrix{ 1.0f };
+	glm::mat4 modelMatrix{ 1.0f }; // model -> world
 };
 static_assert(sizeof(ObjectUniform) % 16 == 0);
 
-struct PerObject
+struct ObjectOffset
 {
-	static constexpr std::array layoutEntries = {
-		renderer::bgl::uniform(
-			0,
-			wgpu::ShaderStage::Vertex,
-			sizeof(ObjectUniform),
-			/*hasDynamicOffset=*/true
-			)
-	};
+	uint32_t value = 0;
 };
 
-namespace bind
-{
-
-// PerObject lives on a shared host entity and binds with a dynamic offset,
-// so it overrides the default binding.
-template <>
-struct Binder<PerObject>
-{
-	static void set(wgpu::RenderPassEncoder& pass, uint32_t slot,
-		entt::registry& registry, entt::entity object);
+inline const renderer::BindGroupLayoutDescriptor OBJECT_LAYOUT_DESC = {
+	.label = "object",
+	.entries = {
+		wgpu::BindGroupLayoutEntry{
+			.binding = 0,
+			.visibility = wgpu::ShaderStage::Vertex,
+			.buffer = wgpu::BufferBindingLayout{
+				.type = wgpu::BufferBindingType::Uniform,
+				.hasDynamicOffset = true,
+				.minBindingSize = sizeof(ObjectUniform),
+			}
+		}
+	}
 };
 
-} // namespace bind
+struct ObjectBindGroup
+{
+	wgpu::BindGroup group;
+};
 
 struct ObjectPlugin
 {

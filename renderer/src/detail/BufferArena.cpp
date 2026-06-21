@@ -12,7 +12,7 @@ BufferArena::BufferArena(Device& device, BufferArenaConfig config)
 {
 }
 
-std::optional<BufferSegment> BufferArena::allocate(BufferUsage usage, uint64_t sizeBytes)
+std::optional<BufferSegment> BufferArena::allocate(wgpu::BufferUsage usage, uint64_t sizeBytes)
 {
 	BufferPool& pool = getOrCreatePool(usage);
 	uint64_t alignment = alignmentForUsage(usage);
@@ -117,24 +117,24 @@ float BufferArena::utilization() const
 	return static_cast<float>(usedBytes()) / static_cast<float>(capacity);
 }
 
-BufferPool& BufferArena::getOrCreatePool(BufferUsage usage)
+BufferPool& BufferArena::getOrCreatePool(wgpu::BufferUsage usage)
 {
 	auto [it, inserted] = pools_.try_emplace(usage);
 
 	return it->second;
 }
 
-uint64_t BufferArena::alignmentForUsage(BufferUsage usage) const noexcept
+uint64_t BufferArena::alignmentForUsage(wgpu::BufferUsage usage) const noexcept
 {
-	switch (usage)
+	if ((usage & wgpu::BufferUsage::Uniform) != 0)
 	{
-	case BufferUsage::Uniform:
 		return config_.uniformOffsetAlignmentBytes;
-	case BufferUsage::Storage:
-		return config_.storageOffsetAlignmentBytes;
-	default:
-		return 4; // basic alignment for vertex/index
 	}
+	if ((usage & wgpu::BufferUsage::Storage) != 0)
+	{
+		return config_.storageOffsetAlignmentBytes;
+	}
+	return 4; // basic alignment for vertex/index
 }
 
 } // namespace renderer

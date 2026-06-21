@@ -1,7 +1,8 @@
 #include "engine/GlfwPlugin.hpp"
 
-#include "engine/Engine.hpp"
 #include "platform/Glfw.hpp"
+#include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
 
 namespace engine
 {
@@ -9,7 +10,7 @@ namespace engine
 namespace // anonymous
 {
 
-void poll_glfw_events()
+void poll_glfw_events(entt::registry& registry)
 {
 	platform::glfw::poll_events();
 }
@@ -19,7 +20,7 @@ void poll_glfw_events()
 
 void GlfwPlugin::build(Engine& engine)
 {
-	engine.addSystem<Main, Input, &poll_glfw_events>();
+	engine.addSystem<Main, PreUpdate>(poll_glfw_events);
 }
 
 } // namespace engine

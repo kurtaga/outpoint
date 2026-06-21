@@ -2,17 +2,16 @@
 
 #include <cstdint>
 
+#include <webgpu/webgpu_cpp.h>
+
 namespace renderer
 {
 
-class Buffer;
-
 struct BufferSpan
 {
-	Buffer* buffer = nullptr;
-
-	uint64_t offsetBytes;
-	uint64_t sizeBytes;
+	wgpu::Buffer& buffer;
+	uint64_t offsetBytes = 0;
+	uint64_t sizeBytes = 0;
 };
 
 } // namespace renderer

@@ -2,9 +2,9 @@
 
 #include <entt/entt.hpp>
 
+#include "core/Assert.hpp"
 #include "engine/Engine.hpp"
-#include "engine/Relation.hpp"
-#include "engine/detail/EnttEntity.hpp"
+#include "engine/MainPlugin.hpp"
 
 namespace engine
 {
@@ -27,10 +27,11 @@ void RelationTraits<ChildOf>::on_inverse_unrelate(entt::registry& registry,
 namespace // anonymous
 {
 
-void flush_pending_destroys(entt::registry& registry,
-	OrphanedChildren& orphaned)
+void flush_pending_destroys(entt::registry& registry)
 {
-	// Destroying children may enqueue grandchildren, so loop
+	auto& orphaned = registry.ctx().get<OrphanedChildren>();
+
+	// Destroying children may enqueue grand children, so loop
 	// until fully drained.
 	while (orphaned.storage.size() > 0)
 	{
@@ -61,6 +62,10 @@ void flush_pending_destroys(entt::registry& registry,
 
 } // anonymous namespace
 
+void HierarchyPlugin::require(Engine& engine)
+{
+	OP_REQUIRE_PLUGIN(HierarchyPlugin, MainPlugin);
+}
 
 void HierarchyPlugin::build(Engine& engine)
 {
@@ -68,7 +73,7 @@ void HierarchyPlugin::build(Engine& engine)
 		.ctx().emplace<OrphanedChildren>();
 	orphaned.storage.bind(engine.registry<Main>());
 
-	engine.addSystem<Main, PostUpdate, &flush_pending_destroys>();
+	engine.addSystem<Main, PostUpdate>(flush_pending_destroys);
 }
 
 

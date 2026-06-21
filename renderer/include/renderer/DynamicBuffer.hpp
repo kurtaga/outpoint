@@ -9,7 +9,6 @@
 
 #include "core/Assert.hpp"
 #include "renderer/Device.hpp"
-#include "renderer/Buffer.hpp"
 
 namespace renderer
 {
@@ -36,12 +35,11 @@ template<typename T>
 class DynamicBuffer
 {
 public:
-	DynamicBuffer() = default;
-
 	explicit DynamicBuffer(Device& device, uint64_t alignment,
-		BufferUsage usage = BufferUsage::Uniform,
-		std::string_view label = "DynamicBuffer")
-		: device_(&device), alignment_(alignment), usage_(usage),
+		wgpu::BufferUsage usage =
+			wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst,
+		std::string_view label = {})
+		: device_(device), alignment_(alignment), usage_(usage),
 		  label_(std::move(label))
 	{
 		OP_CHECK(alignment > 0);
@@ -49,6 +47,8 @@ public:
 		alignedSize_ = static_cast<uint32_t>(
 			detail::round_up_to_multiple(sizeof(T), alignment));
 	}
+
+	explicit operator wgpu::Buffer() const { return buffer_; }
 
 	// Reserve CPU staging space for count items.
 	void reserve(uint32_t count)
@@ -78,8 +78,6 @@ public:
 	// Returns whether it reallocated the buffer due to size increase.
 	bool flush()
 	{
-		OP_ASSERT(device_);
-
 		bool hasReallocated = false;
 
 		if (cpuStaging_.empty())
@@ -90,26 +88,29 @@ public:
 		uint64_t required = cpuStaging_.size();
 
 		// Create or resize buffer if needed.
-		if (!buffer_ || buffer_.size() < required)
+		if (!buffer_ || buffer_.GetSize() < required)
 		{
 			// Grow: max of required size or double current, with minimum.
-			uint64_t oldSize = buffer_ ? buffer_.size() : 0;
+			uint64_t oldSize = buffer_ ? buffer_.GetSize() : 0;
 			uint64_t newSize = std::max(required, oldSize * 2);
 			newSize = std::max(newSize,
 				static_cast<uint64_t>(alignedSize_) * 4);  // minimum 4 items
 
-			buffer_ = device_->createBuffer(BufferDesc{
-				.size = newSize,
+			buffer_ = device_.createBuffer(wgpu::BufferDescriptor{
+				.label = label_.c_str(),
 				.usage = usage_,
-				.label = label_.c_str()
+				.size = newSize,
 			});
 
 			hasReallocated = true;
 		}
 
 		// Upload data.
-		device_->writeBuffer(buffer_, 0, std::span<const std::byte>{
-			reinterpret_cast<const std::byte*>(cpuStaging_.data()),
+		device_.writeBuffer(
+			BufferSpan{ buffer_, 0, buffer_.GetSize()},
+			0,
+			std::span<const std::byte>{reinterpret_cast<const std::byte*>
+				(cpuStaging_.data()),
 			cpuStaging_.size()
 		});
 
@@ -117,29 +118,26 @@ public:
 	}
 
 	// Reset for next frame.
-	// Clears CPU staging, keeps GPU buffer.
+	// Clears Cpu staging, keeps Gpu buffer.
 	void reset()
 	{
 		cpuStaging_.clear();
 		count_ = 0;
 	}
 
-	// Getters.
-	[[nodiscard]] bool hasBuffer() const { return static_cast<bool>(buffer_); }
-	Buffer& buffer() { OP_ASSERT(hasBuffer()); return buffer_; }
-	[[nodiscard]] const Buffer& buffer() const { OP_ASSERT(hasBuffer()); return buffer_; }
-	[[nodiscard]] uint64_t alignment() const { return alignment_; }
-	[[nodiscard]] uint32_t alignedSize() const { return alignedSize_; }
-	[[nodiscard]] uint32_t count() const { return count_; }
-	[[nodiscard]] bool empty() const { return count_ == 0; }
+	[[nodiscard]] bool empty() const
+	{
+		return count_ == 0;
+	}
 
 private:
-	Device* device_ = nullptr;
-	Buffer buffer_;
+	Device& device_;
+	wgpu::Buffer buffer_;
 	uint64_t alignment_ = 256;
 	uint32_t alignedSize_ = 0;
-	BufferUsage usage_ = BufferUsage::Uniform;
-	std::string label_ = "DynamicBuffer";
+	wgpu::BufferUsage usage_ =
+		wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+	std::string label_{};
 
 	std::vector<std::byte> cpuStaging_;
 	uint32_t count_ = 0;

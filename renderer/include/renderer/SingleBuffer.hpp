@@ -1,13 +1,11 @@
 #pragma once
 
-#include <webgpu/webgpu_cpp.h>
-
 #include <type_traits>
 #include <span>
 #include <string_view>
 
-#include "core/Assert.hpp"
-#include "renderer/Buffer.hpp"
+#include <webgpu/webgpu_cpp.h>
+
 #include "renderer/Device.hpp"
 
 namespace renderer
@@ -18,17 +16,19 @@ template<typename T>
 class SingleBuffer
 {
 public:
-	SingleBuffer() = default;
-
-	SingleBuffer(Device& device, BufferUsage usage = BufferUsage::Uniform,
-		std::string_view label = {})
-		: device_(&device), buffer_(device.createBuffer(BufferDesc{
-			.size = sizeof(T),
+	SingleBuffer(Device& device,
+		const wgpu::BufferUsage usage =
+			wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst,
+		const std::string_view label = {})
+		: device_(device), buffer_(device.createBuffer(wgpu::BufferDescriptor{
+			.label = label,
 			.usage = usage,
-			.label = label
+			.size = sizeof(T),
 			}))
 	{
 	}
+
+	explicit operator wgpu::Buffer() const { return buffer_; }
 
 	void set(const T& value)
 	{
@@ -38,23 +38,25 @@ public:
 
 	void flush()
 	{
-		OP_ASSERT(device_);
-
 		if (!dirty_)
 		{
 			return;
 		}
 
-		device_->writeBuffer(buffer_, 0, std::as_bytes(std::span{ &value_, 1}));
+		device_.writeBuffer(
+			BufferSpan{ buffer_, 0, buffer_.GetSize() },
+			0,
+			std::as_bytes(std::span{ &value_, 1})
+			);
 
 		dirty_ = false;
 	}
 
-	[[nodiscard]] const Buffer& buffer() const { return buffer_; }
+	[[nodiscard]] uint64_t size() const { return buffer_.GetSize(); }
 
 private:
-	Device* device_ = nullptr;
-	Buffer buffer_;
+	Device& device_;
+	wgpu::Buffer buffer_;
 	T value_{};
 	bool dirty_ = true;
 };

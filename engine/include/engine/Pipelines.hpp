@@ -1,31 +1,27 @@
 #pragma once
 
-#include <optional>
-#include <string_view>
 #include <vector>
-#include <filesystem>
+#include <optional>
+#include <cstdint>
+#include <string_view>
 
-#include <entt/entt.hpp>
-#include <webgpu/webgpu_cpp.h>
-
-#include "renderer/RenderPipeline.hpp"
+#include "renderer/Device.hpp"
+#include "engine/Assets.hpp"
 
 namespace engine
 {
 
-struct RenderPipelineVariant
+struct RenderPipelineKey
 {
+	std::vector<renderer::BindGroupLayout> bindGroupLayouts;
+
 	std::filesystem::path vertexShaderPath;
 	std::string_view vertexEntryPoint = "vertex";
 	std::vector<renderer::VertexBufferLayout> vertexBufferLayouts;
 
 	std::filesystem::path fragmentShaderPath;
 	std::string_view fragmentEntryPoint = "fragment";
-	std::vector<renderer::ColorTargetState> colorTargetStates = {
-		{ wgpu::TextureFormat::RGBA16Float }
-	};
-
-	std::vector<entt::id_type> bindGroupLayoutIds; // cache ids
+	std::vector<renderer::ColorTargetState> colorTargetStates;
 
 	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
 	wgpu::CullMode cullMode = wgpu::CullMode::None;
@@ -34,18 +30,28 @@ struct RenderPipelineVariant
 
 	uint32_t sampleCount = 1;
 
-	std::string_view label = "unnamed";
+	std::string_view label{};
+
+	[[nodiscard]] size_t hash() const;
 };
 
-namespace variant
+class Pipelines
 {
+public:
+	Pipelines(renderer::Device& device)
+		: device_(device)
+	{
+	}
 
-const renderer::RenderPipeline& pipeline(const RenderPipelineVariant& variant,
-	entt::registry& registry);
+	[[nodiscard]] renderer::RenderPipeline& load(RenderPipelineKey key);
 
-void set(const wgpu::RenderPassEncoder& pass,
-	const RenderPipelineVariant& variant, entt::registry& registry);
+private:
+	renderer::Device& device_;
 
-} // namespace variant
+	Assets<renderer::WgslSource> wgslAssets;
+
+	std::unordered_map<size_t, renderer::RenderPipeline> renderPipelines;
+};
 
 } // namespace engine
+

@@ -34,11 +34,11 @@ struct BufferArenaMetrics
 };
 #endif
 
-// Manages pooled buffer allocation across multiple BufferUsage types.
-// BufferArena creates and manages BufferPools (one per BufferUsage). When an allocation
-// cannot be satisfied by existing pages, BufferArena creates new pages up to
-// the configured maximum capacity.
-// Alignment is determined internally based on BufferUsage and config.
+// Manages pooled buffer allocation across multiple usage types.
+// BufferArena creates and manages BufferPools (one per wgpu::BufferUsage combo). When
+// an allocation cannot be satisfied by existing pages, BufferArena creates new pages up
+// to the configured maximum capacity.
+// Alignment is determined internally based on the usage flags and config.
 class BufferArena
 {
 public:
@@ -55,7 +55,7 @@ public:
 	// Allocate a segment for the given usage.
 	// Creates a new page if needed (up to maxCapacityBytes).
 	// Returns nullopt if allocation cannot be satisfied.
-	[[nodiscard]] std::optional<BufferSegment> allocate(BufferUsage usage,
+	[[nodiscard]] std::optional<BufferSegment> allocate(wgpu::BufferUsage usage,
 		uint64_t sizeBytes);
 
 	// Free a previously allocated segment.
@@ -82,19 +82,19 @@ public:
 
 private:
 	// Get or create pool for the given usage.
-	BufferPool& getOrCreatePool(BufferUsage usage);
+	BufferPool& getOrCreatePool(wgpu::BufferUsage usage);
 
 	// Determine alignment for a buffer usage type.
-	uint64_t alignmentForUsage(BufferUsage usage) const noexcept;
+	uint64_t alignmentForUsage(wgpu::BufferUsage usage) const noexcept;
 
 	Device& device_;
 	BufferArenaConfig config_;
 
 	uint64_t capacityBytes_ = 0; // current capacity of all pages
 
-	// One pool per BufferUsage.
+	// One pool per usage combination.
 	// Using std::map for simplicity (small number of keys).
-	std::map<BufferUsage, BufferPool> pools_;
+	std::map<wgpu::BufferUsage, BufferPool> pools_;
 };
 
 } // namespace renderer

@@ -3,27 +3,15 @@
 #include <chrono>
 #include <string_view>
 
-#include "core/Log.hpp"
-
 namespace core
 {
 
 class ScopedTimer
 {
 public:
-	explicit ScopedTimer(std::string_view label)
-		: label_(label), start_(Clock::now())
-	{
-	}
+	explicit ScopedTimer(std::string_view label);
 
-	~ScopedTimer()
-	{
-		auto elapsed = Clock::now() - start_;
-		auto ms =
-			std::chrono::duration<double, std::micro>(elapsed).count();
-
-		OP_LOG_DEBUG("{}: {:.7f} ms", label_, ms);
-	}
+	~ScopedTimer();
 
 	// Non-copyable.
 	ScopedTimer(const ScopedTimer&) = delete;
