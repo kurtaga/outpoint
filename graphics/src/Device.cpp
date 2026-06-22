@@ -43,7 +43,7 @@ wgpu::Sampler Device::createSampler(const wgpu::SamplerDescriptor& desc)
 }
 
 wgpu::ShaderModule Device::createShaderModule(
-	const ShaderSourceDescriptor& sourceDescriptor)
+	const ShaderModuleDescriptor& sourceDescriptor)
 {
 	OP_LOG_TRACE("creating shader module '{}'", sourceDescriptor.label);
 

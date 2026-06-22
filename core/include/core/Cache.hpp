@@ -18,37 +18,43 @@ concept Hashable = requires(const T& value)
 	{ std::hash<T>{}(value) } -> std::convertible_to<std::size_t>;
 };
 
-template<typename Resource, typename Loader>
+// Users get reference to this cached
+template<typename Resource>
+struct Cached
+{
+	size_t id = 0;
+	Resource resource; // this is stored inside the cache.
+
+	const Resource& operator*()  const { return resource; }
+	const Resource* operator->() const { return &resource; }
+};
+
+template<typename Loader>
 class Cache
 {
 public:
-	enum class Id : size_t {};
+	using value_type = typename Loader::result_type;
 
 	template<Hashable Key, typename... Args>
-	[[nodiscard]] Id load(const Key& key, Args&&... args)
+	[[nodiscard]] const Cached<value_type>& load(const Key& key, Args&&... args)
 	{
-		const Id id = static_cast<Id>(std::hash<Key>{}(key));
+		const size_t id = std::hash<Key>{}(key);
 
-		if (!map_.contains(id))
+		auto it = map_.find(id);
+		if (it == map_.end())
 		{
-			map_.emplace(id, loader_(key, std::forward<Args>(args)...));
+			it = map_.emplace(id,
+				Cached<value_type>{
+					id,
+					loader_(key, std::forward<Args>(args)...)
+				}).first;
 		}
-
-		return id;
-	}
-
-	[[nodiscard]] const Resource& operator[](Id id) const
-	{
-		const auto it = map_.find(id);
-
-		OP_CHECK(it != map_.end() && "Unknown cache id");
-
 		return it->second;
 	}
 
 private:
 	Loader loader_;
-	std::unordered_map<Id, Resource> map_;
+	std::unordered_map<size_t, Cached<value_type>> map_;
 };
 
 } // namespace core

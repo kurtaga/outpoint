@@ -9,30 +9,43 @@
 namespace engine
 {
 
-// NOTE: we did not use this "Asset" alias in this file to make code easier
-// to understand, as there are both weak and shared pointers present.
-// However, outside this file, "Asset" should be preferred over shared::ptr.
 template<typename A>
-using AssetHandle = std::shared_ptr<A>;
+struct Asset
+{
+	size_t id = 0;
+	std::shared_ptr<A> resource;
+
+	A& operator*()  const { return *resource; }
+	A* operator->() const { return resource.get(); }
+};
 
 // Asset is for now assumed to be something
 // with a disk storage (identified by a file system path).
-template<typename A>
-using AssetLoader =
-	std::function<std::shared_ptr<A>(const std::filesystem::path& path)>;
-
-template<typename A>
+//
+// Loader follows the EnTT loader convention: a callable stored by value
+// (stateless loaders cost nothing) exposing
+//   using result_type = std::shared_ptr<A>;
+//   result_type operator()(const std::filesystem::path& path) const;
+template<typename Loader>
 class Assets
 {
 public:
-	explicit Assets(AssetLoader<A> loader)
+	using A = typename Loader::result_type::element_type;
+
+	Assets()
+		: Assets(Loader{})
+	{
+	}
+
+	explicit Assets(Loader loader)
 		: loader_(std::move(loader))
 	{
 	}
 
-	std::shared_ptr<A> load(const std::filesystem::path& path)
+	Asset<A> load(const std::filesystem::path& path)
 	{
 		const std::filesystem::path key = normalize(path);
+		const size_t id = std::hash<std::filesystem::path>{}(key);
 
 		if (auto it = assets_.find(key); it != assets_.end())
 		{
@@ -46,7 +59,7 @@ public:
 			if (asset)
 			{
 				// In case someone is holding it alive, return it.
-				return asset;
+				return Asset<A>{ .id = id, .resource = asset };
 			}
 		}
 
@@ -56,21 +69,22 @@ public:
 		// and store it.
 		assets_.insert_or_assign(key, std::weak_ptr<A>{asset});
 
-		return asset;
+		return Asset<A>{ .id = id, .resource = asset };
 	}
 
-	std::shared_ptr<A> loadPersistent(const std::filesystem::path& path)
+	Asset<A> loadPersistent(const std::filesystem::path& path)
 	{
-		std::shared_ptr<A> asset = load(path);
+		Asset<A> asset = load(path);
 
-		persistentAssets_.insert_or_assign(normalize(path), asset);
+		persistentAssets_.insert_or_assign(normalize(path), asset.resource);
 
 		return asset;
 	}
 
-	std::shared_ptr<A> reload(const std::filesystem::path& path)
+	Asset<A> reload(const std::filesystem::path& path)
 	{
 		const std::filesystem::path key = normalize(path);
+		const size_t id = std::hash<std::filesystem::path>{}(key);
 
 		std::shared_ptr<A> fresh = loader_(key);
 
@@ -82,14 +96,14 @@ public:
 			{
 				*existing = std::move(*fresh); // in-place
 
-				return existing;
+				return Asset<A>{ .id = id, .resource = existing };
 			}
 
 		}
 
 		assets_.insert_or_assign(key, fresh);
 
-		return fresh;
+		return Asset<A>{ .id = id, .resource = fresh };
 	}
 
 private:
@@ -98,7 +112,7 @@ private:
 		return path.lexically_normal();
 	}
 
-	AssetLoader<A> loader_;
+	Loader loader_;
 
 	std::unordered_map<std::filesystem::path, std::weak_ptr<A>> assets_;
 	std::unordered_map<std::filesystem::path,

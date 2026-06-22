@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -17,19 +18,56 @@ namespace graphics
 
 class Device;
 
-struct RenderPipelineKey
+struct ShaderModuleKey
+{
+	std::string_view label;
+	std::string code;
+	size_t hash = 0;
+};
+
+struct ShaderModuleLoader
+{
+	using result_type = wgpu::ShaderModule;
+
+	[[nodiscard]] result_type operator()(
+		const ShaderModuleKey& key, Device& device) const;
+};
+
+struct BindGroupLayoutLoader
+{
+	using result_type = wgpu::BindGroupLayout;
+
+	[[nodiscard]] result_type operator()(
+		const BindGroupLayoutDescriptor& descriptor, Device& device) const;
+};
+
+struct PipelineLayoutKey
+{
+	std::vector<core::Cached<wgpu::BindGroupLayout>> cachedLayouts;
+};
+
+struct PipelineLayoutLoader
+{
+	using result_type = wgpu::PipelineLayout;
+
+	[[nodiscard]] result_type operator()(
+		const PipelineLayoutKey& key, Device& device) const;
+};
+
+template<typename Layout, typename Shader>
+struct BasicRenderPipelineKey
 {
 	std::string_view label;
 
-	std::vector<BindGroupLayoutDescriptor> bindGroupLayouts;
+	Layout layout;
 
-	ShaderSourceDescriptor vertexShaderSource;
+	Shader vertexShader;
 	std::string_view vertexEntryPoint;
 	wgpu::VertexStepMode vertexStepMode = wgpu::VertexStepMode::Vertex;
 	uint64_t vertexBufferStride = 0;
 	std::vector<wgpu::VertexAttribute> vertexAttributes;
 
-	ShaderSourceDescriptor fragmentShaderSource;
+	Shader fragmentShader;
 	std::string_view fragmentEntryPoint;
 	std::vector<wgpu::ColorTargetState> colorTargetStates;
 
@@ -41,87 +79,61 @@ struct RenderPipelineKey
 	uint32_t sampleCount = 1;
 };
 
-struct ShaderModuleLoader
-{
-	[[nodiscard]] wgpu::ShaderModule operator()(
-		const ShaderSourceDescriptor& source, Device& device) const;
-};
+using RenderPipelineKeyDescriptor = BasicRenderPipelineKey<
+	std::vector<BindGroupLayoutDescriptor>,
+	ShaderModuleKey>;
 
-struct BindGroupLayoutLoader
-{
-	[[nodiscard]] wgpu::BindGroupLayout operator()(
-		const BindGroupLayoutDescriptor& desc, Device& device) const;
-};
-
-using CachedBindGroupLayoutId =
-	core::Cache<wgpu::BindGroupLayout, BindGroupLayoutLoader>::Id;
-
-struct PipelineLayoutKey
-{
-	std::vector<CachedBindGroupLayoutId> bindGroupLayouts;
-};
-
-struct PipelineLayoutLoader
-{
-	[[nodiscard]] wgpu::PipelineLayout operator()(
-		const PipelineLayoutKey& key, Device& device,
-		const PipelineLayoutDescriptor& descriptor) const;
-};
+using RenderPipelineKey = BasicRenderPipelineKey<
+	core::Cached<wgpu::PipelineLayout>,
+	core::Cached<wgpu::ShaderModule>>;
 
 struct RenderPipelineLoader
 {
-	[[nodiscard]] wgpu::RenderPipeline operator()(
-		const RenderPipelineKey& key, Device& device,
-		const wgpu::PipelineLayout& pipelineLayout,
-		const wgpu::ShaderModule& vertexModule,
-		const wgpu::ShaderModule& fragmentModule) const;
-};
+	using result_type = wgpu::RenderPipeline;
 
-using CachedRenderPipelineId =
-	core::Cache<wgpu::RenderPipeline, RenderPipelineLoader>::Id;
+	[[nodiscard]] result_type operator()(
+		const RenderPipelineKey& key, Device& device) const;
+};
 
 class PipelineCache
 {
 public:
-	explicit PipelineCache(Device& device)
-		: device_(device)
-	{
-	}
+	explicit PipelineCache(Device& device);
 
-	[[nodiscard]] CachedBindGroupLayoutId load(
-		const BindGroupLayoutDescriptor& desc);
+	[[nodiscard]] const core::Cached<wgpu::BindGroupLayout>& load(
+		const BindGroupLayoutDescriptor& descriptor);
 
-	[[nodiscard]] const wgpu::BindGroupLayout& operator[](
-		CachedBindGroupLayoutId id) const;
-
-	[[nodiscard]] CachedRenderPipelineId load(const RenderPipelineKey& key);
-
-	[[nodiscard]] const wgpu::RenderPipeline& operator[](
-		CachedRenderPipelineId id) const;
+	[[nodiscard]] core::Cached<wgpu::RenderPipeline> load(
+		const RenderPipelineKeyDescriptor& descriptor);
 
 private:
+	[[nodiscard]] core::Cached<wgpu::PipelineLayout> load(
+		const PipelineLayoutKey& key);
+
+	[[nodiscard]] core::Cached<wgpu::ShaderModule> load(
+		const ShaderModuleKey& key);
+
 	Device& device_;
 
-	core::Cache<wgpu::ShaderModule, ShaderModuleLoader> shaderModules_;
-	core::Cache<wgpu::BindGroupLayout, BindGroupLayoutLoader> bindGroupLayouts_;
-	core::Cache<wgpu::PipelineLayout, PipelineLayoutLoader> pipelineLayouts_;
-	core::Cache<wgpu::RenderPipeline, RenderPipelineLoader> renderPipelines_;
+	core::Cache<ShaderModuleLoader> shaderModuleCache_;
+	core::Cache<BindGroupLayoutLoader> bindGroupLayoutCache_;
+	core::Cache<PipelineLayoutLoader> pipelineLayoutCache_;
+	core::Cache<RenderPipelineLoader> renderPipelineCache_;
 };
 
 } // namespace graphics
 
 template<>
-struct std::hash<graphics::ShaderSourceDescriptor>
+struct std::hash<graphics::ShaderModuleKey>
 {
-	std::size_t operator()(
-		const graphics::ShaderSourceDescriptor& source) const;
+	std::size_t operator()(const graphics::ShaderModuleKey& key) const;
 };
 
 template<>
 struct std::hash<graphics::BindGroupLayoutDescriptor>
 {
 	std::size_t operator()(
-		const graphics::BindGroupLayoutDescriptor& desc) const;
+		const graphics::BindGroupLayoutDescriptor& descriptor) const;
 };
 
 template<>

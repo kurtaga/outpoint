@@ -43,7 +43,7 @@ public:
 		const wgpu::SamplerDescriptor& descriptor);
 
 	[[nodiscard]] wgpu::ShaderModule createShaderModule(
-		const ShaderSourceDescriptor& sourceDescriptor);
+		const ShaderModuleDescriptor& sourceDescriptor);
 
 	[[nodiscard]] wgpu::BindGroupLayout createBindGroupLayout(
 		const BindGroupLayoutDescriptor& descriptor);

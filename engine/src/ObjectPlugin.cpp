@@ -74,7 +74,7 @@ void prepare_objects(entt::registry& registry)
 			ObjectBindGroup{
 				device.createBindGroup(graphics::BindGroupDescriptor{
 					.label = "object",
-					.layout = pipelineCache[pipelineCache.load(OBJECT_LAYOUT_DESC)],
+					.layout = *pipelineCache.load(OBJECT_LAYOUT_DESC),
 					.entries = entries,
 				})});
 	}

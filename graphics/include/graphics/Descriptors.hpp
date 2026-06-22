@@ -25,7 +25,7 @@ struct BindGroupLayoutDescriptor
 	std::vector<wgpu::BindGroupLayoutEntry> entries;
 };
 
-struct ShaderSourceDescriptor
+struct ShaderModuleDescriptor
 {
 	std::string_view label;
 	std::string code;

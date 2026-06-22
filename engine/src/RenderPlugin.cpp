@@ -1,18 +1,13 @@
 #include "engine/RenderPlugin.hpp"
 
-#include <filesystem>
-#include <memory>
-#include <string>
-
 #include "graphics/WgpuInstance.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/Descriptors.hpp"
-#include "graphics/Wgsl.hpp"
 // #include "graphics/ShaderModule.hpp"
-#include "engine/Engine.hpp"
 #include "engine/Assets.hpp"
+#include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "graphics/PipelineCache.hpp"
+#include "graphics/Wgsl.hpp"
 
 namespace engine
 {
@@ -40,15 +35,8 @@ void RenderPlugin::build(Engine& engine)
 	auto& device = renderRegistry.ctx().emplace<graphics::Device>(wgpuInstance);
 
 	renderRegistry.ctx().emplace<graphics::PipelineCache>(device);
-	
-	renderRegistry.ctx().emplace<Assets<graphics::ShaderSourceDescriptor>>(
-		[](const std::filesystem::path& path)
-		{
-			return std::make_shared<graphics::ShaderSourceDescriptor>(
-				graphics::ShaderSourceDescriptor{
-					.code = graphics::wgsl::loadFromFile(path),
-				});
-		});
+
+	renderRegistry.ctx().emplace<Assets<ShaderModuleKeyLoader>>();
 }
 
 } // namespace engine

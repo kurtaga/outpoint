@@ -11,47 +11,53 @@
 namespace engine
 {
 
-struct RenderPipelineKey
+struct RenderPipelineDescriptor
 {
-	std::vector<graphics::BindGroupLayout> bindGroupLayouts;
+	std::string_view label;
 
-	std::filesystem::path vertexShaderPath;
-	std::string_view vertexEntryPoint = "vertex";
-	std::vector<graphics::VertexBufferLayout> vertexBufferLayouts;
+	std::vector<graphics::BindGroupLayoutDescriptor> layoutDescriptors;
 
-	std::filesystem::path fragmentShaderPath;
-	std::string_view fragmentEntryPoint = "fragment";
-	std::vector<graphics::ColorTargetState> colorTargetStates;
+	std::string_view shaderPath;
+
+	std::string_view vertexEntryPoint;
+	wgpu::VertexStepMode vertexStepMode = wgpu::VertexStepMode::Vertex;
+	uint64_t vertexBufferStride = 0;
+	std::vector<wgpu::VertexAttribute> vertexAttributes;
+
+	std::string_view fragmentEntryPoint;
+	std::vector<wgpu::ColorTargetState> colorTargetStates;
 
 	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
 	wgpu::CullMode cullMode = wgpu::CullMode::None;
 	wgpu::FrontFace frontFace = wgpu::FrontFace::CCW;
-	std::optional<graphics::DepthStencilState> depthStencilState = std::nullopt;
+	std::optional<wgpu::DepthStencilState> depthStencilState;
 
 	uint32_t sampleCount = 1;
-
-	std::string_view label{};
-
-	[[nodiscard]] size_t hash() const;
 };
 
-class Pipelines
+class RenderPipeline
 {
 public:
-	Pipelines(graphics::Device& device)
-		: device_(device)
+	RenderPipeline(RenderPipelineDescriptor descriptor)
+		: descriptor_(descriptor)
 	{
 	}
 
-	[[nodiscard]] graphics::RenderPipeline& load(RenderPipelineKey key);
+	graphics::CachedRenderPipelineId specialize(PipelineKey key)
+	{
+
+	}
 
 private:
-	graphics::Device& device_;
-
-	Assets<graphics::WgslSource> wgslAssets;
-
-	std::unordered_map<size_t, graphics::RenderPipeline> renderPipelines;
+	RenderPipelineDescriptor descriptor_;
 };
 
+struct DefaultRenderPipelineVariant
+
+template<typename RenderPipelineVariant>
+class RenderPipelineFamily
+{
+
+};
 } // namespace engine
 

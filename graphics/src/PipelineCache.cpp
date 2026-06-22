@@ -1,20 +1,153 @@
 #include "graphics/PipelineCache.hpp"
 
 #include <cstdint>
-#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "core/Hash.hpp"
 #include "graphics/Device.hpp"
 
-std::size_t std::hash<graphics::ShaderSourceDescriptor>::operator()(
-	const graphics::ShaderSourceDescriptor& source) const
+namespace graphics
 {
-	std::size_t seed = 0;
 
-	core::hash::field(seed, std::string_view{ source.code });
+wgpu::ShaderModule ShaderModuleLoader::operator()(
+	const ShaderModuleKey& key, Device& device) const
+{
+	return device.createShaderModule(ShaderModuleDescriptor{
+		.label = key.label,
+		.code = key.code,
+	});
+}
 
-	return seed;
+wgpu::BindGroupLayout BindGroupLayoutLoader::operator()(
+	const BindGroupLayoutDescriptor& descriptor, Device& device) const
+{
+	return device.createBindGroupLayout(descriptor);
+}
+
+wgpu::PipelineLayout PipelineLayoutLoader::operator()(
+	const PipelineLayoutKey& key, Device& device) const
+{
+	std::vector<wgpu::BindGroupLayout> bindGroupLayouts;
+	bindGroupLayouts.reserve(key.cachedLayouts.size());
+	for (const core::Cached<wgpu::BindGroupLayout>& cached : key.cachedLayouts)
+	{
+		bindGroupLayouts.push_back(*cached);
+	}
+
+	return device.createPipelineLayout(PipelineLayoutDescriptor{
+		.bindGroupLayouts = std::move(bindGroupLayouts) });
+}
+
+wgpu::RenderPipeline RenderPipelineLoader::operator()(
+	const RenderPipelineKey& key, Device& device) const
+{
+	const bool hasVertexBuffer = !key.vertexAttributes.empty();
+
+	const wgpu::VertexBufferLayout vertexBuffer{
+		.stepMode = key.vertexStepMode,
+		.arrayStride = key.vertexBufferStride,
+		.attributeCount = key.vertexAttributes.size(),
+		.attributes = key.vertexAttributes.data(),
+	};
+
+	const wgpu::FragmentState fragment{
+		.module = *key.fragmentShader,
+		.entryPoint = key.fragmentEntryPoint,
+		.targetCount = key.colorTargetStates.size(),
+		.targets = key.colorTargetStates.data(),
+	};
+
+	const wgpu::RenderPipelineDescriptor wgpuDescriptor{
+		.label = key.label,
+		.layout = *key.layout,
+		.vertex = {
+			.module = *key.vertexShader,
+			.entryPoint = key.vertexEntryPoint,
+			.bufferCount = hasVertexBuffer ? 1u : 0u,
+			.buffers = hasVertexBuffer ? &vertexBuffer : nullptr,
+		},
+		.primitive = {
+			.topology = key.topology,
+			.frontFace = key.frontFace,
+			.cullMode = key.cullMode,
+		},
+		.depthStencil =
+			key.depthStencilState ? &key.depthStencilState.value() : nullptr,
+		.multisample = {
+			.count = key.sampleCount,
+		},
+		.fragment = &fragment,
+	};
+
+	return device.createRenderPipeline(wgpuDescriptor);
+}
+
+PipelineCache::PipelineCache(Device& device)
+	: device_(device)
+{
+}
+
+const core::Cached<wgpu::BindGroupLayout>& PipelineCache::load(
+	const BindGroupLayoutDescriptor& descriptor)
+{
+	return bindGroupLayoutCache_.load(descriptor, device_);
+}
+
+core::Cached<wgpu::PipelineLayout> PipelineCache::load(
+	const PipelineLayoutKey& key)
+{
+	return pipelineLayoutCache_.load(key, device_);
+}
+
+core::Cached<wgpu::ShaderModule> PipelineCache::load(
+	const ShaderModuleKey& key)
+{
+	return shaderModuleCache_.load(key, device_);
+}
+
+core::Cached<wgpu::RenderPipeline> PipelineCache::load(
+	const RenderPipelineKeyDescriptor& descriptor)
+{
+	PipelineLayoutKey layoutKey;
+	layoutKey.cachedLayouts.reserve(descriptor.layout.size());
+	for (const BindGroupLayoutDescriptor& bindGroupLayout : descriptor.layout)
+	{
+		layoutKey.cachedLayouts.push_back(load(bindGroupLayout));
+	}
+
+	// TODO: this would reallocate vectors (when just copying the fields),
+	// if we wouldn't std::move, which invalidates the key descriptor.
+	// Think about a possibly different approach,
+	// maybe two different structs (not just templated differences).
+	const RenderPipelineKey key{
+		.label = descriptor.label,
+		.layout = load(layoutKey),
+		.vertexShader = load(descriptor.vertexShader),
+		.vertexEntryPoint = descriptor.vertexEntryPoint,
+		.vertexStepMode = descriptor.vertexStepMode,
+		.vertexBufferStride = descriptor.vertexBufferStride,
+		.vertexAttributes = std::move(descriptor.vertexAttributes),
+		.fragmentShader = load(descriptor.fragmentShader),
+		.fragmentEntryPoint = descriptor.fragmentEntryPoint,
+		.colorTargetStates = std::move(descriptor.colorTargetStates),
+		.topology = descriptor.topology,
+		.cullMode = descriptor.cullMode,
+		.frontFace = descriptor.frontFace,
+		.depthStencilState = descriptor.depthStencilState,
+		.sampleCount = descriptor.sampleCount,
+	};
+
+	return renderPipelineCache_.load(key, device_);
+}
+
+} // namespace graphics
+
+std::size_t std::hash<graphics::ShaderModuleKey>::operator()(
+	const graphics::ShaderModuleKey& key) const
+{
+	// The code is hashed once upstream (at asset load) into key.hash.
+	return key.hash;
 }
 
 std::size_t std::hash<graphics::BindGroupLayoutDescriptor>::operator()(
@@ -50,9 +183,9 @@ std::size_t std::hash<graphics::PipelineLayoutKey>::operator()(
 {
 	std::size_t seed = 0;
 
-	for (const graphics::CachedBindGroupLayoutId id : key.bindGroupLayouts)
+	for (const core::Cached<wgpu::BindGroupLayout>& cached : key.cachedLayouts)
 	{
-		core::hash::field(seed, id);
+		core::hash::field(seed, cached.id);
 	}
 
 	return seed;
@@ -63,14 +196,9 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 {
 	std::size_t seed = 0;
 
-	for (const graphics::BindGroupLayoutDescriptor& bgl : key.bindGroupLayouts)
-	{
-		core::hash::field(seed,
-			std::hash<graphics::BindGroupLayoutDescriptor>{}(bgl));
-	}
+	core::hash::field(seed, key.layout.id);
 
-	core::hash::field(seed,
-		std::hash<graphics::ShaderSourceDescriptor>{}(key.vertexShaderSource));
+	core::hash::field(seed, key.vertexShader.id);
 	core::hash::field(seed, key.vertexEntryPoint);
 	core::hash::field(seed, key.vertexStepMode);
 	core::hash::field(seed, key.vertexBufferStride);
@@ -81,8 +209,7 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 		core::hash::field(seed, attribute.shaderLocation);
 	}
 
-	core::hash::field(seed,
-		std::hash<graphics::ShaderSourceDescriptor>{}(key.fragmentShaderSource));
+	core::hash::field(seed, key.fragmentShader.id);
 	core::hash::field(seed, key.fragmentEntryPoint);
 	for (const wgpu::ColorTargetState& target : key.colorTargetStates)
 	{
@@ -106,128 +233,3 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 
 	return seed;
 }
-
-namespace graphics
-{
-
-wgpu::ShaderModule ShaderModuleLoader::operator()(
-	const ShaderSourceDescriptor& source, Device& device) const
-{
-	return device.createShaderModule(source);
-}
-
-wgpu::BindGroupLayout BindGroupLayoutLoader::operator()(
-	const BindGroupLayoutDescriptor& desc, Device& device) const
-{
-	return device.createBindGroupLayout(desc);
-}
-
-wgpu::PipelineLayout PipelineLayoutLoader::operator()(
-	const PipelineLayoutKey&, Device& device,
-	const PipelineLayoutDescriptor& descriptor) const
-{
-	return device.createPipelineLayout(descriptor);
-}
-
-wgpu::RenderPipeline RenderPipelineLoader::operator()(
-	const RenderPipelineKey& key, Device& device,
-	const wgpu::PipelineLayout& pipelineLayout,
-	const wgpu::ShaderModule& vertexModule,
-	const wgpu::ShaderModule& fragmentModule) const
-{
-	const bool hasVertexBuffer = !key.vertexAttributes.empty();
-
-	const wgpu::VertexBufferLayout vertexBuffer{
-		.stepMode = key.vertexStepMode,
-		.arrayStride = key.vertexBufferStride,
-		.attributeCount = key.vertexAttributes.size(),
-		.attributes = key.vertexAttributes.data(),
-	};
-
-	const wgpu::FragmentState fragment{
-		.module = fragmentModule,
-		.entryPoint = key.fragmentEntryPoint,
-		.targetCount = key.colorTargetStates.size(),
-		.targets = key.colorTargetStates.data(),
-	};
-
-	const wgpu::RenderPipelineDescriptor wgpuDesc{
-		.label = key.label,
-		.layout = pipelineLayout,
-		.vertex = {
-			.module = vertexModule,
-			.entryPoint = key.vertexEntryPoint,
-			.bufferCount = hasVertexBuffer ? 1u : 0u,
-			.buffers = hasVertexBuffer ? &vertexBuffer : nullptr,
-		},
-		.primitive = {
-			.topology = key.topology,
-			.frontFace = key.frontFace,
-			.cullMode = key.cullMode,
-		},
-		.depthStencil =
-			key.depthStencilState ? &key.depthStencilState.value() : nullptr,
-		.multisample = {
-			.count = key.sampleCount,
-		},
-		.fragment = &fragment,
-	};
-
-	return device.createRenderPipeline(wgpuDesc);
-}
-
-CachedBindGroupLayoutId PipelineCache::load(const BindGroupLayoutDescriptor& desc)
-{
-	return bindGroupLayouts_.load(desc, device_);
-}
-
-const wgpu::BindGroupLayout& PipelineCache::operator[](
-	CachedBindGroupLayoutId id) const
-{
-	return bindGroupLayouts_[id];
-}
-
-CachedRenderPipelineId PipelineCache::load(const RenderPipelineKey& key)
-{
-	// Resolve the bind group layouts to cache ids (the pipeline layout's
-	// identity) and to the wgpu handles its descriptor is built from.
-	std::vector<CachedBindGroupLayoutId> layoutIds;
-	std::vector<wgpu::BindGroupLayout> layouts;
-	layoutIds.reserve(key.bindGroupLayouts.size());
-	layouts.reserve(key.bindGroupLayouts.size());
-	for (const BindGroupLayoutDescriptor& bgl : key.bindGroupLayouts)
-	{
-		const CachedBindGroupLayoutId id = bindGroupLayouts_.load(bgl, device_);
-		layoutIds.push_back(id);
-		layouts.push_back(bindGroupLayouts_[id]);
-	}
-
-	const wgpu::PipelineLayout& pipelineLayout =
-		pipelineLayouts_[pipelineLayouts_.load(
-			PipelineLayoutKey{ .bindGroupLayouts = std::move(layoutIds) },
-			device_,
-			PipelineLayoutDescriptor{
-				.label = key.label,
-				.bindGroupLayouts = std::move(layouts),
-			})];
-
-	// Resolve the shader modules.
-	const wgpu::ShaderModule& vertexModule =
-		shaderModules_[shaderModules_.load(
-			key.vertexShaderSource, device_)];
-	const wgpu::ShaderModule& fragmentModule =
-		shaderModules_[shaderModules_.load(
-			key.fragmentShaderSource, device_)];
-
-	// Build the pipeline from the resolved values.
-	return renderPipelines_.load(key, device_, pipelineLayout,
-		vertexModule, fragmentModule);
-}
-
-const wgpu::RenderPipeline& PipelineCache::operator[](
-	CachedRenderPipelineId id) const
-{
-	return renderPipelines_[id];
-}
-
-} // namespace graphics

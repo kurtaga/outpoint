@@ -6,11 +6,10 @@
 #include <unordered_map>
 #include <utility>
 
+#include "engine/Assets.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/Wgsl.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
-#include "engine/Assets.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
@@ -27,24 +26,24 @@ namespace engine
 namespace // anonymous
 {
 
-
 struct PointsBuffer
 {
 	wgpu::Buffer buffer;
 	uint32_t count = 0;
 };
 
-graphics::RenderPipelineKey point_cloud_pipeline(entt::registry& registry,
-	wgpu::TextureFormat colorFormat)
+graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
+	entt::registry& registry, wgpu::TextureFormat colorFormat)
 {
-	const graphics::ShaderSourceDescriptor& shader =
-		*registry.ctx().get<Assets<graphics::ShaderSourceDescriptor>>()
-			.loadPersistent("assets/shaders/point_cloud/render.wgsl");
+	auto& shaders = registry.ctx().get<Assets<ShaderModuleKeyLoader>>();
 
-	return graphics::RenderPipelineKey{
+	const Asset<graphics::ShaderModuleKey> shader =
+		shaders.loadPersistent("assets/shaders/point_cloud/render.wgsl");
+
+	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud",
-		.bindGroupLayouts = { VIEW_LAYOUT_DESC, OBJECT_LAYOUT_DESC },
-		.vertexShaderSource = shader,
+		.layout = { VIEW_LAYOUT_DESC, OBJECT_LAYOUT_DESC },
+		.vertexShader = *shader,
 		.vertexEntryPoint = "vertex",
 		.vertexStepMode = wgpu::VertexStepMode::Instance,
 		.vertexBufferStride = sizeof(Point),
@@ -60,7 +59,7 @@ graphics::RenderPipelineKey point_cloud_pipeline(entt::registry& registry,
 				.shaderLocation = 1,
 			},
 		},
-		.fragmentShaderSource = shader,
+		.fragmentShader = *shader,
 		.fragmentEntryPoint = "fragment",
 		.colorTargetStates = {
 			wgpu::ColorTargetState{ .format = colorFormat },
@@ -158,9 +157,10 @@ void draw_point_clouds(entt::registry& registry)
 
 		wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
 
-		const graphics::CachedRenderPipelineId pipelineId = pipelines.load(
-			point_cloud_pipeline(registry, target->texture.GetFormat()));
-		pass.SetPipeline(pipelines[pipelineId]);
+		const core::Cached<wgpu::RenderPipeline> pipeline = pipelines.load(
+			specialize_point_cloud_pipeline(
+				registry, target->texture.GetFormat()));
+		pass.SetPipeline(*pipeline);
 
 		pass.SetBindGroup(0, view->group);
 

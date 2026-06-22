@@ -41,7 +41,7 @@ void init_views(entt::registry& registry)
 		registry.emplace<ViewBindGroup>(entity,
 			device.createBindGroup(graphics::BindGroupDescriptor{
 				.label = "view",
-				.layout = pipelineCache[pipelineCache.load(VIEW_LAYOUT_DESC)],
+				.layout = *pipelineCache.load(VIEW_LAYOUT_DESC),
 				.entries = entries,
 			}));
 	}
