@@ -13,33 +13,32 @@ namespace graphics
 {
 
 Device::Device(WgpuInstance& instance)
-	: instance_(instance)
 {
 	requestDevice(instance);
 }
 
-wgpu::Buffer Device::createBuffer(const wgpu::BufferDescriptor& desc)
+wgpu::Buffer Device::createBuffer(const wgpu::BufferDescriptor& descriptor)
 {
 	OP_LOG_TRACE("creating buffer '{}'",
-		std::string_view(desc.label));
+		std::string_view(descriptor.label));
 
-	return device_.CreateBuffer(&desc);
+	return device_.CreateBuffer(&descriptor);
 }
 
-wgpu::Texture Device::createTexture(const wgpu::TextureDescriptor& desc)
+wgpu::Texture Device::createTexture(const wgpu::TextureDescriptor& descriptor)
 {
 	OP_LOG_TRACE("creating texture '{}'",
-		std::string_view(desc.label));
+		std::string_view(descriptor.label));
 
-	return device_.CreateTexture(&desc);
+	return device_.CreateTexture(&descriptor);
 }
 
-wgpu::Sampler Device::createSampler(const wgpu::SamplerDescriptor& desc)
+wgpu::Sampler Device::createSampler(const wgpu::SamplerDescriptor& descriptor)
 {
 	OP_LOG_TRACE("creating sampler '{}'",
-		std::string_view(desc.label));
+		std::string_view(descriptor.label));
 
-	return device_.CreateSampler(&desc);
+	return device_.CreateSampler(&descriptor);
 }
 
 wgpu::ShaderModule Device::createShaderModule(
@@ -122,14 +121,19 @@ wgpu::ComputePipeline Device::createComputePipeline(
 	return device_.CreateComputePipeline(&desc);
 }
 
-wgpu::CommandEncoder Device::createCommandEncoder(
-	std::string_view label) const
+wgpu::QuerySet Device::createQuerySet(
+	const wgpu::QuerySetDescriptor& descriptor)
 {
+	OP_LOG_TRACE("creating query set '{}'",
+		std::string_view(descriptor.label));
 
-	wgpu::CommandEncoderDescriptor desc{};
-	desc.label = label;
+	return device_.CreateQuerySet(&descriptor);
+}
 
-	return device_.CreateCommandEncoder(&desc);
+CommandEncoder Device::createCommandEncoder(
+	wgpu::CommandEncoderDescriptor descriptor) const
+{
+	return CommandEncoder{ device_.CreateCommandEncoder(&descriptor) };
 }
 
 void Device::writeBuffer(BufferSpan dst, uint64_t offsetBytes,
@@ -149,63 +153,10 @@ void Device::writeBuffer(BufferSpan dst, uint64_t offsetBytes,
 		data.data(),
 		data.size_bytes()
 		);
-}
 
-void Device::copyBuffer(const wgpu::Buffer& src, uint64_t srcOffsetBytes,
-	wgpu::Buffer& dst, uint64_t dstOffsetBytes, uint64_t sizeBytes)
-{
-	// src needs CopySrc usage, dst needs CopyDst usage.
-	auto encoder = createCommandEncoder("copy");
-	encoder.CopyBufferToBuffer(src, srcOffsetBytes,
-		dst, dstOffsetBytes, sizeBytes);
-
-	wgpu::CommandBuffer commands = encoder.Finish();
-	submit({ &commands, 1 });
-}
-
-std::vector<uint8_t> Device::readBuffer(wgpu::Buffer& src, uint64_t offset,
-	uint64_t size)
-{
-	// NOTE: Blocking operation, stalls CPU until GPU work completes.
-	// Only use for debugging or infrequent readback.
-	wgpu::Buffer* bufferToMap = &src;
-	wgpu::Buffer staging;
-
-	// Gpu buffers aren't Cpu-readable, need a staging buffer.
-	if ((src.GetUsage() & wgpu::BufferUsage::MapRead) == 0)
-	{
-		staging = createBuffer(wgpu::BufferDescriptor{
-			.label = "staging",
-			.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst,
-			.size = size,
-		});
-		copyBuffer(src, offset, staging, 0, size);
-		bufferToMap = &staging;
-		offset = 0;
-	}
-
-	// Block until mapping completes.
-	wgpu::Future future = bufferToMap->MapAsync(
-		wgpu::MapMode::Read, offset, size,
-		wgpu::CallbackMode::WaitAnyOnly,
-		[&](wgpu::MapAsyncStatus status, wgpu::StringView message)
-		{
-			OP_CHECK(status == wgpu::MapAsyncStatus::Success);
-		});
-
-	instance_.await(future);
-
-	// Copy mapped data out.
-	const void* mappedData = bufferToMap->GetConstMappedRange(offset, size);
-	OP_CHECK(mappedData && "GetConstMappedRange returned null");
-
-	std::vector<uint8_t> result(size);
-
-	std::memcpy(result.data(), mappedData, size);
-
-	bufferToMap->Unmap();
-
-	return result;
+	// NOTE: wgpu::CommandEncoder also exposes writeBuffer.
+	// I think encoder's method is meant when you need precise timing on
+	// when the write happens.
 }
 
 void Device::submit(std::span<const wgpu::CommandBuffer> commands)
@@ -224,9 +175,14 @@ wgpu::Limits Device::limits() const
 	return limits;
 }
 
+bool Device::hasFeature(wgpu::FeatureName feature) const
+{
+	return device_.HasFeature(feature);
+}
+
 void Device::requestDevice(WgpuInstance& instance)
 {
-	wgpu::Adapter adapter = instance.requestAdapter();
+	wgpu::Adapter adapter = instance.requestAdapter(); // pick a Gpu
 
 	// The device is the logical connection to the Gpu.
 	// Currently, we request the max limits the adapter supports,
@@ -234,15 +190,25 @@ void Device::requestDevice(WgpuInstance& instance)
 	wgpu::Limits adapterLimits{};
 	adapter.GetLimits(&adapterLimits);
 
-	wgpu::DeviceDescriptor deviceDesc{};
-	deviceDesc.requiredLimits = &adapterLimits;
+	std::vector<wgpu::FeatureName> requiredFeatures;
+	if (adapter.HasFeature(wgpu::FeatureName::TimestampQuery))
+	{
+		requiredFeatures.push_back(wgpu::FeatureName::TimestampQuery);
+	}
+
+	wgpu::DeviceDescriptor descriptor{ wgpu::DeviceDescriptor::Init{
+		.requiredFeatureCount = requiredFeatures.size(),
+		.requiredFeatures = requiredFeatures.data(),
+		.requiredLimits = &adapterLimits
+	} };
 
 	// Set up error callback.
-	deviceDesc.SetUncapturedErrorCallback(
+	descriptor.SetUncapturedErrorCallback(
 		[](const wgpu::Device& device, wgpu::ErrorType type,
 			wgpu::StringView message)
 		{
-			OP_LOG_ERROR("Wgpu error [{}]: {}", static_cast<int>(type),
+			OP_LOG_ERROR("Wgpu error [{}]: {}",
+				static_cast<int>(type),
 				message.data ? message.data : "(no message)");
 
 			// We abort on error since continuing with a broken GPU state
@@ -252,7 +218,7 @@ void Device::requestDevice(WgpuInstance& instance)
 	);
 
 	wgpu::Future future = adapter.RequestDevice(
-		&deviceDesc,
+		&descriptor,
 		wgpu::CallbackMode::WaitAnyOnly,
 		[&](wgpu::RequestDeviceStatus status, wgpu::Device result,
 			wgpu::StringView message)
@@ -262,7 +228,7 @@ void Device::requestDevice(WgpuInstance& instance)
 			device_ = std::move(result);
 		});
 
-	instance_.await(future);
+	instance.await(future);
 
 	OP_CHECK(device_ && "Failed to acquire Wgpu device");
 

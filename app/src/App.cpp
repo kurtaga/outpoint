@@ -11,6 +11,7 @@
 #include "engine/WindowPlugin.hpp"
 #include "engine/InputPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "engine/GpuMetricsPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/SurfacePlugin.hpp"
 #include "engine/ViewPlugin.hpp"
@@ -119,6 +120,7 @@ void App::run()
 	engine.addPlugin(WindowPlugin{});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
+	engine.addPlugin(GpuMetricsPlugin{});
 	engine.addPlugin(ExtractPlugin{});
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});

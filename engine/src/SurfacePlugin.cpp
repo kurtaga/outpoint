@@ -136,7 +136,7 @@ void SurfacePlugin::build(Engine& engine)
 
 	engine.addSystem<Render, Extract>(extract_windows);
 	engine.addSystem<Render, Prepare>(prepare_surfaces);
-	engine.addSystem<Render, Present>(present_surfaces);
+	engine.addSystem<Render, PostDraw>(present_surfaces);
 }
 
 } // namespace engine

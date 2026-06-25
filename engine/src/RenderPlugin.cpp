@@ -12,6 +12,39 @@
 namespace engine
 {
 
+namespace systems
+{
+
+void submit_draw(entt::registry& registry)
+{
+	auto& draw = registry.ctx().get<DrawContext>();
+
+	wgpu::CommandBuffer commands = draw.encoder.finish({ .label = "draw" });
+
+	registry.ctx().get<graphics::Device>().submit({ &commands, 1 });
+}
+
+} // namespace systems
+
+namespace // anonymous
+{
+
+void process_events(entt::registry& registry)
+{
+	registry.ctx().get<graphics::WgpuInstance>().processEvents();
+}
+
+void begin_draw(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& draw = registry.ctx().get<DrawContext>();
+
+	draw.encoder = device.createCommandEncoder({ .label = "draw" });
+	draw.frameIndex++;
+}
+
+} // anonymous namespace
+
 void RenderPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(RenderPlugin, MainPlugin);
@@ -22,7 +55,7 @@ void RenderPlugin::build(Engine& engine)
 	engine.addWorld<Render>();
 
 	engine.setStartupPhases<Render, PreStartup, Startup, PostStartup>();
-	engine.setFramePhases<Render, Extract, Prepare, Queue, Draw, Present>();
+	engine.setFramePhases<Render, Extract, Prepare, PreDraw, Draw, PostDraw>();
 
 	entt::registry& renderRegistry = engine.registry<Render>();
 
@@ -37,6 +70,12 @@ void RenderPlugin::build(Engine& engine)
 	renderRegistry.ctx().emplace<graphics::PipelineCache>(device);
 
 	renderRegistry.ctx().emplace<Assets<ShaderModuleKeyLoader>>();
+
+	renderRegistry.ctx().emplace<DrawContext>();
+
+	engine.addSystem<Render, PreDraw>(process_events);
+	engine.addSystem<Render, PreDraw>(begin_draw);
+	engine.addSystem<Render, PostDraw>(systems::submit_draw);
 }
 
 } // namespace engine

@@ -73,7 +73,9 @@ inline const graphics::BindGroupLayoutDescriptor VIEW_LAYOUT_DESC = {
 
 struct ViewBindGroup
 {
-	wgpu::BindGroup group;
+	wgpu::BindGroup bindGroup;
+
+	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
 struct ViewPlugin

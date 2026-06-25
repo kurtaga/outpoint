@@ -4,7 +4,9 @@
      src/Device.cpp
  src/Wgsl.cpp
      src/PipelineCache.cpp
-#     src/BufferAllocation.cpp
+     src/CommandEncoder.cpp
+     src/GpuProfiler.cpp
+ #     src/BufferAllocation.cpp
 #     src/BufferAllocator.cpp
 #     src/detail/BufferArena.cpp
 #     src/detail/BufferPage.cpp

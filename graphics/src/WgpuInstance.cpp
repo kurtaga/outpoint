@@ -98,4 +98,9 @@ void WgpuInstance::await(wgpu::Future future) const
 		"Future await failed");
 }
 
+void WgpuInstance::processEvents() const
+{
+	instance_.ProcessEvents();
+}
+
 } // namespace graphics

@@ -149,6 +149,8 @@ struct Relation
 
 	const entt::entity target = entt::null;
 
+	constexpr operator entt::entity() const noexcept { return target; }
+
 	static void on_construct(entt::registry& registry,
 		entt::entity entity)
 	{
@@ -176,14 +178,14 @@ struct Relation
 
 		detail::remove_inverse<RelationTag>(registry, entity, relation.target);
 	}
-
-	constexpr operator entt::entity() const noexcept { return target; }
 };
 
 template<typename RelationTag>
 struct InverseRelation<RelationTag, false>
 {
 	entt::entity source = entt::null;
+
+	constexpr operator entt::entity() const noexcept { return source; }
 
 	static void on_destroy(entt::registry& registry, entt::entity entity)
 	{
@@ -197,8 +199,6 @@ struct InverseRelation<RelationTag, false>
 
 		detail::remove_relations<RelationTag>(registry, entity);
 	}
-
-	constexpr operator entt::entity() const noexcept { return source; }
 };
 
 template<typename RelationTag>

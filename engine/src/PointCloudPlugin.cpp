@@ -2,12 +2,17 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <optional>
 #include <span>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
+#include "core/Log.hpp"
 #include "engine/Assets.hpp"
 #include "graphics/Device.hpp"
+#include "graphics/GpuProfiler.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
@@ -32,13 +37,19 @@ struct PointsBuffer
 	uint32_t count = 0;
 };
 
+void setup_point_cloud(entt::registry& registry, entt::entity entity)
+{
+	registry.emplace<Object>(entity);
+	registry.emplace<VisibilityClass>(entity,
+		VisibilityClass{ entt::type_hash<PointCloud>::value() });
+}
+
 graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 	entt::registry& registry, wgpu::TextureFormat colorFormat)
 {
-	auto& shaders = registry.ctx().get<Assets<ShaderModuleKeyLoader>>();
-
 	const Asset<graphics::ShaderModuleKey> shader =
-		shaders.loadPersistent("assets/shaders/point_cloud/render.wgsl");
+		registry.ctx().get<Assets<ShaderModuleKeyLoader>>()
+			.loadPersistent("assets/shaders/point_cloud/render.wgsl");
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud",
@@ -70,13 +81,6 @@ graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 			.depthCompare = wgpu::CompareFunction::Less,
 		},
 	};
-}
-
-void setup_point_cloud(entt::registry& registry, entt::entity entity)
-{
-	registry.emplace<Object>(entity);
-	registry.emplace<VisibilityClass>(entity,
-		VisibilityClass{ entt::type_hash<PointCloud>::value() });
 }
 
 void extract_point_clouds(entt::registry& render)
@@ -119,74 +123,66 @@ void upload_points(entt::registry& registry)
 
 void draw_point_clouds(entt::registry& registry)
 {
-	auto& device = registry.ctx().get<graphics::Device>();
-	auto& pipelines = registry.ctx().get<graphics::PipelineCache>();
-	const wgpu::BindGroup& objectGroup = registry.ctx()
-		.get<ObjectBindGroup>().group;
+	auto& encoder = registry.ctx().get<DrawContext>().encoder;
 
-	wgpu::CommandEncoder encoder = device.createCommandEncoder("point_cloud");
+	// Profiling is optional: only timed when GpuMetricsPlugin put a profiler here.
+	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
-	for (auto [camera, visible, rendersTo] :
-		registry.view<RenderVisibleEntities, Relation<RendersTo>>().each())
+	for (auto [camera, viewBindGroup, visible, windowEntity] :
+		registry.view<ViewBindGroup, RenderVisibleEntities,
+		Relation<RendersTo>>().each())
 	{
-		const auto* target = registry.try_get<SwapchainTarget>(rendersTo.target);
-		const auto* depth = registry.try_get<DepthTarget>(rendersTo.target);
-		const auto* view = registry.try_get<ViewBindGroup>(camera);
-		if (!target || !depth || !view)
-		{
-			continue;
-		}
+		const auto& target = registry.get<SwapchainTarget>(windowEntity);
+		const auto& depth = registry.get<DepthTarget>(windowEntity);
 
-		wgpu::RenderPassColorAttachment color{
-			.view = target->view,
-			.loadOp = wgpu::LoadOp::Clear,
-			.storeOp = wgpu::StoreOp::Store,
-			.clearValue = { 0.0, 0.0, 0.0, 1.0 },
-		};
-		wgpu::RenderPassDepthStencilAttachment depthAttachment{
-			.view = depth->view,
-			.depthLoadOp = wgpu::LoadOp::Clear,
-			.depthStoreOp = wgpu::StoreOp::Store,
-			.depthClearValue = 1.0f,
-		};
-		wgpu::RenderPassDescriptor desc{
-			.colorAttachmentCount = 1,
-			.colorAttachments = &color,
-			.depthStencilAttachment = &depthAttachment,
-		};
+		wgpu::RenderPassEncoder pass = encoder.beginRenderPass({
+			.label = "point_cloud",
+			.colorAttachments = {
+				wgpu::RenderPassColorAttachment{
+					.view = target.view,
+					.loadOp = wgpu::LoadOp::Clear,
+					.storeOp = wgpu::StoreOp::Store,
+					.clearValue = { 0.0, 0.0, 0.0, 1.0 },
+				},
+			},
+			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
+				.view = depth.view,
+				.depthLoadOp = wgpu::LoadOp::Clear,
+				.depthStoreOp = wgpu::StoreOp::Store,
+				.depthClearValue = 1.0f,
+			},
+			.timestampWrites =
+				profiler ? profiler->trackPass("point_cloud") : std::nullopt,
+		});
 
-		wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&desc);
+		const wgpu::RenderPipeline pipeline =
+			*registry.ctx().get<graphics::PipelineCache>().load(
+				specialize_point_cloud_pipeline(
+					registry,
+					target.texture.GetFormat())
+					);
 
-		const core::Cached<wgpu::RenderPipeline> pipeline = pipelines.load(
-			specialize_point_cloud_pipeline(
-				registry, target->texture.GetFormat()));
-		pass.SetPipeline(*pipeline);
+		pass.SetPipeline(pipeline);
 
-		pass.SetBindGroup(0, view->group);
+		pass.SetBindGroup(0, viewBindGroup);
 
 		for (const entt::entity cloud :
 			visible.entities[entt::type_hash<PointCloud>::value()])
 		{
-			const auto* buffer = registry.try_get<PointsBuffer>(cloud);
-			const auto* offset = registry.try_get<ObjectOffset>(cloud);
-			if (!buffer || !offset)
-			{
-				continue;
-			}
+			const auto& buffer = registry.get<PointsBuffer>(cloud);
+			const auto& offset = registry.get<ObjectOffset>(cloud);
 
-			pass.SetVertexBuffer(0, buffer->buffer, 0,
-				buffer->count * sizeof(Point));
+			pass.SetVertexBuffer(0, buffer.buffer, 0,
+				buffer.count * sizeof(Point));
 
-			pass.SetBindGroup(1, objectGroup, 1, &offset->value);
+			pass.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
+				1, &offset.value);
 
-			pass.Draw(6, buffer->count);
+			pass.Draw(6, buffer.count);
 		}
 
 		pass.End();
 	}
-
-	wgpu::CommandBuffer commands = encoder.Finish();
-	device.submit({ &commands, 1 });
 }
 
 } // anonymous namespace

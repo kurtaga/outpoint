@@ -116,9 +116,8 @@ core::Cached<wgpu::RenderPipeline> PipelineCache::load(
 		layoutKey.cachedLayouts.push_back(load(bindGroupLayout));
 	}
 
-	// TODO: this would reallocate vectors (when just copying the fields),
-	// if we wouldn't std::move, which invalidates the key descriptor.
-	// Think about a possibly different approach,
+	// TODO: this reallocates vectors (when just copying the fields),
+	// Think about a different approach,
 	// maybe two different structs (not just templated differences).
 	const RenderPipelineKey key{
 		.label = descriptor.label,
@@ -127,10 +126,10 @@ core::Cached<wgpu::RenderPipeline> PipelineCache::load(
 		.vertexEntryPoint = descriptor.vertexEntryPoint,
 		.vertexStepMode = descriptor.vertexStepMode,
 		.vertexBufferStride = descriptor.vertexBufferStride,
-		.vertexAttributes = std::move(descriptor.vertexAttributes),
+		.vertexAttributes = descriptor.vertexAttributes,
 		.fragmentShader = load(descriptor.fragmentShader),
 		.fragmentEntryPoint = descriptor.fragmentEntryPoint,
-		.colorTargetStates = std::move(descriptor.colorTargetStates),
+		.colorTargetStates = descriptor.colorTargetStates,
 		.topology = descriptor.topology,
 		.cullMode = descriptor.cullMode,
 		.frontFace = descriptor.frontFace,
@@ -151,11 +150,11 @@ std::size_t std::hash<graphics::ShaderModuleKey>::operator()(
 }
 
 std::size_t std::hash<graphics::BindGroupLayoutDescriptor>::operator()(
-	const graphics::BindGroupLayoutDescriptor& desc) const
+	const graphics::BindGroupLayoutDescriptor& descriptor) const
 {
 	std::size_t seed = 0;
 
-	for (const wgpu::BindGroupLayoutEntry& entry : desc.entries)
+	for (const wgpu::BindGroupLayoutEntry& entry : descriptor.entries)
 	{
 		core::hash::field(seed, entry.binding);
 		core::hash::field(seed, entry.visibility);

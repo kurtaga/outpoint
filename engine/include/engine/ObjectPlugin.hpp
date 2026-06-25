@@ -50,7 +50,9 @@ inline const graphics::BindGroupLayoutDescriptor OBJECT_LAYOUT_DESC = {
 
 struct ObjectBindGroup
 {
-	wgpu::BindGroup group;
+	wgpu::BindGroup bindGroup;
+
+	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
 struct ObjectPlugin

@@ -27,6 +27,10 @@ public:
 
 	void await(wgpu::Future future) const;
 
+	// Non-blocking: fires any completed AllowProcessEvents callbacks (e.g. async
+	// buffer maps) and returns immediately. Pump this once per frame.
+	void processEvents() const;
+
 private:
 	wgpu::Instance instance_;
 };

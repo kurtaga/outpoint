@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -11,6 +12,7 @@
 #include <entt/entt.hpp>
 
 #include "engine/StartupPhases.hpp"
+#include "graphics/CommandEncoder.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/Wgsl.hpp"
 
@@ -33,14 +35,6 @@ struct Prepare
 {
 };
 
-struct Build
-{
-};
-
-struct Queue
-{
-};
-
 struct PreDraw
 {
 };
@@ -53,9 +47,20 @@ struct PostDraw
 {
 };
 
-struct Present
+struct DrawContext
 {
+	graphics::CommandEncoder encoder;
+	uint64_t frameIndex = 0;
 };
+
+// In the header, as GpuDiagnosticPlugin needs to reference it for scheduling
+// it after submit_draw.
+namespace systems
+{
+
+void submit_draw(entt::registry& registry);
+
+} // namespace systems
 
 struct ShaderModuleKeyLoader
 {
