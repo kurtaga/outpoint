@@ -1,6 +1,7 @@
 add_library(engine STATIC
     src/Schedule.cpp
     src/MainPlugin.cpp
+    src/ThreadPoolPlugin.cpp
     src/TimePlugin.cpp
     src/GlfwPlugin.cpp
     src/WindowPlugin.cpp
@@ -17,6 +18,8 @@ add_library(engine STATIC
     src/VisibilityPlugin.cpp
     src/ObjectPlugin.cpp
     src/PointCloudPlugin.cpp
+    src/BlitPlugin.cpp
+    src/EdlPlugin.cpp
 )
 
 target_include_directories(engine PUBLIC include)

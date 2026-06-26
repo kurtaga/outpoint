@@ -76,49 +76,31 @@ void prepare_surfaces(entt::registry& renderRegistry)
 				});
 		}
 
-		bool isReconfigured =
-			windowSurface->surface.configure(device, graphics::SurfaceConfig{
-				.width = exWindow.width,
-				.height = exWindow.height
-				});
+		windowSurface->surface.configure(device, graphics::SurfaceConfig{
+			.width = exWindow.width,
+			.height = exWindow.height
+			});
 
 		wgpu::Texture surfaceTexture =
 			windowSurface->surface.currentTexture(); // swapchain texture
 
-		renderRegistry.emplace_or_replace<SwapchainTarget>(entity,
-			SwapchainTarget{
+		renderRegistry.emplace_or_replace<SurfaceTarget>(entity,
+			SurfaceTarget{
 				.texture = surfaceTexture,
 				.view = surfaceTexture.CreateView(),
 			});
-
-		auto* depth = renderRegistry.try_get<DepthTarget>(entity);
-		if (!depth || isReconfigured)
-		{
-			wgpu::Texture depthTexture = device.createTexture(
-				wgpu::TextureDescriptor{
-					.usage = wgpu::TextureUsage::RenderAttachment,
-					.size = { exWindow.width, exWindow.height },
-					.format = DEPTH_FORMAT,
-				});
-
-			renderRegistry.emplace_or_replace<DepthTarget>(entity,
-				DepthTarget{
-					.texture = depthTexture,
-					.view = depthTexture.CreateView()
-				});
-		}
 	}
 }
 
 void present_surfaces(entt::registry& renderRegistry)
 {
 	for (auto [entity, windowSurface, target] :
-		renderRegistry.view<WindowSurface, SwapchainTarget>().each())
+		renderRegistry.view<WindowSurface, SurfaceTarget>().each())
 	{
 		windowSurface.surface.present();
 	}
 
-	renderRegistry.clear<SwapchainTarget>();
+	renderRegistry.clear<SurfaceTarget>();
 }
 
 } // anonymous namespace

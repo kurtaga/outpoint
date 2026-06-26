@@ -20,7 +20,7 @@
 #include <CesiumGltf/Accessor.h>
 #include <CesiumGltfContent/GltfUtilities.h>
 
-namespace tiles3d
+namespace tiles3d::detail
 {
 
 namespace // anonymous
@@ -198,4 +198,4 @@ std::vector<Primitive> load(const CesiumGltf::Model& model,
 
 } // namespace content
 
-} // namespace tiles3d
+} // namespace tiles3d::detail

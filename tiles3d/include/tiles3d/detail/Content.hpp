@@ -10,8 +10,8 @@
 // - Gaussian splats (custom glTF attributes)
 // - Meshes (standard glTF triangles)
 
+ #include <variant>
 #include <vector>
-#include <variant>
 
 #include <glm/glm.hpp>
 
@@ -24,27 +24,29 @@ struct Model;
 
 } // namespace CesiumGltf
 
-namespace tiles3d
+namespace tiles3d::detail
 {
 
 // Variant of supported primitive content types.
-using PrimitiveContent = std::variant<std::vector<engine::Point>>;
+// Add std::vector<engine::GaussianSplat> here when splats land.
+using TileContent = std::variant<std::vector<engine::Point>>;
 
-// Result of loading a single primitive from glTF.
+// A single decoded primitive: CPU content + its transform relative to the
+// tileset (already converted to the engine's Y-up convention).
 struct Primitive
 {
 	glm::dmat4 localToTilesetMatrix{ 1.0 };
-	PrimitiveContent content;
+	TileContent content;
 };
 
 namespace content
 {
 
-// Loads all supported primitives from a glTF model.
-// jsonMatrixZUp: the tile's ECEF transform from tileset.json.
+// Decodes all supported primitives from a glTF model.
+// tileTransform: the tile's ECEF (Z-up) transform from tileset.json.
 std::vector<Primitive> load(const CesiumGltf::Model& model,
-	const glm::dmat4& jsonMatrixZUp);
+	const glm::dmat4& tileTransform);
 
 } // namespace content
 
-} // namespace tiles3d
+} // namespace tiles3d::detail

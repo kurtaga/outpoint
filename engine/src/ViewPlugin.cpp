@@ -9,6 +9,7 @@
 #include "graphics/SingleBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
+#include "engine/Type.hpp"
 #include "engine/RenderPlugin.hpp"
 
 namespace engine
@@ -40,14 +41,14 @@ void init_views(entt::registry& registry)
 
 		registry.emplace<ViewBindGroup>(entity,
 			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = "view",
-				.layout = *pipelineCache.load(VIEW_LAYOUT_DESC),
+				.label = type::label<ViewBindGroup>(),
+				.layout = *pipelineCache.load(ViewBindGroup::LAYOUT),
 				.entries = entries,
 			}));
 	}
 }
 
-void prepare_views(entt::registry& registry)
+void prepare_view_uniform_buffers(entt::registry& registry)
 {
 	for (auto [entity, view, buffer] :
 		registry.view<View, graphics::SingleBuffer<ViewUniform>>().each())
@@ -56,8 +57,9 @@ void prepare_views(entt::registry& registry)
 		const glm::mat3 inverseRotation = glm::transpose(view.rotationMatrix);
 		const glm::vec3 viewPosition = glm::vec3(view.position);
 
-		glm::mat4 worldToViewMatrix(inverseRotation);
-		worldToViewMatrix[3] = glm::vec4(-inverseRotation * viewPosition, 1.0f);
+		glm::mat4 worldToViewMatrix{ inverseRotation };
+		worldToViewMatrix[3] =
+			glm::vec4(-inverseRotation * viewPosition, 1.0f);
 
 		const glm::mat4 worldToClipMatrix =
 			view.viewToClipMatrix * worldToViewMatrix;
@@ -76,6 +78,57 @@ void prepare_views(entt::registry& registry)
 	}
 }
 
+void ensure_texture(graphics::Device& device, wgpu::Texture& texture,
+	wgpu::TextureView& view, uint32_t width, uint32_t height,
+	wgpu::TextureFormat format, std::string_view label)
+{
+	if (texture && texture.GetWidth() == width &&
+		texture.GetHeight() == height)
+	{
+		return; // target texture exists and doesn't need to be resized
+	}
+	
+	texture = device.createTexture({
+		.label = label,
+		.usage = wgpu::TextureUsage::RenderAttachment |
+			wgpu::TextureUsage::TextureBinding,
+		.size = { width, height },
+		.format = format,
+	});
+
+	view = texture.CreateView();
+}
+
+void prepare_view_targets(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+
+	for (auto [entity, view] : registry.view<View>().each())
+	{
+		const auto width =
+			static_cast<uint32_t>(std::round(view.viewport.width));
+		const auto height =
+			 static_cast<uint32_t>(std::round(view.viewport.height));
+		if (width == 0 || height == 0)
+		{
+			continue;
+		}
+
+		auto& colorTargets = registry.get_or_emplace<ViewColorTargets>(entity);
+		ensure_texture(device, colorTargets.textures[0], colorTargets.views[0],
+			width, height, ViewColorTargets::FORMAT,
+			type::label<ViewColorTargets>());
+		ensure_texture(device, colorTargets.textures[1], colorTargets.views[1],
+			width, height, ViewColorTargets::FORMAT,
+			type::label<ViewColorTargets>());
+
+		auto& depthTarget = registry.get_or_emplace<ViewDepthTarget>(entity);
+		ensure_texture(device, depthTarget.texture, depthTarget.view,
+			width, height, ViewDepthTarget::FORMAT,
+			type::label<ViewDepthTarget>());
+	}
+}
+
 } // anonymous namespace
 
 void ViewPlugin::require(Engine& engine)
@@ -85,14 +138,9 @@ void ViewPlugin::require(Engine& engine)
 
 void ViewPlugin::build(Engine& engine)
 {
-	entt::registry& registry = engine.registry<Render>();
-	auto& device = registry.ctx().get<graphics::Device>();
-
-	// registry.ctx().emplace<ViewBindGroupLayout>(
-	// 	device.createBindGroupLayout(VIEW_LAYOUT_DESC));
-
 	engine.addSystem<Render, Prepare>(init_views);
-	engine.addSystem<Render, Prepare>(prepare_views);
+	engine.addSystem<Render, Prepare>(prepare_view_uniform_buffers);
+	engine.addSystem<Render, Prepare>(prepare_view_targets);
 }
 
 } // namespace engine

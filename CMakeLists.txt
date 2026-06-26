@@ -18,5 +18,5 @@
  add_subdirectory(platform)
  add_subdirectory(graphics)
  add_subdirectory(engine)
- # add_subdirectory(tiles3d)
+ add_subdirectory(tiles3d)
  add_subdirectory(app)

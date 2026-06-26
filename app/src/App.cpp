@@ -19,8 +19,14 @@
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "engine/BlitPlugin.hpp"
+#include "engine/EdlPlugin.hpp"
+#include "engine/ThreadPoolPlugin.hpp"
 #include "engine/Relation.hpp"
+#include "tiles3d/Tiles3dPlugin.hpp"
+#include "tiles3d/Tileset.hpp"
 
+#include <algorithm>
 #include <cstdint>
 
 #include <glm/glm.hpp>
@@ -70,6 +76,38 @@ Points cube_points()
 	return points;
 }
 
+// Points every active camera at a tileset once its root loads, backing off by
+// the bounding radius so the whole thing is in frame.
+void frame_camera(entt::registry& registry, const tiles3d::TilesetRootLoaded& event)
+{
+	const double radius = std::max(event.radius, 1.0);
+	const double distance = radius * 2.5;
+
+	const glm::dvec3 dir = glm::normalize(glm::dvec3(0.4, 0.5, 1.0));
+	const glm::dvec3 eye = event.center + dir * distance;
+	const glm::dmat4 world = glm::inverse(
+		glm::lookAt(eye, event.center, glm::dvec3(0.0, 1.0, 0.0)));
+
+	for (const entt::entity camera : registry.view<ActiveCamera>())
+	{
+		if (registry.all_of<Transform>(camera))
+		{
+			registry.patch<Transform>(camera,
+				[&](Transform& transform) { transform.matrix = world; });
+		}
+
+		if (auto* projection = registry.try_get<PerspectiveProjection>(camera))
+		{
+			projection->nearPlane =
+				static_cast<float>(std::max(radius * 0.01, 0.1));
+			projection->farPlane =
+				static_cast<float>(distance + radius * 4.0);
+		}
+	}
+
+	OP_LOG_INFO("tiles3d: framed cameras on root (radius {})", radius);
+}
+
 void setup_scene(entt::registry& registry)
 {
 	// WindowPlugin already spawned the primary window; use it for the main view.
@@ -98,12 +136,28 @@ void setup_scene(entt::registry& registry)
 			glm::dvec3(0.0),
 			glm::dvec3(0.0, 1.0, 0.0))) });
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
+	registry.emplace<Edl>(camera2, Edl{ .strength = 300.0f, .radiusPixels = 1.0f });
+
 
 	// A point cloud at the origin, shown by both cameras.
 	const entt::entity cloud = registry.create();
 	registry.emplace<PointCloud>(cloud);
 	registry.emplace<Points>(cloud, cube_points());
 	registry.emplace<Transform>(cloud);
+
+	// Stream a 3D Tileset from Cesium ion. Its tiles load as point-cloud
+	// entities automatically; frame_camera reacts to the root-loaded event.
+	registry.ctx().get<entt::dispatcher>()
+		.sink<tiles3d::TilesetRootLoaded>().connect<&frame_camera>(registry);
+
+	// const entt::entity tileset = registry.create();
+	// registry.emplace<Transform>(tileset);
+	// registry.emplace<tiles3d::TilesetSource>(tileset, tiles3d::TilesetSource{
+	// 	.ion = tiles3d::IonSource{
+	// 		.assetId = 4513987,
+	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs",
+	// 	},
+	// });
 }
 
 } // anonymous namespace
@@ -113,6 +167,7 @@ void App::run()
 	Engine engine;
 
 	engine.addPlugin(MainPlugin{});
+	engine.addPlugin(ThreadPoolPlugin{});
 	engine.addPlugin(TimePlugin{});
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
@@ -120,14 +175,17 @@ void App::run()
 	engine.addPlugin(WindowPlugin{});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
-	engine.addPlugin(GpuMetricsPlugin{});
+	// engine.addPlugin(GpuMetricsPlugin{});
 	engine.addPlugin(ExtractPlugin{});
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
+	engine.addPlugin(BlitPlugin{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
+	engine.addPlugin(EdlPlugin{});
+	engine.addPlugin(tiles3d::Tiles3dPlugin{});
 
 	engine.addSystem<Main, Startup>(setup_scene);
 

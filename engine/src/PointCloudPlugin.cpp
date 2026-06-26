@@ -18,11 +18,9 @@
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
-#include "engine/Relation.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "engine/SurfacePlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 
 namespace engine
@@ -45,7 +43,7 @@ void setup_point_cloud(entt::registry& registry, entt::entity entity)
 }
 
 graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
-	entt::registry& registry, wgpu::TextureFormat colorFormat)
+	entt::registry& registry)
 {
 	const Asset<graphics::ShaderModuleKey> shader =
 		registry.ctx().get<Assets<ShaderModuleKeyLoader>>()
@@ -53,7 +51,7 @@ graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud",
-		.layout = { VIEW_LAYOUT_DESC, OBJECT_LAYOUT_DESC },
+		.layout = { ViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT },
 		.vertexShader = *shader,
 		.vertexEntryPoint = "vertex",
 		.vertexStepMode = wgpu::VertexStepMode::Instance,
@@ -73,10 +71,10 @@ graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 		.fragmentShader = *shader,
 		.fragmentEntryPoint = "fragment",
 		.colorTargetStates = {
-			wgpu::ColorTargetState{ .format = colorFormat },
+			graphics::ColorTargetState{ .format = ViewColorTargets::FORMAT },
 		},
 		.depthStencilState = wgpu::DepthStencilState{
-			.format = DEPTH_FORMAT,
+			.format = ViewDepthTarget::FORMAT,
 			.depthWriteEnabled = true,
 			.depthCompare = wgpu::CompareFunction::Less,
 		},
@@ -125,21 +123,17 @@ void draw_point_clouds(entt::registry& registry)
 {
 	auto& encoder = registry.ctx().get<DrawContext>().encoder;
 
-	// Profiling is optional: only timed when GpuMetricsPlugin put a profiler here.
 	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
-	for (auto [camera, viewBindGroup, visible, windowEntity] :
-		registry.view<ViewBindGroup, RenderVisibleEntities,
-		Relation<RendersTo>>().each())
+	for (auto [camera, viewBindGroup, color, depth, visible] :
+		registry.view<ViewBindGroup, ViewColorTargets, ViewDepthTarget,
+		RenderVisibleEntities>().each())
 	{
-		const auto& target = registry.get<SwapchainTarget>(windowEntity);
-		const auto& depth = registry.get<DepthTarget>(windowEntity);
-
 		wgpu::RenderPassEncoder pass = encoder.beginRenderPass({
 			.label = "point_cloud",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
-					.view = target.view,
+					.view = color.current(),
 					.loadOp = wgpu::LoadOp::Clear,
 					.storeOp = wgpu::StoreOp::Store,
 					.clearValue = { 0.0, 0.0, 0.0, 1.0 },
@@ -151,16 +145,14 @@ void draw_point_clouds(entt::registry& registry)
 				.depthStoreOp = wgpu::StoreOp::Store,
 				.depthClearValue = 1.0f,
 			},
-			.timestampWrites =
-				profiler ? profiler->trackPass("point_cloud") : std::nullopt,
+			.timestampWrites = profiler ?
+				profiler->trackPass("point_cloud") :
+				std::nullopt,
 		});
 
 		const wgpu::RenderPipeline pipeline =
 			*registry.ctx().get<graphics::PipelineCache>().load(
-				specialize_point_cloud_pipeline(
-					registry,
-					target.texture.GetFormat())
-					);
+				specialize_point_cloud_pipeline(registry));
 
 		pass.SetPipeline(pipeline);
 

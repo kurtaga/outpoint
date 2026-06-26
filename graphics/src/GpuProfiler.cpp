@@ -115,7 +115,7 @@ void GpuProfiler::finishFrame(TimingsCallback onTimings)
 
 					// GPUs occasionally report end < begin.
 					// Clamp so the unsigned subtraction can't underflow
-					// into a huge bogus duration.
+					// into a huge value.
 					const uint64_t deltaNs = end > begin ? end - begin : 0;
 
 					// Wgpu timestamps are in nanoseconds.

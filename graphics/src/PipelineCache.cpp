@@ -51,11 +51,23 @@ wgpu::RenderPipeline RenderPipelineLoader::operator()(
 		.attributes = key.vertexAttributes.data(),
 	};
 
+	
+	std::vector<wgpu::ColorTargetState> colorTargets;
+	colorTargets.reserve(key.colorTargetStates.size());
+	for (const ColorTargetState& target : key.colorTargetStates)
+	{
+		colorTargets.push_back(wgpu::ColorTargetState{
+			.format = target.format,
+			.blend = target.blend ? &target.blend.value() : nullptr,
+			.writeMask = target.writeMask,
+		});
+	}
+
 	const wgpu::FragmentState fragment{
 		.module = *key.fragmentShader,
 		.entryPoint = key.fragmentEntryPoint,
-		.targetCount = key.colorTargetStates.size(),
-		.targets = key.colorTargetStates.data(),
+		.targetCount = colorTargets.size(),
+		.targets = colorTargets.data(),
 	};
 
 	const wgpu::RenderPipelineDescriptor wgpuDescriptor{
@@ -210,10 +222,20 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 
 	core::hash::field(seed, key.fragmentShader.id);
 	core::hash::field(seed, key.fragmentEntryPoint);
-	for (const wgpu::ColorTargetState& target : key.colorTargetStates)
+
+	for (const graphics::ColorTargetState& target : key.colorTargetStates)
 	{
 		core::hash::field(seed, target.format);
 		core::hash::field(seed, target.writeMask);
+		if (target.blend)
+		{
+			core::hash::field(seed, target.blend->color.operation);
+			core::hash::field(seed, target.blend->color.srcFactor);
+			core::hash::field(seed, target.blend->color.dstFactor);
+			core::hash::field(seed, target.blend->alpha.operation);
+			core::hash::field(seed, target.blend->alpha.srcFactor);
+			core::hash::field(seed, target.blend->alpha.dstFactor);
+		}
 	}
 
 	core::hash::field(seed, key.topology);

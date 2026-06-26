@@ -1,7 +1,8 @@
 add_library(tiles3d STATIC
+    src/Tiles3dPlugin.cpp
     src/detail/Content.cpp
     src/detail/ResourcePreparer.cpp
-    src/detail/Tileset.cpp
+    src/detail/TilesetStream.cpp
 )
 
 target_include_directories(tiles3d PUBLIC include)

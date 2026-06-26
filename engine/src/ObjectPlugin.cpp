@@ -73,8 +73,8 @@ void prepare_objects(entt::registry& registry)
 		registry.ctx().insert_or_assign<ObjectBindGroup>(
 			ObjectBindGroup{
 				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = "object",
-					.layout = *pipelineCache.load(OBJECT_LAYOUT_DESC),
+					.label = type::label<ObjectBindGroup>(),
+					.layout = *pipelineCache.load(ObjectBindGroup::LAYOUT),
 					.entries = entries,
 				})});
 	}

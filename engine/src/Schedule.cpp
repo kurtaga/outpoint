@@ -4,6 +4,7 @@
 #include <unordered_map>
 
 #include "core/Assert.hpp"
+#include "core/Log.hpp"
 
 namespace engine
 {
@@ -119,6 +120,14 @@ void Schedule::sort()
 
 	OP_CHECK(sorted_.size() == systems_.size() &&
 		"Systems forming a dependency cycle");
+
+	OP_LOG_DEBUG("sorted {} systems:", sorted_.size());
+	for (std::size_t i = 0; i < sorted_.size(); i++)
+	{
+		const std::string_view label = systems_[sorted_[i]].label;
+		OP_LOG_DEBUG("{} {}", i, label.empty() ? "unlabeled" : label);
+	}
+
 }
 
 } // namespace engine

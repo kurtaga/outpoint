@@ -1,0 +1,23 @@
+#pragma once
+
+namespace engine
+{
+
+class Engine;
+
+// Add this component to a camera entity
+// to enable EDL for that camera's view.
+struct Edl
+{
+	float strength = 100.0f;
+	float radiusPixels = 1.0f;
+};
+
+struct EdlPlugin
+{
+	void require(Engine& engine);
+
+	void build(Engine& engine);
+};
+
+} // namespace engine

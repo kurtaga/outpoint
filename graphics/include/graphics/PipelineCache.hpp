@@ -54,6 +54,13 @@ struct PipelineLayoutLoader
 		const PipelineLayoutKey& key, Device& device) const;
 };
 
+struct ColorTargetState
+{
+	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
+	std::optional<wgpu::BlendState> blend;
+	wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
+};
+
 template<typename Layout, typename Shader>
 struct BasicRenderPipelineKey
 {
@@ -69,7 +76,7 @@ struct BasicRenderPipelineKey
 
 	Shader fragmentShader;
 	std::string_view fragmentEntryPoint;
-	std::vector<wgpu::ColorTargetState> colorTargetStates;
+	std::vector<ColorTargetState> colorTargetStates;
 
 	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
 	wgpu::CullMode cullMode = wgpu::CullMode::None;

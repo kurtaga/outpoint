@@ -17,15 +17,16 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 		return false;
 	}
 
-	wgpu::SurfaceConfiguration wgpuConfig{};
-	wgpuConfig.device = static_cast<wgpu::Device>(device);
-	wgpuConfig.format = config.format;
-	wgpuConfig.width = config.width;
-	wgpuConfig.height = config.height;
-	wgpuConfig.presentMode = config.presentMode;
-	// "alphaMode" is whether the window is treated as solid or transparent.
-	wgpuConfig.alphaMode = wgpu::CompositeAlphaMode::Opaque;
-	wgpuConfig.usage = wgpu::TextureUsage::RenderAttachment;
+	wgpu::SurfaceConfiguration wgpuConfig{
+		.device = static_cast<wgpu::Device>(device),
+		.format = config.format,
+		.usage = wgpu::TextureUsage::RenderAttachment,
+		.width = config.width,
+		.height = config.height,
+		// "alphaMode" is whether the window is treated as solid or transparent.
+		.alphaMode = wgpu::CompositeAlphaMode::Opaque,
+		.presentMode = config.presentMode,
+	};
 
 	surface_.Configure(&wgpuConfig);
 

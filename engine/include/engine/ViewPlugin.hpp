@@ -8,6 +8,7 @@
 #include "graphics/Device.hpp"
 #include "graphics/Viewport.hpp"
 #include "graphics/Descriptors.hpp"
+#include "engine/Type.hpp"
 
 namespace engine
 {
@@ -55,27 +56,67 @@ struct ViewUniform
 };
 static_assert(sizeof(ViewUniform) % 16 == 0);
 
-
-inline const graphics::BindGroupLayoutDescriptor VIEW_LAYOUT_DESC = {
-	.label = "view",
-	.entries = {
-		wgpu::BindGroupLayoutEntry{
-			.binding = 0,
-			.visibility = wgpu::ShaderStage::Vertex,
-			.buffer = wgpu::BufferBindingLayout{
-				.type = wgpu::BufferBindingType::Uniform,
-				.hasDynamicOffset = false,
-				.minBindingSize = sizeof(ViewUniform),
-			}
-		}
-	}
-};
-
 struct ViewBindGroup
 {
+	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
+		.label = type::label<ViewBindGroup>(),
+		.entries = {
+			wgpu::BindGroupLayoutEntry{
+				.binding = 0,
+				.visibility = wgpu::ShaderStage::Vertex |
+					wgpu::ShaderStage::Fragment,
+				.buffer = wgpu::BufferBindingLayout{
+					.type = wgpu::BufferBindingType::Uniform,
+					.hasDynamicOffset = false,
+					.minBindingSize = sizeof(ViewUniform),
+				}
+			}
+		}
+	};
+
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
+};
+
+struct ViewDepthTarget
+{
+	static constexpr wgpu::TextureFormat FORMAT =
+		wgpu::TextureFormat::Depth32Float;
+
+	wgpu::Texture texture;
+	wgpu::TextureView view;
+};
+
+struct PingPong
+{
+	wgpu::TextureView& source;
+	wgpu::TextureView& destination;
+};
+
+struct ViewColorTargets
+{
+	static constexpr wgpu::TextureFormat FORMAT =
+		wgpu::TextureFormat::RGBA8Unorm;
+
+	std::array<wgpu::Texture, 2> textures;
+	std::array<wgpu::TextureView, 2> views;
+	uint8_t currentIndex = 0;
+
+	// NOTE: only interact with bottom two methods from outside.
+	// TODO: in reality this should be be a class so the invariant
+	// (currentIndex either 0 or 1) cannot be corrupted from outside.
+	wgpu::TextureView& current() { return views[currentIndex]; }
+
+	PingPong pingPong()
+	{
+		wgpu::TextureView& source = views[currentIndex];
+
+		currentIndex ^= 1;
+
+		return PingPong{ source, views[currentIndex] };
+
+	}
 };
 
 struct ViewPlugin

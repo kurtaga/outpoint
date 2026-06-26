@@ -65,6 +65,8 @@ private:
 class Schedule
 {
 public:
+	// TODO: Schedule should have a label (for debug logs).
+
 	SystemBuilder addSystem(RunFn run);
 
 	void run(entt::registry& registry);

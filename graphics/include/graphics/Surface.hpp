@@ -48,7 +48,7 @@ public:
 
 	// Configure the surface.
 	// Must be called before Surface::currentTexture.
-	[[nodiscard]] bool configure(Device& device, const SurfaceConfig& config);
+	bool configure(Device& device, const SurfaceConfig& config);
 
 	// Get ready for rendering texture for the current frame.
 	// Call Surface::present after rendering to it.

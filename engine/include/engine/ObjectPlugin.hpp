@@ -7,6 +7,7 @@
 
 #include "graphics/Device.hpp"
 #include "graphics/Descriptors.hpp"
+#include "engine/Type.hpp"
 
 namespace engine
 {
@@ -33,23 +34,23 @@ struct ObjectOffset
 	uint32_t value = 0;
 };
 
-inline const graphics::BindGroupLayoutDescriptor OBJECT_LAYOUT_DESC = {
-	.label = "object",
-	.entries = {
-		wgpu::BindGroupLayoutEntry{
-			.binding = 0,
-			.visibility = wgpu::ShaderStage::Vertex,
-			.buffer = wgpu::BufferBindingLayout{
-				.type = wgpu::BufferBindingType::Uniform,
-				.hasDynamicOffset = true,
-				.minBindingSize = sizeof(ObjectUniform),
-			}
-		}
-	}
-};
-
 struct ObjectBindGroup
 {
+	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
+		.label = type::label<ObjectBindGroup>(),
+		.entries = {
+			wgpu::BindGroupLayoutEntry{
+				.binding = 0,
+				.visibility = wgpu::ShaderStage::Vertex,
+				.buffer = wgpu::BufferBindingLayout{
+					.type = wgpu::BufferBindingType::Uniform,
+					.hasDynamicOffset = true,
+					.minBindingSize = sizeof(ObjectUniform),
+				}
+			}
+		}
+	};
+
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,7 +17,7 @@ struct BindGroupDescriptor
 {
 	std::string_view label;
 	wgpu::BindGroupLayout layout;
-	std::span<wgpu::BindGroupEntry> entries;
+	std::span<const wgpu::BindGroupEntry> entries;
 };
 
 struct BindGroupLayoutDescriptor

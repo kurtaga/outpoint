@@ -31,21 +31,8 @@ struct WindowSurface
 	graphics::Surface surface;
 };
 
-struct SwapchainTarget
+struct SurfaceTarget
 {
-	static constexpr bool in_place_delete = true;
-
-	wgpu::Texture texture;
-	wgpu::TextureView view;
-};
-
-inline constexpr wgpu::TextureFormat DEPTH_FORMAT =
-	wgpu::TextureFormat::Depth32Float;
-
-struct DepthTarget
-{
-	static constexpr bool in_place_delete = true;
-
 	wgpu::Texture texture;
 	wgpu::TextureView view;
 };

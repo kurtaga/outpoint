@@ -5,44 +5,27 @@
 #include <glm/glm.hpp>
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
 
-#include "graphics/Buffer.hpp"
+#include "tiles3d/detail/TilesetStream.hpp"
 
-namespace graphics
+namespace tiles3d::detail
 {
 
-class Device;
-
-} // namespace graphics
-
-namespace tiles3d
-{
-
-// GPU data for a single tile primitive.
-// Stored in TileResource and accessed via Tileset::visibleTiles().
-struct TilePrimitive
-{
-	graphics::Buffer vertexBuffer;
-	uint32_t count = 0;
-	float pointSpacingMeters = 1.0f;
-	glm::dmat4 localTransform{ 1.0 };
-};
-
-// Render resources created on the main thread.
-// Cesium manages the lifecycle via IPrepareRendererResources::free().
+// The cesium-held main-thread render resource. We don't store GPU data here
+// anymore (the engine uploads); it just carries the tile's stable id so free()
+// can emit the matching unload event.
 struct TileResource
 {
-	std::vector<TilePrimitive> primitives;
+	TileId id = 0;
 };
 
-// Creates TileResource from glTF content.
-// Cesium integration through IPrepareRendererResources.
+// Bridges cesium's IPrepareRendererResources to the engine: decodes glTF to CPU
+// points on the load thread, then on the main thread emits TileLoaded/Unloaded
+// events that the plugin drains. No GPU work, no engine registry coupling.
 class ResourcePreparer final :
 	public Cesium3DTilesSelection::IPrepareRendererResources
 {
 public:
-	explicit ResourcePreparer(graphics::Device& device);
-
-	// Tile content loading
+	// Tile content lifecycle.
 	CesiumAsync::Future<Cesium3DTilesSelection::TileLoadResultAndRenderResources>
 		prepareInLoadThread(const CesiumAsync::AsyncSystem& asyncSystem,
 			Cesium3DTilesSelection::TileLoadResult&& tileLoadResult,
@@ -54,6 +37,10 @@ public:
 
 	void free(Cesium3DTilesSelection::Tile& tile,
 		void* pLoadThreadResult, void* pMainThreadResult) noexcept override;
+
+	// Moves out the events accumulated since the last drain (main thread only).
+	[[nodiscard]] std::vector<TileLoaded> drainLoaded();
+	[[nodiscard]] std::vector<TileUnloaded> drainUnloaded();
 
 	// Raster overlays (not supported - inline stubs)
 	void* prepareRasterInLoadThread(CesiumGltf::ImageAsset&,
@@ -75,7 +62,11 @@ public:
 		void*) noexcept override {}
 
 private:
-	graphics::Device* device_;
+	// prepareInMainThread / free run on the main thread (same as the plugin's
+	// drain), so plain vectors + counter need no synchronization.
+	TileId nextId_ = 1;
+	std::vector<TileLoaded> loaded_;
+	std::vector<TileUnloaded> unloaded_;
 };
 
-} // namespace tiles3d
+} // namespace tiles3d::detail
