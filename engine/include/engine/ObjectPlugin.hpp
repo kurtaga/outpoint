@@ -14,24 +14,56 @@ namespace engine
 
 class Engine;
 
+// Entity with this tag component will get its global transform
+// automatically extracted.
 struct Object
 {
 };
 
 struct ExtractedObject
 {
-	glm::dmat4 worldMatrix{ 1.0 };
+	glm::dmat4 localToWorldMatrix{ 1.0 }; // double
 };
 
-struct ObjectUniform
+struct alignas(256) ObjectGpu
 {
-	glm::mat4 modelMatrix{ 1.0f }; // model -> world
+	glm::mat4 localToWorldMatrix{ 1.0f }; // float
 };
-static_assert(sizeof(ObjectUniform) % 16 == 0);
+static_assert(sizeof(ObjectGpu) % 256 == 0);
 
-struct ObjectOffset
+struct ObjectIndex
 {
-	uint32_t value = 0;
+	uint32_t index = 0;
+
+	operator uint32_t() const { return index; }
+
+	// TODO: check if its % 256 at compile time.
+	[[nodiscard]] constexpr uint32_t offset() const
+	{
+		return index * static_cast<uint32_t>(sizeof(ObjectGpu));
+	}
+};
+
+struct ObjectsBindGroup
+{
+	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
+		.label = type::label<ObjectsBindGroup>(),
+		.entries = {
+			wgpu::BindGroupLayoutEntry{
+				.binding = 0,
+				.visibility = wgpu::ShaderStage::Vertex |
+					wgpu::ShaderStage::Compute,
+				.buffer = wgpu::BufferBindingLayout{
+					.type = wgpu::BufferBindingType::ReadOnlyStorage,
+					.minBindingSize = sizeof(ObjectGpu),
+				}
+			}
+		}
+	};
+
+	wgpu::BindGroup bindGroup;
+
+	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
 struct ObjectBindGroup
@@ -41,11 +73,12 @@ struct ObjectBindGroup
 		.entries = {
 			wgpu::BindGroupLayoutEntry{
 				.binding = 0,
-				.visibility = wgpu::ShaderStage::Vertex,
+				.visibility = wgpu::ShaderStage::Vertex |
+					wgpu::ShaderStage::Compute,
 				.buffer = wgpu::BufferBindingLayout{
-					.type = wgpu::BufferBindingType::Uniform,
+					.type = wgpu::BufferBindingType::ReadOnlyStorage,
 					.hasDynamicOffset = true,
-					.minBindingSize = sizeof(ObjectUniform),
+					.minBindingSize = sizeof(ObjectGpu),
 				}
 			}
 		}

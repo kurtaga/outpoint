@@ -1,4 +1,4 @@
-struct ViewUniform {
+struct ViewGpu {
     viewMatrix: mat4x4f,
     projectionMatrix: mat4x4f,
     viewProjectionMatrix: mat4x4f,

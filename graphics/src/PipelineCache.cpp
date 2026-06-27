@@ -95,6 +95,19 @@ wgpu::RenderPipeline RenderPipelineLoader::operator()(
 	return device.createRenderPipeline(wgpuDescriptor);
 }
 
+wgpu::ComputePipeline ComputePipelineLoader::operator()(
+	const ComputePipelineKey& key, Device& device) const
+{
+	return device.createComputePipeline(wgpu::ComputePipelineDescriptor{
+		.label = key.label,
+		.layout = *key.layout,
+		.compute = {
+			.module = *key.computeShader,
+			.entryPoint = key.entryPoint,
+		},
+	});
+}
+
 PipelineCache::PipelineCache(Device& device)
 	: device_(device)
 {
@@ -150,6 +163,26 @@ core::Cached<wgpu::RenderPipeline> PipelineCache::load(
 	};
 
 	return renderPipelineCache_.load(key, device_);
+}
+
+core::Cached<wgpu::ComputePipeline> PipelineCache::load(
+	const ComputePipelineKeyDescriptor& descriptor)
+{
+	PipelineLayoutKey layoutKey;
+	layoutKey.cachedLayouts.reserve(descriptor.layout.size());
+	for (const BindGroupLayoutDescriptor& bindGroupLayout : descriptor.layout)
+	{
+		layoutKey.cachedLayouts.push_back(load(bindGroupLayout));
+	}
+
+	const ComputePipelineKey key{
+		.label = descriptor.label,
+		.layout = load(layoutKey),
+		.computeShader = load(descriptor.computeShader),
+		.entryPoint = descriptor.entryPoint,
+	};
+
+	return computePipelineCache_.load(key, device_);
 }
 
 } // namespace graphics
@@ -251,6 +284,18 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 	}
 
 	core::hash::field(seed, key.sampleCount);
+
+	return seed;
+}
+
+std::size_t std::hash<graphics::ComputePipelineKey>::operator()(
+	const graphics::ComputePipelineKey& key) const
+{
+	std::size_t seed = 0;
+
+	core::hash::field(seed, key.layout.id);
+	core::hash::field(seed, key.computeShader.id);
+	core::hash::field(seed, key.entryPoint);
 
 	return seed;
 }

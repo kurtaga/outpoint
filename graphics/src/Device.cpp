@@ -136,20 +136,17 @@ CommandEncoder Device::createCommandEncoder(
 	return CommandEncoder{ device_.CreateCommandEncoder(&descriptor) };
 }
 
-void Device::writeBuffer(BufferSpan dst, uint64_t offsetBytes,
+void Device::writeBuffer(wgpu::Buffer destination, uint64_t offsetBytes,
 	std::span<const std::byte> data)
 {
-	OP_CHECK(data.size_bytes() + offsetBytes <= dst.sizeBytes &&
-		"Buffer overflow");
-
 	// queue_.WriteBuffer() handles staging internally:
 	// 1. allocates internal staging buffer,
 	// 2. copies data to staging,
-	// 3. enqueues GPU copy from staging to dst.
+	// 3. enqueues GPU copy from staging to destination.
 	// Convenient but not optimal for large/frequent uploads.
 	queue_.WriteBuffer(
-		dst.buffer,
-		dst.offsetBytes + offsetBytes,
+		destination,
+		offsetBytes,
 		data.data(),
 		data.size_bytes()
 		);

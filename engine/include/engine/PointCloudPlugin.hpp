@@ -21,7 +21,6 @@ struct Points
 	std::vector<Point> data;
 };
 
-
 struct PointCloud
 {
 };

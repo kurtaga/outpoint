@@ -1,0 +1,112 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+#include "core/Assert.hpp"
+#include "graphics/Device.hpp"
+
+namespace graphics
+{
+
+struct VectorBufferDescriptor
+{
+	std::string_view label = {};
+	wgpu::BufferUsage usage =
+		wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst;
+};
+
+// Needs trivially copyable because of std::as_bytes,
+// which reinterprets Element as raw bytes.
+template<typename Element>
+	requires std::is_trivially_copyable_v<Element>
+class VectorBuffer
+{
+public:
+	explicit VectorBuffer(const VectorBufferDescriptor& descriptor)
+		:  label_{ descriptor.label },
+		  usage_{ descriptor.usage | wgpu::BufferUsage::CopyDst }
+	{
+	}
+
+	explicit operator wgpu::Buffer() const { return buffer_; }
+	
+	bool reserve(Device& device, uint32_t capacity)
+	{
+		staging_.reserve(capacity);
+
+		if (capacity <= capacity_)
+		{
+			return false;
+		}
+
+		capacity_ = capacity;
+		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
+			.label = label_.c_str(),
+			.usage = usage_,
+			.size = static_cast<uint64_t>(capacity_) * sizeof(Element),
+		});
+
+		return true;
+	}
+
+	uint32_t push(const Element& value)
+	{
+		staging_.emplace_back(value);
+
+		return static_cast<uint32_t>(staging_.size() - 1);
+	}
+
+	void set(uint32_t index, const Element& value)
+	{
+		OP_CHECK(index < staging_.size());
+
+		staging_[index] = value;
+	}
+
+	bool flush(Device& device)
+	{
+		if (staging_.empty())
+		{
+			return false;
+		}
+
+		const bool reallocated =
+			reserve(device, static_cast<uint32_t>(staging_.size()));
+
+		device.writeBuffer(buffer_, 0,
+			std::as_bytes(std::span<const Element>{ staging_ }));
+
+		return reallocated;
+	}
+
+	void clear()
+	{
+		staging_.clear();
+	}
+
+	[[nodiscard]] bool empty() const
+	{
+		return staging_.empty();
+	}
+
+	[[nodiscard]] uint32_t count() const
+	{
+		return static_cast<uint32_t>(staging_.size());
+	}
+
+private:
+	std::string label_{};
+	wgpu::BufferUsage usage_;
+
+	uint32_t capacity_ = 0; // elements the GPU buffer can hold
+	wgpu::Buffer buffer_;
+
+	std::vector<Element> staging_;
+};
+
+} // namespace graphics

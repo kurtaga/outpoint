@@ -1,43 +1,33 @@
-#include "../common/view_uniform.wgsl"
+#include "../common/view.wgsl"
+#include "../common/object.wgsl"
 
 struct Gaussian {
     position: vec3f,
-    _pad0: f32,
     scale: vec3f,
-    _pad1: f32,
     rotation: vec4f,
     sh_dc: u32,
     opacity: f32,
-    _pad2: f32,
-    _pad3: f32,
-};
-
-struct PerGaussianSplat {
-    matrixWorld: mat4x4f,
+    objectIndex: u32,
 }
 
-@group(0) @binding(0) var<uniform> view: PerView;
+@group(0) @binding(0) var<uniform> view: ViewGpu;
+@group(1) @binding(0) var<storage, read> objects: array<ObjectGpu>;
 
-@group(1) @binding(0) var<storage, read> gaussians: array<Gaussian>;
-@group(1) @binding(1) var<storage, read> transform: PerGaussianSplat;
-
-@group(2) @binding(0) var<storage, read_write> depths: array<f32>;
+// group 2: the whole splat pool. group 3: per-view sort keys (depths).
+@group(2) @binding(0) var<storage, read> gaussians: array<Gaussian>;
+@group(3) @binding(0) var<storage, read_write> depths: array<f32>;
 
 @compute @workgroup_size(256)
-fn cs_main(@builtin(global_invocation_id) global_id: vec3u) {
-    let i = global_id.x;
+fn cs_main(@builtin(global_invocation_id) id: vec3u) {
+    let i = id.x;
     if (i >= arrayLength(&gaussians)) {
         return;
     }
 
     let g = gaussians[i];
+    let model = objects[g.objectIndex].localToWorldMatrix;
+    let worldPosition = model * vec4f(g.position, 1.0);
+    let viewPosition = view.viewMatrix * worldPosition;
 
-    // Transform center into view space.
-    let viewPos = view.viewMatrix * transform.matrixWorld * vec4f(g.position, 1.0);
-
-    // Depth = negative view-space z (larger = further from camera).
-    // For back-to-front sorting, we want descending order (furthest first).
-    let depth = -viewPos.z;
-
-    depths[i] = depth;
+    depths[i] = -viewPosition.z;
 }

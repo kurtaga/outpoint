@@ -4,7 +4,6 @@
 
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
-#include "graphics/BufferSpan.hpp"
 #include "graphics/CommandEncoder.hpp"
 #include "graphics/Device.hpp"
 
@@ -79,8 +78,9 @@ void GpuProfiler::resolveTimestamps(CommandEncoder& encoder)
 
 	encoder.resolveQuerySet(querySet_, 0, cursor_, resolveBuffer_, 0);
 	encoder.copyBuffer(
-		BufferSpan{ resolveBuffer_, 0, cursor_ * sizeof(uint64_t) },
-		currentReadbackBuffer_);
+		resolveBuffer_, 0,
+		currentReadbackBuffer_, 0,
+		cursor_ * sizeof(uint64_t));
 }
 
 void GpuProfiler::finishFrame(TimingsCallback onTimings)

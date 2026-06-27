@@ -1,0 +1,11 @@
+{
+  "name": "offset-allocator",
+  "version-date": "2023-03-27",
+  "description": "Fast hard realtime O(1) offset allocator with minimal fragmentation (Sebastian Aaltonen).",
+  "homepage": "https://github.com/sebbbi/OffsetAllocator",
+  "license": "MIT",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

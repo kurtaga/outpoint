@@ -1,13 +1,13 @@
-#include "../common/view_uniform.wgsl"
+#include "../common/view.wgsl"
 
-struct EdlUniform {
+struct EdlGpu {
 	strength: f32,
 	radiusPixels: f32,
 	_pad0: vec2f,
 }
 @group(0) @binding(0) var depthTexture: texture_depth_2d;
-@group(0) @binding(1) var<uniform> edl: EdlUniform;
-@group(1) @binding(0) var<uniform> view: ViewUniform;
+@group(0) @binding(1) var<uniform> edl: EdlGpu;
+@group(1) @binding(0) var<uniform> view: ViewGpu;
 
 const NEIGHBOURS = array<vec2i, 8>(
 	vec2i(-1,  0),

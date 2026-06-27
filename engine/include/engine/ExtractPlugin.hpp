@@ -33,11 +33,11 @@ struct MainRegistry
 	operator entt::registry&() const { return *registry; }
 };
 
-namespace extract
+namespace systems
 {
 
 template<typename Component>
-void copy(entt::registry& render)
+void extract_copy(entt::registry& render)
 {
 	entt::registry& main = render.ctx().get<MainRegistry>();
 
@@ -48,7 +48,21 @@ void copy(entt::registry& render)
 	}
 }
 
-} // namespace extract
+template<typename Component>
+void extract_move(entt::registry& render)
+{
+	entt::registry& main = render.ctx().get<MainRegistry>();
+
+	for (auto [entity, link, component] :
+		main.view<RenderEntity, Component>().each())
+	{
+		render.emplace_or_replace<Component>(link.entity, std::move(component));
+	}
+
+	main.clear<Component>();
+}
+
+} // namespace systems
 
 struct ExtractPlugin
 {

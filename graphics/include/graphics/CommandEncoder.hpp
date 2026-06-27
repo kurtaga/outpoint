@@ -6,8 +6,6 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "graphics/BufferSpan.hpp"
-
 namespace graphics
 {
 
@@ -40,8 +38,9 @@ public:
 	[[nodiscard]] wgpu::ComputePassEncoder beginComputePass(
 		const ComputePassDescriptor& descriptor);
 
-	void copyBuffer(const BufferSpan& source,
-		const wgpu::Buffer& destination, uint64_t destinationOffsetBytes = 0);
+	void copyBuffer(wgpu::Buffer source, uint64_t sourceOffsetBytes,
+		wgpu::Buffer destination, uint64_t destinationOffsetBytes,
+		uint64_t sizeBytes);
 
 	void resolveQuerySet(const wgpu::QuerySet& querySet,
 		uint32_t firstQuery, uint32_t queryCount,

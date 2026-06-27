@@ -1,16 +1,9 @@
-#include "../common/view_uniform.wgsl"
-#include "../common/object_uniform.wgsl"
+#include "../common/view.wgsl"
+#include "../common/object.wgsl"
 
-//struct PointCloudMaterial {
-//    pointSpacingMeters: f32,
-//    _pad0: f32,
-//    _pad1: f32,
-//    _pad2: f32,
-//}
 
-@group(0) @binding(0) var<uniform> view: ViewUniform;
-@group(1) @binding(0) var<uniform> model: ObjectUniform;
-//@group(2) @binding(0) var<uniform> material: PointCloudMaterial;
+@group(0) @binding(0) var<uniform> view: ViewGpu;
+@group(1) @binding(0) var<storage, read> object: ObjectGpu;
 
 // Quad corners for point billboards.
 const QUAD_CORNERS = array<vec2f, 6>(
@@ -47,7 +40,7 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOut
     let corner = QUAD_CORNERS[vertexIndex % 6];
 
     // Transform point to world space.
-    let worldPosition = (model.localToWorldMatrix * vec4f(in.position, 1.0)).xyz;
+    let worldPosition = (object.localToWorldMatrix * vec4f(in.position, 1.0)).xyz;
 
     // Distance-based LOD.
     let dist = length(worldPosition - view.position);

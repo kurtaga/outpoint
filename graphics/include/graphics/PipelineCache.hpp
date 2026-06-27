@@ -102,6 +102,33 @@ struct RenderPipelineLoader
 		const RenderPipelineKey& key, Device& device) const;
 };
 
+template<typename Layout, typename Shader>
+struct BasicComputePipelineKey
+{
+	std::string_view label;
+
+	Layout layout;
+
+	Shader computeShader;
+	std::string_view entryPoint;
+};
+
+using ComputePipelineKeyDescriptor = BasicComputePipelineKey<
+	std::vector<BindGroupLayoutDescriptor>,
+	ShaderModuleKey>;
+
+using ComputePipelineKey = BasicComputePipelineKey<
+	core::Cached<wgpu::PipelineLayout>,
+	core::Cached<wgpu::ShaderModule>>;
+
+struct ComputePipelineLoader
+{
+	using result_type = wgpu::ComputePipeline;
+
+	[[nodiscard]] result_type operator()(
+		const ComputePipelineKey& key, Device& device) const;
+};
+
 class PipelineCache
 {
 public:
@@ -112,6 +139,9 @@ public:
 
 	[[nodiscard]] core::Cached<wgpu::RenderPipeline> load(
 		const RenderPipelineKeyDescriptor& descriptor);
+
+	[[nodiscard]] core::Cached<wgpu::ComputePipeline> load(
+		const ComputePipelineKeyDescriptor& descriptor);
 
 private:
 	[[nodiscard]] core::Cached<wgpu::PipelineLayout> load(
@@ -126,6 +156,7 @@ private:
 	core::Cache<BindGroupLayoutLoader> bindGroupLayoutCache_;
 	core::Cache<PipelineLayoutLoader> pipelineLayoutCache_;
 	core::Cache<RenderPipelineLoader> renderPipelineCache_;
+	core::Cache<ComputePipelineLoader> computePipelineCache_;
 };
 
 } // namespace graphics
@@ -153,4 +184,10 @@ template<>
 struct std::hash<graphics::RenderPipelineKey>
 {
 	std::size_t operator()(const graphics::RenderPipelineKey& key) const;
+};
+
+template<>
+struct std::hash<graphics::ComputePipelineKey>
+{
+	std::size_t operator()(const graphics::ComputePipelineKey& key) const;
 };

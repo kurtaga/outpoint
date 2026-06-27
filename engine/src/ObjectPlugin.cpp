@@ -1,9 +1,10 @@
 #include "engine/ObjectPlugin.hpp"
 
 #include <array>
+#include <vector>
 
 #include "graphics/Device.hpp"
-#include "graphics/DynamicBuffer.hpp"
+#include "graphics/VectorBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
@@ -17,9 +18,23 @@ namespace engine
 namespace // anonymous
 {
 
-void sync_object(entt::registry& mainRegistry, entt::entity entity)
+struct ObjectFreeIndices
+{
+	std::vector<uint32_t> indices;
+
+	operator std::vector<uint32_t>&() { return indices; }
+};
+
+void on_object_construct(entt::registry& mainRegistry, entt::entity entity)
 {
 	mainRegistry.emplace<SyncToRender>(entity);
+}
+
+void on_object_index_destroy(entt::registry& renderRegistry,
+	entt::entity entity)
+{
+	renderRegistry.ctx().get<ObjectFreeIndices>().indices.push_back(
+		renderRegistry.get<ObjectIndex>(entity).index);
 }
 
 void extract_objects(entt::registry& renderRegistry)
@@ -29,55 +44,99 @@ void extract_objects(entt::registry& renderRegistry)
 	for (auto [mainEntity, transform, renderEntity] :
 		mainRegistry.view<Object, GlobalTransform, RenderEntity>().each())
 	{
-		renderRegistry.emplace_or_replace<ExtractedObject>(renderEntity.entity,
-			ExtractedObject{ .worldMatrix = transform.matrix });
+		renderRegistry.emplace_or_replace<ExtractedObject>(renderEntity,
+			transform.matrix);
 	}
 }
 
-void prepare_objects(entt::registry& registry)
+void prepare_object_buffers(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
-	// auto& layout = registry.ctx().get<ObjectBindGroupLayout>().layout;
-	auto& buffer = registry.ctx().get<graphics::DynamicBuffer<ObjectUniform>>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+	auto& arrayBuffer =
+		registry.ctx().get<graphics::VectorBuffer<ObjectGpu>>();
+	auto& freeIndices = registry.ctx().get<ObjectFreeIndices>();
 
-	buffer.reset();
-
-	for (auto [entity, extracted] : registry.view<ExtractedObject>().each())
+	for (auto [entity, exObject] : registry.view<ExtractedObject>().each())
 	{
-		const uint32_t offset = buffer.push(ObjectUniform{
-			.modelMatrix = glm::mat4(extracted.worldMatrix),
-		});
+		const ObjectGpu uniform{
+			.localToWorldMatrix = glm::mat4(exObject.localToWorldMatrix),
+		};
 
-		registry.emplace_or_replace<ObjectOffset>(entity, ObjectOffset{ offset });
+		if (const auto* slot = registry.try_get<ObjectIndex>(entity))
+		{
+			arrayBuffer.set(slot->index, uniform);
+			continue;
+		}
+
+		// New object.
+		uint32_t index;
+		if (!freeIndices.indices.empty())
+		{
+			// Recycle the index.
+			index = freeIndices.indices.back();
+			freeIndices.indices.pop_back();
+			arrayBuffer.set(index, uniform);
+		}
+		else
+		{
+			// Push.
+			index = arrayBuffer.push(uniform);
+		}
+
+		registry.emplace<ObjectIndex>(entity, ObjectIndex{ index });
 	}
 
-	const bool reallocated = buffer.flush();
+	// TODO: currently writing each frame.
+	// Eventually it must only write when data changes.
+	arrayBuffer.flush(device);
+}
 
-	if (buffer.empty())
+void prepare_object_bind_groups(entt::registry& registry)
+{
+	auto& arrayBuffer =
+		registry.ctx().get<graphics::VectorBuffer<ObjectGpu>>();
+
+	if (arrayBuffer.empty())
 	{
 		return;
 	}
 
-	if (!registry.ctx().contains<ObjectBindGroup>() || reallocated)
-	{
-		std::array entries{
-			wgpu::BindGroupEntry{
-				.binding = 0,
-				.buffer = static_cast<wgpu::Buffer>(buffer),
-				.offset = 0,
-				.size = sizeof(ObjectUniform)
-			}
-		};
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-		registry.ctx().insert_or_assign<ObjectBindGroup>(
-			ObjectBindGroup{
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = type::label<ObjectBindGroup>(),
-					.layout = *pipelineCache.load(ObjectBindGroup::LAYOUT),
-					.entries = entries,
-				})});
-	}
+	const wgpu::Buffer wgpuBuffer = static_cast<wgpu::Buffer>(arrayBuffer);
+
+	registry.ctx().insert_or_assign<ObjectsBindGroup>(
+		ObjectsBindGroup{
+			device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = type::label<ObjectsBindGroup>(),
+				.layout = *pipelineCache.load(ObjectsBindGroup::LAYOUT),
+				.entries = std::array{
+					wgpu::BindGroupEntry{
+						.binding = 0,
+						.buffer = wgpuBuffer,
+						.offset = 0,
+						.size = wgpuBuffer.GetSize()
+					}
+				},
+			})
+		});
+
+	registry.ctx().insert_or_assign<ObjectBindGroup>(
+		ObjectBindGroup{
+			device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = type::label<ObjectBindGroup>(),
+				.layout = *pipelineCache.load(ObjectBindGroup::LAYOUT),
+				.entries = std::array{
+					wgpu::BindGroupEntry{
+						.binding = 0,
+						.buffer = wgpuBuffer,
+						.offset = 0,
+						.size = sizeof(ObjectGpu)
+					}
+				},
+			})
+		});
 }
 
 } // anonymous namespace
@@ -91,23 +150,19 @@ void ObjectPlugin::require(Engine& engine)
 void ObjectPlugin::build(Engine& engine)
 {
 	engine.registry<Main>().on_construct<Object>()
-		.connect<&sync_object>();
+		.connect<&on_object_construct>();
 
 	entt::registry& registry = engine.registry<Render>();
-	auto& device = registry.ctx().get<graphics::Device>();
 
-	// registry.ctx().emplace<ObjectBindGroupLayout>(
-	// 	device.createBindGroupLayout(OBJECT_LAYOUT_DESC));
+	registry.ctx().emplace<graphics::VectorBuffer<ObjectGpu>>(
+		graphics::VectorBufferDescriptor{ .label = "object" });
+	registry.ctx().emplace<ObjectFreeIndices>();
 
-	registry.ctx().emplace<graphics::DynamicBuffer<ObjectUniform>>(
-		device,
-		device.limits().minUniformBufferOffsetAlignment,
-		wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst,
-		"object"
-		);
+	registry.on_destroy<ObjectIndex>().connect<&on_object_index_destroy>();
 
 	engine.addSystem<Render, Extract>(extract_objects);
-	engine.addSystem<Render, Prepare>(prepare_objects);
+	engine.addSystem<Render, Prepare>(prepare_object_buffers);
+	engine.addSystem<Render, Prepare>(prepare_object_bind_groups);
 }
 
 } // namespace engine

@@ -35,11 +35,35 @@ struct PointsBuffer
 	uint32_t count = 0;
 };
 
-void setup_point_cloud(entt::registry& registry, entt::entity entity)
+void on_point_cloud_construct(entt::registry& registry, entt::entity entity)
 {
 	registry.emplace<Object>(entity);
 	registry.emplace<VisibilityClass>(entity,
 		VisibilityClass{ entt::type_hash<PointCloud>::value() });
+}
+
+void upload_points(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+
+	for (auto [entity, points] : registry.view<Points>().each())
+	{
+		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
+			.label = "point_cloud",
+			.usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
+			.size = points.data.size() * sizeof(Point),
+		});
+
+		device.writeBuffer(
+			buffer,
+			0,
+			std::as_bytes(std::span{ points.data }));
+
+		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer),
+			static_cast<uint32_t>(points.data.size()));
+	}
+
+	registry.clear<Points>();
 }
 
 graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
@@ -81,44 +105,6 @@ graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 	};
 }
 
-void extract_point_clouds(entt::registry& render)
-{
-	entt::registry& main = render.ctx().get<MainRegistry>();
-
-	for (auto [mainEntity, points, renderEntity] :
-		main.view<Points, RenderEntity>().each())
-	{
-		render.emplace_or_replace<Points>(renderEntity.entity,
-			std::move(points.data));
-
-		main.remove<Points>(mainEntity);
-	}
-}
-
-void upload_points(entt::registry& registry)
-{
-	auto& device = registry.ctx().get<graphics::Device>();
-
-	for (auto [entity, points] : registry.view<Points>().each())
-	{
-		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
-			.label = "point_cloud",
-			.usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
-			.size = points.data.size() * sizeof(Point),
-		});
-
-		device.writeBuffer(
-			graphics::BufferSpan{ buffer, 0, buffer.GetSize() },
-			0,
-			std::as_bytes(std::span{ points.data }));
-
-		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer),
-			static_cast<uint32_t>(points.data.size()));
-	}
-
-	registry.clear<Points>();
-}
-
 void draw_point_clouds(entt::registry& registry)
 {
 	auto& encoder = registry.ctx().get<DrawContext>().encoder;
@@ -150,6 +136,7 @@ void draw_point_clouds(entt::registry& registry)
 				std::nullopt,
 		});
 
+		// TODO: can be stored, not specialized each frame.
 		const wgpu::RenderPipeline pipeline =
 			*registry.ctx().get<graphics::PipelineCache>().load(
 				specialize_point_cloud_pipeline(registry));
@@ -162,13 +149,14 @@ void draw_point_clouds(entt::registry& registry)
 			visible.entities[entt::type_hash<PointCloud>::value()])
 		{
 			const auto& buffer = registry.get<PointsBuffer>(cloud);
-			const auto& offset = registry.get<ObjectOffset>(cloud);
+			const uint32_t objectOffset =
+				registry.get<ObjectIndex>(cloud).offset();
 
 			pass.SetVertexBuffer(0, buffer.buffer, 0,
 				buffer.count * sizeof(Point));
 
 			pass.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
-				1, &offset.value);
+				1, &objectOffset);
 
 			pass.Draw(6, buffer.count);
 		}
@@ -189,9 +177,9 @@ void PointCloudPlugin::require(Engine& engine)
 void PointCloudPlugin::build(Engine& engine)
 {
 	engine.registry<Main>().on_construct<PointCloud>()
-		.connect<&setup_point_cloud>();
+		.connect<&on_point_cloud_construct>();
 
-	engine.addSystem<Render, Extract>(extract_point_clouds);
+	engine.addSystem<Render, Extract>(systems::extract_move<Points>);
 	engine.addSystem<Render, Prepare>(upload_points);
 	engine.addSystem<Render, Draw>(draw_point_clouds);
 }

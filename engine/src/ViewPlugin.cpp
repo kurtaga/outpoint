@@ -6,7 +6,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "graphics/Device.hpp"
-#include "graphics/SingleBuffer.hpp"
+#include "graphics/ValueBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "engine/Engine.hpp"
 #include "engine/Type.hpp"
@@ -18,41 +18,16 @@ namespace engine
 namespace // anonymous
 {
 
-void init_views(entt::registry& registry)
+void prepare_view_buffers(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (const entt::entity entity :
-		registry.view<View>(entt::exclude<graphics::SingleBuffer<ViewUniform>>))
+	for (auto [entity, view] : registry.view<View>().each())
 	{
-		auto& buffer = registry.emplace<graphics::SingleBuffer<ViewUniform>>(
-			entity, device,
-			wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst);
+		auto& valueBuffer =
+			registry.get_or_emplace<graphics::ValueBuffer<ViewGpu>>(
+				entity, graphics::ValueBufferDescriptor{ .label = "view" });
 
-		std::array entries{
-			wgpu::BindGroupEntry{
-				.binding = 0,
-				.buffer = static_cast<wgpu::Buffer>(buffer),
-				.offset = 0,
-				.size = buffer.size()
-			}
-		};
-
-		registry.emplace<ViewBindGroup>(entity,
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<ViewBindGroup>(),
-				.layout = *pipelineCache.load(ViewBindGroup::LAYOUT),
-				.entries = entries,
-			}));
-	}
-}
-
-void prepare_view_uniform_buffers(entt::registry& registry)
-{
-	for (auto [entity, view, buffer] :
-		registry.view<View, graphics::SingleBuffer<ViewUniform>>().each())
-	{
 		// TODO: camera-relative rendering for large-world precision.
 		const glm::mat3 inverseRotation = glm::transpose(view.rotationMatrix);
 		const glm::vec3 viewPosition = glm::vec3(view.position);
@@ -64,7 +39,7 @@ void prepare_view_uniform_buffers(entt::registry& registry)
 		const glm::mat4 worldToClipMatrix =
 			view.viewToClipMatrix * worldToViewMatrix;
 
-		buffer.set(ViewUniform{
+		valueBuffer.set(ViewGpu{
 			.worldToViewMatrix = worldToViewMatrix,
 			.viewToClipMatrix = view.viewToClipMatrix,
 			.worldToClipMatrix = worldToClipMatrix,
@@ -74,7 +49,37 @@ void prepare_view_uniform_buffers(entt::registry& registry)
 			.width = static_cast<uint32_t>(view.viewport.width),
 			.height = static_cast<uint32_t>(view.viewport.height),
 		});
-		buffer.flush();
+
+		valueBuffer.flush(device);
+	}
+}
+
+void prepare_view_bind_groups(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+
+	for (auto [entity, valueBuffer] :
+		registry.view<graphics::ValueBuffer<ViewGpu>>().each())
+	{
+		if (registry.all_of<ViewBindGroup>(entity))
+		{
+			continue;
+		}
+
+		registry.emplace<ViewBindGroup>(entity,
+			device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = type::label<ViewBindGroup>(),
+				.layout = *pipelineCache.load(ViewBindGroup::LAYOUT),
+				.entries = std::array{
+					wgpu::BindGroupEntry{
+						.binding = 0,
+						.buffer = static_cast<wgpu::Buffer>(valueBuffer),
+						.offset = 0,
+						.size = sizeof(ViewGpu),
+					}
+				},
+			}));
 	}
 }
 
@@ -87,7 +92,7 @@ void ensure_texture(graphics::Device& device, wgpu::Texture& texture,
 	{
 		return; // target texture exists and doesn't need to be resized
 	}
-	
+
 	texture = device.createTexture({
 		.label = label,
 		.usage = wgpu::TextureUsage::RenderAttachment |
@@ -138,8 +143,8 @@ void ViewPlugin::require(Engine& engine)
 
 void ViewPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Prepare>(init_views);
-	engine.addSystem<Render, Prepare>(prepare_view_uniform_buffers);
+	engine.addSystem<Render, Prepare>(prepare_view_buffers);
+	engine.addSystem<Render, Prepare>(prepare_view_bind_groups);
 	engine.addSystem<Render, Prepare>(prepare_view_targets);
 }
 

@@ -13,7 +13,7 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/SingleBuffer.hpp"
+#include "graphics/ValueBuffer.hpp"
 #include "graphics/GpuProfiler.hpp"
 #include "graphics/PipelineCache.hpp"
 
@@ -23,13 +23,13 @@ namespace engine
 namespace // anonymous
 {
 
-struct EdlUniform
+struct EdlGpu
 {
 	float strength = 100.0f;
 	float radiusPixels = 1.0f;
 	float _pad[2] = { 0.0f, 0.0f };
 };
-static_assert(sizeof(EdlUniform) % 16 == 0);
+static_assert(sizeof(EdlGpu) % 16 == 0);
 
 struct EdlBindGroup
 {
@@ -49,13 +49,12 @@ struct EdlBindGroup
 				.visibility = wgpu::ShaderStage::Fragment,
 				.buffer = wgpu::BufferBindingLayout{
 					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(EdlUniform),
+					.minBindingSize = sizeof(EdlGpu),
 				},
 			},
 		},
 	};
 
-	wgpu::TextureView currentDepth;
 	wgpu::BindGroup bindGroup;
 };
 
@@ -104,33 +103,34 @@ void extract_edl(entt::registry& render)
 	}
 }
 
-void prepare_edl(entt::registry& registry)
+void prepare_edl_buffers(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+
+	for (auto [entity, edl] : registry.view<Edl>().each())
+	{
+		auto& valueBufer =
+			registry.get_or_emplace<graphics::ValueBuffer<EdlGpu>>(
+				entity, graphics::ValueBufferDescriptor{ .label = "edl" });
+		valueBufer.set(EdlGpu{
+			.strength = edl.strength,
+			.radiusPixels = edl.radiusPixels,
+		});
+		valueBufer.flush(device);
+	}
+}
+
+void prepare_edl_bind_groups(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, edl, depth] :
-		registry.view<Edl, ViewDepthTarget>().each())
+	for (auto [entity, valueBufer, depth] :
+		registry.view<graphics::ValueBuffer<EdlGpu>, ViewDepthTarget>().each())
 	{
-		auto& params =
-			registry.get_or_emplace<graphics::SingleBuffer<EdlUniform>>(
-				entity, device,
-				wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst);
-		params.set(EdlUniform{
-			.strength = edl.strength,
-			.radiusPixels = edl.radiusPixels,
-		});
-		params.flush();
-
-		if (auto* existing = registry.try_get<EdlBindGroup>(entity);
-			existing && existing->currentDepth.Get() == depth.view.Get())
-		{
-			continue; // depth source unchanged, reuse bind group
-		}
-
-		registry.emplace_or_replace<EdlBindGroup>(entity, depth.view,
+		registry.emplace_or_replace<EdlBindGroup>(entity,
 			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = "edl",
+				.label = type::label<EdlBindGroup>(),
 				.layout = *pipelineCache.load(EdlBindGroup::LAYOUT),
 				.entries = std::array{
 					wgpu::BindGroupEntry{
@@ -139,9 +139,9 @@ void prepare_edl(entt::registry& registry)
 					},
 					wgpu::BindGroupEntry{
 						.binding = 1,
-						.buffer = static_cast<wgpu::Buffer>(params),
+						.buffer = static_cast<wgpu::Buffer>(valueBufer),
 						.offset = 0,
-						.size = params.size(),
+						.size = sizeof(EdlGpu),
 					},
 				},
 			}));
@@ -172,6 +172,7 @@ void post_process_edl(entt::registry& registry)
 				std::nullopt,
 		});
 
+		// TODO: can be stored, not specialized each frame.
 		const wgpu::RenderPipeline pipeline =
 			*pipelineCache.load(specialize_edl_pipeline(registry));
 
@@ -198,7 +199,8 @@ void EdlPlugin::require(Engine& engine)
 void EdlPlugin::build(Engine& engine)
 {
 	engine.addSystem<Render, Extract>(extract_edl);
-	engine.addSystem<Render, Prepare>(prepare_edl);
+	engine.addSystem<Render, Prepare>(prepare_edl_buffers);
+	engine.addSystem<Render, Prepare>(prepare_edl_bind_groups);
 
 	engine.addSystem<Render, Draw>(post_process_edl);
 }

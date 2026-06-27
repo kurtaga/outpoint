@@ -9,7 +9,6 @@
 
 #include "graphics/WgpuInstance.hpp"
 #include "graphics/Descriptors.hpp"
-#include "graphics/BufferSpan.hpp"
 #include "graphics/CommandEncoder.hpp"
 
 namespace graphics
@@ -69,7 +68,7 @@ public:
 	[[nodiscard]] CommandEncoder createCommandEncoder(
 		wgpu::CommandEncoderDescriptor descriptor) const;
 
-	void writeBuffer(BufferSpan dst, uint64_t offsetBytes,
+	void writeBuffer(wgpu::Buffer destination, uint64_t offsetBytes,
 		std::span<const std::byte> data);
 
 	// Submit recorded command buffers to the GPU queue for execution.

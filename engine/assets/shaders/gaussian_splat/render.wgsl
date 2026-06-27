@@ -1,4 +1,4 @@
-#include "../common/view_uniform.wgsl"
+#include "../common/view.wgsl"
 
 struct Gaussian {
     position: vec3f,

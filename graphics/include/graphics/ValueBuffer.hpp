@@ -1,0 +1,73 @@
+#pragma once
+
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+
+#include "graphics/Device.hpp"
+
+namespace graphics
+{
+
+struct ValueBufferDescriptor
+{
+	std::string_view label = {};
+	wgpu::BufferUsage usage =
+		wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+};
+
+// Needs trivially copyable because of std::as_bytes,
+// which reinterprets Element as raw bytes.
+template<typename T>
+	requires std::is_trivially_copyable_v<T>
+class ValueBuffer
+{
+public:
+	ValueBuffer(const ValueBufferDescriptor& descriptor)
+		: label_{ descriptor.label },
+		  usage_{ descriptor.usage | wgpu::BufferUsage::CopyDst }
+	{
+	}
+
+	explicit operator wgpu::Buffer() const { return buffer_; }
+
+	void set(const T& value)
+	{
+		value_ = value;
+		dirty_ = true;
+	}
+
+	bool flush(Device& device)
+	{
+		bool allocated = false;
+		if (!buffer_)
+		{
+			buffer_ = device.createBuffer(wgpu::BufferDescriptor{
+				.label = label_.c_str(),
+				.usage = usage_,
+				.size = sizeof(T),
+			});
+			allocated = true;
+		}
+
+		if (dirty_ || allocated)
+		{
+			device.writeBuffer(buffer_, 0,
+				std::as_bytes(std::span<const T>{ &value_, 1 }));
+			dirty_ = false;
+		}
+
+		return allocated;
+	}
+
+private:
+	std::string label_{};
+	wgpu::BufferUsage usage_;
+
+	T value_{};
+	bool dirty_ = true;
+	wgpu::Buffer buffer_;
+};
+
+} // namespace graphics

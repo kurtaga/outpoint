@@ -19,6 +19,7 @@
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "engine/GaussianSplatPlugin.hpp"
 #include "engine/BlitPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
@@ -28,6 +29,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <random>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -74,6 +76,27 @@ Points cube_points()
 	}
 
 	return points;
+}
+
+// A row of opaque white gaussians along x, for exercising the preprocess pass.
+Gaussians test_gaussians()
+{
+	Gaussians gaussians;
+
+	for (int i = 0; i < 8; ++i)
+	{
+		const float t = i / 7.0f;
+
+		gaussians.data.push_back(Gaussian{
+			.position = glm::vec3((t - 0.5f) * 2.0f, 0.0f, 0.0f),
+			.scale = glm::vec3(0.1f),
+			.rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f), // identity (w, x, y, z)
+			.sh_dc = 0xFFFFFFFFu,
+			.opacity = 1.0f,
+		});
+	}
+
+	return gaussians;
 }
 
 // Points every active camera at a tileset once its root loads, backing off by
@@ -139,11 +162,26 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Edl>(camera2, Edl{ .strength = 300.0f, .radiusPixels = 1.0f });
 
 
-	// A point cloud at the origin, shown by both cameras.
-	const entt::entity cloud = registry.create();
-	registry.emplace<PointCloud>(cloud);
-	registry.emplace<Points>(cloud, cube_points());
-	registry.emplace<Transform>(cloud);
+	// Ten point-cloud cubes scattered near the origin — exercises per-object
+	// transforms (each cube gets its own ObjectIndex / dynamic-offset bind).
+	std::mt19937 rng{ 1337 };
+	std::uniform_real_distribution<double> place{ -3.0, 3.0 };
+	for (int i = 0; i < 10; ++i)
+	{
+		const entt::entity cloud = registry.create();
+		registry.emplace<PointCloud>(cloud);
+		registry.emplace<Points>(cloud, cube_points());
+		registry.emplace<Transform>(cloud, Transform{
+			glm::translate(glm::dmat4(1.0),
+				glm::dvec3(place(rng), place(rng), place(rng))) *
+			glm::scale(glm::dmat4(1.0), glm::dvec3(0.4)) });
+	}
+
+	// A gaussian splat cloud (preprocess pass only, for now).
+	const entt::entity splats = registry.create();
+	registry.emplace<GaussianSplat>(splats);
+	registry.emplace<Gaussians>(splats, test_gaussians());
+	registry.emplace<Transform>(splats);
 
 	// Stream a 3D Tileset from Cesium ion. Its tiles load as point-cloud
 	// entities automatically; frame_camera reacts to the root-loaded event.
@@ -184,6 +222,7 @@ void App::run()
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
+	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::Tiles3dPlugin{});
 

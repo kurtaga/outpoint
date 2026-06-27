@@ -41,13 +41,12 @@ wgpu::ComputePassEncoder CommandEncoder::beginComputePass(
 	return encoder_.BeginComputePass(&wgpuDescriptor);
 }
 
-void CommandEncoder::copyBuffer(const BufferSpan& source,
-	const wgpu::Buffer& destination, uint64_t destinationOffsetBytes)
+void CommandEncoder::copyBuffer(wgpu::Buffer source, uint64_t sourceOffsetBytes,
+	wgpu::Buffer destination, uint64_t destinationOffsetBytes, uint64_t sizeBytes)
 {
 	// Out-of-bounds will raise a Wgpu validation error.
-	
-	encoder_.CopyBufferToBuffer(source.buffer, source.offsetBytes,
-		destination, destinationOffsetBytes, source.sizeBytes);
+	encoder_.CopyBufferToBuffer(source, sourceOffsetBytes,
+		destination, destinationOffsetBytes, sizeBytes);
 }
 
 void CommandEncoder::resolveQuerySet(const wgpu::QuerySet& querySet,

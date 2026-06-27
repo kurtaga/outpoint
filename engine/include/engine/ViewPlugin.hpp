@@ -26,7 +26,7 @@ struct View
 };
 
 // GPU uniform data for a view (std140 layout).
-struct ViewUniform
+struct ViewGpu
 {
 	glm::mat4 worldToViewMatrix{ 1.0f }; // view matrix
 	glm::mat4 viewToClipMatrix{ 1.0f }; // projection matrix
@@ -54,7 +54,7 @@ struct ViewUniform
 	glm::vec2 focal{ 0.0f };
 	float _pad5[2] = { 0.0f };
 };
-static_assert(sizeof(ViewUniform) % 16 == 0);
+static_assert(sizeof(ViewGpu) % 16 == 0);
 
 struct ViewBindGroup
 {
@@ -64,11 +64,11 @@ struct ViewBindGroup
 			wgpu::BindGroupLayoutEntry{
 				.binding = 0,
 				.visibility = wgpu::ShaderStage::Vertex |
-					wgpu::ShaderStage::Fragment,
+					wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
 				.buffer = wgpu::BufferBindingLayout{
 					.type = wgpu::BufferBindingType::Uniform,
 					.hasDynamicOffset = false,
-					.minBindingSize = sizeof(ViewUniform),
+					.minBindingSize = sizeof(ViewGpu),
 				}
 			}
 		}

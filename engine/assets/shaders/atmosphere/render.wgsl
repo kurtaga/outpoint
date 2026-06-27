@@ -1,5 +1,5 @@
 #include "nishita.wgsl"
-#include "../common/view_uniform.wgsl"
+#include "../common/view.wgsl"
 
 @group(0) @binding(0) var<uniform> view: PerView;
 @group(0) @binding(1) var depthTexture: texture_depth_2d;
