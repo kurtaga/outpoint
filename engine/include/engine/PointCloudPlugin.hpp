@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 
+#include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
 namespace engine
@@ -23,6 +24,8 @@ struct Points
 
 struct PointCloud
 {
+	static void on_construct(entt::registry& registry,
+		entt::entity entity);
 };
 
 struct PointCloudPlugin

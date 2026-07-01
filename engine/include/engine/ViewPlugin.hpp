@@ -22,6 +22,9 @@ struct View
 	glm::mat3 rotationMatrix{ 1.0f }; // not a space-to-space transform
 	glm::mat4 viewToClipMatrix{ 1.0f }; // projection matrix
 
+	float nearPlane = 0.1f;
+	float farPlane = 1000.0f;
+
 	graphics::Viewport viewport;
 };
 
@@ -51,7 +54,7 @@ struct ViewGpu
 	float _pad4[2] = { 0.0f };
 
 	// Focal length in pixels.
-	glm::vec2 focal{ 0.0f };
+	glm::vec2 focalLength{ 0.0f };
 	float _pad5[2] = { 0.0f };
 };
 static_assert(sizeof(ViewGpu) % 16 == 0);

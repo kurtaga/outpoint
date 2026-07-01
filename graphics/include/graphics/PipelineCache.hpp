@@ -70,13 +70,16 @@ struct BasicRenderPipelineKey
 
 	Shader vertexShader;
 	std::string_view vertexEntryPoint;
+	// TODO: currently only supporting one vertex buffer.
 	wgpu::VertexStepMode vertexStepMode = wgpu::VertexStepMode::Vertex;
 	uint64_t vertexBufferStride = 0;
 	std::vector<wgpu::VertexAttribute> vertexAttributes;
+	std::vector<wgpu::ConstantEntry> vertexConstants;
 
 	Shader fragmentShader;
 	std::string_view fragmentEntryPoint;
 	std::vector<ColorTargetState> colorTargetStates;
+	std::vector<wgpu::ConstantEntry> fragmentConstants;
 
 	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
 	wgpu::CullMode cullMode = wgpu::CullMode::None;
@@ -109,8 +112,9 @@ struct BasicComputePipelineKey
 
 	Layout layout;
 
-	Shader computeShader;
+	Shader shader;
 	std::string_view entryPoint;
+	std::vector<wgpu::ConstantEntry> constants;
 };
 
 using ComputePipelineKeyDescriptor = BasicComputePipelineKey<

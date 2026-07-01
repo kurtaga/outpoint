@@ -5,6 +5,7 @@
 #include <sstream>
 #include <unordered_set>
 
+#include "core/Log.hpp"
 #include "core/Assert.hpp"
 
 namespace graphics::wgsl
@@ -18,13 +19,15 @@ std::string left_trim(const std::string& s)
 	size_t i = 0;
 	while (i < s.size() && std::isspace(static_cast<unsigned char>(s[i])))
 	{
-		++i;
+		i++;
 	}
 	return s.substr(i);
 }
 
 std::string read_file(const std::filesystem::path& path)
 {
+	OP_LOG_DEBUG("reading shader file '{}'", path.string());
+
 	std::ifstream file(path);
 	OP_CHECK(file.is_open() && "Failed to open shader file");
 

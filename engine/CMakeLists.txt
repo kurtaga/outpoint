@@ -20,7 +20,6 @@ add_library(engine STATIC
     src/PointCloudPlugin.cpp
     src/BlitPlugin.cpp
     src/EdlPlugin.cpp
-    src/GaussianSplatPlugin.cpp
 )
 
 target_include_directories(engine PUBLIC include)

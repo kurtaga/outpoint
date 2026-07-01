@@ -2,7 +2,7 @@
      src/WgpuInstance.cpp
      src/Surface.cpp
      src/Device.cpp
- src/Wgsl.cpp
+     src/Wgsl.cpp
      src/PipelineCache.cpp
      src/CommandEncoder.cpp
      src/GpuProfiler.cpp

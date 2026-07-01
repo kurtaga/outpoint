@@ -46,8 +46,16 @@ void prepare_view_buffers(entt::registry& registry)
 			.position = glm::vec3(view.position),
 			.forward = view.rotationMatrix[2] * -1.0f,
 			.up = view.rotationMatrix[1],
+			.nearPlane = view.nearPlane,
+			.farPlane = view.farPlane,
 			.width = static_cast<uint32_t>(view.viewport.width),
 			.height = static_cast<uint32_t>(view.viewport.height),
+			.focalLength = {
+				view.viewToClipMatrix[0][0] *
+					static_cast<float>(view.viewport.width) * 0.5f,
+				view.viewToClipMatrix[1][1] *
+					static_cast<float>(view.viewport.height) * 0.5f,
+			},
 		});
 
 		valueBuffer.flush(device);

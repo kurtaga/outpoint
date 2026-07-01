@@ -92,14 +92,14 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 	};
 }
 
-void extract_edl(entt::registry& render)
+void extract_edl(entt::registry& renderRegistry)
 {
-	entt::registry& main = render.ctx().get<MainRegistry>();
+	entt::registry& main = renderRegistry.ctx().get<MainRegistry>();
 
 	for (auto [mainEntity, edl, renderEntity] :
 		main.view<Edl, RenderEntity>().each())
 	{
-		render.emplace_or_replace<Edl>(renderEntity, edl);
+		renderRegistry.emplace_or_replace<Edl>(renderEntity, edl);
 	}
 }
 
@@ -112,10 +112,12 @@ void prepare_edl_buffers(entt::registry& registry)
 		auto& valueBufer =
 			registry.get_or_emplace<graphics::ValueBuffer<EdlGpu>>(
 				entity, graphics::ValueBufferDescriptor{ .label = "edl" });
+
 		valueBufer.set(EdlGpu{
 			.strength = edl.strength,
 			.radiusPixels = edl.radiusPixels,
 		});
+		
 		valueBufer.flush(device);
 	}
 }

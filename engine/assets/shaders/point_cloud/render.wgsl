@@ -2,8 +2,8 @@
 #include "../common/object.wgsl"
 
 
-@group(0) @binding(0) var<uniform> view: ViewGpu;
-@group(1) @binding(0) var<storage, read> object: ObjectGpu;
+@group(0) @binding(0) var<uniform> view: View;
+@group(1) @binding(0) var<storage, read> object: Object;
 
 // Quad corners for point billboards.
 const QUAD_CORNERS = array<vec2f, 6>(
