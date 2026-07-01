@@ -21,6 +21,8 @@ add_library(engine STATIC
     src/BlitPlugin.cpp
     src/EdlPlugin.cpp
     src/GaussianSplatPlugin.cpp
+    src/GaussianSplatPluginOld.cpp
+    src/RadixSort.cpp
 )
 
 target_include_directories(engine PUBLIC include)

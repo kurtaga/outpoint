@@ -66,6 +66,8 @@ wgpu::RenderPipeline RenderPipelineLoader::operator()(
 	const wgpu::FragmentState fragment{
 		.module = *key.fragmentShader,
 		.entryPoint = key.fragmentEntryPoint,
+		.constantCount = key.fragmentConstants.size(),
+		.constants = key.fragmentConstants.data(),
 		.targetCount = colorTargets.size(),
 		.targets = colorTargets.data(),
 	};
@@ -76,6 +78,8 @@ wgpu::RenderPipeline RenderPipelineLoader::operator()(
 		.vertex = {
 			.module = *key.vertexShader,
 			.entryPoint = key.vertexEntryPoint,
+			.constantCount = key.vertexConstants.size(),
+			.constants = key.vertexConstants.data(),
 			.bufferCount = hasVertexBuffer ? 1u : 0u,
 			.buffers = hasVertexBuffer ? &vertexBuffer : nullptr,
 		},
@@ -102,8 +106,10 @@ wgpu::ComputePipeline ComputePipelineLoader::operator()(
 		.label = key.label,
 		.layout = *key.layout,
 		.compute = {
-			.module = *key.computeShader,
+			.module = *key.shader,
 			.entryPoint = key.entryPoint,
+			.constantCount = key.constants.size(),
+			.constants = key.constants.data(),
 		},
 	});
 }
@@ -152,9 +158,11 @@ core::Cached<wgpu::RenderPipeline> PipelineCache::load(
 		.vertexStepMode = descriptor.vertexStepMode,
 		.vertexBufferStride = descriptor.vertexBufferStride,
 		.vertexAttributes = descriptor.vertexAttributes,
+		.vertexConstants = descriptor.vertexConstants,
 		.fragmentShader = load(descriptor.fragmentShader),
 		.fragmentEntryPoint = descriptor.fragmentEntryPoint,
 		.colorTargetStates = descriptor.colorTargetStates,
+		.fragmentConstants = descriptor.fragmentConstants,
 		.topology = descriptor.topology,
 		.cullMode = descriptor.cullMode,
 		.frontFace = descriptor.frontFace,
@@ -178,14 +186,38 @@ core::Cached<wgpu::ComputePipeline> PipelineCache::load(
 	const ComputePipelineKey key{
 		.label = descriptor.label,
 		.layout = load(layoutKey),
-		.computeShader = load(descriptor.computeShader),
+		.shader = load(descriptor.shader),
 		.entryPoint = descriptor.entryPoint,
+		.constants = descriptor.constants,
 	};
 
 	return computePipelineCache_.load(key, device_);
 }
 
 } // namespace graphics
+
+namespace
+{
+
+void hash_constants(std::size_t& seed,
+	const std::vector<wgpu::ConstantEntry>& constants)
+{
+	for (const wgpu::ConstantEntry& constant : constants)
+	{
+		std::string_view name;
+		if (constant.key.data != nullptr)
+		{
+			name = constant.key.length == WGPU_STRLEN
+				? std::string_view{ constant.key.data }
+				: std::string_view{ constant.key.data, constant.key.length };
+		}
+
+		core::hash::field(seed, name);
+		core::hash::field(seed, constant.value);
+	}
+}
+
+} // namespace
 
 std::size_t std::hash<graphics::ShaderModuleKey>::operator()(
 	const graphics::ShaderModuleKey& key) const
@@ -252,6 +284,7 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 		core::hash::field(seed, attribute.offset);
 		core::hash::field(seed, attribute.shaderLocation);
 	}
+	hash_constants(seed, key.vertexConstants);
 
 	core::hash::field(seed, key.fragmentShader.id);
 	core::hash::field(seed, key.fragmentEntryPoint);
@@ -270,6 +303,7 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 			core::hash::field(seed, target.blend->alpha.dstFactor);
 		}
 	}
+	hash_constants(seed, key.fragmentConstants);
 
 	core::hash::field(seed, key.topology);
 	core::hash::field(seed, key.cullMode);
@@ -294,8 +328,10 @@ std::size_t std::hash<graphics::ComputePipelineKey>::operator()(
 	std::size_t seed = 0;
 
 	core::hash::field(seed, key.layout.id);
-	core::hash::field(seed, key.computeShader.id);
+	core::hash::field(seed, key.shader.id);
 	core::hash::field(seed, key.entryPoint);
+
+	hash_constants(seed, key.constants);
 
 	return seed;
 }

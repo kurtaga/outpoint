@@ -14,6 +14,12 @@ namespace engine
 namespace // anonymous
 {
 
+// Sync window entities from main into the render world.
+void on_window_construct(entt::registry& registry, entt::entity entity)
+{
+	registry.emplace<SyncToRender>(entity);
+}
+
 graphics::SurfaceWindowHandle native_to_agnostic_handle(
 	platform::NativeWindowHandle native)
 {
@@ -28,12 +34,6 @@ graphics::SurfaceWindowHandle native_to_agnostic_handle(
 		// TODO: macOS support.
 #endif
 	};
-}
-
-// Sync window entities from main into the render world.
-void sync_window_entity(entt::registry& registry, entt::entity entity)
-{
-	registry.emplace<SyncToRender>(entity);
 }
 
 void extract_windows(entt::registry& renderRegistry)
@@ -113,8 +113,12 @@ void SurfacePlugin::require(Engine& engine)
 
 void SurfacePlugin::build(Engine& engine)
 {
+	// Manual binding instead of EnTT auto-binding (a static on_construct
+	// method on component itself).
+	// That is because attaching a surface is behavior SurfacePlugin
+	// brings in, not intrinsic to WindowPlugin.
 	engine.registry<Main>().on_construct<Window>()
-		.connect<&sync_window_entity>();
+		.connect<&on_window_construct>();
 
 	engine.addSystem<Render, Extract>(extract_windows);
 	engine.addSystem<Render, Prepare>(prepare_surfaces);

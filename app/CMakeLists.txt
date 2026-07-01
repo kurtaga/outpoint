@@ -20,5 +20,11 @@ add_custom_command(TARGET app POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E create_symlink
                 "${CMAKE_SOURCE_DIR}/engine/assets/shaders"
                 "$<TARGET_FILE_DIR:app>/assets/shaders"
+        # Demo splat assets.
+        COMMAND ${CMAKE_COMMAND} -E rm -rf
+                "$<TARGET_FILE_DIR:app>/assets/splats"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+                "${CMAKE_SOURCE_DIR}/engine/assets/splats"
+                "$<TARGET_FILE_DIR:app>/assets/splats"
         VERBATIM
 )

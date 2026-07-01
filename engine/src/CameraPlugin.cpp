@@ -80,6 +80,8 @@ void extract_cameras(entt::registry& renderRegistry)
 			.position = position,
 			.rotationMatrix = rotationMatrix,
 			.viewToClipMatrix = viewToClipMatrix,
+			.nearPlane = projection.nearPlane,
+			.farPlane = projection.farPlane,
 			.viewport = pixelsViewport,
 		});
 	}

@@ -65,7 +65,15 @@ void RenderPlugin::build(Engine& engine)
 	// due to additional complexity it introduces.
 	// On single GPU devices there should be no difference,
 	// while multi GPU environments could cause issues.
-	auto& device = renderRegistry.ctx().emplace<graphics::Device>(wgpuInstance);
+	// TODO: each plugin should opt in the requirements it needs,
+	// instead of it being centralized and hardcoded like it is now.
+	auto& device = renderRegistry.ctx().emplace<graphics::Device>(wgpuInstance,
+		graphics::DeviceDescriptor{
+			// Subgroups required by GaussianSplattingPlugin.
+			.requiredFeatures = { wgpu::FeatureName::Subgroups },
+			// TimestampQuery required by GpuMetricsPlugin.
+			.optionalFeatures = { wgpu::FeatureName::TimestampQuery },
+		});
 
 	renderRegistry.ctx().emplace<graphics::PipelineCache>(device);
 

@@ -12,9 +12,9 @@
 namespace graphics
 {
 
-Device::Device(WgpuInstance& instance)
+Device::Device(WgpuInstance& instance, const DeviceDescriptor& descriptor)
 {
-	requestDevice(instance);
+	requestDevice(instance, descriptor);
 }
 
 wgpu::Buffer Device::createBuffer(const wgpu::BufferDescriptor& descriptor)
@@ -144,12 +144,8 @@ void Device::writeBuffer(wgpu::Buffer destination, uint64_t offsetBytes,
 	// 2. copies data to staging,
 	// 3. enqueues GPU copy from staging to destination.
 	// Convenient but not optimal for large/frequent uploads.
-	queue_.WriteBuffer(
-		destination,
-		offsetBytes,
-		data.data(),
-		data.size_bytes()
-		);
+	queue_.WriteBuffer(destination, offsetBytes, data.data(),
+		data.size_bytes());
 
 	// NOTE: wgpu::CommandEncoder also exposes writeBuffer.
 	// I think encoder's method is meant when you need precise timing on
@@ -177,7 +173,8 @@ bool Device::hasFeature(wgpu::FeatureName feature) const
 	return device_.HasFeature(feature);
 }
 
-void Device::requestDevice(WgpuInstance& instance)
+void Device::requestDevice(WgpuInstance& instance,
+	const DeviceDescriptor& descriptor)
 {
 	wgpu::Adapter adapter = instance.requestAdapter(); // pick a Gpu
 
@@ -187,20 +184,30 @@ void Device::requestDevice(WgpuInstance& instance)
 	wgpu::Limits adapterLimits{};
 	adapter.GetLimits(&adapterLimits);
 
-	std::vector<wgpu::FeatureName> requiredFeatures;
-	if (adapter.HasFeature(wgpu::FeatureName::TimestampQuery))
+	std::vector<wgpu::FeatureName> features;
+	for (const wgpu::FeatureName feature : descriptor.requiredFeatures)
 	{
-		requiredFeatures.push_back(wgpu::FeatureName::TimestampQuery);
+		OP_CHECK(adapter.HasFeature(feature) &&
+			"GPU does not support a required feature");
+		features.push_back(feature);
+	}
+	
+	for (const wgpu::FeatureName feature : descriptor.optionalFeatures)
+	{
+		if (adapter.HasFeature(feature))
+		{
+			features.push_back(feature);
+		}
 	}
 
-	wgpu::DeviceDescriptor descriptor{ wgpu::DeviceDescriptor::Init{
-		.requiredFeatureCount = requiredFeatures.size(),
-		.requiredFeatures = requiredFeatures.data(),
+	wgpu::DeviceDescriptor wgpuDescriptor{ wgpu::DeviceDescriptor::Init{
+		.requiredFeatureCount = features.size(),
+		.requiredFeatures = features.data(),
 		.requiredLimits = &adapterLimits
 	} };
 
 	// Set up error callback.
-	descriptor.SetUncapturedErrorCallback(
+	wgpuDescriptor.SetUncapturedErrorCallback(
 		[](const wgpu::Device& device, wgpu::ErrorType type,
 			wgpu::StringView message)
 		{
@@ -215,7 +222,7 @@ void Device::requestDevice(WgpuInstance& instance)
 	);
 
 	wgpu::Future future = adapter.RequestDevice(
-		&descriptor,
+		&wgpuDescriptor,
 		wgpu::CallbackMode::WaitAnyOnly,
 		[&](wgpu::RequestDeviceStatus status, wgpu::Device result,
 			wgpu::StringView message)

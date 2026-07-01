@@ -26,6 +26,13 @@
 namespace engine
 {
 
+void PointCloud::on_construct(entt::registry& registry, entt::entity entity)
+{
+	registry.emplace<Object>(entity);
+	registry.emplace<VisibilityClass>(entity,
+		VisibilityClass{ entt::type_hash<PointCloud>::value() });
+}
+
 namespace // anonymous
 {
 
@@ -34,13 +41,6 @@ struct PointsBuffer
 	wgpu::Buffer buffer;
 	uint32_t count = 0;
 };
-
-void on_point_cloud_construct(entt::registry& registry, entt::entity entity)
-{
-	registry.emplace<Object>(entity);
-	registry.emplace<VisibilityClass>(entity,
-		VisibilityClass{ entt::type_hash<PointCloud>::value() });
-}
 
 void upload_points(entt::registry& registry)
 {
@@ -54,9 +54,7 @@ void upload_points(entt::registry& registry)
 			.size = points.data.size() * sizeof(Point),
 		});
 
-		device.writeBuffer(
-			buffer,
-			0,
+		device.writeBuffer(buffer, 0,
 			std::as_bytes(std::span{ points.data }));
 
 		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer),
@@ -111,7 +109,7 @@ void draw_point_clouds(entt::registry& registry)
 
 	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
-	for (auto [camera, viewBindGroup, color, depth, visible] :
+	for (auto [camera, viewBindGroup, color, depth, visibleEntities] :
 		registry.view<ViewBindGroup, ViewColorTargets, ViewDepthTarget,
 		RenderVisibleEntities>().each())
 	{
@@ -145,12 +143,12 @@ void draw_point_clouds(entt::registry& registry)
 
 		pass.SetBindGroup(0, viewBindGroup);
 
-		for (const entt::entity cloud :
-			visible.entities[entt::type_hash<PointCloud>::value()])
+		for (const entt::entity visibleEntity :
+			visibleEntities[entt::type_hash<PointCloud>::value()])
 		{
-			const auto& buffer = registry.get<PointsBuffer>(cloud);
+			const auto& buffer = registry.get<PointsBuffer>(visibleEntity);
 			const uint32_t objectOffset =
-				registry.get<ObjectIndex>(cloud).offset();
+				registry.get<ObjectIndex>(visibleEntity).offset();
 
 			pass.SetVertexBuffer(0, buffer.buffer, 0,
 				buffer.count * sizeof(Point));
@@ -176,9 +174,6 @@ void PointCloudPlugin::require(Engine& engine)
 
 void PointCloudPlugin::build(Engine& engine)
 {
-	engine.registry<Main>().on_construct<PointCloud>()
-		.connect<&on_point_cloud_construct>();
-
 	engine.addSystem<Render, Extract>(systems::extract_move<Points>);
 	engine.addSystem<Render, Prepare>(upload_points);
 	engine.addSystem<Render, Draw>(draw_point_clouds);

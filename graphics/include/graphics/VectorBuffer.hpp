@@ -76,7 +76,7 @@ public:
 		}
 
 		const bool reallocated =
-			reserve(device, static_cast<uint32_t>(staging_.size()));
+			reserve(device, size());
 
 		device.writeBuffer(buffer_, 0,
 			std::as_bytes(std::span<const Element>{ staging_ }));
@@ -89,15 +89,14 @@ public:
 		staging_.clear();
 	}
 
-	[[nodiscard]] bool empty() const
-	{
-		return staging_.empty();
-	}
-
-	[[nodiscard]] uint32_t count() const
+	[[nodiscard]] uint32_t size() const
 	{
 		return static_cast<uint32_t>(staging_.size());
 	}
+
+	[[nodiscard]] uint32_t capacity() const { return capacity_; }
+
+	[[nodiscard]] bool empty() const { return staging_.empty(); }
 
 private:
 	std::string label_{};

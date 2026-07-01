@@ -16,10 +16,19 @@ namespace graphics
 
 class WgpuInstance;
 
+struct DeviceDescriptor
+{
+	// Device creation aborts if the adapter lacks any.
+	std::vector<wgpu::FeatureName> requiredFeatures;
+	// Enabled only when the adapter supports them.
+	std::vector<wgpu::FeatureName> optionalFeatures;
+};
+
 class Device
 {
 public:
-	Device(WgpuInstance& instance);
+	explicit Device(WgpuInstance& instance,
+		const DeviceDescriptor& descriptor = {});
 
 	~Device() = default;
 
@@ -81,7 +90,8 @@ public:
 	[[nodiscard]] wgpu::Queue& queue() noexcept { return queue_; }
 
 private:
-	void requestDevice(WgpuInstance& instance);
+	void requestDevice(WgpuInstance& instance,
+		const DeviceDescriptor& descriptor);
 
 	wgpu::Device device_;
 	wgpu::Queue queue_;

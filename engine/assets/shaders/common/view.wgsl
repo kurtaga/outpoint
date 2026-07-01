@@ -1,4 +1,4 @@
-struct ViewGpu {
+struct View {
     viewMatrix: mat4x4f,
     projectionMatrix: mat4x4f,
     viewProjectionMatrix: mat4x4f,
@@ -13,8 +13,8 @@ struct ViewGpu {
     up: vec3f,
     _pad2: f32,
 
-    near: f32,
-    far: f32,
+    nearPlane: f32,
+    farPlane: f32,
     _pad3: f32,
     _pad4: f32,
 
@@ -23,8 +23,7 @@ struct ViewGpu {
     _pad5: f32,
     _pad6: f32,
 
-    // Focal length in pixels: fx = proj[0][0] * width / 2, fy = proj[1][1] * height / 2
-    focal: vec2f,
+    focalLength: vec2f,
     _pad7: f32,
     _pad8: f32,
 }

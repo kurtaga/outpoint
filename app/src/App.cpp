@@ -1,6 +1,7 @@
 #include "app/App.hpp"
 
 #include "core/Log.hpp"
+#include "core/Assert.hpp"
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
@@ -20,6 +21,7 @@
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
+#include "engine/RadixSort.hpp"
 #include "engine/BlitPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
@@ -28,11 +30,18 @@
 #include "tiles3d/Tileset.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <random>
 
 #include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 namespace app
 {
@@ -50,7 +59,7 @@ namespace // anonymous
 {
 
 // A solid cube of points spanning [-1, 1], colored by position (xyz -> rgb).
-Points cube_points()
+[[maybe_unused]] Points cube_points()
 {
 	constexpr int N = 20;
 
@@ -78,23 +87,49 @@ Points cube_points()
 	return points;
 }
 
-// A row of opaque white gaussians along x, for exercising the preprocess pass.
-Gaussians test_gaussians()
+// Stupid loader for the antimatter15 ".splat" format: 32 bytes per splat, already
+// activated (linear scale, RGBA8 color, sigmoid opacity, byte-packed quaternion),
+// which is exactly our Gaussian convention. Demo-only.
+Gaussians load_splat(const std::filesystem::path& path)
 {
+	std::ifstream file{ path, std::ios::binary };
+	OP_CHECK(file && "failed to open splat file");
+
+	constexpr std::size_t STRIDE = 32;
 	Gaussians gaussians;
 
-	for (int i = 0; i < 8; ++i)
+	std::array<std::byte, STRIDE> raw;
+	while (file.read(reinterpret_cast<char*>(raw.data()), STRIDE))
 	{
-		const float t = i / 7.0f;
+		float position[3];
+		float scale[3];
+		std::memcpy(position, raw.data() + 0, sizeof(position));
+		std::memcpy(scale, raw.data() + 12, sizeof(scale));
+		const auto* color = reinterpret_cast<const uint8_t*>(raw.data() + 24);
+		const auto* rotation = reinterpret_cast<const uint8_t*>(raw.data() + 28);
 
-		gaussians.data.push_back(Gaussian{
-			.position = glm::vec3((t - 0.5f) * 2.0f, 0.0f, 0.0f),
-			.scale = glm::vec3(0.1f),
-			.rotation = glm::quat(1.0f, 0.0f, 0.0f, 0.0f), // identity (w, x, y, z)
-			.sh_dc = 0xFFFFFFFFu,
-			.opacity = 1.0f,
+		// Bytes are (q * 128 + 128) of the normalized quaternion (w, x, y, z).
+		const glm::quat quat = glm::normalize(glm::quat{
+			(rotation[0] - 128.0f) / 128.0f,
+			(rotation[1] - 128.0f) / 128.0f,
+			(rotation[2] - 128.0f) / 128.0f,
+			(rotation[3] - 128.0f) / 128.0f,
+		});
+
+		gaussians.data.push_back(GaussianGpu{
+			.position = { position[0], position[1], position[2] },
+			.scale = { scale[0], scale[1], scale[2] },
+			.rotation = quat,
+			.shDc = static_cast<uint32_t>(color[0]) |
+				(static_cast<uint32_t>(color[1]) << 8) |
+				(static_cast<uint32_t>(color[2]) << 16) |
+				(0xFFu << 24),
+			.opacity = color[3] / 255.0f,
 		});
 	}
+
+	OP_LOG_INFO("loaded {} splats from {}",
+		gaussians.data.size(), path.string());
 
 	return gaussians;
 }
@@ -136,55 +171,72 @@ void setup_scene(entt::registry& registry)
 	// WindowPlugin already spawned the primary window; use it for the main view.
 	const entt::entity window = registry.view<PrimaryWindow>().front();
 
-	// // Camera 5 units back on +Z, looking down -Z at the origin.
+	// Load a real gaussian splat scene. 3DGS data is Y-down and arbitrarily
+	// centered, so recenter to the origin and flip upright; the cameras below
+	// then simply look at the origin.
+	Gaussians splats = load_splat("assets/splats/train.splat");
+
+	const auto count =
+		static_cast<double>(std::max<std::size_t>(splats.data.size(), 1));
+
+	glm::dvec3 sum{ 0.0 };
+	for (const GaussianGpu& g : splats.data)
+	{
+		sum += glm::dvec3(g.position);
+	}
+	const glm::dvec3 centroid = sum / count;
+
+	double spread = 0.0;
+	for (const GaussianGpu& g : splats.data)
+	{
+		const glm::dvec3 d = glm::dvec3(g.position) - centroid;
+		spread += glm::dot(d, d);
+	}
+	// 2-sigma radius: robust to the stray floaters 3DGS scenes always have.
+	const double radius = std::max(2.0 * std::sqrt(spread / count), 1.0);
+	const double distance = radius * 0.1;
+
+	const glm::dmat4 model =
+		glm::rotate(glm::dmat4(1.0), glm::pi<double>(),
+			glm::dvec3(0.02, 0.0, 0.0)) *
+		glm::translate(glm::dmat4(1.0), -centroid);
+
+	const entt::entity splatEntity = registry.create();
+	registry.emplace<GaussianSplat>(splatEntity);
+	registry.emplace<Gaussians>(splatEntity, std::move(splats));
+	registry.emplace<Transform>(splatEntity, Transform{ model });
+
+	const float nearPlane = static_cast<float>(std::max(radius * 0.01, 0.05));
+	const float farPlane = static_cast<float>(distance + radius * 4.0);
+
+	// Main view: straight back on +Z.
 	const entt::entity camera = registry.create();
 	registry.emplace<Camera>(camera);
 	registry.emplace<ActiveCamera>(camera);
-	registry.emplace<PerspectiveProjection>(camera);
-	registry.emplace<Transform>(camera,
-		Transform{ glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 0.0, 5.0)) });
+	auto& projection = registry.emplace<PerspectiveProjection>(camera);
+	projection.nearPlane = nearPlane;
+	projection.farPlane = farPlane;
+	registry.emplace<Transform>(camera, Transform{
+		glm::translate(glm::dmat4(0.25), glm::dvec3(0.0, 0.0, distance)) });
 	registry.emplace<Relation<RendersTo>>(camera, window);
 
-	// Second window, viewing the same cloud from an angle.
+	// Second window/view from an angle — exercises multi-view.
 	const entt::entity window2 = registry.create();
 	registry.emplace<WindowDesc>(window2);
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2);
 	registry.emplace<ActiveCamera>(camera2);
-	registry.emplace<PerspectiveProjection>(camera2);
+	auto& projection2 = registry.emplace<PerspectiveProjection>(camera2);
+	projection2.nearPlane = nearPlane;
+	projection2.farPlane = farPlane;
+	const glm::dvec3 eye = glm::normalize(glm::dvec3(0.7, 0.4, 1.0)) * distance;
 	registry.emplace<Transform>(camera2, Transform{
-		glm::inverse(glm::lookAt(
-			glm::dvec3(2.5, 1.5, 3.5),
-			glm::dvec3(0.0),
+		glm::inverse(glm::lookAt(eye, glm::dvec3(0.0),
 			glm::dvec3(0.0, 1.0, 0.0))) });
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
-	registry.emplace<Edl>(camera2, Edl{ .strength = 300.0f, .radiusPixels = 1.0f });
 
-
-	// Ten point-cloud cubes scattered near the origin — exercises per-object
-	// transforms (each cube gets its own ObjectIndex / dynamic-offset bind).
-	std::mt19937 rng{ 1337 };
-	std::uniform_real_distribution<double> place{ -3.0, 3.0 };
-	for (int i = 0; i < 10; ++i)
-	{
-		const entt::entity cloud = registry.create();
-		registry.emplace<PointCloud>(cloud);
-		registry.emplace<Points>(cloud, cube_points());
-		registry.emplace<Transform>(cloud, Transform{
-			glm::translate(glm::dmat4(1.0),
-				glm::dvec3(place(rng), place(rng), place(rng))) *
-			glm::scale(glm::dmat4(1.0), glm::dvec3(0.4)) });
-	}
-
-	// A gaussian splat cloud (preprocess pass only, for now).
-	const entt::entity splats = registry.create();
-	registry.emplace<GaussianSplat>(splats);
-	registry.emplace<Gaussians>(splats, test_gaussians());
-	registry.emplace<Transform>(splats);
-
-	// Stream a 3D Tileset from Cesium ion. Its tiles load as point-cloud
-	// entities automatically; frame_camera reacts to the root-loaded event.
+	// Tileset framing handler kept connected (unused without a TilesetSource).
 	registry.ctx().get<entt::dispatcher>()
 		.sink<tiles3d::TilesetRootLoaded>().connect<&frame_camera>(registry);
 
@@ -222,6 +274,7 @@ void App::run()
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
+	engine.addPlugin(RadixSortPlugin{});
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::Tiles3dPlugin{});
