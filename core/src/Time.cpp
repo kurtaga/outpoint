@@ -31,7 +31,7 @@ double Time::tick()
     return dt;
 }
 
-double Time::dtSec() const
+double Time::deltaSec() const
 {
     if (frameTimesSec_.empty())
     {
@@ -41,9 +41,9 @@ double Time::dtSec() const
     return frameTimesSec_.back();
 }
 
-double Time::dtMs() const
+double Time::deltaMs() const
 {
-    return dtSec() * 1000.0;
+    return deltaSec() * 1000.0;
 }
 
 double Time::averageFps(double windowSec) const

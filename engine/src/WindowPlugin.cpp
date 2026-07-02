@@ -38,7 +38,7 @@ void flush_platform_events(entt::registry& registry)
 			else if (auto* focusEvent =
 				std::get_if<platform::FocusEvent>(&event))
 			{
-				window.focused = focusEvent->focused;
+				window.isFocused = focusEvent->focused;
 
 				dispatcher.enqueue<WindowFocusEvent>({ entity,
 					focusEvent->focused });
@@ -46,7 +46,7 @@ void flush_platform_events(entt::registry& registry)
 			else if (auto* hoverEvent =
 				std::get_if<platform::HoverEvent>(&event))
 			{
-				window.hovered = hoverEvent->hovered;
+				window.isHovered = hoverEvent->hovered;
 
 				dispatcher.enqueue<WindowHoverEvent>({ entity,
 					hoverEvent->hovered });

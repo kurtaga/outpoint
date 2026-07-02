@@ -1,0 +1,78 @@
+#include "engine/FlyCameraController.hpp"
+
+#include <cmath>
+
+#include "engine/CameraControllerPlugin.hpp"
+
+namespace engine
+{
+
+// TODO: this should be a shared constexpr somewhere central.
+constexpr glm::dvec3 WORLD_UP{ 0.0, 1.0, 0.0 };
+
+Transform FlyCameraController::update(const Transform& current,
+	const CameraControllerInput& input)
+{
+	if (input.mouseButtonState.isPressed(controls.look))
+	{
+		yawDeg +=
+			static_cast<float>(input.mouseMotion.deltaX * mouseSensitivity);
+		pitchDeg -=
+			static_cast<float>(input.mouseMotion.deltaY * mouseSensitivity);
+	}
+
+	pitchDeg = glm::clamp(pitchDeg, -90.0f, 90.0f);
+
+	const double yawRad = glm::radians(yawDeg);
+	const double pitchRad = glm::radians(pitchDeg);
+
+	const glm::dvec3 right{ std::cos(yawRad), 0.0, std::sin(yawRad) };
+	const glm::dvec3 forwardFlat{ std::sin(yawRad), 0.0, -std::cos(yawRad) };
+	const glm::dvec3 forward =
+		forwardFlat * std::cos(pitchRad) + WORLD_UP * std::sin(pitchRad);
+	const glm::dvec3 up = glm::cross(right, forward);
+
+	glm::dvec3 direction{ 0.0 };
+	if (input.keyState.isPressed(controls.moveForward))
+	{
+		direction += forwardFlat;
+	}
+	if (input.keyState.isPressed(controls.moveBack))
+	{
+		direction -= forwardFlat;
+	}
+	if (input.keyState.isPressed(controls.moveRight))
+	{
+		direction += right;
+	}
+	if (input.keyState.isPressed(controls.moveLeft))
+	{
+		direction -= right;
+	}
+	if (input.keyState.isPressed(controls.moveUp))
+	{
+		direction += WORLD_UP;
+	}
+	if (input.keyState.isPressed(controls.moveDown))
+	{
+		direction -= WORLD_UP;
+	}
+
+	glm::dvec3 position = current.position();
+
+	// glm::normalize() of a zero vector is NaN,
+	// so only move when a direction is not a zero vector.
+	if (glm::dot(direction, direction) > 0.0)
+	{
+		position += glm::normalize(direction) * (input.dtSec * movementSpeed);
+	}
+
+	return Transform{ glm::dmat4{
+		glm::dvec4{ right, 0.0 },
+		glm::dvec4{ up, 0.0 },
+		glm::dvec4{ -forward, 0.0 },
+		glm::dvec4{ position, 1.0 }
+	} };
+}
+
+} // namespace engine

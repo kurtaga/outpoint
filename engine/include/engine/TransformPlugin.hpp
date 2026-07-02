@@ -12,6 +12,16 @@ struct Transform
 {
 	glm::dmat4 matrix{ 1.0 };
 
+	[[nodiscard]] glm::dvec3 position() const
+	{
+		return glm::dvec3(matrix[3]);
+	}
+
+	void setPosition(const glm::dvec3& position)
+	{
+		matrix[3] = glm::dvec4(position, 1.0);
+	}
+
 	static void on_construct(entt::registry& registry,
 		const entt::entity entity);
 };

@@ -35,8 +35,10 @@ public:
 
     // Accessors
     bool isPressed(T button) const { return pressed_[index(button)]; }
+
     bool isJustPressed(T button) const
         { return justPressed_[index(button)]; }
+
     bool isJustReleased(T button) const
         { return justReleased_[index(button)]; }
 

@@ -15,9 +15,9 @@ public:
     double tick();
 
     // Delta time returned by the last tick call.
-    double dtSec() const;
+    double deltaSec() const;
 
-    double dtMs() const;
+    double deltaMs() const;
 
     // Average FPS over the last windowSec seconds.
     double averageFps(double windowSec = 1.0) const;

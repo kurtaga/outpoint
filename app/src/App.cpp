@@ -33,6 +33,9 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "engine/CameraControllerPlugin.hpp"
+#include "engine/FlyCameraController.hpp"
+
 namespace app
 {
 
@@ -148,6 +151,7 @@ void setup_scene(entt::registry& registry)
 		glm::inverse(glm::lookAt(eye, glm::dvec3(0.0),
 			glm::dvec3(0.0, 1.0, 0.0))) });
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
+	registry.emplace<FlyCameraController>(camera2);
 
 	// Tileset framing handler kept connected (unused without a TilesetSource).
 	registry.ctx().get<entt::dispatcher>()
@@ -184,6 +188,7 @@ void App::run()
 	engine.addPlugin(ViewPlugin{});
 	engine.addPlugin(BlitPlugin{});
 	engine.addPlugin(CameraPlugin{});
+	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});

@@ -76,8 +76,8 @@ struct Window
 
 	platform::Window instance;
 
-	bool focused = false;
-	bool hovered = false;
+	bool isFocused = false;
+	bool isHovered = false;
 };
 
 // Component tag.

@@ -14,6 +14,8 @@ add_library(engine STATIC
     src/SurfacePlugin.cpp
     src/ViewPlugin.cpp
     src/CameraPlugin.cpp
+    src/CameraControllerPlugin.cpp
+    src/FlyCameraController.cpp
     src/RenderLayers.cpp
     src/VisibilityPlugin.cpp
     src/ObjectPlugin.cpp
