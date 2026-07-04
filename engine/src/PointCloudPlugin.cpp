@@ -98,7 +98,7 @@ graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 		.depthStencilState = wgpu::DepthStencilState{
 			.format = ViewDepthTarget::FORMAT,
 			.depthWriteEnabled = true,
-			.depthCompare = wgpu::CompareFunction::Less,
+			.depthCompare = ViewDepthTarget::COMPARE,
 		},
 	};
 }
@@ -127,7 +127,7 @@ void draw_point_clouds(entt::registry& registry)
 				.view = depth.view,
 				.depthLoadOp = wgpu::LoadOp::Clear,
 				.depthStoreOp = wgpu::StoreOp::Store,
-				.depthClearValue = 1.0f,
+				.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
 			},
 			.timestampWrites = profiler ?
 				profiler->trackPass("point_cloud") :

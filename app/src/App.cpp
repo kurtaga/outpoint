@@ -152,6 +152,7 @@ void setup_scene(entt::registry& registry)
 			glm::dvec3(0.0, 1.0, 0.0))) });
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
 	registry.emplace<FlyCameraController>(camera2);
+	registry.emplace<Edl>(camera2);
 
 	// Tileset framing handler kept connected (unused without a TilesetSource).
 	registry.ctx().get<entt::dispatcher>()

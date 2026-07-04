@@ -11,6 +11,7 @@
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
+#include "math/DoubleFloat.hpp"
 
 namespace engine
 {
@@ -58,8 +59,17 @@ void prepare_object_buffers(entt::registry& registry)
 
 	for (auto [entity, exObject] : registry.view<ExtractedObject>().each())
 	{
+		const math::DoubleFloat<3> position{ glm::dvec3(
+			exObject.localToWorld[3]) };
+
+		glm::mat4 rotationScale = glm::mat4(exObject.localToWorld);
+		rotationScale[3] =
+			glm::vec4(0.0f, 0.0f, 0.0f, 1.0f); // cancel in-matrix position
+
 		const ObjectGpu uniform{
-			.localToWorldMatrix = glm::mat4(exObject.localToWorldMatrix),
+			.positionHigh = position.high,
+			.positionLow = position.low,
+			.localToWorldRotationScale = rotationScale,
 		};
 
 		if (const auto* slot = registry.try_get<ObjectIndex>(entity))

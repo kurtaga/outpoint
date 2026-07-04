@@ -49,6 +49,8 @@ void drive_camera_controllers(entt::registry& registry)
 			continue;
 		}
 
+		// Replace so that  on_update<Transform> fires,
+		// which TransformPlugin observes to recompute GlobalTransform.
 		registry.replace<Transform>(entity,
 			controller.update(transform, input));
 	}

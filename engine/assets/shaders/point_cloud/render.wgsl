@@ -1,5 +1,6 @@
 #include "../common/view.wgsl"
 #include "../common/object.wgsl"
+#include "../common/utils.wgsl"
 
 
 @group(0) @binding(0) var<uniform> view: View;
@@ -39,15 +40,20 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOut
 
     let corner = QUAD_CORNERS[vertexIndex % 6];
 
-    // Transform point to world space.
-    let worldPosition = (object.localToWorldMatrix * vec4f(in.position, 1.0)).xyz;
+    // Rotate/scale the local point, then place it relative to the eye. The
+    // large object and eye positions cancel in the high/low subtraction, so no
+    // absolute world coordinate is ever built in f32 (relative-to-eye).
+    let rotated = (object.localToWorldRotationScale * vec4f(in.position, 1.0)).xyz;
+    let eyeRelativePosition = rotated + translation_relative_to_eye(
+        object.positionHigh, object.positionLow,
+        view.positionHigh, view.positionLow);
 
-    // Distance-based LOD.
-    let dist = length(worldPosition - view.position);
+    // Distance-based LOD (the eye is the origin in eye-relative space).
+    let dist = length(eyeRelativePosition);
     let targetSpacing = dist * 0.005;
 
     // Screen-center falloff: higher density at screen center.
-    let clip = view.viewProjectionMatrix * vec4f(worldPosition, 1.0);
+    let clip = view.viewToClip * (view.worldToViewRotation * vec4f(eyeRelativePosition, 1.0));
     let ndc = clip.xyz / clip.w;
     let dc = length(ndc.xy);
     let densityFalloff = 0.5;
@@ -77,9 +83,9 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOut
     let clodFactor = 0.001;
     let pointSize = basePointSize + dist * clodFactor;
     let offset = (right * corner.x + up * corner.y) * pointSize;
-    let finalWorldPosition = worldPosition + offset;
+    let finalPosition = eyeRelativePosition + offset;
 
-    out.position = view.viewProjectionMatrix * vec4f(finalWorldPosition, 1.0);
+    out.position = view.viewToClip * (view.worldToViewRotation * vec4f(finalPosition, 1.0));
     out.color = unpackRgba(in.color);
 
     return out;

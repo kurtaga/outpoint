@@ -11,6 +11,7 @@
 #include "engine/Engine.hpp"
 #include "engine/Type.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "math/DoubleFloat.hpp"
 
 namespace engine
 {
@@ -28,32 +29,28 @@ void prepare_view_buffers(entt::registry& registry)
 			registry.get_or_emplace<graphics::ValueBuffer<ViewGpu>>(
 				entity, graphics::ValueBufferDescriptor{ .label = "view" });
 
-		// TODO: camera-relative rendering for large-world precision.
-		const glm::mat3 inverseRotation = glm::transpose(view.rotationMatrix);
-		const glm::vec3 viewPosition = glm::vec3(view.position);
+	const math::DoubleFloat<3> encodedPosition{ view.position };
 
-		glm::mat4 worldToViewMatrix{ inverseRotation };
-		worldToViewMatrix[3] =
-			glm::vec4(-inverseRotation * viewPosition, 1.0f);
+		const glm::mat3 inverseRotation =
+			glm::transpose(view.viewRotationToWorld);
 
-		const glm::mat4 worldToClipMatrix =
-			view.viewToClipMatrix * worldToViewMatrix;
+		glm::mat4 worldToViewRotationMatrix{ inverseRotation };
 
 		valueBuffer.set(ViewGpu{
-			.worldToViewMatrix = worldToViewMatrix,
-			.viewToClipMatrix = view.viewToClipMatrix,
-			.worldToClipMatrix = worldToClipMatrix,
-			.position = glm::vec3(view.position),
-			.forward = view.rotationMatrix[2] * -1.0f,
-			.up = view.rotationMatrix[1],
+			.positionHigh = encodedPosition.high,
+			.positionLow = encodedPosition.low,
+			.worldToViewRotation = worldToViewRotationMatrix,
+			.viewToClip = view.viewToClip,
+			.forward = view.viewRotationToWorld[2] * -1.0f,
+			.up = view.viewRotationToWorld[1],
 			.nearPlane = view.nearPlane,
 			.farPlane = view.farPlane,
 			.width = static_cast<uint32_t>(view.viewport.width),
 			.height = static_cast<uint32_t>(view.viewport.height),
-			.focalLength = {
-				view.viewToClipMatrix[0][0] *
+			.focalLengthPixels = {
+				view.viewToClip[0][0] *
 					static_cast<float>(view.viewport.width) * 0.5f,
-				view.viewToClipMatrix[1][1] *
+				view.viewToClip[1][1] *
 					static_cast<float>(view.viewport.height) * 0.5f,
 			},
 		});

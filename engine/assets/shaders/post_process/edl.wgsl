@@ -1,13 +1,14 @@
 #include "../common/view.wgsl"
+#include "../common/utils.wgsl"
 
-struct EdlGpu {
+struct Edl {
 	strength: f32,
 	radiusPixels: f32,
 	_pad0: vec2f,
 }
 @group(0) @binding(0) var depthTexture: texture_depth_2d;
-@group(0) @binding(1) var<uniform> edl: EdlGpu;
-@group(1) @binding(0) var<uniform> view: ViewGpu;
+@group(0) @binding(1) var<uniform> edl: Edl;
+@group(1) @binding(0) var<uniform> view: View;
 
 const NEIGHBOURS = array<vec2i, 8>(
 	vec2i(-1,  0),
@@ -34,29 +35,19 @@ fn vertex(@builtin(vertex_index) id: u32) -> VertexOutput {
 	return out;
 }
 
-// Convert a [0,1] depth-buffer value to positive eye-space distance.
-// Standard finite perspective; for infinite-far / reverse-Z, reconstruct from
-// view.inverseProjectionMatrix instead.
-fn linearize(rawDepth: f32) -> f32 {
-	return view.near * view.far /
-		(view.far - rawDepth * (view.far - view.near));
-}
-
-// Output is a per-pixel shade factor; the pipeline's multiply blend applies it
-// as sceneColor *= shade. We never read the color here (depth-only).
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4f {
 	let coord = vec2i(in.position.xy);
 	let maxCoord = vec2i(textureDimensions(depthTexture)) - vec2i(1);
 
-	let centerRaw = textureLoad(depthTexture, coord, 0);
-
-	// Cleared depth = no geometry: factor 1.0 leaves the background untouched.
-	if (centerRaw >= 1.0) {
+	let reciprocalDepth = textureLoad(depthTexture, coord, 0);
+	if (reciprocalDepth <= 0.0) {
 		return vec4f(1.0);
 	}
+    let linearDepth = linearize_reversed_z_depth(reciprocalDepth,
+        view.nearPlane);
+	let log2Depth = log2(linearDepth);
 
-	let centerLog = log2(linearize(centerRaw));
 	let radius = i32(max(1.0, edl.radiusPixels));
 
 	var response = 0.0;
@@ -64,14 +55,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4f {
 		// Clamp to the edge so off-screen neighbours don't darken borders.
 		let neighbourCoord = clamp(coord + NEIGHBOURS[i] * radius,
 			vec2i(0), maxCoord);
-		let neighbourRaw = textureLoad(depthTexture, neighbourCoord, 0);
+		let neighbourReciprocalDepth = textureLoad(depthTexture,
+		    neighbourCoord, 0);
 
-		if (neighbourRaw >= 1.0) {
+		if (neighbourReciprocalDepth <= 0.0) {
 			continue;
 		}
 
-		let neighbourLog = log2(linearize(neighbourRaw));
-		response += max(0.0, centerLog - neighbourLog);
+        let neigbourLinearDepth = linearize_reversed_z_depth(
+            neighbourReciprocalDepth, view.nearPlane);
+		let neighbourLog2Depth = log2(neigbourLinearDepth);
+
+		response += max(0.0, log2Depth - neighbourLog2Depth);
 	}
 	response /= 8.0;
 

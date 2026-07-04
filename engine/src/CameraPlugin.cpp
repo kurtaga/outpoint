@@ -1,5 +1,7 @@
 #include "engine/CameraPlugin.hpp"
 
+#include <cmath>
+
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "graphics/Viewport.hpp"
@@ -20,6 +22,21 @@ namespace // anonymous
 void sync_camera(entt::registry& mainRegistry, entt::entity entity)
 {
 	mainRegistry.emplace<SyncToRender>(entity);
+}
+
+// TODO: understand projection math better.
+glm::mat4 infiniteReverseZPerspective(float verticalFov, float aspectRatio,
+	float nearPlane)
+{
+	const float verticalFocalLengthNdc = 1.0f / std::tan(verticalFov * 0.5f);
+
+	glm::mat4 matrix(0.0f);
+	matrix[0][0] = verticalFocalLengthNdc / aspectRatio;
+	matrix[1][1] = verticalFocalLengthNdc;
+	matrix[2][3] = -1.0f;
+	matrix[3][2] = nearPlane;
+
+	return matrix;
 }
 
 void extract_cameras(entt::registry& renderRegistry)
@@ -72,14 +89,14 @@ void extract_cameras(entt::registry& renderRegistry)
 		const glm::dvec3 position = glm::dvec3(transform.matrix[3]);
 		const glm::mat3 rotationMatrix = glm::mat3(transform.matrix);
 
-		const glm::mat4 viewToClipMatrix = glm::perspectiveZO(
+		const glm::mat4 viewToClipMatrix = infiniteReverseZPerspective(
 			projection.verticalFov, pixelsViewport.aspectRatio(),
-			projection.nearPlane, projection.farPlane);
+			projection.nearPlane);
 
 		renderRegistry.emplace_or_replace<View>(cameraRender, View{
 			.position = position,
-			.rotationMatrix = rotationMatrix,
-			.viewToClipMatrix = viewToClipMatrix,
+			.viewRotationToWorld = rotationMatrix,
+			.viewToClip = viewToClipMatrix,
 			.nearPlane = projection.nearPlane,
 			.farPlane = projection.farPlane,
 			.viewport = pixelsViewport,

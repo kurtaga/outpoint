@@ -10,14 +10,14 @@ struct CameraControllerInput;
 
 struct FlyCameraControllerControls
 {
-	platform::Key moveForward = platform::Key::W;
-	platform::Key moveBack = platform::Key::S;
-	platform::Key moveLeft = platform::Key::A;
-	platform::Key moveRight = platform::Key::D;
-	platform::Key moveUp = platform::Key::Space;
-	platform::Key moveDown = platform::Key::LeftShift;
+	platform::Key moveForwardKey = platform::Key::W;
+	platform::Key moveBackKey = platform::Key::S;
+	platform::Key moveLeftKey = platform::Key::A;
+	platform::Key moveRightKey = platform::Key::D;
+	platform::Key moveUpKey = platform::Key::Space;
+	platform::Key moveDownKey = platform::Key::LeftShift;
 
-	platform::MouseButton look = platform::MouseButton::Right;
+	platform::MouseButton lookButton = platform::MouseButton::Right;
 };
 
 struct FlyCameraController
@@ -29,6 +29,8 @@ struct FlyCameraController
 
 	float yawDeg = 0.0f;
 	float pitchDeg = 0.0f;
+
+	// TODO: smooth (lerp) movement.
 
 	Transform update(const Transform& current,
 		const CameraControllerInput& input);

@@ -22,12 +22,21 @@ struct Object
 
 struct ExtractedObject
 {
-	glm::dmat4 localToWorldMatrix{ 1.0 }; // double
+	glm::dmat4 localToWorld{ 1.0 }; // double
 };
 
 struct alignas(256) ObjectGpu
 {
-	glm::mat4 localToWorldMatrix{ 1.0f }; // float
+	glm::vec3 positionHigh{ 0.0 };
+	float _pad0 = 0.0f;
+	glm::vec3 positionLow{ 0.0 };
+	float _pad1 = 0.0f;
+
+	// NOTE: glm::mat3's columns are 12-byte,
+	// but WGSL pads every vec3 to 16 bytes.
+	// glm::mat4's columns are already 16-byte, so we use it instead,
+	// and leave its translation column unused (position encoded above).
+	glm::mat4 localToWorldRotationScale{ 1.0f }; // rotation and scale
 };
 static_assert(sizeof(ObjectGpu) % 256 == 0);
 
@@ -37,7 +46,7 @@ struct ObjectIndex
 
 	operator uint32_t() const { return index; }
 
-	// TODO: check if its % 256 at compile time.
+	// TODO: check if offset is % 256 at compile time.
 	[[nodiscard]] constexpr uint32_t offset() const
 	{
 		return index * static_cast<uint32_t>(sizeof(ObjectGpu));

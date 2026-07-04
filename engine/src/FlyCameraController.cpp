@@ -13,7 +13,7 @@ constexpr glm::dvec3 WORLD_UP{ 0.0, 1.0, 0.0 };
 Transform FlyCameraController::update(const Transform& current,
 	const CameraControllerInput& input)
 {
-	if (input.mouseButtonState.isPressed(controls.look))
+	if (input.mouseButtonState.isPressed(controls.lookButton))
 	{
 		yawDeg +=
 			static_cast<float>(input.mouseMotion.deltaX * mouseSensitivity);
@@ -33,27 +33,27 @@ Transform FlyCameraController::update(const Transform& current,
 	const glm::dvec3 up = glm::cross(right, forward);
 
 	glm::dvec3 direction{ 0.0 };
-	if (input.keyState.isPressed(controls.moveForward))
+	if (input.keyState.isPressed(controls.moveForwardKey))
 	{
 		direction += forwardFlat;
 	}
-	if (input.keyState.isPressed(controls.moveBack))
+	if (input.keyState.isPressed(controls.moveBackKey))
 	{
 		direction -= forwardFlat;
 	}
-	if (input.keyState.isPressed(controls.moveRight))
+	if (input.keyState.isPressed(controls.moveRightKey))
 	{
 		direction += right;
 	}
-	if (input.keyState.isPressed(controls.moveLeft))
+	if (input.keyState.isPressed(controls.moveLeftKey))
 	{
 		direction -= right;
 	}
-	if (input.keyState.isPressed(controls.moveUp))
+	if (input.keyState.isPressed(controls.moveUpKey))
 	{
 		direction += WORLD_UP;
 	}
-	if (input.keyState.isPressed(controls.moveDown))
+	if (input.keyState.isPressed(controls.moveDownKey))
 	{
 		direction -= WORLD_UP;
 	}
