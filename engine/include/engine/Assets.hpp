@@ -21,11 +21,6 @@ struct Asset
 
 // Asset is for now assumed to be something
 // with a disk storage (identified by a file system path).
-//
-// Loader follows the EnTT loader convention: a callable stored by value
-// (stateless loaders cost nothing) exposing
-//   using result_type = std::shared_ptr<A>;
-//   result_type operator()(const std::filesystem::path& path) const;
 template<typename Loader>
 class Assets
 {

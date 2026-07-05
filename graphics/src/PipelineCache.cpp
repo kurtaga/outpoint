@@ -138,11 +138,11 @@ core::Cached<wgpu::ShaderModule> PipelineCache::load(
 }
 
 core::Cached<wgpu::RenderPipeline> PipelineCache::load(
-	const RenderPipelineKeyDescriptor& descriptor)
+	const RenderPipelineKeyDescriptor& keyDescriptor)
 {
 	PipelineLayoutKey layoutKey;
-	layoutKey.cachedLayouts.reserve(descriptor.layout.size());
-	for (const BindGroupLayoutDescriptor& bindGroupLayout : descriptor.layout)
+	layoutKey.cachedLayouts.reserve(keyDescriptor.layout.size());
+	for (const BindGroupLayoutDescriptor& bindGroupLayout : keyDescriptor.layout)
 	{
 		layoutKey.cachedLayouts.push_back(load(bindGroupLayout));
 	}
@@ -150,48 +150,49 @@ core::Cached<wgpu::RenderPipeline> PipelineCache::load(
 	// TODO: this reallocates vectors (when just copying the fields),
 	// Think about a different approach,
 	// maybe two different structs (not just templated differences).
-	const RenderPipelineKey key{
-		.label = descriptor.label,
+	const RenderPipelineKey pipelineKey{
+		.label = keyDescriptor.label,
 		.layout = load(layoutKey),
-		.vertexShader = load(descriptor.vertexShader),
-		.vertexEntryPoint = descriptor.vertexEntryPoint,
-		.vertexStepMode = descriptor.vertexStepMode,
-		.vertexBufferStride = descriptor.vertexBufferStride,
-		.vertexAttributes = descriptor.vertexAttributes,
-		.vertexConstants = descriptor.vertexConstants,
-		.fragmentShader = load(descriptor.fragmentShader),
-		.fragmentEntryPoint = descriptor.fragmentEntryPoint,
-		.colorTargetStates = descriptor.colorTargetStates,
-		.fragmentConstants = descriptor.fragmentConstants,
-		.topology = descriptor.topology,
-		.cullMode = descriptor.cullMode,
-		.frontFace = descriptor.frontFace,
-		.depthStencilState = descriptor.depthStencilState,
-		.sampleCount = descriptor.sampleCount,
+		.vertexShader = load(keyDescriptor.vertexShader),
+		.vertexEntryPoint = keyDescriptor.vertexEntryPoint,
+		.vertexStepMode = keyDescriptor.vertexStepMode,
+		.vertexBufferStride = keyDescriptor.vertexBufferStride,
+		.vertexAttributes = keyDescriptor.vertexAttributes,
+		.vertexConstants = keyDescriptor.vertexConstants,
+		.fragmentShader = load(keyDescriptor.fragmentShader),
+		.fragmentEntryPoint = keyDescriptor.fragmentEntryPoint,
+		.colorTargetStates = keyDescriptor.colorTargetStates,
+		.fragmentConstants = keyDescriptor.fragmentConstants,
+		.topology = keyDescriptor.topology,
+		.cullMode = keyDescriptor.cullMode,
+		.frontFace = keyDescriptor.frontFace,
+		.depthStencilState = keyDescriptor.depthStencilState,
+		.sampleCount = keyDescriptor.sampleCount,
 	};
 
-	return renderPipelineCache_.load(key, device_);
+	return renderPipelineCache_.load(pipelineKey, device_);
 }
 
 core::Cached<wgpu::ComputePipeline> PipelineCache::load(
-	const ComputePipelineKeyDescriptor& descriptor)
+	const ComputePipelineKeyDescriptor& keyDescriptor)
 {
 	PipelineLayoutKey layoutKey;
-	layoutKey.cachedLayouts.reserve(descriptor.layout.size());
-	for (const BindGroupLayoutDescriptor& bindGroupLayout : descriptor.layout)
+	layoutKey.cachedLayouts.reserve(keyDescriptor.layout.size());
+	for (const BindGroupLayoutDescriptor& bindGroupLayout :
+		keyDescriptor.layout)
 	{
 		layoutKey.cachedLayouts.push_back(load(bindGroupLayout));
 	}
 
-	const ComputePipelineKey key{
-		.label = descriptor.label,
+	const ComputePipelineKey pipelineKey{
+		.label = keyDescriptor.label,
 		.layout = load(layoutKey),
-		.shader = load(descriptor.shader),
-		.entryPoint = descriptor.entryPoint,
-		.constants = descriptor.constants,
+		.shader = load(keyDescriptor.shader),
+		.entryPoint = keyDescriptor.entryPoint,
+		.constants = keyDescriptor.constants,
 	};
 
-	return computePipelineCache_.load(key, device_);
+	return computePipelineCache_.load(pipelineKey, device_);
 }
 
 } // namespace graphics

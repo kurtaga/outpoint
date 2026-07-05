@@ -8,6 +8,7 @@
 #include "graphics/Device.hpp"
 #include "graphics/Viewport.hpp"
 #include "graphics/Descriptors.hpp"
+#include "graphics/TextureCache.hpp"
 #include "engine/Type.hpp"
 
 namespace engine
@@ -94,8 +95,7 @@ struct ViewDepthTarget
 		wgpu::CompareFunction::Greater;
 	static constexpr float CLEAR_VALUE = 0.0f;
 
-	wgpu::Texture texture;
-	wgpu::TextureView view;
+	graphics::CachedTexture cachedTexture;
 };
 
 struct PingPong
@@ -109,22 +109,21 @@ struct ViewColorTargets
 	static constexpr wgpu::TextureFormat FORMAT =
 		wgpu::TextureFormat::RGBA8Unorm;
 
-	std::array<wgpu::Texture, 2> textures;
-	std::array<wgpu::TextureView, 2> views;
-	uint8_t currentIndex = 0;
+	std::array<graphics::CachedTexture, 2> cachedTextures;
+	bool currentIndex = 0; // 1 bit (0 or 1)
 
 	// NOTE: only interact with bottom two methods from outside.
 	// TODO: in reality this should be be a class so the invariant
 	// (currentIndex either 0 or 1) cannot be corrupted from outside.
-	wgpu::TextureView& current() { return views[currentIndex]; }
+	wgpu::TextureView& current() { return cachedTextures[currentIndex].view; }
 
 	PingPong pingPong()
 	{
-		wgpu::TextureView& source = views[currentIndex];
+		wgpu::TextureView& source = cachedTextures[currentIndex].view;
 
 		currentIndex ^= 1;
 
-		return PingPong{ source, views[currentIndex] };
+		return PingPong{ source, cachedTextures[currentIndex].view };
 
 	}
 };

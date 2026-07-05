@@ -56,7 +56,7 @@ void GpuMetricsPlugin::build(Engine& engine)
 	renderRegistry.ctx().emplace<graphics::GpuProfiler>(device);
 
 	engine.addSystem<Render, PreDraw>(begin_frame);
-	engine.addSystem<Render, PostDraw>(resolve).before(systems::submit_draw);
+	engine.addSystem<Render, PostDraw>(resolve).before(systems::end_draw);
 	engine.addSystem<Render, PostDraw>(report_timings);
 }
 

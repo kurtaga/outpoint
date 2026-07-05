@@ -7,6 +7,7 @@
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "graphics/PipelineCache.hpp"
+#include "graphics/TextureCache.hpp"
 #include "graphics/Wgsl.hpp"
 
 namespace engine
@@ -15,7 +16,7 @@ namespace engine
 namespace systems
 {
 
-void submit_draw(entt::registry& registry)
+void end_draw(entt::registry& registry)
 {
 	auto& draw = registry.ctx().get<DrawContext>();
 
@@ -41,6 +42,11 @@ void begin_draw(entt::registry& registry)
 
 	draw.encoder = device.createCommandEncoder({ .label = "draw" });
 	draw.frameIndex++;
+}
+
+void sweep_texture_cache(entt::registry& registry)
+{
+	registry.ctx().get<graphics::TextureCache>().sweep();
 }
 
 } // anonymous namespace
@@ -77,13 +83,16 @@ void RenderPlugin::build(Engine& engine)
 
 	renderRegistry.ctx().emplace<graphics::PipelineCache>(device);
 
+	renderRegistry.ctx().emplace<graphics::TextureCache>(device);
+
 	renderRegistry.ctx().emplace<Assets<ShaderModuleKeyLoader>>();
 
 	renderRegistry.ctx().emplace<DrawContext>();
 
 	engine.addSystem<Render, PreDraw>(process_events);
 	engine.addSystem<Render, PreDraw>(begin_draw);
-	engine.addSystem<Render, PostDraw>(systems::submit_draw);
+	engine.addSystem<Render, PostDraw>(systems::end_draw);
+	engine.addSystem<Render, PostDraw>(sweep_texture_cache);
 }
 
 } // namespace engine

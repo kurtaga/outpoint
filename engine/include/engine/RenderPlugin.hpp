@@ -54,11 +54,11 @@ struct DrawContext
 };
 
 // In the header, as GpuDiagnosticPlugin needs to reference it for scheduling
-// it after submit_draw.
+// its system after submit_draw.
 namespace systems
 {
 
-void submit_draw(entt::registry& registry);
+void end_draw(entt::registry& registry);
 
 } // namespace systems
 

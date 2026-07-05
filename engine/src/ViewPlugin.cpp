@@ -8,6 +8,7 @@
 #include "graphics/Device.hpp"
 #include "graphics/ValueBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
+#include "graphics/TextureCache.hpp"
 #include "engine/Engine.hpp"
 #include "engine/Type.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -88,30 +89,9 @@ void prepare_view_bind_groups(entt::registry& registry)
 	}
 }
 
-void ensure_texture(graphics::Device& device, wgpu::Texture& texture,
-	wgpu::TextureView& view, uint32_t width, uint32_t height,
-	wgpu::TextureFormat format, std::string_view label)
-{
-	if (texture && texture.GetWidth() == width &&
-		texture.GetHeight() == height)
-	{
-		return; // target texture exists and doesn't need to be resized
-	}
-
-	texture = device.createTexture({
-		.label = label,
-		.usage = wgpu::TextureUsage::RenderAttachment |
-			wgpu::TextureUsage::TextureBinding,
-		.size = { width, height },
-		.format = format,
-	});
-
-	view = texture.CreateView();
-}
-
 void prepare_view_targets(entt::registry& registry)
 {
-	auto& device = registry.ctx().get<graphics::Device>();
+	auto& textureCache = registry.ctx().get<graphics::TextureCache>();
 
 	for (auto [entity, view] : registry.view<View>().each())
 	{
@@ -125,17 +105,33 @@ void prepare_view_targets(entt::registry& registry)
 		}
 
 		auto& colorTargets = registry.get_or_emplace<ViewColorTargets>(entity);
-		ensure_texture(device, colorTargets.textures[0], colorTargets.views[0],
-			width, height, ViewColorTargets::FORMAT,
-			type::label<ViewColorTargets>());
-		ensure_texture(device, colorTargets.textures[1], colorTargets.views[1],
-			width, height, ViewColorTargets::FORMAT,
-			type::label<ViewColorTargets>());
+		graphics::TextureKey colorKey{
+			.usage = wgpu::TextureUsage::RenderAttachment |
+				wgpu::TextureUsage::TextureBinding,
+			.width = width,
+			.height = height,
+			.depthOrArrayLayers = 1,
+			.format = ViewColorTargets::FORMAT,
+		};
+		// Distinct labels give the two targets distinct keys,
+		// so each is its own cache bucket and their
+		// identities are stable regardless of acquire order.
+		colorKey.label = "view_color_target_a";
+		colorTargets.cachedTextures[0] = textureCache.acquire(colorKey);
+		colorKey.label = "view_color_target_b";
+		colorTargets.cachedTextures[1] = textureCache.acquire(colorKey);
 
-		auto& depthTarget = registry.get_or_emplace<ViewDepthTarget>(entity);
-		ensure_texture(device, depthTarget.texture, depthTarget.view,
-			width, height, ViewDepthTarget::FORMAT,
-			type::label<ViewDepthTarget>());
+		registry.emplace_or_replace<ViewDepthTarget>(entity, ViewDepthTarget{
+			.cachedTexture = textureCache.acquire({
+				.label = "view_depth_target",
+				.usage = wgpu::TextureUsage::RenderAttachment |
+					wgpu::TextureUsage::TextureBinding,
+				.width = width,
+				.height = height,
+				.depthOrArrayLayers = 1,
+				.format = ViewDepthTarget::FORMAT,
+			}),
+		});
 	}
 }
 

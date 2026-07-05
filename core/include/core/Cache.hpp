@@ -18,7 +18,6 @@ concept Hashable = requires(const T& value)
 	{ std::hash<T>{}(value) } -> std::convertible_to<std::size_t>;
 };
 
-// Users get reference to this cached
 template<typename Resource>
 struct Cached
 {
@@ -29,6 +28,7 @@ struct Cached
 	const Resource* operator->() const { return &resource; }
 };
 
+// TODO: possibly rename to PersistentCache for clarity.
 template<typename Loader>
 class Cache
 {

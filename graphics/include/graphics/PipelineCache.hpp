@@ -142,10 +142,10 @@ public:
 		const BindGroupLayoutDescriptor& descriptor);
 
 	[[nodiscard]] core::Cached<wgpu::RenderPipeline> load(
-		const RenderPipelineKeyDescriptor& descriptor);
+		const RenderPipelineKeyDescriptor& keyDescriptor);
 
 	[[nodiscard]] core::Cached<wgpu::ComputePipeline> load(
-		const ComputePipelineKeyDescriptor& descriptor);
+		const ComputePipelineKeyDescriptor& keyDescriptor);
 
 private:
 	[[nodiscard]] core::Cached<wgpu::PipelineLayout> load(

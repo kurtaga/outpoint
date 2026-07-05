@@ -124,7 +124,7 @@ void draw_point_clouds(entt::registry& registry)
 				},
 			},
 			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
-				.view = depth.view,
+				.view = depth.cachedTexture.view,
 				.depthLoadOp = wgpu::LoadOp::Clear,
 				.depthStoreOp = wgpu::StoreOp::Store,
 				.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
