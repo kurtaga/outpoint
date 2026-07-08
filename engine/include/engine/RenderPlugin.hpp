@@ -14,7 +14,13 @@
 #include "engine/StartupPhases.hpp"
 #include "graphics/CommandEncoder.hpp"
 #include "graphics/PipelineCache.hpp"
-#include "graphics/Wgsl.hpp"
+
+namespace core
+{
+
+class FileSystem;
+
+} // namespace core
 
 namespace engine
 {
@@ -64,19 +70,9 @@ void end_draw(entt::registry& registry);
 
 struct ShaderModuleKeyLoader
 {
-	using result_type = std::shared_ptr<graphics::ShaderModuleKey>;
+	const core::FileSystem& fileSystem;
 
-	result_type operator()(const std::filesystem::path& path) const
-	{
-		std::string code = graphics::wgsl::loadFromFile(path);
-		const std::size_t hash = std::hash<std::string_view>{}(code);
-
-		return std::make_shared<graphics::ShaderModuleKey>(
-			graphics::ShaderModuleKey{
-				.code = std::move(code),
-				.hash = hash,
-			});
-	}
+	graphics::ShaderModuleKey operator()(std::string_view uri) const;
 };
 
 struct RenderPlugin

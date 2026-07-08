@@ -1,5 +1,5 @@
-#include "../common/view.wgsl"
-#include "../common/utils.wgsl"
+#include "engine://shaders/common/view.wgsl"
+#include "engine://shaders/common/utils.wgsl"
 
 struct Edl {
 	strength: f32,

@@ -7,6 +7,11 @@
  set(CMAKE_CXX_EXTENSIONS OFF)
 
  find_package(spdlog CONFIG REQUIRED)
+ # TODO: unify glm config project-wide.
+ # cesium-native forces GLM_FORCE_XYZW_ONLY and other macros on its INTERFACE.
+ # Modules tiles3d and app use glm compiled with those macros,
+ # while modules like math and engine compile glm with the default config.
+ # Thus, glm types are defined two different ways, which is a ODR violation.
  find_package(glm CONFIG REQUIRED)
  find_package(EnTT CONFIG REQUIRED)
  find_package(glfw3 CONFIG REQUIRED)

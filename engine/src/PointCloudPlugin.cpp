@@ -69,7 +69,7 @@ graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 {
 	const Asset<graphics::ShaderModuleKey> shader =
 		registry.ctx().get<Assets<ShaderModuleKeyLoader>>()
-			.loadPersistent("assets/shaders/point_cloud/render.wgsl");
+			.loadPersistent("engine://shaders/point_cloud/render.wgsl");
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud",
@@ -117,7 +117,7 @@ void draw_point_clouds(entt::registry& registry)
 			.label = "point_cloud",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
-					.view = color.current(),
+					.view = color.current().view,
 					.loadOp = wgpu::LoadOp::Clear,
 					.storeOp = wgpu::StoreOp::Store,
 					.clearValue = { 0.0, 0.0, 0.0, 1.0 },

@@ -5,7 +5,7 @@
 namespace math
 {
 
-// A glm::vec of doubles, each encoded by two floats.
+// A glm::vec of doubles, each double encoded by two floats.
 template<glm::length_t L>
 struct DoubleFloat
 {

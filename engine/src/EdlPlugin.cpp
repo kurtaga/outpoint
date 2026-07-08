@@ -64,7 +64,7 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 {
 	const Asset<graphics::ShaderModuleKey> shader =
 		registry.ctx().get<Assets<ShaderModuleKeyLoader>>()
-			.loadPersistent("assets/shaders/post_process/edl.wgsl");
+			.loadPersistent("engine://shaders/post_process/edl.wgsl");
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "edl",
@@ -167,14 +167,14 @@ void post_process_edl(entt::registry& registry)
 
 	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
-	for (auto [entity, color, edlBindGroup, viewBindGroup] :
+	for (auto [entity, colorTargets, edlBindGroup, viewBindGroup] :
 		registry.view<ViewColorTargets, EdlBindGroup, ViewBindGroup>().each())
 	{
 		wgpu::RenderPassEncoder pass = encoder.beginRenderPass({
 			.label = "edl",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
-					.view = color.current(),
+					.view = colorTargets.current().view,
 					.loadOp = wgpu::LoadOp::Load, // not clear
 					.storeOp = wgpu::StoreOp::Store,
 				},

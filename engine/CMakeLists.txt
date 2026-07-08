@@ -3,6 +3,7 @@ add_library(engine STATIC
     src/MainPlugin.cpp
     src/ThreadPoolPlugin.cpp
     src/TimePlugin.cpp
+    src/FileSystemPlugin.cpp
     src/GlfwPlugin.cpp
     src/WindowPlugin.cpp
     src/InputPlugin.cpp
@@ -27,4 +28,8 @@ add_library(engine STATIC
 target_include_directories(engine PUBLIC include)
 
 target_link_libraries(engine PUBLIC core math graphics platform EnTT::EnTT)
+
+# Escaped quotes so the macro is a C++ string literal.
+target_compile_definitions(engine PRIVATE
+    "OP_ENGINE_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
 

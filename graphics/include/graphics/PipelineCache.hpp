@@ -18,6 +18,11 @@ namespace graphics
 
 class Device;
 
+// TODO: labels probably should not be part of the key or even set,
+// but rather completely ignored or auto-generated somehow.
+// Because cached objects get reused, so labels are not guaranteed to be
+// actually used and it might cause confusion.
+
 struct ShaderModuleKey
 {
 	std::string_view label;

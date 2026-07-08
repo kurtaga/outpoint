@@ -3,12 +3,14 @@
 #include "graphics/WgpuInstance.hpp"
 #include "graphics/Device.hpp"
 // #include "graphics/ShaderModule.hpp"
+#include "core/FileSystem.hpp"
 #include "engine/Assets.hpp"
 #include "engine/Engine.hpp"
+#include "engine/FileSystemPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/TextureCache.hpp"
-#include "graphics/Wgsl.hpp"
+#include "graphics/WgslPreprocessor.hpp"
 
 namespace engine
 {
@@ -51,9 +53,22 @@ void sweep_texture_cache(entt::registry& registry)
 
 } // anonymous namespace
 
+graphics::ShaderModuleKey ShaderModuleKeyLoader::operator()(
+	std::string_view uri) const
+{
+	std::string code = graphics::wgsl::preprocess(uri, fileSystem);
+	const std::size_t hash = std::hash<std::string_view>{}(code);
+
+	return graphics::ShaderModuleKey{
+		.code = std::move(code),
+		.hash = hash,
+	};
+}
+
 void RenderPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(RenderPlugin, MainPlugin);
+	OP_REQUIRE_PLUGIN(RenderPlugin, FileSystemPlugin);
 }
 
 void RenderPlugin::build(Engine& engine)
@@ -85,7 +100,10 @@ void RenderPlugin::build(Engine& engine)
 
 	renderRegistry.ctx().emplace<graphics::TextureCache>(device);
 
-	renderRegistry.ctx().emplace<Assets<ShaderModuleKeyLoader>>();
+	auto& fileSystem = engine.registry<Main>().ctx().get<core::FileSystem>();
+
+	renderRegistry.ctx().emplace<Assets<ShaderModuleKeyLoader>>(
+		ShaderModuleKeyLoader{ .fileSystem = fileSystem });
 
 	renderRegistry.ctx().emplace<DrawContext>();
 

@@ -33,7 +33,6 @@ public:
         justReleased_.fill(false);
     }
 
-    // Accessors
     bool isPressed(T button) const { return pressed_[index(button)]; }
 
     bool isJustPressed(T button) const
@@ -49,6 +48,5 @@ private:
     std::array<bool, N> justPressed_{};
     std::array<bool, N> justReleased_{};
 };
-
 
 } // namespace engine

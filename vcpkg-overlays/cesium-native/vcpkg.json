@@ -1,6 +1,6 @@
 {
   "name": "cesium-native",
-  "version-string": "0.61.0",
+  "version-string": "0.62.0",
   "features": {
     "dependencies-only": {
       "description": "install port's dependencies without the port"
@@ -15,6 +15,7 @@
     "expected-lite",
     "fmt",
     "glm",
+    "ms-gsl",
     "rapidjson",
     "spdlog",
     "stb",
@@ -52,7 +53,7 @@
       "platform": "!ios"
     },
     "spz",
-    "zstd"
-
+    "zstd",
+    "zlib"
   ]
 }

@@ -115,7 +115,10 @@ struct ViewColorTargets
 	// NOTE: only interact with bottom two methods from outside.
 	// TODO: in reality this should be be a class so the invariant
 	// (currentIndex either 0 or 1) cannot be corrupted from outside.
-	wgpu::TextureView& current() { return cachedTextures[currentIndex].view; }
+	const graphics::CachedTexture& current() const
+	{
+		return cachedTextures[currentIndex];
+	}
 
 	PingPong pingPong()
 	{

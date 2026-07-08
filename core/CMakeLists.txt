@@ -1,5 +1,6 @@
 add_library(core STATIC
     src/Assert.cpp
+    src/FileSystem.cpp
     src/Hash.cpp
     src/Log.cpp
     src/ScopedTimer.cpp

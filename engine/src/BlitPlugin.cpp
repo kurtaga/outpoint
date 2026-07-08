@@ -51,7 +51,7 @@ struct BlitBindGroup
 		},
 	};
 
-	wgpu::TextureView currentSource;
+	size_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 };
 
@@ -60,7 +60,7 @@ graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
 {
 	const Asset<graphics::ShaderModuleKey> shader =
 		registry.ctx().get<Assets<ShaderModuleKeyLoader>>()
-			.loadPersistent("assets/shaders/post_process/blit.wgsl");
+			.loadPersistent("engine://shaders/post_process/blit.wgsl");
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "blit",
@@ -84,19 +84,19 @@ void prepare_blit_bind_groups(entt::registry& registry)
 	for (auto [entity, colorTarget] : registry.view<ViewColorTargets>().each())
 	{
 		if (auto* existing = registry.try_get<BlitBindGroup>(entity);
-			existing && existing->currentSource.Get() == colorTarget.current().Get())
+			existing && existing->currentCachedTextureId == colorTarget.current().id)
 		{
 			continue; // source unchanged, reuse bind group
 		}
 
-		registry.emplace_or_replace<BlitBindGroup>(entity, colorTarget.current(),
+		registry.emplace_or_replace<BlitBindGroup>(entity, colorTarget.current().id,
 			device.createBindGroup(graphics::BindGroupDescriptor{
 				.label = type::label<BlitBindGroup>(),
 				.layout = *pipelineCache.load(BlitBindGroup::LAYOUT),
 				.entries = std::array{
 					wgpu::BindGroupEntry{
 						.binding = 0,
-						.textureView = colorTarget.current(),
+						.textureView = colorTarget.current().view,
 					},
 					wgpu::BindGroupEntry{
 						.binding = 1,

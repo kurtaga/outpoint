@@ -111,42 +111,49 @@ void prepare_object_bind_groups(entt::registry& registry)
 		return;
 	}
 
+	const wgpu::Buffer buffer = static_cast<wgpu::Buffer>(arrayBuffer);
+
+	auto* existing = registry.ctx().find<ObjectBindGroup>();
+	if (existing &&
+		existing->currentBuffer.Get() == buffer.Get())
+	{
+		return; // buffer unchanged, reuse bind groups
+	}
+
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	const wgpu::Buffer wgpuBuffer = static_cast<wgpu::Buffer>(arrayBuffer);
+	registry.ctx().insert_or_assign<ObjectBindGroup>(ObjectBindGroup{
+		.currentBuffer = buffer,
+		.bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
+			.label = type::label<ObjectBindGroup>(),
+			.layout = *pipelineCache.load(ObjectBindGroup::LAYOUT),
+			.entries = std::array{
+				wgpu::BindGroupEntry{
+					.binding = 0,
+					.buffer = buffer,
+					.offset = 0,
+					.size = sizeof(ObjectGpu)
+				}
+			},
+		})});
 
-	registry.ctx().insert_or_assign<ObjectsBindGroup>(
-		ObjectsBindGroup{
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<ObjectsBindGroup>(),
-				.layout = *pipelineCache.load(ObjectsBindGroup::LAYOUT),
-				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.buffer = wgpuBuffer,
-						.offset = 0,
-						.size = wgpuBuffer.GetSize()
-					}
-				},
-			})
-		});
+	// registry.ctx().insert_or_assign<ObjectsBindGroup>(
+	// 	ObjectsBindGroup{
+	// 		.bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
+	// 			.label = type::label<ObjectsBindGroup>(),
+	// 			.layout = *pipelineCache.load(ObjectsBindGroup::LAYOUT),
+	// 			.entries = std::array{
+	// 				wgpu::BindGroupEntry{
+	// 					.binding = 0,
+	// 					.buffer = buffer,
+	// 					.offset = 0,
+	// 					.size = buffer.GetSize()
+	// 				}
+	// 			},
+	// 		})
+	// 	});
 
-	registry.ctx().insert_or_assign<ObjectBindGroup>(
-		ObjectBindGroup{
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<ObjectBindGroup>(),
-				.layout = *pipelineCache.load(ObjectBindGroup::LAYOUT),
-				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.buffer = wgpuBuffer,
-						.offset = 0,
-						.size = sizeof(ObjectGpu)
-					}
-				},
-			})
-		});
 }
 
 } // anonymous namespace

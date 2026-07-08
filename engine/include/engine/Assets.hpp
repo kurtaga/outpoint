@@ -1,8 +1,10 @@
 #pragma once
 
 #include <functional>
-#include <filesystem>
 #include <memory>
+#include <string>
+#include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 
@@ -19,99 +21,82 @@ struct Asset
 	A* operator->() const { return resource.get(); }
 };
 
-// Asset is for now assumed to be something
-// with a disk storage (identified by a file system path).
-template<typename Loader>
+// An asset is identified by a uri string.
+// What the uri means and how its bytes are fetched
+// is entirely the loader's business.
+template<typename AssetLoader>
 class Assets
 {
 public:
-	using A = typename Loader::result_type::element_type;
+	using A = std::invoke_result_t<AssetLoader, std::string_view>;
 
-	Assets()
-		: Assets(Loader{})
-	{
-	}
-
-	explicit Assets(Loader loader)
+	explicit Assets(AssetLoader loader)
 		: loader_(std::move(loader))
 	{
 	}
 
-	Asset<A> load(const std::filesystem::path& path)
+	Asset<A> load(std::string_view uri)
 	{
-		const std::filesystem::path key = normalize(path);
-		const size_t id = std::hash<std::filesystem::path>{}(key);
+		const size_t id = std::hash<std::string_view>{}(uri);
 
-		if (auto it = assets_.find(key); it != assets_.end())
+		if (auto it = assets_.find(std::string(uri)); it != assets_.end())
 		{
-			// Found the asset in cache.
-
-			// Try to convert weak pointer to shared pointer.
+			// Found in cache, try to revive the weak pointer.
 			std::shared_ptr<A> asset = it->second.lock();
 
-			// Convertion will succeed if the ref. count is greater than 0,
-			// meaning someone is still holding it alive.
+			// Succeeds if someone still holds the asset alive.
 			if (asset)
 			{
-				// In case someone is holding it alive, return it.
 				return Asset<A>{ .id = id, .resource = asset };
 			}
 		}
 
-		std::shared_ptr<A> asset = loader_(key);
+		std::shared_ptr<A> asset = std::make_shared<A>(loader_(uri));
 
-		// Explicitly convert to weak pointer (for readers clarity)
-		// and store it.
-		assets_.insert_or_assign(key, std::weak_ptr<A>{asset});
+		assets_.insert_or_assign(std::string(uri), std::weak_ptr<A>{ asset });
 
 		return Asset<A>{ .id = id, .resource = asset };
 	}
 
-	Asset<A> loadPersistent(const std::filesystem::path& path)
+	Asset<A> loadPersistent(std::string_view uri)
 	{
-		Asset<A> asset = load(path);
+		Asset<A> asset = load(uri);
 
-		persistentAssets_.insert_or_assign(normalize(path), asset.resource);
+		persistentAssets_.insert_or_assign(std::string(uri), asset.resource);
 
 		return asset;
 	}
 
-	Asset<A> reload(const std::filesystem::path& path)
+	Asset<A> reload(std::string_view uri)
 	{
-		const std::filesystem::path key = normalize(path);
-		const size_t id = std::hash<std::filesystem::path>{}(key);
+		const size_t id = std::hash<std::string_view>{}(uri);
 
-		std::shared_ptr<A> fresh = loader_(key);
+		A fresh = loader_(uri);
 
-		if (auto it = assets_.find(key); it != assets_.end())
+		if (auto it = assets_.find(std::string(uri)); it != assets_.end())
 		{
 			std::shared_ptr<A> existing = it->second.lock();
 
 			if (existing)
 			{
-				*existing = std::move(*fresh); // in-place
+				*existing = std::move(fresh); // in-place
 
 				return Asset<A>{ .id = id, .resource = existing };
 			}
-
 		}
 
-		assets_.insert_or_assign(key, fresh);
+		std::shared_ptr<A> resource = std::make_shared<A>(std::move(fresh));
 
-		return Asset<A>{ .id = id, .resource = fresh };
+		assets_.insert_or_assign(std::string(uri), resource);
+
+		return Asset<A>{ .id = id, .resource = resource };
 	}
 
 private:
-	static std::filesystem::path normalize(const std::filesystem::path& path)
-	{
-		return path.lexically_normal();
-	}
+	AssetLoader loader_;
 
-	Loader loader_;
-
-	std::unordered_map<std::filesystem::path, std::weak_ptr<A>> assets_;
-	std::unordered_map<std::filesystem::path,
-		std::shared_ptr<A>> persistentAssets_;
+	std::unordered_map<std::string, std::weak_ptr<A>> assets_;
+	std::unordered_map<std::string, std::shared_ptr<A>> persistentAssets_;
 };
 
 } // namespace engine

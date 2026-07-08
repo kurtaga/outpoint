@@ -23,12 +23,13 @@
 #include "engine/BlitPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
+#include "engine/FileSystemPlugin.hpp"
 #include "engine/Relation.hpp"
-#include "tiles3d/Tiles3dPlugin.hpp"
-#include "tiles3d/Tileset.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -80,47 +81,11 @@ namespace // anonymous
 	return points;
 }
 
-void frame_camera(entt::registry& registry, const tiles3d::TilesetRootLoaded& event)
-{
-	const double radius = std::max(event.radius, 1.0);
-	const double distance = radius * 2.5;
-
-	const glm::dvec3 dir = glm::normalize(glm::dvec3(0.4, 0.5, 1.0));
-	const glm::dvec3 eye = event.center + dir * distance;
-	const glm::dmat4 world = glm::inverse(
-		glm::lookAt(eye, event.center, glm::dvec3(0.0, 1.0, 0.0)));
-
-	for (const entt::entity camera : registry.view<ActiveCamera>())
-	{
-		if (registry.all_of<Transform>(camera))
-		{
-			registry.patch<Transform>(camera,
-				[&](Transform& transform) { transform.matrix = world; });
-		}
-
-		if (auto* projection = registry.try_get<PerspectiveProjection>(camera))
-		{
-			projection->nearPlane =
-				static_cast<float>(std::max(radius * 0.01, 0.1));
-			projection->farPlane =
-				static_cast<float>(distance + radius * 4.0);
-		}
-	}
-
-	OP_LOG_INFO("tiles3d: framed cameras on root (radius {})", radius);
-}
-
 void setup_scene(entt::registry& registry)
 {
 	// WindowPlugin already spawned the primary window; use it for the main view.
 	const entt::entity window = registry.view<PrimaryWindow>().front();
-
-	// Demo content: a solid cube of points at the origin, spanning [-1, 1].
-	const entt::entity pointCloud = registry.create();
-	registry.emplace<PointCloud>(pointCloud);
-	registry.emplace<Points>(pointCloud, cube_points());
-	registry.emplace<Transform>(pointCloud);
-
+	
 	constexpr float nearPlane = 0.1f;
 	constexpr float farPlane = 100.0f;
 	constexpr double distance = 4.0;
@@ -154,10 +119,6 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<FlyCameraController>(camera2);
 	registry.emplace<Edl>(camera2);
 
-	// Tileset framing handler kept connected (unused without a TilesetSource).
-	registry.ctx().get<entt::dispatcher>()
-		.sink<tiles3d::TilesetRootLoaded>().connect<&frame_camera>(registry);
-
 	// const entt::entity tileset = registry.create();
 	// registry.emplace<Transform>(tileset);
 	// registry.emplace<tiles3d::TilesetSource>(tileset, tiles3d::TilesetSource{
@@ -177,6 +138,7 @@ void App::run()
 	engine.addPlugin(MainPlugin{});
 	engine.addPlugin(ThreadPoolPlugin{});
 	engine.addPlugin(TimePlugin{});
+	engine.addPlugin(FileSystemPlugin{});
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(GlfwPlugin{});
@@ -194,7 +156,6 @@ void App::run()
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(EdlPlugin{});
-	engine.addPlugin(tiles3d::Tiles3dPlugin{});
 
 	engine.addSystem<Main, Startup>(setup_scene);
 

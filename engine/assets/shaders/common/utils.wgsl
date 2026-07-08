@@ -1,3 +1,4 @@
+// TODO: rename to unpack_rgba8?
 fn unpack_rgba(packedColor: u32) -> vec4f
 {
     let r = f32((packedColor) & 0xFFu) / 255.0;
