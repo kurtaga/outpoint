@@ -24,7 +24,6 @@ struct View
 	glm::mat4 viewToClip{ 1.0f }; // projection matrix
 
 	float nearPlane = 0.1f;
-	float farPlane = 1000.0f;
 
 	graphics::Viewport viewport;
 };
@@ -50,7 +49,7 @@ struct alignas(16) ViewGpu
 	float _pad3 = 0.0f;
 
 	float nearPlane = 0.1f;
-	float farPlane = 10000.0f;
+	float _padFar = 0.0f; // reserved (projection uses an infinite far plane)
 	float _pad4[2] = { 0.0f };
 
 	uint32_t width = 1;

@@ -27,23 +27,23 @@ struct NativeWindowHandle
     unsigned long window;
 #endif
 };
-struct ResizeEvent
+struct ResizedEvent
 {
     uint32_t width;
     uint32_t height;
 };
 
-struct FocusEvent
+struct FocusedEvent
 {
     bool focused;
 };
 
-struct HoverEvent
+struct HoveredEvent
 {
     bool hovered;
 };
 
-struct CloseEvent
+struct CloseRequestedEvent
 {
 };
 
@@ -59,20 +59,21 @@ struct MouseButtonEvent
     Action action;
 };
 
-struct MouseMoveEvent
+struct MouseMovedEvent
 {
     double x;
     double y;
 };
 
-struct ScrollEvent
+// Avoid "
+struct ScrolledEvent
 {
     double dx;
     double dy;
 };
 
-using WindowEvent = std::variant<ResizeEvent, FocusEvent, HoverEvent,
-    CloseEvent, KeyEvent, MouseButtonEvent, MouseMoveEvent, ScrollEvent>;
+using WindowEvent = std::variant<ResizedEvent, FocusedEvent, HoveredEvent,
+    CloseRequestedEvent, KeyEvent, MouseButtonEvent, MouseMovedEvent, ScrolledEvent>;
 
 struct WindowDesc
 {

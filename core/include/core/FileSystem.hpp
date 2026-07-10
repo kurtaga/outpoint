@@ -11,6 +11,8 @@
 namespace core
 {
 
+// TODO: rework this virtual file system abstraction.
+// It is currently bare minimum and slightly experimental.
 class FileSystem
 {
 public:

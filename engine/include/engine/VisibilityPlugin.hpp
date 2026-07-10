@@ -4,14 +4,35 @@
 
 #include <entt/entt.hpp>
 
+#include "math/Aabb.hpp"
+#include "engine/RenderLayers.hpp"
+
 namespace engine
 {
 
 class Engine;
 
+struct Bounds
+{
+	math::Aabb aabb;
+};
+
+// TODO: bounds hierarchy propagation.
+struct GlobalBounds
+{
+	math::Aabb aabb;
+};
+
 struct VisibilityClass
 {
 	entt::id_type id = 0;
+};
+
+// TODO: possibly rename to CustomCulled and system to cull.
+// Tag for the entity to be excluded from the cull system.
+// For example cesium-native already does its own internal culling.
+struct CustomVisibilityCheck
+{
 };
 
 struct VisibleEntities
@@ -35,6 +56,13 @@ struct RenderVisibleEntities
 	}
 
 };
+
+namespace visibility
+{
+
+RenderLayers layers_of(entt::registry& registry, entt::entity entity);
+
+} // namespace visibility
 
 struct VisibilityPlugin
 {

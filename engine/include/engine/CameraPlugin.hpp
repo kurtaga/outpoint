@@ -41,7 +41,8 @@ struct PerspectiveProjection
 	float verticalFov = glm::radians(60.0f);
 
 	float nearPlane = 0.1f; 
-	float farPlane = 1000.0f;
+	// TODO: the projection is infinite reverse-Z, so there is no far plane.
+	// Add a finite far plane here if a pass ever needs far culling.
 };
 
 struct ExtractedCamera

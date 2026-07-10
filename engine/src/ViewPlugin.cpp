@@ -45,7 +45,6 @@ void prepare_view_buffers(entt::registry& registry)
 			.forward = view.viewRotationToWorld[2] * -1.0f,
 			.up = view.viewRotationToWorld[1],
 			.nearPlane = view.nearPlane,
-			.farPlane = view.farPlane,
 			.width = static_cast<uint32_t>(view.viewport.width),
 			.height = static_cast<uint32_t>(view.viewport.height),
 			.focalLengthPixels = {

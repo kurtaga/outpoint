@@ -206,14 +206,14 @@ LoadedGltfNode load_node(const CesiumGltf::Model& model,
 
 } // anonymous namespace
 
-std::vector<LoadedGltfNode> load_model(const CesiumGltf::Model& model)
+LoadedGltfModel load_model(const CesiumGltf::Model& model)
 {
 	LoadedGltfMeshCache cache;
 	std::vector<LoadedGltfNode> loadedRootNodes;
 
 	if (model.scenes.empty())
 	{
-		return loadedRootNodes;
+		return {};
 	}
 
 	// Default scene, falling back to the first.
@@ -231,7 +231,7 @@ std::vector<LoadedGltfNode> load_model(const CesiumGltf::Model& model)
 		}
 	}
 
-	return loadedRootNodes;
+	return LoadedGltfModel{ .rootNodes = std::move(loadedRootNodes) };
 }
 
 } // namespace tiles3d::gltf

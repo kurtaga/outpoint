@@ -42,7 +42,7 @@ void on_mouse_button(MouseButtonState& mouseButtons,
 }
 
 void on_mouse_move(MouseMotion& mouseMotion,
-	const WindowMouseMoveEvent& event)
+	const WindowMouseMovedEvent& event)
 {
 	mouseMotion.deltaX += event.x - mouseMotion.x;
 	mouseMotion.deltaY += event.y - mouseMotion.y;
@@ -51,7 +51,7 @@ void on_mouse_move(MouseMotion& mouseMotion,
 }
 
 void on_mouse_scroll(MouseScroll& mouseScroll,
-	const WindowScrollEvent& event)
+	const WindowScrolledEvent& event)
 {
 	mouseScroll.deltaX += event.dx;
 	mouseScroll.deltaY += event.dy;
@@ -73,8 +73,8 @@ void dispatch_input_events(entt::registry& registry)
 
 	dispatcher.update<WindowKeyEvent>();
 	dispatcher.update<WindowMouseButtonEvent>();
-	dispatcher.update<WindowMouseMoveEvent>();
-	dispatcher.update<WindowScrollEvent>();
+	dispatcher.update<WindowMouseMovedEvent>();
+	dispatcher.update<WindowScrolledEvent>();
 }
 
 } // anonymous namespace
@@ -98,9 +98,9 @@ void InputPlugin::build(Engine& engine)
 		.connect<&on_key>(keys);
 	dispatcher.sink<WindowMouseButtonEvent>()
 		.connect<&on_mouse_button>(mouseButtons);
-	dispatcher.sink<WindowMouseMoveEvent>()
+	dispatcher.sink<WindowMouseMovedEvent>()
 		.connect<&on_mouse_move>(mouseMotion);
-	dispatcher.sink<WindowScrollEvent>()
+	dispatcher.sink<WindowScrolledEvent>()
 		.connect<&on_mouse_scroll>(mouseScroll);
 
 	engine.addSystem<Main, PreUpdate>(clear_input_state);

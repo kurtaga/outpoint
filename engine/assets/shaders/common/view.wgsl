@@ -13,7 +13,7 @@ struct View {
     _pad3: f32,
 
     nearPlane: f32,
-    farPlane: f32,
+    _padFar: f32,
     _pad4: vec2f,
 
     width: u32,

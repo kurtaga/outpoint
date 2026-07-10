@@ -10,7 +10,7 @@
 namespace engine
 {
 
-namespace // anonymous
+namespace visibility
 {
 
 RenderLayers layers_of(entt::registry& registry, entt::entity entity)
@@ -19,6 +19,11 @@ RenderLayers layers_of(entt::registry& registry, entt::entity entity)
 
 	return layers ? *layers : RenderLayers{};
 }
+
+} // namespace visibility
+
+namespace // anonymous
+{
 
 void reset_visibility(entt::registry& registry)
 {
@@ -33,16 +38,20 @@ void check_visibility(entt::registry& registry)
 	for (const entt::entity cameraEntity :
 		registry.view<Camera, ActiveCamera>())
 	{
-		const RenderLayers cameraLayers = layers_of(registry, cameraEntity);
+		const RenderLayers cameraLayers =
+			visibility::layers_of(registry, cameraEntity);
 
 		auto& visible = registry.get_or_emplace<VisibleEntities>(cameraEntity);
 
 		for (auto [entity, visibilityClass] :
-			registry.view<VisibilityClass>().each())
+			registry.view<VisibilityClass>
+				(entt::exclude<CustomVisibilityCheck>).each())
 		{
-			if (cameraLayers.anyOf(layers_of(registry, entity)))
+			if (cameraLayers.anyOf(visibility::layers_of(registry, entity)))
 			{
 				// TODO: frustum culling.
+				// Currently just making all entities without
+				// ExternalVisibility component visible.
 				visible.entities[visibilityClass.id].push_back(entity);
 			}
 		}
@@ -62,21 +71,21 @@ void extract_visibility(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	for (auto [mainCamera, visible, renderEntity] :
+	for (auto [mainCamera, mainVisible, renderEntity] :
 		mainRegistry.view<VisibleEntities, RenderEntity>().each())
 	{
 		auto& renderVisible =
-			renderRegistry.get_or_emplace<RenderVisibleEntities>(renderEntity.entity);
+			renderRegistry.get_or_emplace<RenderVisibleEntities>(renderEntity);
 
-		for (auto [classId, mainEntities] : visible.entities)
+		for (auto [classId, mainEntities] : mainVisible.entities)
 		{
-			auto& renderEntities = renderVisible.entities[classId];
-
 			for (const entt::entity mainEntity : mainEntities)
 			{
-				if (const auto* re = mainRegistry.try_get<RenderEntity>(mainEntity))
+				if (const auto* visibleRenderEntity =
+					mainRegistry.try_get<RenderEntity>(mainEntity))
 				{
-					renderEntities.push_back(re->entity);
+					renderVisible.entities[classId]
+						.push_back(*visibleRenderEntity);
 				}
 			}
 		}

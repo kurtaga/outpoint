@@ -43,7 +43,8 @@ struct Settings
 	// Camera settings.
 	float fov = 80.0f;
 	float nearPlane = 0.1f;
-	float farPlane = 100050.0f;
+	// TODO: no far plane — the camera uses an infinite reverse-Z projection.
+	// Add one here if we ever want to support a finite far plane.
 
 	// Thread pool settings.
 	size_t threadPoolThreadCount = 4; // number of worker threads in thread pool

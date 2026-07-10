@@ -45,11 +45,16 @@ struct LoadedGltfNode
 	std::optional<LoadedGltfMesh> mesh;
 };
 
+struct LoadedGltfModel
+{
+	std::vector<LoadedGltfNode> rootNodes;
+};
+
 namespace gltf
 {
 
-// Returns a vector of loaded root nodes.
-std::vector<LoadedGltfNode> load_model(const CesiumGltf::Model& model);
+// Converts a glTF model into its loaded root-node forest.
+LoadedGltfModel load_model(const CesiumGltf::Model& model);
 
 } // namespace gltf
 

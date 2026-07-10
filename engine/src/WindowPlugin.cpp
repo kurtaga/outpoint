@@ -30,31 +30,31 @@ void flush_platform_events(entt::registry& registry)
 		for (const auto& event : window.instance.events())
 		{
 			if (auto* resizeEvent =
-				std::get_if<platform::ResizeEvent>(&event))
+				std::get_if<platform::ResizedEvent>(&event))
 			{
-				dispatcher.enqueue<WindowResizeEvent>({ entity,
+				dispatcher.enqueue<WindowResizedEvent>({ entity,
 					resizeEvent->width, resizeEvent->height });
 			}
 			else if (auto* focusEvent =
-				std::get_if<platform::FocusEvent>(&event))
+				std::get_if<platform::FocusedEvent>(&event))
 			{
 				window.isFocused = focusEvent->focused;
 
-				dispatcher.enqueue<WindowFocusEvent>({ entity,
+				dispatcher.enqueue<WindowFocusedEvent>({ entity,
 					focusEvent->focused });
 			}
 			else if (auto* hoverEvent =
-				std::get_if<platform::HoverEvent>(&event))
+				std::get_if<platform::HoveredEvent>(&event))
 			{
 				window.isHovered = hoverEvent->hovered;
 
-				dispatcher.enqueue<WindowHoverEvent>({ entity,
+				dispatcher.enqueue<WindowHoveredEvent>({ entity,
 					hoverEvent->hovered });
 			}
 			else if (auto* closeEvent =
-				std::get_if<platform::CloseEvent>(&event))
+				std::get_if<platform::CloseRequestedEvent>(&event))
 			{
-				dispatcher.enqueue<WindowCloseEvent>({ entity });
+				dispatcher.enqueue<WindowCloseRequestedEvent>({ entity });
 			}
 			else if (auto* keyEvent =
 				std::get_if<platform::KeyEvent>(&event))
@@ -69,15 +69,15 @@ void flush_platform_events(entt::registry& registry)
 					buttonEvent->mouseButton, buttonEvent->action });
 			}
 			else if (auto* moveEvent =
-				std::get_if<platform::MouseMoveEvent>(&event))
+				std::get_if<platform::MouseMovedEvent>(&event))
 			{
-				dispatcher.enqueue<WindowMouseMoveEvent>({ entity,
+				dispatcher.enqueue<WindowMouseMovedEvent>({ entity,
 					moveEvent->x, moveEvent->y });
 			}
 			else if (auto* scrollEvent =
-				std::get_if<platform::ScrollEvent>(&event))
+				std::get_if<platform::ScrolledEvent>(&event))
 			{
-				dispatcher.enqueue<WindowScrollEvent>({ entity,
+				dispatcher.enqueue<WindowScrolledEvent>({ entity,
 					scrollEvent->dx, scrollEvent->dy });
 			}
 		}
@@ -88,11 +88,11 @@ void flush_platform_events(entt::registry& registry)
 
 void dispatch_window_close(entt::registry& registry)
 {
-	registry.ctx().get<entt::dispatcher>().update<WindowCloseEvent>();
+	registry.ctx().get<entt::dispatcher>().update<WindowCloseRequestedEvent>();
 }
 
 void on_window_close(entt::registry& registry,
-	const WindowCloseEvent& event)
+	const WindowCloseRequestedEvent& event)
 {
 	if (registry.valid(event.entity))
 	{
@@ -132,7 +132,7 @@ void WindowPlugin::build(Engine& engine)
 {
 	auto& registry = engine.registry<Main>();
 
-	registry.ctx().get<entt::dispatcher>().sink<WindowCloseEvent>()
+	registry.ctx().get<entt::dispatcher>().sink<WindowCloseRequestedEvent>()
 		.connect<&on_window_close>(registry);
 
 	// If WindowDesc is in context, it's to spawn primary window.

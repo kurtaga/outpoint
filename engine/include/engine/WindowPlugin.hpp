@@ -11,7 +11,7 @@ namespace engine
 
 class Engine;
 
-struct WindowResizeEvent
+struct WindowResizedEvent
 {
 	entt::entity entity = entt::null;
 
@@ -19,21 +19,21 @@ struct WindowResizeEvent
 	uint32_t height = 0;
 };
 
-struct WindowFocusEvent
+struct WindowFocusedEvent
 {
 	entt::entity entity = entt::null;
 
 	bool isFocus = true;
 };
 
-struct WindowHoverEvent
+struct WindowHoveredEvent
 {
 	entt::entity entity = entt::null;
 
 	bool hovered = true;
 };
 
-struct WindowCloseEvent
+struct WindowCloseRequestedEvent
 {
 	entt::entity entity = entt::null;
 };
@@ -54,7 +54,7 @@ struct WindowMouseButtonEvent
 	platform::Action action = platform::Action::Unknown;
 };
 
-struct WindowMouseMoveEvent
+struct WindowMouseMovedEvent
 {
 	entt::entity entity = entt::null;
 
@@ -62,7 +62,7 @@ struct WindowMouseMoveEvent
 	double y = 0;
 };
 
-struct WindowScrollEvent
+struct WindowScrolledEvent
 {
 	entt::entity entity = entt::null;
 

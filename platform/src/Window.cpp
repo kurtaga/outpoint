@@ -154,7 +154,7 @@ void Window::setupCallbacks()
             window->height_ = static_cast<uint32_t>(newHeight);
 
             window->events_.push_back(
-                ResizeEvent{ window->width_, window->height_ });
+                ResizedEvent{ window->width_, window->height_ });
         }
     );
 
@@ -164,7 +164,7 @@ void Window::setupCallbacks()
             Window* window =
                 static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            window->events_.push_back(FocusEvent{ focused == GLFW_TRUE });
+            window->events_.push_back(FocusedEvent{ focused == GLFW_TRUE });
         }
     );
 
@@ -174,7 +174,7 @@ void Window::setupCallbacks()
             Window* window =
                 static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            window->events_.push_back(HoverEvent{ hovered == GLFW_TRUE });
+            window->events_.push_back(HoveredEvent{ hovered == GLFW_TRUE });
         }
     );
 
@@ -184,7 +184,7 @@ void Window::setupCallbacks()
             Window* window =
                 static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            window->events_.push_back(CloseEvent{});
+            window->events_.push_back(CloseRequestedEvent{});
         }
     );
 
@@ -220,7 +220,7 @@ void Window::setupCallbacks()
             Window* window =
                 static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            window->events_.push_back(MouseMoveEvent{ x, y });
+            window->events_.push_back(MouseMovedEvent{ x, y });
         }
     );
 
@@ -230,7 +230,7 @@ void Window::setupCallbacks()
             Window* window =
                 static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            window->events_.push_back(ScrollEvent{ dx, dy });
+            window->events_.push_back(ScrolledEvent{ dx, dy });
         }
     );
 }

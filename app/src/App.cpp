@@ -26,6 +26,8 @@
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/Relation.hpp"
 
+#include "tiles3d/TilesPlugin.hpp"
+
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -33,6 +35,7 @@
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <entt/entt.hpp>
 
 #include "engine/CameraControllerPlugin.hpp"
 #include "engine/FlyCameraController.hpp"
@@ -81,52 +84,97 @@ namespace // anonymous
 	return points;
 }
 
+// Frame every active camera on a tileset when its bounds are published, so the
+// view is driven by real data instead of hard-coded coordinates.
+void frame_camera_on_tileset(entt::registry& registry,
+	const tiles3d::TilesetLoadedEvent& event)
+{
+	const auto& bounds = registry.get<tiles3d::TilesetBounds>(event.entity);
+	const auto& tilesetTransform = registry.get<GlobalTransform>(event.entity);
+
+	// Bounds are in the tileset's own space; lift the centre to world.
+	const glm::dvec3 center =
+		glm::dvec3(tilesetTransform.matrix * glm::dvec4(bounds.center, 1.0));
+	const double radius = bounds.radius;
+
+	// ECEF frame: "up" points away from the earth centre.
+	const glm::dvec3 radialUp = glm::normalize(center);
+	const glm::dvec3 east =
+		glm::normalize(glm::cross(glm::dvec3(0.0, 0.0, 1.0), radialUp));
+	const glm::dvec3 north = glm::cross(radialUp, east);
+
+	// Look down at the centre from up-and-to-the-south.
+	const glm::dvec3 viewDir = glm::normalize(north - radialUp * 0.5);
+	const float yawDeg =
+		static_cast<float>(glm::degrees(glm::atan(viewDir.x, -viewDir.z)));
+	const float pitchDeg =
+		static_cast<float>(glm::degrees(glm::asin(viewDir.y)));
+
+	for (auto [camera, projection, transform] :
+		registry.view<ActiveCamera, PerspectiveProjection, Transform>().each())
+	{
+		// Back off far enough to fit the bounding sphere, with a little margin.
+		const double distance = 1.3 * radius /
+			glm::sin(0.5 * static_cast<double>(projection.verticalFov));
+		const glm::dvec3 eye = center - viewDir * distance;
+
+		transform.matrix = glm::inverse(glm::lookAt(eye, center, radialUp));
+		// Reverse-Z with an infinite far plane (see infiniteReverseZPerspective):
+		// only nearPlane matters, and it wants to stay small so flying close to
+		// the cloud doesn't clip it.
+		projection.nearPlane = 1.0f;
+
+		if (FlyCameraController* fly =
+			registry.try_get<FlyCameraController>(camera))
+		{
+			fly->yawDeg = yawDeg;
+			fly->pitchDeg = pitchDeg;
+		}
+	}
+}
+
 void setup_scene(entt::registry& registry)
 {
 	// WindowPlugin already spawned the primary window; use it for the main view.
 	const entt::entity window = registry.view<PrimaryWindow>().front();
 	
-	constexpr float nearPlane = 0.1f;
-	constexpr float farPlane = 100.0f;
-	constexpr double distance = 4.0;
+	// Frame the cameras on the tileset once its bounds are published.
+	registry.ctx().get<entt::dispatcher>()
+		.sink<tiles3d::TilesetLoadedEvent>()
+		.connect<&frame_camera_on_tileset>(registry);
 
-	// Main view: straight back on +Z.
 	const entt::entity camera = registry.create();
 	registry.emplace<Camera>(camera);
 	registry.emplace<ActiveCamera>(camera);
-	auto& projection = registry.emplace<PerspectiveProjection>(camera);
-	projection.nearPlane = nearPlane;
-	projection.farPlane = farPlane;
-	registry.emplace<Transform>(camera, Transform{
-		glm::translate(glm::dmat4(1.0), glm::dvec3(0.0, 0.0, distance)) });
+	registry.emplace<PerspectiveProjection>(camera);
+	registry.emplace<Transform>(camera);
 	registry.emplace<Relation<RendersTo>>(camera, window);
+	registry.emplace<FlyCameraController>(camera,
+		FlyCameraController{ .movementSpeed = 200.0f });
+	registry.emplace<Edl>(camera);
 
 	// Second window/view from an angle — exercises multi-view.
 	const entt::entity window2 = registry.create();
-	registry.emplace<WindowDesc>(window2);
+	registry.emplace<WindowDesc>(window2, WindowDesc{ .title = "secondary" });
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2);
 	registry.emplace<ActiveCamera>(camera2);
-	auto& projection2 = registry.emplace<PerspectiveProjection>(camera2);
-	projection2.nearPlane = nearPlane;
-	projection2.farPlane = farPlane;
-	const glm::dvec3 eye = glm::normalize(glm::dvec3(0.7, 0.4, 1.0)) * distance;
-	registry.emplace<Transform>(camera2, Transform{
-		glm::inverse(glm::lookAt(eye, glm::dvec3(0.0),
-			glm::dvec3(0.0, 1.0, 0.0))) });
+	registry.emplace<PerspectiveProjection>(camera2);
+	registry.emplace<Transform>(camera2);
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
-	registry.emplace<FlyCameraController>(camera2);
+	registry.emplace<FlyCameraController>(camera2,
+		FlyCameraController{ .movementSpeed = 200.0f });
 	registry.emplace<Edl>(camera2);
 
-	// const entt::entity tileset = registry.create();
-	// registry.emplace<Transform>(tileset);
-	// registry.emplace<tiles3d::TilesetSource>(tileset, tiles3d::TilesetSource{
-	// 	.ion = tiles3d::IonSource{
-	// 		.assetId = 4513987,
-	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs",
-	// 	},
-	// });
+	const entt::entity tileset = registry.create();
+	registry.emplace<Transform>(tileset);
+	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
+		.ion = tiles3d::CesiumIon{
+			.assetId = 4513857, // stadium
+			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+		},
+	});
 }
 
 } // anonymous namespace
@@ -156,6 +204,7 @@ void App::run()
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(EdlPlugin{});
+	engine.addPlugin(tiles3d::TilesPlugin{});
 
 	engine.addSystem<Main, Startup>(setup_scene);
 

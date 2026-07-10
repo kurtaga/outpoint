@@ -47,40 +47,16 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput) -> VertexOut
         object.positionHigh, object.positionLow,
         view.positionHigh, view.positionLow);
 
-    // Distance-based LOD (the eye is the origin in eye-relative space).
-    let dist = length(eyeRelativePosition);
-    let targetSpacing = dist * 0.005;
-
-    // Screen-center falloff: higher density at screen center.
-    let clip = view.viewToClip * (view.worldToViewRotation * vec4f(eyeRelativePosition, 1.0));
-    let ndc = clip.xyz / clip.w;
-    let dc = length(ndc.xy);
-    let densityFalloff = 0.5;
-    let minDensity = 0.5;
-    let densityFactor = max(1.0 - densityFalloff * dc, minDensity);
-    let effectiveSpacing = targetSpacing / densityFactor;
-
-    // LOD ratio: how much of this tile's points should be visible.
-    // let lodRatio = clamp(material.pointSpacingMeters / effectiveSpacing, 0.0, 1.0);
-    let lodRatio = clamp(1.0 / effectiveSpacing, 0.0, 1.0);
-
-    // Randomized CLOD dithering (cheap hash, no sin).
-    let hashVal = fract(dot(in.position, vec3f(127.1, 311.7, 74.7)) * 43758.5453);
-    if (hashVal > lodRatio) {
-        out.position = vec4f(0.0, 0.0, 0.0, 0.0);
-        out.color = vec4f(0.0);
-        return out;
-    }
-
     // Billboard: view-aligned quad.
     let toCamera = -view.forward;
     let right = normalize(cross(view.up, toCamera));
     let up = cross(toCamera, right);
 
-    // Point size: base + distance scaling.
+    // Point size: base + gentle distance scaling so far points stay visible.
+    let dist = length(eyeRelativePosition);
     let basePointSize = 0.05;
-    let clodFactor = 0.001;
-    let pointSize = basePointSize + dist * clodFactor;
+    let distanceScale = 0.001;
+    let pointSize = basePointSize + dist * distanceScale;
     let offset = (right * corner.x + up * corner.y) * pointSize;
     let finalPosition = eyeRelativePosition + offset;
 

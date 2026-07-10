@@ -6,6 +6,7 @@ struct Edl {
 	radiusPixels: f32,
 	_pad0: vec2f,
 }
+
 @group(0) @binding(0) var depthTexture: texture_depth_2d;
 @group(0) @binding(1) var<uniform> edl: Edl;
 @group(1) @binding(0) var<uniform> view: View;
