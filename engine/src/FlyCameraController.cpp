@@ -15,10 +15,10 @@ Transform FlyCameraController::update(const Transform& current,
 {
 	if (input.mouseButtonState.isPressed(controls.lookButton))
 	{
-		yawDeg +=
-			static_cast<float>(input.mouseMotion.deltaX * mouseSensitivity);
-		pitchDeg -=
-			static_cast<float>(input.mouseMotion.deltaY * mouseSensitivity);
+		yawDeg += static_cast<float>(
+			input.mouseMotion.deltaX * controls.lookSensitivity);
+		pitchDeg -= static_cast<float>(
+			input.mouseMotion.deltaY * controls.lookSensitivity);
 	}
 
 	pitchDeg = glm::clamp(pitchDeg, -90.0f, 90.0f);
@@ -64,7 +64,7 @@ Transform FlyCameraController::update(const Transform& current,
 	// so only move when a direction is not a zero vector.
 	if (glm::dot(direction, direction) > 0.0)
 	{
-		position += glm::normalize(direction) * (input.dtSec * movementSpeed);
+		position += glm::normalize(direction) * (input.dtSec * controls.moveSpeed);
 	}
 
 	return Transform{ glm::dmat4{

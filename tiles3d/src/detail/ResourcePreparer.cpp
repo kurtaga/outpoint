@@ -106,7 +106,8 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 						registry_.emplace<engine::Relation<engine::ChildOf>>(
 							primitiveEntity, tileEntity);
 						registry_.emplace<engine::PointCloud>(primitiveEntity);
-						registry_.emplace<engine::Points>(primitiveEntity, points);
+						registry_.emplace<engine::Points>(primitiveEntity,
+							points);
 						// Cesium owns tile visibility; opt this entity out of
 						// the engine's cull so update_tilesets drives it.
 						registry_.emplace<engine::CustomVisibilityCheck>(

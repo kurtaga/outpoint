@@ -18,13 +18,15 @@ struct FlyCameraControllerControls
 	platform::Key moveDownKey = platform::Key::LeftShift;
 
 	platform::MouseButton lookButton = platform::MouseButton::Right;
+
+	float moveSpeed = 1.0f;
+	float lookSensitivity = 0.1f;
 };
 
+// TODO: currently not meant for movement on the globe.
+// This could be a setting or a knob.
 struct FlyCameraController
 {
-	float movementSpeed = 1.0f;
-	float mouseSensitivity = 0.1f;
-
 	FlyCameraControllerControls controls{};
 
 	float yawDeg = 0.0f;

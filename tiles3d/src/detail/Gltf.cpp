@@ -1,7 +1,6 @@
 #include "tiles3d/detail/Gltf.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -18,28 +17,13 @@
 #include <CesiumGltf/AccessorUtility.h>
 
 #include "core/Log.hpp"
+#include "math/Color.hpp"
 
 namespace tiles3d::gltf
 {
 
 namespace // anonymous
 {
-
-uint32_t pack_rgba8(const glm::vec4& color)
-{
-	const auto to8 = [](float v) -> uint32_t
-	{
-		return static_cast<uint32_t>(
-			std::lround(glm::clamp(v, 0.0f, 1.0f) * 255.0f));
-	};
-
-	const uint32_t r = to8(color.x);
-	const uint32_t g = to8(color.y);
-	const uint32_t b = to8(color.z);
-	const uint32_t a = to8(color.w);
-
-	return r | (g << 8) | (b << 16) | (a << 24);
-}
 
 math::Aabb read_aabb(const CesiumGltf::Model& model,
 	const CesiumGltf::MeshPrimitive& primitive)
@@ -99,7 +83,7 @@ engine::Points load_points(const CesiumGltf::Model& model,
 
 		points.data.push_back(engine::Point{
 			.position = glm::vec3(*position),
-			.rgba8 = pack_rgba8(rgba),
+			.rgba8 = math::Color{ rgba.x, rgba.y, rgba.z, rgba.w }.pack(),
 		});
 	}
 

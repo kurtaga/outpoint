@@ -89,9 +89,8 @@ void extract_cameras(entt::registry& renderRegistry)
 		const glm::dvec3 position = glm::dvec3(transform.matrix[3]);
 		const glm::mat3 rotationMatrix = glm::mat3(transform.matrix);
 
-		const glm::mat4 viewToClipMatrix = infiniteReverseZPerspective(
-			projection.verticalFov, pixelsViewport.aspectRatio(),
-			projection.nearPlane);
+		const glm::mat4 viewToClipMatrix =
+			projection.toMatrix(pixelsViewport.aspectRatio());
 
 		renderRegistry.emplace_or_replace<View>(cameraRender, View{
 			.position = position,
@@ -104,6 +103,11 @@ void extract_cameras(entt::registry& renderRegistry)
 }
 
 } // anonymous namespace
+
+glm::mat4 PerspectiveProjection::toMatrix(float aspectRatio) const
+{
+	return infiniteReverseZPerspective(verticalFov, aspectRatio, nearPlane);
+}
 
 void CameraPlugin::require(Engine& engine)
 {

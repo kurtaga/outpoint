@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include <glm/glm.hpp>
+
 namespace graphics
 {
 
@@ -16,7 +18,7 @@ struct Viewport
     float width = 0.0f;
     float height = 0.0f;
 
-    // Create from normalized (0-1) coordinates.
+    // Create from normalized [0-1] coordinates.
     [[nodiscard]] static Viewport fromNormalized(float nx, float ny, float nw,
     	float nh, uint32_t widthPixels, uint32_t heightPixels) noexcept
     {
@@ -43,7 +45,14 @@ struct Viewport
 
     [[nodiscard]] bool containsPixel(float px, float py) const noexcept
     {
-        return px >= x && px < x + width && py >= y && py < y + height;
+        return px >= x && px < x + width &&
+        	py >= y && py < y + height;
+    }
+
+    // Pixel to a fraction within this viewport, in [0, 1].
+    [[nodiscard]] glm::vec2 toNormalizedPixel(float px, float py) const noexcept
+    {
+        return { (px - x) / width, (py - y) / height };
     }
 };
 

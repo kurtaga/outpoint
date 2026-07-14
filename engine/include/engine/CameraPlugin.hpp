@@ -43,6 +43,8 @@ struct PerspectiveProjection
 	float nearPlane = 0.1f; 
 	// TODO: the projection is infinite reverse-Z, so there is no far plane.
 	// Add a finite far plane here if a pass ever needs far culling.
+
+	[[nodiscard]] glm::mat4 toMatrix(float aspectRatio) const;
 };
 
 struct ExtractedCamera

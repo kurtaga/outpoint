@@ -13,11 +13,19 @@ struct Rect
 
     // Far edge coordinates (x + width, y + height).
     [[nodiscard]] constexpr float maxX() const noexcept
-        { return x + width; }
+    {
+	    return x + width;
+    }
+
     [[nodiscard]] constexpr float maxY() const noexcept
-        { return y + height; }
+    {
+	    return y + height;
+    }
+	
     [[nodiscard]] constexpr float area() const noexcept
-        { return width * height; }
+    {
+	    return width * height;
+    }
 
     constexpr bool operator==(const Rect&) const noexcept = default;
 };

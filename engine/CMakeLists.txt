@@ -17,6 +17,7 @@ add_library(engine STATIC
     src/CameraPlugin.cpp
     src/CameraControllerPlugin.cpp
     src/FlyCameraController.cpp
+    src/GlobeCameraController.cpp
     src/RenderLayers.cpp
     src/VisibilityPlugin.cpp
     src/ObjectPlugin.cpp

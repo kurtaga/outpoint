@@ -38,7 +38,7 @@
 #include <entt/entt.hpp>
 
 #include "engine/CameraControllerPlugin.hpp"
-#include "engine/FlyCameraController.hpp"
+#include "engine/GlobeCameraController.hpp"
 
 namespace app
 {
@@ -84,8 +84,8 @@ namespace // anonymous
 	return points;
 }
 
-// Frame every active camera on a tileset when its bounds are published, so the
-// view is driven by real data instead of hard-coded coordinates.
+// Point every globe camera's target at a tileset when its bounds are
+// published, so the controller frames it (and pan works around it).
 void frame_camera_on_tileset(entt::registry& registry,
 	const tiles3d::TilesetLoadedEvent& event)
 {
@@ -97,39 +97,20 @@ void frame_camera_on_tileset(entt::registry& registry,
 		glm::dvec3(tilesetTransform.matrix * glm::dvec4(bounds.center, 1.0));
 	const double radius = bounds.radius;
 
-	// ECEF frame: "up" points away from the earth centre.
-	const glm::dvec3 radialUp = glm::normalize(center);
-	const glm::dvec3 east =
-		glm::normalize(glm::cross(glm::dvec3(0.0, 0.0, 1.0), radialUp));
-	const glm::dvec3 north = glm::cross(radialUp, east);
-
-	// Look down at the centre from up-and-to-the-south.
-	const glm::dvec3 viewDir = glm::normalize(north - radialUp * 0.5);
-	const float yawDeg =
-		static_cast<float>(glm::degrees(glm::atan(viewDir.x, -viewDir.z)));
-	const float pitchDeg =
-		static_cast<float>(glm::degrees(glm::asin(viewDir.y)));
-
-	for (auto [camera, projection, transform] :
-		registry.view<ActiveCamera, PerspectiveProjection, Transform>().each())
+	for (auto [camera, projection, globe] :
+		registry.view<ActiveCamera, PerspectiveProjection,
+			GlobeCameraController>().each())
 	{
+		globe.target = center;
 		// Back off far enough to fit the bounding sphere, with a little margin.
-		const double distance = 1.3 * radius /
+		globe.distance = 1.3 * radius /
 			glm::sin(0.5 * static_cast<double>(projection.verticalFov));
-		const glm::dvec3 eye = center - viewDir * distance;
+		globe.yawDeg = 0.0f;    // face north
+		globe.pitchDeg = 90.0f; // straight-down (nadir) view
 
-		transform.matrix = glm::inverse(glm::lookAt(eye, center, radialUp));
-		// Reverse-Z with an infinite far plane (see infiniteReverseZPerspective):
-		// only nearPlane matters, and it wants to stay small so flying close to
-		// the cloud doesn't clip it.
+		// Reverse-Z with an infinite far plane: keep the near plane small so
+		// flying close to the cloud doesn't clip it.
 		projection.nearPlane = 1.0f;
-
-		if (FlyCameraController* fly =
-			registry.try_get<FlyCameraController>(camera))
-		{
-			fly->yawDeg = yawDeg;
-			fly->pitchDeg = pitchDeg;
-		}
 	}
 }
 
@@ -149,8 +130,7 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<PerspectiveProjection>(camera);
 	registry.emplace<Transform>(camera);
 	registry.emplace<Relation<RendersTo>>(camera, window);
-	registry.emplace<FlyCameraController>(camera,
-		FlyCameraController{ .movementSpeed = 200.0f });
+	registry.emplace<GlobeCameraController>(camera);
 	registry.emplace<Edl>(camera);
 
 	// Second window/view from an angle — exercises multi-view.
@@ -163,8 +143,7 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<PerspectiveProjection>(camera2);
 	registry.emplace<Transform>(camera2);
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
-	registry.emplace<FlyCameraController>(camera2,
-		FlyCameraController{ .movementSpeed = 200.0f });
+	registry.emplace<GlobeCameraController>(camera2);
 	registry.emplace<Edl>(camera2);
 
 	const entt::entity tileset = registry.create();
