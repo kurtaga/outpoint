@@ -64,10 +64,10 @@ public:
 		const PipelineLayoutDescriptor& descriptor);
 
 	[[nodiscard]] wgpu::RenderPipeline createRenderPipeline(
-		const wgpu::RenderPipelineDescriptor& descriptor);
+		const RenderPipelineDescriptor& descriptor);
 
 	[[nodiscard]] wgpu::ComputePipeline createComputePipeline(
-		const wgpu::ComputePipelineDescriptor& desc);
+		const ComputePipelineDescriptor& descriptor);
 
 	[[nodiscard]] wgpu::QuerySet createQuerySet(
 		const wgpu::QuerySetDescriptor& descriptor);

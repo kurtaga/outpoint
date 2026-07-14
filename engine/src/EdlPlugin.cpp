@@ -69,23 +69,27 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "edl",
 		.layout = { EdlBindGroup::LAYOUT, ViewBindGroup::LAYOUT },
-		.vertexShader = *shader,
-		.vertexEntryPoint = "vertex",
-		.fragmentShader = *shader,
-		.fragmentEntryPoint = "fragment",
-		.colorTargetStates = {
-			graphics::ColorTargetState{
-				.format = ViewColorTargets::FORMAT,
-				.blend = wgpu::BlendState{
-					.color = {
-						.operation = wgpu::BlendOperation::Add,
-						.srcFactor = wgpu::BlendFactor::Dst,
-						.dstFactor = wgpu::BlendFactor::Zero,
-					},
-					.alpha = {
-						.operation = wgpu::BlendOperation::Add,
-						.srcFactor = wgpu::BlendFactor::Zero,
-						.dstFactor = wgpu::BlendFactor::One,
+		.vertex = {
+			.shader = *shader,
+			.entryPoint = "vertex",
+		},
+		.fragment = graphics::FragmentState{
+			.shader = *shader,
+			.entryPoint = "fragment",
+			.colorTargets = {
+				graphics::ColorTargetState{
+					.format = ViewColorTargets::FORMAT,
+					.blend = wgpu::BlendState{
+						.color = {
+							.operation = wgpu::BlendOperation::Add,
+							.srcFactor = wgpu::BlendFactor::Dst,
+							.dstFactor = wgpu::BlendFactor::Zero,
+						},
+						.alpha = {
+							.operation = wgpu::BlendOperation::Add,
+							.srcFactor = wgpu::BlendFactor::Zero,
+							.dstFactor = wgpu::BlendFactor::One,
+						},
 					},
 				},
 			},

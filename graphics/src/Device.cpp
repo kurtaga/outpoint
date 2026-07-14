@@ -104,21 +104,90 @@ wgpu::PipelineLayout Device::createPipelineLayout(
 }
 
 wgpu::RenderPipeline Device::createRenderPipeline(
-	const wgpu::RenderPipelineDescriptor& descriptor)
+	const RenderPipelineDescriptor& descriptor)
 {
-	OP_LOG_TRACE("creating render pipeline '{}'",
-		std::string_view(descriptor.label));
+	OP_LOG_TRACE("creating render pipeline '{}'", descriptor.label);
 
-	return device_.CreateRenderPipeline(&descriptor);
+	std::vector<wgpu::VertexBufferLayout> vertexBuffers;
+	vertexBuffers.reserve(descriptor.vertex.buffers.size());
+	for (const VertexBufferLayout& buffer : descriptor.vertex.buffers)
+	{
+		vertexBuffers.push_back(wgpu::VertexBufferLayout{
+			.stepMode = buffer.stepMode,
+			.arrayStride = buffer.arrayStride,
+			.attributeCount = buffer.attributes.size(),
+			.attributes = buffer.attributes.data(),
+		});
+	}
+
+	std::vector<wgpu::ColorTargetState> colorTargets;
+	wgpu::FragmentState fragment{};
+	if (descriptor.fragment)
+	{
+		colorTargets.reserve(descriptor.fragment->colorTargets.size());
+		for (const ColorTargetState& target : descriptor.fragment->colorTargets)
+		{
+			colorTargets.push_back(wgpu::ColorTargetState{
+				.format = target.format,
+				.blend = target.blend ? &target.blend.value() : nullptr,
+				.writeMask = target.writeMask,
+			});
+		}
+
+		fragment = wgpu::FragmentState{
+			.module = descriptor.fragment->shader,
+			.entryPoint = descriptor.fragment->entryPoint,
+			.constantCount = descriptor.fragment->constants.size(),
+			.constants = descriptor.fragment->constants.data(),
+			.targetCount = colorTargets.size(),
+			.targets = colorTargets.data(),
+		};
+	}
+
+	const wgpu::RenderPipelineDescriptor wgpuDescriptor{
+		.label = descriptor.label,
+		.layout = descriptor.layout,
+		.vertex = {
+			.module = descriptor.vertex.shader,
+			.entryPoint = descriptor.vertex.entryPoint,
+			.constantCount = descriptor.vertex.constants.size(),
+			.constants = descriptor.vertex.constants.data(),
+			.bufferCount = vertexBuffers.size(),
+			.buffers = vertexBuffers.data(),
+		},
+		.primitive = {
+			.topology = descriptor.topology,
+			.frontFace = descriptor.frontFace,
+			.cullMode = descriptor.cullMode,
+		},
+		.depthStencil = descriptor.depthStencilState
+			? &descriptor.depthStencilState.value() : nullptr,
+		.multisample = {
+			.count = descriptor.sampleCount,
+		},
+		.fragment = descriptor.fragment ? &fragment : nullptr,
+	};
+
+	return device_.CreateRenderPipeline(&wgpuDescriptor);
 }
 
 wgpu::ComputePipeline Device::createComputePipeline(
-	const wgpu::ComputePipelineDescriptor& desc)
+	const ComputePipelineDescriptor& descriptor)
 {
-	OP_LOG_TRACE("creating compute pipeline '{}'",
-		std::string_view(desc.label));
+	OP_LOG_TRACE("creating compute pipeline '{}'", descriptor.label);
 
-	return device_.CreateComputePipeline(&desc);
+	const wgpu::ComputePipelineDescriptor wgpuDescriptor{
+		.label = descriptor.label,
+		.layout = descriptor.layout,
+		.compute = {
+			.module = descriptor.shader,
+			.entryPoint = descriptor.entryPoint,
+			.constantCount = descriptor.constants.size(),
+			.constants = descriptor.constants.data(),
+		},
+	};
+
+	return device_.CreateComputePipeline(&wgpuDescriptor);
 }
 
 wgpu::QuerySet Device::createQuerySet(

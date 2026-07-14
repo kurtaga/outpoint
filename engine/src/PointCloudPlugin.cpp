@@ -74,26 +74,34 @@ graphics::RenderPipelineKeyDescriptor specialize_point_cloud_pipeline(
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud",
 		.layout = { ViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT },
-		.vertexShader = *shader,
-		.vertexEntryPoint = "vertex",
-		.vertexStepMode = wgpu::VertexStepMode::Instance,
-		.vertexBufferStride = sizeof(Point),
-		.vertexAttributes = {
-			wgpu::VertexAttribute{
-				.format = wgpu::VertexFormat::Float32x3,
-				.offset = offsetof(Point, position),
-				.shaderLocation = 0,
-			},
-			wgpu::VertexAttribute{
-				.format = wgpu::VertexFormat::Uint32,
-				.offset = offsetof(Point, rgba8),
-				.shaderLocation = 1,
+		.vertex = {
+			.shader = *shader,
+			.entryPoint = "vertex",
+			.buffers = {
+				graphics::VertexBufferLayout{
+					.stepMode = wgpu::VertexStepMode::Instance,
+					.arrayStride = sizeof(Point),
+					.attributes = {
+						wgpu::VertexAttribute{
+							.format = wgpu::VertexFormat::Float32x3,
+							.offset = offsetof(Point, position),
+							.shaderLocation = 0,
+						},
+						wgpu::VertexAttribute{
+							.format = wgpu::VertexFormat::Uint32,
+							.offset = offsetof(Point, rgba8),
+							.shaderLocation = 1,
+						},
+					},
+				},
 			},
 		},
-		.fragmentShader = *shader,
-		.fragmentEntryPoint = "fragment",
-		.colorTargetStates = {
-			graphics::ColorTargetState{ .format = ViewColorTargets::FORMAT },
+		.fragment = graphics::FragmentState{
+			.shader = *shader,
+			.entryPoint = "fragment",
+			.colorTargets = {
+				graphics::ColorTargetState{ .format = ViewColorTargets::FORMAT },
+			},
 		},
 		.depthStencilState = wgpu::DepthStencilState{
 			.format = ViewDepthTarget::FORMAT,
@@ -177,6 +185,7 @@ void PointCloudPlugin::build(Engine& engine)
 	engine.addSystem<Render, Extract>(systems::extract_move<Points>);
 	engine.addSystem<Render, Prepare>(upload_points);
 	engine.addSystem<Render, Draw>(draw_point_clouds);
+
 }
 
 } // namespace engine

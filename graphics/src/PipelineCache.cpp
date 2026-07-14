@@ -42,75 +42,46 @@ wgpu::PipelineLayout PipelineLayoutLoader::operator()(
 wgpu::RenderPipeline RenderPipelineLoader::operator()(
 	const RenderPipelineKey& key, Device& device) const
 {
-	const bool hasVertexBuffer = !key.vertexAttributes.empty();
-
-	const wgpu::VertexBufferLayout vertexBuffer{
-		.stepMode = key.vertexStepMode,
-		.arrayStride = key.vertexBufferStride,
-		.attributeCount = key.vertexAttributes.size(),
-		.attributes = key.vertexAttributes.data(),
-	};
-
-	
-	std::vector<wgpu::ColorTargetState> colorTargets;
-	colorTargets.reserve(key.colorTargetStates.size());
-	for (const ColorTargetState& target : key.colorTargetStates)
-	{
-		colorTargets.push_back(wgpu::ColorTargetState{
-			.format = target.format,
-			.blend = target.blend ? &target.blend.value() : nullptr,
-			.writeMask = target.writeMask,
-		});
-	}
-
-	const wgpu::FragmentState fragment{
-		.module = *key.fragmentShader,
-		.entryPoint = key.fragmentEntryPoint,
-		.constantCount = key.fragmentConstants.size(),
-		.constants = key.fragmentConstants.data(),
-		.targetCount = colorTargets.size(),
-		.targets = colorTargets.data(),
-	};
-
-	const wgpu::RenderPipelineDescriptor wgpuDescriptor{
+	// Resolve the cached handles into the Device-facing descriptor; the Device
+	// owns the wgpu assembly.
+	RenderPipelineDescriptor descriptor{
 		.label = key.label,
 		.layout = *key.layout,
 		.vertex = {
-			.module = *key.vertexShader,
-			.entryPoint = key.vertexEntryPoint,
-			.constantCount = key.vertexConstants.size(),
-			.constants = key.vertexConstants.data(),
-			.bufferCount = hasVertexBuffer ? 1u : 0u,
-			.buffers = hasVertexBuffer ? &vertexBuffer : nullptr,
+			.shader = *key.vertex.shader,
+			.entryPoint = key.vertex.entryPoint,
+			.buffers = key.vertex.buffers,
+			.constants = key.vertex.constants,
 		},
-		.primitive = {
-			.topology = key.topology,
-			.frontFace = key.frontFace,
-			.cullMode = key.cullMode,
-		},
-		.depthStencil =
-			key.depthStencilState ? &key.depthStencilState.value() : nullptr,
-		.multisample = {
-			.count = key.sampleCount,
-		},
-		.fragment = &fragment,
+		.topology = key.topology,
+		.cullMode = key.cullMode,
+		.frontFace = key.frontFace,
+		.depthStencilState = key.depthStencilState,
+		.sampleCount = key.sampleCount,
 	};
 
-	return device.createRenderPipeline(wgpuDescriptor);
+	if (key.fragment)
+	{
+		descriptor.fragment = FragmentState<wgpu::ShaderModule>{
+			.shader = *key.fragment->shader,
+			.entryPoint = key.fragment->entryPoint,
+			.colorTargets = key.fragment->colorTargets,
+			.constants = key.fragment->constants,
+		};
+	}
+
+	return device.createRenderPipeline(descriptor);
 }
 
 wgpu::ComputePipeline ComputePipelineLoader::operator()(
 	const ComputePipelineKey& key, Device& device) const
 {
-	return device.createComputePipeline(wgpu::ComputePipelineDescriptor{
+	return device.createComputePipeline(ComputePipelineDescriptor{
 		.label = key.label,
 		.layout = *key.layout,
-		.compute = {
-			.module = *key.shader,
-			.entryPoint = key.entryPoint,
-			.constantCount = key.constants.size(),
-			.constants = key.constants.data(),
-		},
+		.shader = *key.shader,
+		.entryPoint = key.entryPoint,
+		.constants = key.constants,
 	});
 }
 
@@ -147,22 +118,32 @@ core::Cached<wgpu::RenderPipeline> PipelineCache::load(
 		layoutKey.cachedLayouts.push_back(load(bindGroupLayout));
 	}
 
+	VertexState<core::Cached<wgpu::ShaderModule>> vertex{
+		.shader = load(keyDescriptor.vertex.shader),
+		.entryPoint = keyDescriptor.vertex.entryPoint,
+		.buffers = keyDescriptor.vertex.buffers,
+		.constants = keyDescriptor.vertex.constants,
+	};
+
+	std::optional<FragmentState<core::Cached<wgpu::ShaderModule>>> fragment;
+	if (keyDescriptor.fragment)
+	{
+		fragment = FragmentState<core::Cached<wgpu::ShaderModule>>{
+			.shader = load(keyDescriptor.fragment->shader),
+			.entryPoint = keyDescriptor.fragment->entryPoint,
+			.colorTargets = keyDescriptor.fragment->colorTargets,
+			.constants = keyDescriptor.fragment->constants,
+		};
+	}
+
 	// TODO: this reallocates vectors (when just copying the fields),
 	// Think about a different approach,
 	// maybe two different structs (not just templated differences).
 	const RenderPipelineKey pipelineKey{
 		.label = keyDescriptor.label,
 		.layout = load(layoutKey),
-		.vertexShader = load(keyDescriptor.vertexShader),
-		.vertexEntryPoint = keyDescriptor.vertexEntryPoint,
-		.vertexStepMode = keyDescriptor.vertexStepMode,
-		.vertexBufferStride = keyDescriptor.vertexBufferStride,
-		.vertexAttributes = keyDescriptor.vertexAttributes,
-		.vertexConstants = keyDescriptor.vertexConstants,
-		.fragmentShader = load(keyDescriptor.fragmentShader),
-		.fragmentEntryPoint = keyDescriptor.fragmentEntryPoint,
-		.colorTargetStates = keyDescriptor.colorTargetStates,
-		.fragmentConstants = keyDescriptor.fragmentConstants,
+		.vertex = std::move(vertex),
+		.fragment = std::move(fragment),
 		.topology = keyDescriptor.topology,
 		.cullMode = keyDescriptor.cullMode,
 		.frontFace = keyDescriptor.frontFace,
@@ -275,36 +256,42 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 
 	core::hash::field(seed, key.layout.id);
 
-	core::hash::field(seed, key.vertexShader.id);
-	core::hash::field(seed, key.vertexEntryPoint);
-	core::hash::field(seed, key.vertexStepMode);
-	core::hash::field(seed, key.vertexBufferStride);
-	for (const wgpu::VertexAttribute& attribute : key.vertexAttributes)
+	core::hash::field(seed, key.vertex.shader.id);
+	core::hash::field(seed, key.vertex.entryPoint);
+	for (const graphics::VertexBufferLayout& buffer : key.vertex.buffers)
 	{
-		core::hash::field(seed, attribute.format);
-		core::hash::field(seed, attribute.offset);
-		core::hash::field(seed, attribute.shaderLocation);
-	}
-	hash_constants(seed, key.vertexConstants);
-
-	core::hash::field(seed, key.fragmentShader.id);
-	core::hash::field(seed, key.fragmentEntryPoint);
-
-	for (const graphics::ColorTargetState& target : key.colorTargetStates)
-	{
-		core::hash::field(seed, target.format);
-		core::hash::field(seed, target.writeMask);
-		if (target.blend)
+		core::hash::field(seed, buffer.stepMode);
+		core::hash::field(seed, buffer.arrayStride);
+		for (const wgpu::VertexAttribute& attribute : buffer.attributes)
 		{
-			core::hash::field(seed, target.blend->color.operation);
-			core::hash::field(seed, target.blend->color.srcFactor);
-			core::hash::field(seed, target.blend->color.dstFactor);
-			core::hash::field(seed, target.blend->alpha.operation);
-			core::hash::field(seed, target.blend->alpha.srcFactor);
-			core::hash::field(seed, target.blend->alpha.dstFactor);
+			core::hash::field(seed, attribute.format);
+			core::hash::field(seed, attribute.offset);
+			core::hash::field(seed, attribute.shaderLocation);
 		}
 	}
-	hash_constants(seed, key.fragmentConstants);
+	hash_constants(seed, key.vertex.constants);
+
+	if (key.fragment)
+	{
+		core::hash::field(seed, key.fragment->shader.id);
+		core::hash::field(seed, key.fragment->entryPoint);
+
+		for (const graphics::ColorTargetState& target : key.fragment->colorTargets)
+		{
+			core::hash::field(seed, target.format);
+			core::hash::field(seed, target.writeMask);
+			if (target.blend)
+			{
+				core::hash::field(seed, target.blend->color.operation);
+				core::hash::field(seed, target.blend->color.srcFactor);
+				core::hash::field(seed, target.blend->color.dstFactor);
+				core::hash::field(seed, target.blend->alpha.operation);
+				core::hash::field(seed, target.blend->alpha.srcFactor);
+				core::hash::field(seed, target.blend->alpha.dstFactor);
+			}
+		}
+		hash_constants(seed, key.fragment->constants);
+	}
 
 	core::hash::field(seed, key.topology);
 	core::hash::field(seed, key.cullMode);

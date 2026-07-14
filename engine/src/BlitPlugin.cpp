@@ -65,12 +65,16 @@ graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "blit",
 		.layout = { BlitBindGroup::LAYOUT },
-		.vertexShader = *shader,
-		.vertexEntryPoint = "vertex",
-		.fragmentShader = *shader,
-		.fragmentEntryPoint = "fragment",
-		.colorTargetStates = {
-			graphics::ColorTargetState{ .format = colorFormat },
+		.vertex = {
+			.shader = *shader,
+			.entryPoint = "vertex",
+		},
+		.fragment = graphics::FragmentState{
+			.shader = *shader,
+			.entryPoint = "fragment",
+			.colorTargets = {
+				graphics::ColorTargetState{ .format = colorFormat },
+			},
 		},
 	};
 }

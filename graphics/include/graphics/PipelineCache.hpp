@@ -59,46 +59,11 @@ struct PipelineLayoutLoader
 		const PipelineLayoutKey& key, Device& device) const;
 };
 
-struct ColorTargetState
-{
-	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
-	std::optional<wgpu::BlendState> blend;
-	wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
-};
-
-template<typename Layout, typename Shader>
-struct BasicRenderPipelineKey
-{
-	std::string_view label;
-
-	Layout layout;
-
-	Shader vertexShader;
-	std::string_view vertexEntryPoint;
-	// TODO: currently only supporting one vertex buffer.
-	wgpu::VertexStepMode vertexStepMode = wgpu::VertexStepMode::Vertex;
-	uint64_t vertexBufferStride = 0;
-	std::vector<wgpu::VertexAttribute> vertexAttributes;
-	std::vector<wgpu::ConstantEntry> vertexConstants;
-
-	Shader fragmentShader;
-	std::string_view fragmentEntryPoint;
-	std::vector<ColorTargetState> colorTargetStates;
-	std::vector<wgpu::ConstantEntry> fragmentConstants;
-
-	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
-	wgpu::CullMode cullMode = wgpu::CullMode::None;
-	wgpu::FrontFace frontFace = wgpu::FrontFace::CCW;
-	std::optional<wgpu::DepthStencilState> depthStencilState;
-
-	uint32_t sampleCount = 1;
-};
-
-using RenderPipelineKeyDescriptor = BasicRenderPipelineKey<
+using RenderPipelineKeyDescriptor = BasicRenderPipelineDescriptor<
 	std::vector<BindGroupLayoutDescriptor>,
 	ShaderModuleKey>;
 
-using RenderPipelineKey = BasicRenderPipelineKey<
+using RenderPipelineKey = BasicRenderPipelineDescriptor<
 	core::Cached<wgpu::PipelineLayout>,
 	core::Cached<wgpu::ShaderModule>>;
 
@@ -110,23 +75,11 @@ struct RenderPipelineLoader
 		const RenderPipelineKey& key, Device& device) const;
 };
 
-template<typename Layout, typename Shader>
-struct BasicComputePipelineKey
-{
-	std::string_view label;
-
-	Layout layout;
-
-	Shader shader;
-	std::string_view entryPoint;
-	std::vector<wgpu::ConstantEntry> constants;
-};
-
-using ComputePipelineKeyDescriptor = BasicComputePipelineKey<
+using ComputePipelineKeyDescriptor = BasicComputePipelineDescriptor<
 	std::vector<BindGroupLayoutDescriptor>,
 	ShaderModuleKey>;
 
-using ComputePipelineKey = BasicComputePipelineKey<
+using ComputePipelineKey = BasicComputePipelineDescriptor<
 	core::Cached<wgpu::PipelineLayout>,
 	core::Cached<wgpu::ShaderModule>>;
 

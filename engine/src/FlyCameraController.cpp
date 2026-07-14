@@ -8,7 +8,7 @@ namespace engine
 {
 
 // TODO: this should be a shared constexpr somewhere central.
-constexpr glm::dvec3 WORLD_UP{ 0.0, 1.0, 0.0 };
+constexpr glm::dvec3 WORLD_UP{ 0.0, 0.0, 1.0 };
 
 Transform FlyCameraController::update(const Transform& current,
 	const CameraControllerInput& input)

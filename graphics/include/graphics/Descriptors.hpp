@@ -20,6 +20,23 @@ struct BindGroupDescriptor
 	std::span<const wgpu::BindGroupEntry> entries;
 };
 
+namespace entry
+{
+
+[[nodiscard]] inline wgpu::BindGroupEntry buffer(uint32_t binding,
+	const wgpu::Buffer& buffer, uint64_t size = wgpu::kWholeSize,
+	uint64_t offset = 0)
+{
+	return wgpu::BindGroupEntry{
+		.binding = binding,
+		.buffer = buffer,
+		.offset = offset,
+		.size = size,
+	};
+}
+
+} // namespace entry
+
 struct BindGroupLayoutDescriptor
 {
 	std::string_view label;
@@ -60,23 +77,6 @@ namespace layout_entry
 
 } // namespace layout_entry
 
-namespace entry
-{
-
-[[nodiscard]] inline wgpu::BindGroupEntry buffer(uint32_t binding,
-	const wgpu::Buffer& buffer, uint64_t size = wgpu::kWholeSize,
-	uint64_t offset = 0)
-{
-	return wgpu::BindGroupEntry{
-		.binding = binding,
-		.buffer = buffer,
-		.offset = offset,
-		.size = size,
-	};
-}
-
-} // namespace entry
-
 struct ShaderModuleDescriptor
 {
 	std::string_view label;
@@ -88,5 +88,72 @@ struct PipelineLayoutDescriptor
 	std::string_view label;
 	std::vector<wgpu::BindGroupLayout> bindGroupLayouts;
 };
+
+struct ColorTargetState
+{
+	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
+	std::optional<wgpu::BlendState> blend;
+	wgpu::ColorWriteMask writeMask = wgpu::ColorWriteMask::All;
+};
+
+struct VertexBufferLayout
+{
+	wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
+	uint64_t arrayStride = 0;
+	std::vector<wgpu::VertexAttribute> attributes;
+};
+
+template<typename Shader>
+struct VertexState
+{
+	Shader shader;
+	std::string_view entryPoint;
+	std::vector<VertexBufferLayout> buffers;
+	std::vector<wgpu::ConstantEntry> constants;
+};
+
+template<typename Shader>
+struct FragmentState
+{
+	Shader shader;
+	std::string_view entryPoint;
+	std::vector<ColorTargetState> colorTargets;
+	std::vector<wgpu::ConstantEntry> constants;
+};
+
+template<typename Layout, typename Shader>
+struct BasicRenderPipelineDescriptor
+{
+	std::string_view label;
+
+	Layout layout;
+
+	VertexState<Shader> vertex;
+	std::optional<FragmentState<Shader>> fragment;
+
+	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
+	wgpu::CullMode cullMode = wgpu::CullMode::None;
+	wgpu::FrontFace frontFace = wgpu::FrontFace::CCW;
+	std::optional<wgpu::DepthStencilState> depthStencilState;
+
+	uint32_t sampleCount = 1;
+};
+
+template<typename Layout, typename Shader>
+struct BasicComputePipelineDescriptor
+{
+	std::string_view label;
+
+	Layout layout;
+
+	Shader shader;
+	std::string_view entryPoint;
+	std::vector<wgpu::ConstantEntry> constants;
+};
+
+using RenderPipelineDescriptor =
+	BasicRenderPipelineDescriptor<wgpu::PipelineLayout, wgpu::ShaderModule>;
+using ComputePipelineDescriptor =
+	BasicComputePipelineDescriptor<wgpu::PipelineLayout, wgpu::ShaderModule>;
 
 } // namespace graphics
