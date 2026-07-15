@@ -8,7 +8,7 @@
 
 #include "engine/Engine.hpp"
 #include "engine/SurfacePlugin.hpp"
-#include "engine/Assets.hpp"
+#include "core/Assets.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
@@ -58,19 +58,19 @@ struct BlitBindGroup
 graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
 	entt::registry& registry, wgpu::TextureFormat colorFormat)
 {
-	const Asset<graphics::ShaderModuleKey> shader =
-		registry.ctx().get<Assets<ShaderModuleKeyLoader>>()
-			.loadPersistent("engine://shaders/post_process/blit.wgsl");
+	const graphics::ShaderModuleKey shader{
+		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
+			.loadPersistent("engine://shaders/post_process/blit.wgsl") };
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "blit",
 		.layout = { BlitBindGroup::LAYOUT },
 		.vertex = {
-			.shader = *shader,
+			.shader = shader,
 			.entryPoint = "vertex",
 		},
 		.fragment = graphics::FragmentState{
-			.shader = *shader,
+			.shader = shader,
 			.entryPoint = "fragment",
 			.colorTargets = {
 				graphics::ColorTargetState{ .format = colorFormat },
@@ -88,12 +88,14 @@ void prepare_blit_bind_groups(entt::registry& registry)
 	for (auto [entity, colorTarget] : registry.view<ViewColorTargets>().each())
 	{
 		if (auto* existing = registry.try_get<BlitBindGroup>(entity);
-			existing && existing->currentCachedTextureId == colorTarget.current().id)
+			existing &&
+			existing->currentCachedTextureId == colorTarget.current().id)
 		{
 			continue; // source unchanged, reuse bind group
 		}
 
-		registry.emplace_or_replace<BlitBindGroup>(entity, colorTarget.current().id,
+		registry.emplace_or_replace<BlitBindGroup>(entity,
+			colorTarget.current().id,
 			device.createBindGroup(graphics::BindGroupDescriptor{
 				.label = type::label<BlitBindGroup>(),
 				.layout = *pipelineCache.load(BlitBindGroup::LAYOUT),

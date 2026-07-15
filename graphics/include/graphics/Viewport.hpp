@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 #include <glm/glm.hpp>
@@ -11,7 +12,8 @@ namespace graphics
 // Defines the region of the render target to draw into.
 struct Viewport
 {
-    // WebGPU's setViewport() takes floats.
+    // WebGPU's setViewport() takes floats,
+    // as it's a map in NDC continuous space.
     // Thus use floats (no casting).
     float x = 0.0f;
     float y = 0.0f;
@@ -41,6 +43,25 @@ struct Viewport
     [[nodiscard]] float aspectRatio() const noexcept
     {
         return height > 0.0f ? width / height : 1.0f;
+    }
+
+    // No drawable area (e.g. a minimized window).
+    [[nodiscard]] bool isEmpty() const noexcept
+    {
+        return width <= 0.0f || height <= 0.0f;
+    }
+
+	// TODO: rethink this and make better API or comments explaining,
+	// this float (continuous) vs uint32_t (pixels) distinction.
+    // Rounded integer dimensions (for sizing textures).
+    [[nodiscard]] uint32_t widthPixels() const noexcept
+    {
+        return static_cast<uint32_t>(std::round(width));
+    }
+
+    [[nodiscard]] uint32_t heightPixels() const noexcept
+    {
+        return static_cast<uint32_t>(std::round(height));
     }
 
     [[nodiscard]] bool containsPixel(float px, float py) const noexcept

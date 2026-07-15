@@ -9,11 +9,11 @@ fn unpack_rgba(packedColor: u32) -> vec4f
     return vec4f(r, g, b, a);
 }
 
-fn translation_relative_to_eye(positionHigh: vec3f, positionLow: vec3f,
-    eyePositionHigh: vec3f, eyePositionLow: vec3f) -> vec3f
+fn relative_translation(positionHigh: vec3f, positionLow: vec3f,
+    viewPositionHigh: vec3f, viewPositionLow: vec3f) -> vec3f
 {
-    let highDifference = positionHigh - eyePositionHigh;
-    let lowDifference = positionLow - eyePositionLow;
+    let highDifference = positionHigh - viewPositionHigh;
+    let lowDifference = positionLow - viewPositionLow;
 
     return highDifference + lowDifference;
 }

@@ -1,5 +1,6 @@
 #include "engine://shaders/common/view.wgsl"
 #include "engine://shaders/common/utils.wgsl"
+#include "engine://shaders/common/fullscreen.wgsl"
 
 struct Edl {
 	strength: f32,
@@ -22,23 +23,14 @@ const NEIGHBOURS = array<vec2i, 8>(
 	vec2i( 1,  1),
 );
 
-struct VertexOutput {
-	@builtin(position) position: vec4f,
-}
-
 @vertex
-fn vertex(@builtin(vertex_index) id: u32) -> VertexOutput {
-	// Fullscreen triangle.
-	let uv = vec2f(f32((id << 1u) & 2u), f32(id & 2u));
-
-	var out: VertexOutput;
-	out.position = vec4f(uv * 2.0 - 1.0, 0.0, 1.0);
-	return out;
+fn vertex(@builtin(vertex_index) id: u32) -> @builtin(position) vec4f {
+	return fullscreen_vertex_position(id);
 }
 
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4f {
-	let coord = vec2i(in.position.xy);
+fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
+	let coord = vec2i(position.xy);
 	let maxCoord = vec2i(textureDimensions(depthTexture)) - vec2i(1);
 
 	let reciprocalDepth = textureLoad(depthTexture, coord, 0);

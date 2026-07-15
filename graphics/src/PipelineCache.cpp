@@ -1,21 +1,26 @@
 #include "graphics/PipelineCache.hpp"
 
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "core/Hash.hpp"
 #include "graphics/Device.hpp"
+#include "graphics/ShaderPreprocessor.hpp"
 
 namespace graphics
 {
 
-wgpu::ShaderModule ShaderModuleLoader::operator()(
-	const ShaderModuleKey& key, Device& device) const
+wgpu::ShaderModule ShaderModuleLoader::operator()(const ShaderModuleKey& key,
+	Device& device, core::Assets<ShaderLoader>& assets) const
 {
+	const std::string preprocessed =
+		shader::preprocess(key.shader, assets, key.defines);
+
 	return device.createShaderModule(ShaderModuleDescriptor{
-		.label = key.label,
-		.code = key.code,
+		.label = key.shader->uri,
+		.code = preprocessed,
 	});
 }
 
@@ -42,8 +47,6 @@ wgpu::PipelineLayout PipelineLayoutLoader::operator()(
 wgpu::RenderPipeline RenderPipelineLoader::operator()(
 	const RenderPipelineKey& key, Device& device) const
 {
-	// Resolve the cached handles into the Device-facing descriptor; the Device
-	// owns the wgpu assembly.
 	RenderPipelineDescriptor descriptor{
 		.label = key.label,
 		.layout = *key.layout,
@@ -85,8 +88,9 @@ wgpu::ComputePipeline ComputePipelineLoader::operator()(
 	});
 }
 
-PipelineCache::PipelineCache(Device& device)
-	: device_(device)
+PipelineCache::PipelineCache(Device& device,
+	core::Assets<ShaderLoader>& shaderAssets)
+	: device_(device), shaderAssets_(shaderAssets)
 {
 }
 
@@ -105,7 +109,7 @@ core::Cached<wgpu::PipelineLayout> PipelineCache::load(
 core::Cached<wgpu::ShaderModule> PipelineCache::load(
 	const ShaderModuleKey& key)
 {
-	return shaderModuleCache_.load(key, device_);
+	return shaderModuleCache_.load(key, device_, shaderAssets_);
 }
 
 core::Cached<wgpu::RenderPipeline> PipelineCache::load(
@@ -178,7 +182,7 @@ core::Cached<wgpu::ComputePipeline> PipelineCache::load(
 
 } // namespace graphics
 
-namespace
+namespace // anonymous
 {
 
 void hash_constants(std::size_t& seed,
@@ -199,13 +203,22 @@ void hash_constants(std::size_t& seed,
 	}
 }
 
-} // namespace
+} // anonymous namespace
 
 std::size_t std::hash<graphics::ShaderModuleKey>::operator()(
 	const graphics::ShaderModuleKey& key) const
 {
-	// The code is hashed once upstream (at asset load) into key.hash.
-	return key.hash;
+	std::size_t seed = 0;
+
+	core::hash::field(seed, key.shader.id);
+
+	// XOR so the define set hashes order-independently.
+	for (const std::string& define : key.defines)
+	{
+		seed ^= std::hash<std::string>{}(define);
+	}
+
+	return seed;
 }
 
 std::size_t std::hash<graphics::BindGroupLayoutDescriptor>::operator()(

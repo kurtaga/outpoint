@@ -1,17 +1,20 @@
 #pragma once
 
+#include <string_view>
+#include <unordered_set>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include <webgpu/webgpu_cpp.h>
 
 #include "core/Cache.hpp"
+#include "core/Assets.hpp"
 #include "graphics/Descriptors.hpp"
+#include "graphics/ShaderLoader.hpp"
 
 namespace graphics
 {
@@ -25,17 +28,16 @@ class Device;
 
 struct ShaderModuleKey
 {
-	std::string_view label;
-	std::string code;
-	size_t hash = 0;
+	core::Asset<Shader> shader;
+	std::unordered_set<std::string> defines;
 };
 
 struct ShaderModuleLoader
 {
 	using result_type = wgpu::ShaderModule;
 
-	[[nodiscard]] result_type operator()(
-		const ShaderModuleKey& key, Device& device) const;
+	[[nodiscard]] result_type operator()(const ShaderModuleKey& key,
+		Device& device, core::Assets<ShaderLoader>& assets) const;
 };
 
 struct BindGroupLayoutLoader
@@ -91,10 +93,15 @@ struct ComputePipelineLoader
 		const ComputePipelineKey& key, Device& device) const;
 };
 
+// TODO: PipelineCache became sort of a god object.
+// It could possibly be more integrated into engine module
+// and ecs architecture. Just for example, shader sources could be
+// main world entities, extract uses thread pool to preprocess and compile them
+// and puts the shader module into render world.
 class PipelineCache
 {
 public:
-	explicit PipelineCache(Device& device);
+	PipelineCache(Device& device, core::Assets<ShaderLoader>& shaderAssets);
 
 	[[nodiscard]] const core::Cached<wgpu::BindGroupLayout>& load(
 		const BindGroupLayoutDescriptor& descriptor);
@@ -114,6 +121,7 @@ private:
 
 	Device& device_;
 
+	core::Assets<ShaderLoader>& shaderAssets_;
 	core::Cache<ShaderModuleLoader> shaderModuleCache_;
 	core::Cache<BindGroupLayoutLoader> bindGroupLayoutCache_;
 	core::Cache<PipelineLayoutLoader> pipelineLayoutCache_;

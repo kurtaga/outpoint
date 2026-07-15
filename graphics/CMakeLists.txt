@@ -2,7 +2,7 @@ add_library(graphics STATIC
     src/WgpuInstance.cpp
     src/Surface.cpp
     src/Device.cpp
-    src/WgslPreprocessor.cpp
+    src/ShaderPreprocessor.cpp
     src/PipelineCache.cpp
     src/CommandEncoder.cpp
     src/GpuProfiler.cpp

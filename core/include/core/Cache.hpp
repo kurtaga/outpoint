@@ -33,6 +33,8 @@ template<typename Loader>
 class Cache
 {
 public:
+	// "typename" keyword says "trust me, it's a type".
+	// TODO: understand better when exactly we need it when using templates.
 	using value_type = typename Loader::result_type;
 
 	template<Hashable Key, typename... Args>

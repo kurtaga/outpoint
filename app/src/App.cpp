@@ -132,6 +132,9 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Relation<RendersTo>>(camera, window);
 	registry.emplace<GlobeCameraController>(camera);
 	registry.emplace<Edl>(camera);
+	// Present enables high-quality blended point-cloud rendering for this view
+	// (default depthThreshold = 1%, the Schütz 2019 value).
+	registry.emplace<PointCloudAppearance>(camera);
 
 	// Second window/view from an angle — exercises multi-view.
 	const entt::entity window2 = registry.create();
@@ -144,7 +147,7 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Transform>(camera2);
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
 	registry.emplace<GlobeCameraController>(camera2);
-	registry.emplace<Edl>(camera2);
+	// No PointCloudAppearance → this view renders point clouds simple.
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<Transform>(tileset);
@@ -153,6 +156,8 @@ void setup_scene(entt::registry& registry)
 			.assetId = 4513857, // stadium
 			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
 		},
+		// Aggressive refinement — load much finer detail (more points).
+		.maximumScreenSpaceError = 2.0,
 	});
 }
 

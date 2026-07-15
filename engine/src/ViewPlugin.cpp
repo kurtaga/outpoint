@@ -45,13 +45,11 @@ void prepare_view_buffers(entt::registry& registry)
 			.forward = view.viewRotationToWorld[2] * -1.0f,
 			.up = view.viewRotationToWorld[1],
 			.nearPlane = view.nearPlane,
-			.width = static_cast<uint32_t>(view.viewport.width),
-			.height = static_cast<uint32_t>(view.viewport.height),
+			.width = view.viewport.widthPixels(),
+			.height = view.viewport.heightPixels(),
 			.focalLengthPixels = {
-				view.viewToClip[0][0] *
-					static_cast<float>(view.viewport.width) * 0.5f,
-				view.viewToClip[1][1] *
-					static_cast<float>(view.viewport.height) * 0.5f,
+				view.viewToClip[0][0] * view.viewport.width * 0.5f,
+				view.viewToClip[1][1] * view.viewport.height * 0.5f,
 			},
 		});
 
@@ -94,11 +92,7 @@ void prepare_view_targets(entt::registry& registry)
 
 	for (auto [entity, view] : registry.view<View>().each())
 	{
-		const auto width =
-			static_cast<uint32_t>(std::round(view.viewport.width));
-		const auto height =
-			 static_cast<uint32_t>(std::round(view.viewport.height));
-		if (width == 0 || height == 0)
+		if (view.viewport.isEmpty())
 		{
 			continue;
 		}
@@ -107,11 +101,12 @@ void prepare_view_targets(entt::registry& registry)
 		graphics::TextureKey colorKey{
 			.usage = wgpu::TextureUsage::RenderAttachment |
 				wgpu::TextureUsage::TextureBinding,
-			.width = width,
-			.height = height,
+			.width = view.viewport.widthPixels(),
+			.height = view.viewport.heightPixels(),
 			.depthOrArrayLayers = 1,
 			.format = ViewColorTargets::FORMAT,
 		};
+
 		// Distinct labels give the two targets distinct keys,
 		// so each is its own cache bucket and their
 		// identities are stable regardless of acquire order.
@@ -125,8 +120,8 @@ void prepare_view_targets(entt::registry& registry)
 				.label = "view_depth_target",
 				.usage = wgpu::TextureUsage::RenderAttachment |
 					wgpu::TextureUsage::TextureBinding,
-				.width = width,
-				.height = height,
+				.width = view.viewport.widthPixels(),
+				.height = view.viewport.heightPixels(),
 				.depthOrArrayLayers = 1,
 				.format = ViewDepthTarget::FORMAT,
 			}),

@@ -1,47 +1,35 @@
-#include "engine://shaders/common/view.wgsl"
-#include "engine://shaders/common/object.wgsl"
-#include "engine://shaders/common/utils.wgsl"
+#include "engine://shaders/point_cloud/billboard.wgsl"
 
 @group(0) @binding(0) var<uniform> view: View;
 @group(1) @binding(0) var<storage, read> object: Object;
-
-// Quad corners for billboards.
-const QUAD_CORNERS = array<vec2f, 6>(
-    vec2f(-1.0, -1.0),
-    vec2f( 1.0, -1.0),
-    vec2f(-1.0,  1.0),
-    vec2f( 1.0, -1.0),
-    vec2f( 1.0,  1.0),
-    vec2f(-1.0,  1.0),
-);
 
 struct VertexInput {
     @location(0) position: vec3f,
 }
 
+struct VertexOutput {
+    @builtin(position) position: vec4f,
+    @location(0) offset: vec2f, // quad-local corner in [-1, 1]
+}
+
 @vertex
 fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput)
--> @builtin(position) vec4f {
-    let corner = QUAD_CORNERS[vertexIndex % 6];
+    -> VertexOutput {
+    let offset = quad_vertex(vertexIndex);
 
-    // Rotate/scale the local point, then place it relative to the eye. The
-    // large object and eye positions cancel in the high/low subtraction, so no
-    // absolute world coordinate is ever built in f32 (relative-to-eye).
-    let rotated = (object.localToWorldRotationScale * vec4f(in.position, 1.0)).xyz;
-    let relativeTranslation = rotated + relative_translation(
-        object.positionHigh, object.positionLow,
-        view.positionHigh, view.positionLow);
+    var out: VertexOutput;
+    // TODO: pass billboard size through consts or a uniform.
+    out.position = billboard_vertex_position(view, object, in.position, offset,
+        0.05, 0.001);
+    out.offset = offset;
+    return out;
+}
 
-    // Billboard: view-aligned quad.
-    let toCamera = -view.forward;
-    let right = normalize(cross(view.up, toCamera));
-    let up = cross(toCamera, right);
-
-    // Point size: base + gentle distance scaling so far points stay visible.
-    let dist = length(relativeTranslation);
-    let pointSize = 0.05 + dist * 0.001;
-    let cornerOffset = (right * corner.x + up * corner.y) * pointSize;
-    let finalPosition = relativeTranslation + cornerOffset;
-
-    return view.viewToClip * (view.worldToViewRotation * vec4f(finalPosition, 1.0));
+// Depth only, round splat: carve the disc so the pre-pass surface matches the
+// accumulate pass and no square corner writes a spurious nearer depth.
+@fragment
+fn fragment(in: VertexOutput) {
+    if (dot(in.offset, in.offset) > 1.0) {
+        discard;
+    }
 }

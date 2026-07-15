@@ -1,5 +1,6 @@
 // Fullscreen-triangle blit: samples a source texture and writes it to the
 // bound color target. Draw with 3 vertices and no vertex buffer.
+#include "engine://shaders/common/fullscreen.wgsl"
 
 struct VertexOutput {
     @builtin(position) position: vec4f,
@@ -8,21 +9,13 @@ struct VertexOutput {
 
 @vertex
 fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
-    // One oversized triangle covering clip space [-1, 1]; the off-screen
-    // portion is clipped away, so it acts as a fullscreen quad.
-    const CORNERS = array<vec2f, 3>(
-        vec2f(-1.0, -1.0),
-        vec2f( 3.0, -1.0),
-        vec2f(-1.0,  3.0),
-    );
-
-    let corner = CORNERS[vertexIndex];
+    let position = fullscreen_vertex_position(vertexIndex);
 
     var out: VertexOutput;
-    out.position = vec4f(corner, 0.0, 1.0);
+    out.position = position;
     // Clip space [-1, 1] -> texture UV [0, 1], flipping Y (clip is Y-up,
     // texture space is Y-down).
-    out.uv = corner * vec2f(0.5, -0.5) + vec2f(0.5, 0.5);
+    out.uv = position.xy * vec2f(0.5, -0.5) + vec2f(0.5, 0.5);
     return out;
 }
 

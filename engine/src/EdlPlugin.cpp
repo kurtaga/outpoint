@@ -7,7 +7,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "engine/Engine.hpp"
-#include "engine/Assets.hpp"
+#include "core/Assets.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
@@ -62,19 +62,19 @@ struct EdlBindGroup
 graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 	entt::registry& registry)
 {
-	const Asset<graphics::ShaderModuleKey> shader =
-		registry.ctx().get<Assets<ShaderModuleKeyLoader>>()
-			.loadPersistent("engine://shaders/post_process/edl.wgsl");
+	const graphics::ShaderModuleKey shader{
+		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
+			.loadPersistent("engine://shaders/post_process/edl.wgsl") };
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "edl",
 		.layout = { EdlBindGroup::LAYOUT, ViewBindGroup::LAYOUT },
 		.vertex = {
-			.shader = *shader,
+			.shader = shader,
 			.entryPoint = "vertex",
 		},
 		.fragment = graphics::FragmentState{
-			.shader = *shader,
+			.shader = shader,
 			.entryPoint = "fragment",
 			.colorTargets = {
 				graphics::ColorTargetState{

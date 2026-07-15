@@ -68,13 +68,6 @@ void end_draw(entt::registry& registry);
 
 } // namespace systems
 
-struct ShaderModuleKeyLoader
-{
-	const core::FileSystem& fileSystem;
-
-	graphics::ShaderModuleKey operator()(std::string_view uri) const;
-};
-
 struct RenderPlugin
 {
 	void require(Engine& engine);
