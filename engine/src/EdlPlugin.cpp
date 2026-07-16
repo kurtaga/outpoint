@@ -10,6 +10,7 @@
 #include "core/Assets.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
+#include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "graphics/Device.hpp"
@@ -23,33 +24,34 @@ namespace engine
 namespace // anonymous
 {
 
-struct EdlGpu
+struct EdlSettingsGpu
 {
 	float strength = 100.0f;
 	float radiusPixels = 1.0f;
 	float _pad[2] = { 0.0f, 0.0f };
 };
-static_assert(sizeof(EdlGpu) % 16 == 0);
+static_assert(sizeof(EdlSettingsGpu) % 16 == 0);
 
-struct EdlBindGroup
+struct EdlViewBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
 		.label = "edl",
 		.entries = {
-			wgpu::BindGroupLayoutEntry{
-				.binding = 0,
-				.visibility = wgpu::ShaderStage::Fragment,
-				.texture = wgpu::TextureBindingLayout{
-					.sampleType = wgpu::TextureSampleType::Depth,
-					.viewDimension = wgpu::TextureViewDimension::e2D,
-				},
-			},
+			VIEW_LAYOUT_ENTRY,
 			wgpu::BindGroupLayoutEntry{
 				.binding = 1,
 				.visibility = wgpu::ShaderStage::Fragment,
 				.buffer = wgpu::BufferBindingLayout{
 					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(EdlGpu),
+					.minBindingSize = sizeof(EdlSettingsGpu),
+				},
+			},
+			wgpu::BindGroupLayoutEntry{
+				.binding = 2,
+				.visibility = wgpu::ShaderStage::Fragment,
+				.texture = wgpu::TextureBindingLayout{
+					.sampleType = wgpu::TextureSampleType::Depth,
+					.viewDimension = wgpu::TextureViewDimension::e2D,
 				},
 			},
 		},
@@ -58,6 +60,69 @@ struct EdlBindGroup
 	size_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 };
+
+void prepare_buffers(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+
+	for (auto [entity, settings] : registry.view<EdlSettings>().each())
+	{
+		auto& valueBufer =
+			registry.get_or_emplace<graphics::ValueBuffer<EdlSettingsGpu>>(
+				entity, graphics::ValueBufferDescriptor{ .label = "edl_settings" });
+
+		valueBufer.set(EdlSettingsGpu{
+			.strength = settings.strength,
+			.radiusPixels = settings.radiusPixels,
+		});
+		
+		valueBufer.flush(device);
+	}
+}
+
+void prepare_bind_groups(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+
+	for (auto [entity, valueBufer, viewBuffer, depth] :
+		registry.view<graphics::ValueBuffer<EdlSettingsGpu>,
+			graphics::ValueBuffer<ViewGpu>, ViewDepthTarget>().each())
+	{
+		auto* existing = registry.try_get<EdlViewBindGroup>(entity);
+		if (existing &&
+			existing->currentCachedTextureId == depth.cachedTexture.id)
+		{
+			// Depth texture exists and is unchanged, thus reuse bind group.
+			continue;
+		}
+
+		registry.emplace_or_replace<EdlViewBindGroup>(entity,
+			depth.cachedTexture.id,
+			device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = type::label<EdlViewBindGroup>(),
+				.layout = *pipelineCache.load(EdlViewBindGroup::LAYOUT),
+				.entries = std::array{
+					wgpu::BindGroupEntry{
+						.binding = 0,
+						.buffer = static_cast<wgpu::Buffer>(viewBuffer),
+						.offset = 0,
+						.size = sizeof(ViewGpu),
+					},
+					wgpu::BindGroupEntry{
+						.binding = 1,
+						.buffer = static_cast<wgpu::Buffer>(valueBufer),
+						.offset = 0,
+						.size = sizeof(EdlSettingsGpu),
+					},
+					wgpu::BindGroupEntry{
+						.binding = 2,
+						.textureView = depth.cachedTexture.view,
+					},
+				},
+			}));
+	}
+}
 
 graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 	entt::registry& registry)
@@ -68,7 +133,7 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "edl",
-		.layout = { EdlBindGroup::LAYOUT, ViewBindGroup::LAYOUT },
+		.layout = { EdlViewBindGroup::LAYOUT },
 		.vertex = {
 			.shader = shader,
 			.entryPoint = "vertex",
@@ -97,82 +162,15 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 	};
 }
 
-void extract_edl(entt::registry& renderRegistry)
-{
-	entt::registry& main = renderRegistry.ctx().get<MainRegistry>();
-
-	for (auto [mainEntity, edl, renderEntity] :
-		main.view<Edl, RenderEntity>().each())
-	{
-		renderRegistry.emplace_or_replace<Edl>(renderEntity, edl);
-	}
-}
-
-void prepare_edl_buffers(entt::registry& registry)
-{
-	auto& device = registry.ctx().get<graphics::Device>();
-
-	for (auto [entity, edl] : registry.view<Edl>().each())
-	{
-		auto& valueBufer =
-			registry.get_or_emplace<graphics::ValueBuffer<EdlGpu>>(
-				entity, graphics::ValueBufferDescriptor{ .label = "edl" });
-
-		valueBufer.set(EdlGpu{
-			.strength = edl.strength,
-			.radiusPixels = edl.radiusPixels,
-		});
-		
-		valueBufer.flush(device);
-	}
-}
-
-void prepare_edl_bind_groups(entt::registry& registry)
-{
-	auto& device = registry.ctx().get<graphics::Device>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-
-	for (auto [entity, valueBufer, depth] :
-		registry.view<graphics::ValueBuffer<EdlGpu>, ViewDepthTarget>().each())
-	{
-		auto* existing = registry.try_get<EdlBindGroup>(entity);
-		if (existing &&
-			existing->currentCachedTextureId == depth.cachedTexture.id)
-		{
-			// Depth texture exists and is unchanged, thus reuse bind group.
-			continue;
-		}
-
-		registry.emplace_or_replace<EdlBindGroup>(entity,
-			depth.cachedTexture.id,
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<EdlBindGroup>(),
-				.layout = *pipelineCache.load(EdlBindGroup::LAYOUT),
-				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.textureView = depth.cachedTexture.view,
-					},
-					wgpu::BindGroupEntry{
-						.binding = 1,
-						.buffer = static_cast<wgpu::Buffer>(valueBufer),
-						.offset = 0,
-						.size = sizeof(EdlGpu),
-					},
-				},
-			}));
-	}
-}
-
-void post_process_edl(entt::registry& registry)
+void draw(entt::registry& registry)
 {
 	auto& encoder = registry.ctx().get<DrawContext>().encoder;
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
-	for (auto [entity, colorTargets, edlBindGroup, viewBindGroup] :
-		registry.view<ViewColorTargets, EdlBindGroup, ViewBindGroup>().each())
+	for (auto [entity, colorTargets, edlViewBindGroup] :
+		registry.view<ViewColorTargets, EdlViewBindGroup>().each())
 	{
 		wgpu::RenderPassEncoder pass = encoder.beginRenderPass({
 			.label = "edl",
@@ -194,9 +192,7 @@ void post_process_edl(entt::registry& registry)
 
 		pass.SetPipeline(pipeline);
 
-		pass.SetBindGroup(0, edlBindGroup.bindGroup);
-
-		pass.SetBindGroup(1, viewBindGroup);
+		pass.SetBindGroup(0, edlViewBindGroup.bindGroup);
 
 		pass.Draw(3);
 
@@ -209,16 +205,15 @@ void post_process_edl(entt::registry& registry)
 void EdlPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(EdlPlugin, CameraPlugin);
-	OP_REQUIRE_PLUGIN(EdlPlugin, ViewPlugin);
 }
 
 void EdlPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Extract>(extract_edl);
-	engine.addSystem<Render, Prepare>(prepare_edl_buffers);
-	engine.addSystem<Render, Prepare>(prepare_edl_bind_groups);
+	engine.addSystem<Render, Extract>(systems::extract_copy<EdlSettings>);
+	engine.addSystem<Render, Prepare>(prepare_buffers);
+	engine.addSystem<Render, Prepare>(prepare_bind_groups);
 
-	engine.addSystem<Render, Draw>(post_process_edl);
+	engine.addSystem<Render, Draw>(draw);
 }
 
 } // namespace engine

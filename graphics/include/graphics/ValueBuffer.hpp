@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstring>
 #include <span>
 #include <string>
 #include <string_view>
@@ -32,9 +33,18 @@ public:
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
 
-	void set(const T& value)
+	void set(const T& newValue)
 	{
-		value_ = value;
+		// Only re-upload when the value actually changed.
+		// Compare bytes directly.
+		// TODO: could compare with std::equality_comparable,
+		// but it requires manual operator== for T.
+		if (std::memcmp(&value_, &newValue, sizeof(T)) == 0)
+		{
+			return;
+		}
+
+		value_ = newValue;
 		dirty_ = true;
 	}
 

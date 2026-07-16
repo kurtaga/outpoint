@@ -12,23 +12,6 @@ namespace engine
 
 class Engine;
 
-struct Point
-{
-	glm::vec3 position;
-	uint32_t rgba8;
-};
-
-struct Points
-{
-	std::vector<Point> data;
-};
-
-struct PointCloud
-{
-	static void on_construct(entt::registry& registry,
-		entt::entity entity);
-};
-
 enum class PointKernelShape : uint8_t
 {
 	Square,
@@ -56,13 +39,28 @@ struct SurfaceInterpolation
 	float falloff = 10.0f;
 };
 
-
-// TODO: potentially rename to PointCloudAppearance.
-struct PointCloudRenderSettings
+struct PointCloudSettings
 {
 	PointKernel kernel{};
 
 	std::optional<SurfaceInterpolation> interpolation = std::nullopt;
+};
+
+struct PointGpu
+{
+	glm::vec3 position;
+	uint32_t rgba8;
+};
+
+struct Points
+{
+	std::vector<PointGpu> data;
+};
+
+struct PointCloud
+{
+	static void on_construct(entt::registry& registry,
+		entt::entity entity);
 };
 
 struct PointCloudPlugin

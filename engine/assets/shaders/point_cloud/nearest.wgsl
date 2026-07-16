@@ -1,9 +1,9 @@
 #include "engine://shaders/point_cloud/kernel.wgsl"
-#include "engine://shaders/point_cloud/render_settings.wgsl"
+#include "engine://shaders/point_cloud/settings.wgsl"
 
 @group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var<uniform> settings: PointCloudSettings;
 @group(1) @binding(0) var<storage, read> object: Object;
-@group(2) @binding(0) var<uniform> renderSettings: RenderSettings;
 
 struct VertexInput {
     @builtin(vertex_index) vertexIndex: u32,
@@ -23,8 +23,8 @@ fn vertex(in: VertexInput) -> VertexOutput {
 
     var out: VertexOutput;
     out.position = kernel_vertex_position(view, object, in.position,
-        quadVertex, renderSettings.kernelSize,
-        renderSettings.kernelDistanceSizeGrowth);
+        quadVertex, settings.kernelSize,
+        settings.kernelDistanceSizeGrowth);
     out.color = unpack_rgba(in.color);
     out.quadVertex = quadVertex;
 

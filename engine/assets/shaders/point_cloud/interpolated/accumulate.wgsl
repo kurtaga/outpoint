@@ -1,10 +1,10 @@
 #include "engine://shaders/point_cloud/kernel.wgsl"
-#include "engine://shaders/point_cloud/render_settings.wgsl"
+#include "engine://shaders/point_cloud/settings.wgsl"
 
 @group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var<uniform> settings: PointCloudSettings;
 @group(1) @binding(0) var<storage, read> object: Object;
-@group(2) @binding(0) var<uniform> renderSettings: RenderSettings;
-@group(3) @binding(0) var depthTexture: texture_depth_2d;
+@group(2) @binding(0) var depthTexture: texture_depth_2d;
 
 struct VertexInput {
     @builtin(vertex_index) vertexIndex: u32,
@@ -20,13 +20,12 @@ struct VertexOutput {
 
 @vertex
 fn vertex(in: VertexInput) -> VertexOutput {
-    let quadVertex = quad_vertex(in.vertexIndex);
-
     var out: VertexOutput;
-    out.position = kernel_vertex_position(view, object, in.position, quadVertex,
-        renderSettings.kernelSize, renderSettings.kernelDistanceSizeGrowth);
+    out.position = kernel_vertex_position(view, object, in.position,
+        quad_vertex(in.vertexIndex), settings.kernelSize,
+        settings.kernelDistanceSizeGrowth);
     out.color = unpack_rgba(in.color);
-    out.quadVertex = quadVertex;
+    out.quadVertex = quad_vertex(in.vertexIndex);;
 
     return out;
 }
@@ -43,11 +42,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4f {
 
     // Only points within the depth threshold count as the same surface.
     if (fragmentLinearDepth >
-        nearestLinearDepth * (1.0 + renderSettings.depthThreshold)) {
+        nearestLinearDepth * (1.0 + settings.depthThreshold)) {
         discard;
     }
 
-    let weight = kernel_weight(in.quadVertex, renderSettings.falloff);
+    let weight = kernel_weight(in.quadVertex, settings.falloff);
 
+    // Accumulate weight in alpha channel (used afterwards
+    // by normalization pass).
     return vec4f(in.color.rgb * weight, weight);
 }

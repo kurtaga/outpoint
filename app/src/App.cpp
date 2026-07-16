@@ -78,7 +78,7 @@ namespace // anonymous
 		const uint32_t b = static_cast<uint32_t>(z * 255 / (N - 1));
 		const uint32_t rgba8 = r | (g << 8) | (b << 16) | (0xFFu << 24);
 
-		points.data.push_back(Point{ position, rgba8 });
+		points.data.push_back(PointGpu{ position, rgba8 });
 	}
 
 	return points;
@@ -131,10 +131,10 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Transform>(camera);
 	registry.emplace<Relation<RendersTo>>(camera, window);
 	registry.emplace<GlobeCameraController>(camera);
-	registry.emplace<Edl>(camera);
+	registry.emplace<EdlSettings>(camera);
 	// Disk splats, interpolated (blended into a smooth surface).
-	registry.emplace<PointCloudRenderSettings>(camera,
-		PointCloudRenderSettings{
+	registry.emplace<PointCloudSettings>(camera,
+		PointCloudSettings{
 			.kernel = {
 				.shape = PointKernelShape::Square
 			},
@@ -152,8 +152,8 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
 	registry.emplace<GlobeCameraController>(camera2);
 	// Disk splats, simple pass.
-	registry.emplace<PointCloudRenderSettings>(camera2,
-		PointCloudRenderSettings{
+	registry.emplace<PointCloudSettings>(camera2,
+		PointCloudSettings{
 			.kernel = {
 				.shape = PointKernelShape::Square
 			}

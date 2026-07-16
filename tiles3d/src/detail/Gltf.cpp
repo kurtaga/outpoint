@@ -81,7 +81,7 @@ engine::Points load_points(const CesiumGltf::Model& model,
 			std::visit(CesiumGltf::ColorFromAccessor{ i }, colorView);
 		const glm::vec4 rgba = color ? glm::vec4(*color) : glm::vec4(1.0f);
 
-		points.data.push_back(engine::Point{
+		points.data.push_back(engine::PointGpu{
 			.position = glm::vec3(*position),
 			.rgba8 = math::Color{ rgba.x, rgba.y, rgba.z, rgba.w }.pack(),
 		});

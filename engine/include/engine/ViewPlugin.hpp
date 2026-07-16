@@ -49,7 +49,7 @@ struct alignas(16) ViewGpu
 	float _pad3 = 0.0f;
 
 	float nearPlane = 0.1f;
-	float _padFar = 0.0f; // reserved (projection uses an infinite far plane)
+	float farPlane = 0.0f; // TODO: fix this (now using infinite far plane)
 	float _pad4[2] = { 0.0f };
 
 	uint32_t width = 1;
@@ -61,28 +61,21 @@ struct alignas(16) ViewGpu
 };
 static_assert(sizeof(ViewGpu) % 16 == 0);
 
-struct ViewBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<ViewBindGroup>(),
-		.entries = {
-			wgpu::BindGroupLayoutEntry{
-				.binding = 0,
-				.visibility = wgpu::ShaderStage::Vertex |
-					wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
-				.buffer = wgpu::BufferBindingLayout{
-					.type = wgpu::BufferBindingType::Uniform,
-					.hasDynamicOffset = false,
-					.minBindingSize = sizeof(ViewGpu),
-				}
-			}
-		}
-	};
+inline constexpr wgpu::BindGroupLayoutEntry VIEW_LAYOUT_ENTRY =
+	graphics::layout_entry::uniform(0, wgpu::ShaderStage::Vertex |
+		wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
+		sizeof(ViewGpu));
 
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
-};
+// TODO: possibly leave ViewBindGroup as default view bind group.
+// struct ViewBindGroup {
+// 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
+// 		.label = "view",
+// 		.entries = { VIEW_LAYOUT_ENTRY },   // single source of truth
+// 	};
+//
+// 	wgpu::BindGroup bindGroup;
+// 	operator wgpu::BindGroup() const { return bindGroup; }
+// };
 
 struct ViewDepthTarget
 {
@@ -126,7 +119,6 @@ struct ViewColorTargets
 		currentIndex ^= 1;
 
 		return PingPong{ source, cachedTextures[currentIndex].view };
-
 	}
 };
 

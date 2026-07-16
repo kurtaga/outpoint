@@ -30,7 +30,7 @@ void prepare_view_buffers(entt::registry& registry)
 			registry.get_or_emplace<graphics::ValueBuffer<ViewGpu>>(
 				entity, graphics::ValueBufferDescriptor{ .label = "view" });
 
-	const math::DoubleFloat<3> encodedPosition{ view.position };
+		const math::DoubleFloat<3> encodedPosition{ view.position };
 
 		const glm::mat3 inverseRotation =
 			glm::transpose(view.viewRotationToWorld);
@@ -57,34 +57,34 @@ void prepare_view_buffers(entt::registry& registry)
 	}
 }
 
-void prepare_view_bind_groups(entt::registry& registry)
-{
-	auto& device = registry.ctx().get<graphics::Device>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-
-	for (auto [entity, valueBuffer] :
-		registry.view<graphics::ValueBuffer<ViewGpu>>().each())
-	{
-		if (registry.all_of<ViewBindGroup>(entity))
-		{
-			continue;
-		}
-
-		registry.emplace<ViewBindGroup>(entity,
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<ViewBindGroup>(),
-				.layout = *pipelineCache.load(ViewBindGroup::LAYOUT),
-				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.buffer = static_cast<wgpu::Buffer>(valueBuffer),
-						.offset = 0,
-						.size = sizeof(ViewGpu),
-					}
-				},
-			}));
-	}
-}
+// void prepare_view_bind_groups(entt::registry& registry)
+// {
+// 	auto& device = registry.ctx().get<graphics::Device>();
+// 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+//
+// 	for (auto [entity, valueBuffer] :
+// 		registry.view<graphics::ValueBuffer<ViewGpu>>().each())
+// 	{
+// 		if (registry.all_of<ViewBindGroup>(entity))
+// 		{
+// 			continue;
+// 		}
+//
+// 		registry.emplace<ViewBindGroup>(entity,
+// 			device.createBindGroup(graphics::BindGroupDescriptor{
+// 				.label = type::label<ViewBindGroup>(),
+// 				.layout = *pipelineCache.load(ViewBindGroup::LAYOUT),
+// 				.entries = std::array{
+// 					wgpu::BindGroupEntry{
+// 						.binding = 0,
+// 						.buffer = static_cast<wgpu::Buffer>(valueBuffer),
+// 						.offset = 0,
+// 						.size = sizeof(ViewGpu),
+// 					}
+// 				},
+// 			}));
+// 	}
+// }
 
 void prepare_view_targets(entt::registry& registry)
 {
@@ -139,7 +139,7 @@ void ViewPlugin::require(Engine& engine)
 void ViewPlugin::build(Engine& engine)
 {
 	engine.addSystem<Render, Prepare>(prepare_view_buffers);
-	engine.addSystem<Render, Prepare>(prepare_view_bind_groups);
+	// engine.addSystem<Render, Prepare>(prepare_view_bind_groups);
 	engine.addSystem<Render, Prepare>(prepare_view_targets);
 }
 

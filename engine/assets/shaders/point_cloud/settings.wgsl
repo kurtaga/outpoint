@@ -1,4 +1,4 @@
-struct RenderSettings {
+struct PointCloudSettings {
     kernelSize: f32,
     kernelDistanceSizeGrowth: f32,
 

@@ -2,15 +2,15 @@
 #include "engine://shaders/common/utils.wgsl"
 #include "engine://shaders/common/fullscreen.wgsl"
 
-struct Edl {
+struct EdlSettings {
 	strength: f32,
 	radiusPixels: f32,
 	_pad0: vec2f,
 }
 
-@group(0) @binding(0) var depthTexture: texture_depth_2d;
-@group(0) @binding(1) var<uniform> edl: Edl;
-@group(1) @binding(0) var<uniform> view: View;
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var<uniform> settings: EdlSettings;
+@group(0) @binding(2) var depthTexture: texture_depth_2d;
 
 const NEIGHBOURS = array<vec2i, 8>(
 	vec2i(-1,  0),
@@ -41,7 +41,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
         view.nearPlane);
 	let log2Depth = log2(linearDepth);
 
-	let radius = i32(max(1.0, edl.radiusPixels));
+	let radius = i32(max(1.0, settings.radiusPixels));
 
 	var response = 0.0;
 	for (var i = 0u; i < 8u; i = i + 1u) {
@@ -63,7 +63,7 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
 	}
 	response /= 8.0;
 
-	let shade = exp(-response * edl.strength);
+	let shade = exp(-response * settings.strength);
 
 	return vec4f(shade, shade, shade, 1.0);
 }

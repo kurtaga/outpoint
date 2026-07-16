@@ -9,8 +9,8 @@ fn vertex(@builtin(vertex_index) id: u32) -> @builtin(position) vec4f {
 
 @fragment
 fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
-    let coord = vec2i(position.xy);
-    let accumulated = textureLoad(accumulatedTexture, coord, 0);
+    let pixel = vec2i(position.xy);
+    let accumulated = textureLoad(accumulatedTexture, pixel, 0);
 
     if (accumulated.a <= 0.0) {
         discard; // no point covered this pixel

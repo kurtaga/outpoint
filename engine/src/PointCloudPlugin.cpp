@@ -24,43 +24,31 @@
 namespace engine
 {
 
-void PointCloud::on_construct(entt::registry& registry, entt::entity entity)
-{
-	registry.emplace<Object>(entity);
-	registry.emplace<VisibilityClass>(entity,
-		VisibilityClass{ entt::type_hash<PointCloud>::value() });
-}
-
 namespace // anonymous
 {
 
-struct PointsBuffer
-{
-	wgpu::Buffer buffer;
-	uint32_t count = 0;
-};
-
-struct RenderSettingsGpu
+struct PointCloudSettingsGpu
 {
 	float kernelSize = 0.05f;
 	float kernelDistanceSizeGrowth = 0.05f;
 	float depthThreshold = 0.01f;
 	float falloff = 5.0f;
 };
-static_assert(sizeof(RenderSettingsGpu) % 16 == 0);
+static_assert(sizeof(PointCloudSettingsGpu) % 16 == 0);
 
-struct RenderSettingsBindGroup
+struct PointCloudViewBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = "point_cloud_render_settings",
+		.label = type::label<PointCloudViewBindGroup>(),
 		.entries = {
+			VIEW_LAYOUT_ENTRY,
 			wgpu::BindGroupLayoutEntry{
-				.binding = 0,
+				.binding = 1,
 				.visibility =
 					wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
 				.buffer = wgpu::BufferBindingLayout{
 					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(RenderSettingsGpu),
+					.minBindingSize = sizeof(PointCloudSettingsGpu),
 				},
 			},
 		},
@@ -69,6 +57,12 @@ struct RenderSettingsBindGroup
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
+};
+
+struct PointsBuffer
+{
+	wgpu::Buffer buffer;
+	uint32_t count = 0;
 };
 
 struct AccumulateTarget
@@ -82,7 +76,7 @@ struct AccumulateTarget
 struct AccumulateBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = "point_cloud_accumulate",
+		.label = type::label<AccumulateBindGroup>(),
 		.entries = {
 			wgpu::BindGroupLayoutEntry{
 				.binding = 0,
@@ -104,7 +98,7 @@ struct AccumulateBindGroup
 struct NormalizeBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = "point_cloud_accumulation",
+		.label = type::label<NormalizeBindGroup>(),
 		.entries = {
 			wgpu::BindGroupLayoutEntry{
 				.binding = 0,
@@ -130,9 +124,9 @@ void upload_points(entt::registry& registry)
 	for (auto [entity, points] : registry.view<Points>().each())
 	{
 		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
-			.label = "point_cloud",
+			.label = "points",
 			.usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
-			.size = points.data.size() * sizeof(Point),
+			.size = points.data.size() * sizeof(PointGpu),
 		});
 
 		device.writeBuffer(buffer, 0,
@@ -145,81 +139,95 @@ void upload_points(entt::registry& registry)
 	registry.clear<Points>();
 }
 
-void prepare_render_settings(entt::registry& registry)
+void prepare_buffers_and_textures(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+	auto& textureCache = registry.ctx().get<graphics::TextureCache>();
 
 	for (auto [entity, settings] :
-		registry.view<PointCloudRenderSettings>().each())
+		registry.view<PointCloudSettings>().each())
 	{
 		auto& valueBuffer = registry.get_or_emplace<
-			graphics::ValueBuffer<RenderSettingsGpu>>(entity,
+			graphics::ValueBuffer<PointCloudSettingsGpu>>(entity,
 				graphics::ValueBufferDescriptor{
-					.label = "point_cloud_render_settings"
+					.label = "point_cloud_settings"
 				});
 
-		RenderSettingsGpu renderSettingsGpu{
+		PointCloudSettingsGpu settingsGpu{
 			.kernelSize = settings.kernel.size,
 			.kernelDistanceSizeGrowth = settings.kernel.distanceSizeGrowth,
 		};
 		if (settings.interpolation.has_value())
 		{
-			renderSettingsGpu.depthThreshold =
+			settingsGpu.depthThreshold =
 				settings.interpolation->depthThreshold;
-			renderSettingsGpu.falloff = settings.interpolation->falloff;
+			settingsGpu.falloff = settings.interpolation->falloff;
 		}
 
-		valueBuffer.set(renderSettingsGpu);
-
-		if (valueBuffer.flush(device))
-		{
-			registry.emplace_or_replace<RenderSettingsBindGroup>(entity,
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = "point_cloud_render_settings",
-					.layout =
-						*pipelineCache.load(RenderSettingsBindGroup::LAYOUT),
-					.entries = std::array{
-						wgpu::BindGroupEntry{
-							.binding = 0,
-							.buffer = static_cast<wgpu::Buffer>(valueBuffer),
-							.offset = 0,
-							.size = sizeof(RenderSettingsGpu),
-						},
-					},
-				}));
-		}
+		valueBuffer.set(settingsGpu);
+		valueBuffer.flush(device);
 	}
-}
 
-// Prepare textures and bind groups needed for interpolated rendering.
-void prepare_interpolated(entt::registry& registry)
-{
-	auto& device = registry.ctx().get<graphics::Device>();
-	auto& textureCache = registry.ctx().get<graphics::TextureCache>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-
-	for (auto [entity, view, settings, depth] :
-		registry.view<View, PointCloudRenderSettings, ViewDepthTarget>().each())
+	for (auto [entity, view, settings] :
+		registry.view<View, PointCloudSettings>().each())
 	{
 		if (view.viewport.isEmpty() || !settings.interpolation.has_value())
 		{
 			continue;
 		}
 
-		const auto& accumulate = registry.emplace_or_replace<AccumulateTarget>(
-			entity, AccumulateTarget{
-				.cachedTexture = textureCache.acquire({
-					.label = "point_cloud_accumulate_target",
-					.usage = wgpu::TextureUsage::RenderAttachment |
-						wgpu::TextureUsage::TextureBinding,
-					.width = view.viewport.widthPixels(),
-					.height = view.viewport.heightPixels(),
-					.depthOrArrayLayers = 1,
-					.format = AccumulateTarget::FORMAT,
-				}),
-			});
+		registry.emplace_or_replace<AccumulateTarget>(entity, AccumulateTarget{
+			.cachedTexture = textureCache.acquire({
+				.label = "point_cloud_accumulate_target",
+				.usage = wgpu::TextureUsage::RenderAttachment |
+					wgpu::TextureUsage::TextureBinding,
+				.width = view.viewport.widthPixels(),
+				.height = view.viewport.heightPixels(),
+				.depthOrArrayLayers = 1,
+				.format = AccumulateTarget::FORMAT,
+			}),
+		});
+	}
+}
 
+void prepare_bind_groups(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+
+	for (auto [entity, viewBuffer, settingsBuffer] :
+		registry.view<graphics::ValueBuffer<ViewGpu>,
+			graphics::ValueBuffer<PointCloudSettingsGpu>>().each())
+	{
+		if (registry.all_of<PointCloudViewBindGroup>(entity))
+		{
+			continue;
+		}
+
+		registry.emplace<PointCloudViewBindGroup>(entity,
+			device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = type::label<PointCloudViewBindGroup>(),
+				.layout = *pipelineCache.load(PointCloudViewBindGroup::LAYOUT),
+				.entries = std::array{
+					wgpu::BindGroupEntry{
+						.binding = 0,
+						.buffer = static_cast<wgpu::Buffer>(viewBuffer),
+						.offset = 0,
+						.size = sizeof(ViewGpu),
+					},
+					wgpu::BindGroupEntry{
+						.binding = 1,
+						.buffer = static_cast<wgpu::Buffer>(settingsBuffer),
+						.offset = 0,
+						.size = sizeof(PointCloudSettingsGpu),
+					},
+				},
+			}));
+	}
+
+	for (auto [entity, depth, accumulate] :
+		registry.view<ViewDepthTarget, AccumulateTarget>().each())
+	{
 		const auto* accumulateBindGroup =
 			registry.try_get<AccumulateBindGroup>(entity);
 		if (!accumulateBindGroup ||
@@ -281,16 +289,16 @@ std::unordered_set<std::string> kernel_defines(const PointKernel& kernel)
 
 const graphics::VertexBufferLayout VERTEX_BUFFER_LAYOUT{
 	.stepMode = wgpu::VertexStepMode::Instance,
-	.arrayStride = sizeof(Point),
+	.arrayStride = sizeof(PointGpu),
 	.attributes = {
 		wgpu::VertexAttribute{
 			.format = wgpu::VertexFormat::Float32x3,
-			.offset = offsetof(Point, position),
+			.offset = offsetof(PointGpu, position),
 			.shaderLocation = 0,
 		},
 		wgpu::VertexAttribute{
 			.format = wgpu::VertexFormat::Uint32,
-			.offset = offsetof(Point, rgba8),
+			.offset = offsetof(PointGpu, rgba8),
 			.shaderLocation = 1,
 		},
 	},
@@ -307,9 +315,8 @@ graphics::RenderPipelineKeyDescriptor specialize_nearest_pipeline(
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud_nearest",
 		.layout = {
-			ViewBindGroup::LAYOUT,
+			PointCloudViewBindGroup::LAYOUT,
 			ObjectBindGroup::LAYOUT,
-			RenderSettingsBindGroup::LAYOUT
 		},
 		.vertex = {
 			.shader = shader,
@@ -341,8 +348,7 @@ graphics::RenderPipelineKeyDescriptor specialize_depth_pipeline(
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud_depth",
-		.layout = { ViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT,
-			RenderSettingsBindGroup::LAYOUT },
+		.layout = { PointCloudViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT },
 		.vertex = {
 			.shader = shader,
 			.entryPoint = "vertex",
@@ -350,11 +356,11 @@ graphics::RenderPipelineKeyDescriptor specialize_depth_pipeline(
 			.buffers = {
 				graphics::VertexBufferLayout{
 					.stepMode = wgpu::VertexStepMode::Instance,
-					.arrayStride = sizeof(Point),
+					.arrayStride = sizeof(PointGpu),
 					.attributes = {
 						wgpu::VertexAttribute{
 							.format = wgpu::VertexFormat::Float32x3,
-							.offset = offsetof(Point, position),
+							.offset = offsetof(PointGpu, position),
 							.shaderLocation = 0,
 						},
 					},
@@ -384,8 +390,8 @@ graphics::RenderPipelineKeyDescriptor specialize_accumulate_pipeline(
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud_accumulate",
-		.layout = { ViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT,
-			RenderSettingsBindGroup::LAYOUT, AccumulateBindGroup::LAYOUT },
+		.layout = { PointCloudViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT,
+			AccumulateBindGroup::LAYOUT },
 		.vertex = {
 			.shader = shader,
 			.entryPoint = "vertex",
@@ -455,7 +461,7 @@ void draw_points(entt::registry& registry,
 			registry.get<ObjectIndex>(visibleEntity).offset();
 
 		passEncoder.SetVertexBuffer(0, buffer.buffer, 0,
-			buffer.count * sizeof(Point));
+			buffer.count * sizeof(PointGpu));
 		passEncoder.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
 			1, &objectOffset);
 
@@ -468,13 +474,13 @@ void draw_nearest(entt::registry& registry)
 	auto& encoder = registry.ctx().get<DrawContext>().encoder;
 	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
-	for (auto [entity, viewBindGroup, colorTargets, depthTarget,
-		renderSettings, renderSettingsBindGroup, visibleEntities] :
-		registry.view<ViewBindGroup, ViewColorTargets, ViewDepthTarget,
-		PointCloudRenderSettings, RenderSettingsBindGroup,
+	for (auto [entity, pointCloudViewBindGroup, colorTargets, depthTarget,
+		settings, visibleEntities] :
+		registry.view<PointCloudViewBindGroup, ViewColorTargets,
+		ViewDepthTarget, PointCloudSettings,
 		RenderVisibleEntities>().each())
 	{
-		if (renderSettings.interpolation.has_value())
+		if (settings.interpolation.has_value())
 		{
 			continue;
 		}
@@ -503,10 +509,9 @@ void draw_nearest(entt::registry& registry)
 		// TODO: could be stored, not specialized each frame.
 		passEncoder.SetPipeline(*registry.ctx().get<graphics::PipelineCache>()
 			.load(specialize_nearest_pipeline(registry,
-				renderSettings.kernel)));
+				settings.kernel)));
 
-		passEncoder.SetBindGroup(0, viewBindGroup);
-		passEncoder.SetBindGroup(2, renderSettingsBindGroup);
+		passEncoder.SetBindGroup(0, pointCloudViewBindGroup);
 
 		draw_points(registry, passEncoder, visibleEntities);
 
@@ -520,10 +525,10 @@ void draw_interpolated(entt::registry& registry)
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
-	for (auto [entity, viewBindGroup, color, depth, settings, settingsBindGroup,
+	for (auto [entity, pointCloudViewBindGroup, color, depth, settings,
 		accumulate, accumulateBindGroup, normalizeBindGroup, visibleEntities] :
-		registry.view<ViewBindGroup, ViewColorTargets, ViewDepthTarget,
-		PointCloudRenderSettings, RenderSettingsBindGroup,
+		registry.view<PointCloudViewBindGroup, ViewColorTargets,
+		ViewDepthTarget, PointCloudSettings,
 		AccumulateTarget, AccumulateBindGroup, NormalizeBindGroup,
 		RenderVisibleEntities>().each())
 	{
@@ -543,8 +548,7 @@ void draw_interpolated(entt::registry& registry)
 
 		depthPassEncoder.SetPipeline(*pipelineCache.load(
 			specialize_depth_pipeline(registry, settings.kernel)));
-		depthPassEncoder.SetBindGroup(0, viewBindGroup);
-		depthPassEncoder.SetBindGroup(2, settingsBindGroup);
+		depthPassEncoder.SetBindGroup(0, pointCloudViewBindGroup);
 
 		draw_points(registry, depthPassEncoder, visibleEntities);
 
@@ -569,9 +573,8 @@ void draw_interpolated(entt::registry& registry)
 
 		accumulatePassEncoder.SetPipeline(*pipelineCache.load(
 			specialize_accumulate_pipeline(registry, settings.kernel)));
-		accumulatePassEncoder.SetBindGroup(0, viewBindGroup);
-		accumulatePassEncoder.SetBindGroup(2, settingsBindGroup);
-		accumulatePassEncoder.SetBindGroup(3, accumulateBindGroup);
+		accumulatePassEncoder.SetBindGroup(0, pointCloudViewBindGroup);
+		accumulatePassEncoder.SetBindGroup(2, accumulateBindGroup);
 
 		draw_points(registry, accumulatePassEncoder, visibleEntities);
 
@@ -605,6 +608,13 @@ void draw_interpolated(entt::registry& registry)
 
 } // anonymous namespace
 
+void PointCloud::on_construct(entt::registry& registry, entt::entity entity)
+{
+	registry.emplace<Object>(entity);
+	registry.emplace<VisibilityClass>(entity,
+		VisibilityClass{ entt::type_hash<PointCloud>::value() });
+}
+
 void PointCloudPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(PointCloudPlugin, ObjectPlugin);
@@ -615,11 +625,11 @@ void PointCloudPlugin::build(Engine& engine)
 {
 	engine.addSystem<Render, Extract>(systems::extract_move<Points>);
 	engine.addSystem<Render, Extract>(
-		systems::extract_copy<PointCloudRenderSettings>);
+		systems::extract_copy<PointCloudSettings>);
 
 	engine.addSystem<Render, Prepare>(upload_points);
-	engine.addSystem<Render, Prepare>(prepare_render_settings);
-	engine.addSystem<Render, Prepare>(prepare_interpolated);
+	engine.addSystem<Render, Prepare>(prepare_buffers_and_textures);
+	engine.addSystem<Render, Prepare>(prepare_bind_groups);
 
 	engine.addSystem<Render, Draw>(draw_nearest);
 	engine.addSystem<Render, Draw>(draw_interpolated);
