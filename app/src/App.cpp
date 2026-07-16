@@ -132,9 +132,10 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Relation<RendersTo>>(camera, window);
 	registry.emplace<GlobeCameraController>(camera);
 	registry.emplace<Edl>(camera);
-	// Present enables high-quality blended point-cloud rendering for this view
-	// (default depthThreshold = 1%, the Schütz 2019 value).
-	registry.emplace<PointCloudAppearance>(camera);
+	// Disk splats, interpolated (blended into a smooth surface).
+	registry.emplace<PointCloudRenderSettings>(camera, PointCloudRenderSettings{
+		.kernel = { .shape = PointKernelShape::Square },
+		.interpolation = SurfaceInterpolation{} });
 
 	// Second window/view from an angle — exercises multi-view.
 	const entt::entity window2 = registry.create();
@@ -147,7 +148,9 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Transform>(camera2);
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
 	registry.emplace<GlobeCameraController>(camera2);
-	// No PointCloudAppearance → this view renders point clouds simple.
+	// Disk splats, simple pass.
+	registry.emplace<PointCloudRenderSettings>(camera2, PointCloudRenderSettings{
+		.kernel = { .shape = PointKernelShape::Square } });
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<Transform>(tileset);

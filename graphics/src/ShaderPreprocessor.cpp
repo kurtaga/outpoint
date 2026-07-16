@@ -18,20 +18,13 @@ namespace // anonymous
 
 struct Conditional
 {
-	bool isParentSkipping = false;
-	bool isConditionMet = false;
-	bool isInElse = false;
+	bool isParentBranchSkipping = false;
+	bool isBranchSkipping = false;
+	bool isAlreadyMet = false;
 
 	bool isSkipping() const
 	{
-		if (isParentSkipping)
-		{
-			return true;
-		}
-
-		return isInElse
-			? isConditionMet
-			: !isConditionMet;
+		return isParentBranchSkipping || isBranchSkipping;
 	}
 };
 
@@ -46,22 +39,36 @@ public:
 	void enterIf(bool isConditionMet)
 	{
 		stack_.push_back(Conditional{
-			.isParentSkipping = skipping(),
-			.isConditionMet = isConditionMet,
-			.isInElse = false
+			.isParentBranchSkipping = skipping(),
+			.isBranchSkipping = !isConditionMet,
+			.isAlreadyMet = isConditionMet
 			});
+	}
+
+	void enterElif(bool isConditionMet)
+	{
+		OP_CHECK(!stack_.empty() && "#elif without matching #if");
+
+		Conditional& current = stack_.back();
+
+		// Skip this branch if any earlier branch met.
+		current.isBranchSkipping = current.isAlreadyMet || !isConditionMet;
+		current.isAlreadyMet = current.isAlreadyMet || isConditionMet;
 	}
 
 	void enterElse()
 	{
-		OP_CHECK(!stack_.empty() && "#else without matching #ifdef");
+		OP_CHECK(!stack_.empty() && "#else without matching #if");
 
-		stack_.back().isInElse = true;
+		Conditional& current = stack_.back();
+
+		current.isBranchSkipping = current.isAlreadyMet;
+		current.isAlreadyMet = true;
 	}
 
 	void endIf()
 	{
-		OP_CHECK(!stack_.empty() && "#endif without matching #ifdef");
+		OP_CHECK(!stack_.empty() && "#endif without matching #if");
 
 		stack_.pop_back();
 	}
@@ -92,7 +99,7 @@ std::vector<std::string> tokenize(std::string_view line)
 		while (i < line.size() &&
 			!std::isspace(static_cast<unsigned char>(line[i])))
 		{
-			i++; // read word
+			i++; // read the token
 		}
 
 		if (i > start)
@@ -112,6 +119,32 @@ const std::string& token(const std::vector<std::string>& tokens,
 	return tokens[index];
 }
 
+bool is_defined(const std::string& name,
+	const std::unordered_set<std::string>& defines)
+{
+	return defines.contains(name);
+}
+
+// TODO: grow into full boolean expressions with && and ||.
+bool evaluate(const std::vector<std::string>& tokens,
+	const std::unordered_set<std::string>& defines)
+{
+	const std::string& operatorToken = token(tokens, 1);
+
+	if (operatorToken == "defined")
+	{
+		return is_defined(token(tokens, 2), defines);
+	}
+	if (operatorToken == "!defined")
+	{
+		return !is_defined(token(tokens, 2), defines);
+	}
+
+	OP_CHECK(false && "#if/#elif expects: defined VALUE or !defined NAME");
+
+	return false;
+}
+
 std::string include_path(const std::string& token)
 {
 	OP_CHECK(token.size() >= 2 && token.front() == '"' &&
@@ -123,14 +156,14 @@ std::string include_path(const std::string& token)
 // Inlines the shader's #includes recursively (each resolved via "assets").
 // "activeShaderIds" are in-progress shader ids (for cycle detection).
 // "includedShaderIds" are all included shader ids (for deduplication).
-std::string inline_includes(const core::Asset<Shader>& shader,
+std::string preprocess_impl(const core::Asset<Shader>& shader,
 	core::Assets<ShaderLoader>& assets,
 	const std::unordered_set<std::string>& defines,
 	std::unordered_set<size_t>& activeShaderIds,
 	std::unordered_set<size_t>& includedShaderIds)
 {
 	OP_CHECK(!activeShaderIds.contains(shader.id) &&
-		"Circular shader include");
+		"Circular preprocessor include detected");
 
 	if (includedShaderIds.contains(shader.id))
 	{
@@ -160,35 +193,45 @@ std::string inline_includes(const core::Asset<Shader>& shader,
 			continue;
 		}
 
-		const std::string& directive = token(tokens, 0);
+		const std::string& directiveToken = token(tokens, 0);
 
 		// TODO: #define directive.
 
-		if (directive == "#ifdef")
+		if (directiveToken == "#if")
 		{
-			conditionalStack.enterIf(defines.contains(token(tokens, 1)));
+			conditionalStack.enterIf(evaluate(tokens, defines));
 		}
-		else if (directive == "#ifndef")
+		else if (directiveToken == "#elif")
 		{
-			conditionalStack.enterIf(!defines.contains(token(tokens, 1)));
+			conditionalStack.enterElif(evaluate(tokens, defines));
 		}
-		else if (directive == "#else")
+		else if (directiveToken == "#else")
 		{
 			conditionalStack.enterElse();
 		}
-		else if (directive == "#endif")
+		else if (directiveToken == "#endif")
 		{
 			conditionalStack.endIf();
 		}
-		else if (directive == "#include")
+		else if (directiveToken == "#include")
 		{
 			if (!conditionalStack.skipping())
 			{
 				const std::string& includePath =
 					include_path(token(tokens, 1));
 
-				output << inline_includes(assets.loadPersistent(includePath),
-					assets, defines, activeShaderIds, includedShaderIds) << "\n";
+				output << preprocess_impl(assets.loadPersistent(includePath),
+					assets, defines, activeShaderIds,
+					includedShaderIds) << "\n";
+			}
+		}
+		else if (directiveToken == "#error")
+		{
+			if (!conditionalStack.skipping())
+			{
+				// TODO: log the shader authored assert message
+				// instead of this generic one.
+				OP_CHECK(false && "Shader #error directive reached");
 			}
 		}
 		else
@@ -214,7 +257,7 @@ std::string preprocess(const core::Asset<Shader>& shader,
 	std::unordered_set<size_t> activeShaderIds;
 	std::unordered_set<size_t> includedShaderIds;
 
-	return inline_includes(shader, assets, defines, activeShaderIds,
+	return preprocess_impl(shader, assets, defines, activeShaderIds,
 		includedShaderIds);
 }
 

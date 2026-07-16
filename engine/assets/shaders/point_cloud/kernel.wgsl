@@ -2,8 +2,6 @@
 #include "engine://shaders/common/object.wgsl"
 #include "engine://shaders/common/utils.wgsl"
 
-// Quad-local corner in [-1, 1] for a billboard vertex (two triangles). The
-// fragment carries this to carve a round splat and weight it.
 fn quad_vertex(vertexIndex: u32) -> vec2f {
     const QUAD_VERTICES = array<vec2f, 6>(
         vec2f(-1.0, -1.0),
@@ -16,27 +14,40 @@ fn quad_vertex(vertexIndex: u32) -> vec2f {
     return QUAD_VERTICES[vertexIndex % 6];
 }
 
-fn billboard_vertex_position(view: View, object: Object,
-    localPosition: vec3f, quadVertex: vec2f,
-    billboardSizeBase: f32, billboardSizeScale: f32) -> vec4f {
+fn kernel_vertex_position(view: View, object: Object, localPosition: vec3f,
+    quadVertex: vec2f, size: f32, distanceSizeGrowth: f32) -> vec4f {
     let centerPosition =
         (object.localToWorldRotationScale * vec4f(localPosition, 1.0)).xyz +
         relative_translation(object.positionHigh, object.positionLow,
             view.positionHigh, view.positionLow);
 
-    // Billboard basis.
     let billboardNormal = -view.forward;
     let billboardRight = normalize(cross(view.up, billboardNormal));
     let billboardUp = cross(billboardNormal, billboardRight);
-    let billboardBasis = mat2x3f(billboardRight, billboardUp);
 
-    // Billboard size (distance scaling).
     let distanceToEye = length(centerPosition);
-    let billboardSize = billboardSizeBase + distanceToEye * billboardSizeScale;
+    let radius = size + distanceToEye * distanceSizeGrowth;
 
-    let vertexPosition =
-        centerPosition + billboardBasis * quadVertex * billboardSize;
-    let vertexViewPosition =
-        view.worldToViewRotation * vec4f(vertexPosition, 1.0);
-    return view.viewToClip * vertexViewPosition;
+    let vertexPosition = centerPosition +
+        (billboardRight * quadVertex.x + billboardUp * quadVertex.y) * radius;
+
+    return view.viewToClip *
+        (view.worldToViewRotation * vec4f(vertexPosition, 1.0));
+}
+
+fn kernel_clip(quadVertex: vec2f) {
+#if defined KERNEL_SQUARE
+    // NOTE: explicitly define, for clarity purposes.
+    // Nothing to discard.
+#elif defined KERNEL_DISK
+    if (dot(quadVertex, quadVertex) > 1.0) {
+        discard;
+    }
+#else
+#error "Point kernel shape not defined"
+#endif
+}
+
+fn kernel_weight(quadVertex: vec2f, falloff: f32) -> f32 {
+    return exp(-falloff * dot(quadVertex, quadVertex));
 }

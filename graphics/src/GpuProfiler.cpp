@@ -15,6 +15,8 @@ GpuProfiler::GpuProfiler(Device& device)
 {
 	if (!device_.hasFeature(wgpu::FeatureName::TimestampQuery))
 	{
+		// TODO: standardize across logs, asserts and comments
+		// capitalization of abbreviations and similiar things (e.g. Gpu, GPU).
 		OP_LOG_WARN("TimestampQuery unsupported (Gpu profiling disabled)");
 
 		return;
@@ -110,8 +112,10 @@ void GpuProfiler::finishFrame(TimingsCallback onTimings)
 				timings.reserve(labels.size());
 				for (size_t pass = 0; pass < labels.size(); ++pass)
 				{
-					const uint64_t begin = timestampsNs[pass * QUERIES_PER_PASS];
-					const uint64_t end = timestampsNs[pass * QUERIES_PER_PASS + 1];
+					const uint64_t begin =
+						timestampsNs[pass * QUERIES_PER_PASS];
+					const uint64_t end =
+						timestampsNs[pass * QUERIES_PER_PASS + 1];
 
 					// GPUs occasionally report end < begin.
 					// Clamp so the unsigned subtraction can't underflow

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <vector>
+#include <optional>
 
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
@@ -30,38 +31,36 @@ struct PointCloud
 
 enum class PointKernelShape : uint8_t
 {
-	Square, // fastest
+	Square,
 	Disk,
-	Paraboloid // slowest
+	// TODO: research about supporting paraboloids.
+	// Paraboloid
 };
 
 struct PointKernel
 {
 	PointKernelShape shape = PointKernelShape::Square;
-	float size = 0.05f;
-	float falloff = 0.0f; // set to 0.0 for no falloff (e.g. when square shape)
-};
-
-enum class SurfaceInterpolationMode : uint8_t
-{
-	Nearest, // fastest
-	Weighted // slowest
+	float size = 0.05f; // square's half-side or disk's radius
+	float distanceSizeGrowth = 0.001f; // support radius growth per unit distance
 };
 
 struct SurfaceInterpolation
 {
-	SurfaceInterpolationMode mode = SurfaceInterpolationMode::Weighted;
 	// Fraction of linear depth within which points blend as one surface.
 	// 1% value is from Schütz's 2019 paper
 	// https://ar5iv.labs.arxiv.org/html/1908.02681.
-	float depthThreshold = 0.01f; // weighted mode only
+	float depthThreshold = 0.05f;
+	// TODO: research and better set this falloff default.
+	float falloff = 10.0f;
 };
 
-struct PointCloudAppearance
+
+// TODO: potentially rename to PointCloudAppearance.
+struct PointCloudRenderSettings
 {
 	PointKernel kernel{};
 
-	SurfaceInterpolation interpolation{};
+	std::optional<SurfaceInterpolation> interpolation = std::nullopt;
 };
 
 struct PointCloudPlugin
