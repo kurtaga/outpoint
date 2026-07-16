@@ -133,13 +133,16 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<GlobeCameraController>(camera);
 	registry.emplace<Edl>(camera);
 	// Disk splats, interpolated (blended into a smooth surface).
-	registry.emplace<PointCloudRenderSettings>(camera, PointCloudRenderSettings{
-		.kernel = { .shape = PointKernelShape::Square },
-		.interpolation = SurfaceInterpolation{} });
+	registry.emplace<PointCloudRenderSettings>(camera,
+		PointCloudRenderSettings{
+			.kernel = {
+				.shape = PointKernelShape::Square
+			},
+			.interpolation = SurfaceInterpolation{}
+		});
 
-	// Second window/view from an angle — exercises multi-view.
 	const entt::entity window2 = registry.create();
-	registry.emplace<WindowDesc>(window2, WindowDesc{ .title = "secondary" });
+	registry.emplace<WindowDesc>(window2, WindowDesc{ .title = "Lower quality" });
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2);
@@ -149,8 +152,12 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
 	registry.emplace<GlobeCameraController>(camera2);
 	// Disk splats, simple pass.
-	registry.emplace<PointCloudRenderSettings>(camera2, PointCloudRenderSettings{
-		.kernel = { .shape = PointKernelShape::Square } });
+	registry.emplace<PointCloudRenderSettings>(camera2,
+		PointCloudRenderSettings{
+			.kernel = {
+				.shape = PointKernelShape::Square
+			}
+		});
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<Transform>(tileset);

@@ -40,16 +40,16 @@ struct PointsBuffer
 	uint32_t count = 0;
 };
 
-struct PointCloudRenderSettingsGpu
+struct RenderSettingsGpu
 {
 	float kernelSize = 0.05f;
 	float kernelDistanceSizeGrowth = 0.05f;
 	float depthThreshold = 0.01f;
 	float falloff = 5.0f;
 };
-static_assert(sizeof(PointCloudRenderSettingsGpu) % 16 == 0);
+static_assert(sizeof(RenderSettingsGpu) % 16 == 0);
 
-struct PointCloudRenderSettingsBindGroup
+struct RenderSettingsBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
 		.label = "point_cloud_render_settings",
@@ -60,12 +60,64 @@ struct PointCloudRenderSettingsBindGroup
 					wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
 				.buffer = wgpu::BufferBindingLayout{
 					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(PointCloudRenderSettingsGpu),
+					.minBindingSize = sizeof(RenderSettingsGpu),
 				},
 			},
 		},
 	};
 
+	wgpu::BindGroup bindGroup;
+
+	operator wgpu::BindGroup() const { return bindGroup; }
+};
+
+struct AccumulateTarget
+{
+	static constexpr wgpu::TextureFormat FORMAT =
+		wgpu::TextureFormat::RGBA16Float;
+
+	graphics::CachedTexture cachedTexture;
+};
+
+struct AccumulateBindGroup
+{
+	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
+		.label = "point_cloud_accumulate",
+		.entries = {
+			wgpu::BindGroupLayoutEntry{
+				.binding = 0,
+				.visibility = wgpu::ShaderStage::Fragment,
+				.texture = wgpu::TextureBindingLayout{
+					.sampleType = wgpu::TextureSampleType::Depth,
+					.viewDimension = wgpu::TextureViewDimension::e2D,
+				},
+			},
+		},
+	};
+
+	size_t currentCachedTextureId = 0;
+	wgpu::BindGroup bindGroup;
+
+	operator wgpu::BindGroup() const { return bindGroup; }
+};
+
+struct NormalizeBindGroup
+{
+	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
+		.label = "point_cloud_accumulation",
+		.entries = {
+			wgpu::BindGroupLayoutEntry{
+				.binding = 0,
+				.visibility = wgpu::ShaderStage::Fragment,
+				.texture = wgpu::TextureBindingLayout{
+					.sampleType = wgpu::TextureSampleType::Float,
+					.viewDimension = wgpu::TextureViewDimension::e2D,
+				},
+			},
+		},
+	};
+
+	size_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -102,12 +154,12 @@ void prepare_render_settings(entt::registry& registry)
 		registry.view<PointCloudRenderSettings>().each())
 	{
 		auto& valueBuffer = registry.get_or_emplace<
-			graphics::ValueBuffer<PointCloudRenderSettingsGpu>>(entity,
+			graphics::ValueBuffer<RenderSettingsGpu>>(entity,
 				graphics::ValueBufferDescriptor{
 					.label = "point_cloud_render_settings"
 				});
 
-		PointCloudRenderSettingsGpu renderSettingsGpu{
+		RenderSettingsGpu renderSettingsGpu{
 			.kernelSize = settings.kernel.size,
 			.kernelDistanceSizeGrowth = settings.kernel.distanceSizeGrowth,
 		};
@@ -122,17 +174,87 @@ void prepare_render_settings(entt::registry& registry)
 
 		if (valueBuffer.flush(device))
 		{
-			registry.emplace_or_replace<PointCloudRenderSettingsBindGroup>(entity,
+			registry.emplace_or_replace<RenderSettingsBindGroup>(entity,
 				device.createBindGroup(graphics::BindGroupDescriptor{
 					.label = "point_cloud_render_settings",
 					.layout =
-						*pipelineCache.load(PointCloudRenderSettingsBindGroup::LAYOUT),
+						*pipelineCache.load(RenderSettingsBindGroup::LAYOUT),
 					.entries = std::array{
 						wgpu::BindGroupEntry{
 							.binding = 0,
 							.buffer = static_cast<wgpu::Buffer>(valueBuffer),
 							.offset = 0,
-							.size = sizeof(PointCloudRenderSettingsGpu),
+							.size = sizeof(RenderSettingsGpu),
+						},
+					},
+				}));
+		}
+	}
+}
+
+// Prepare textures and bind groups needed for interpolated rendering.
+void prepare_interpolated(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& textureCache = registry.ctx().get<graphics::TextureCache>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+
+	for (auto [entity, view, settings, depth] :
+		registry.view<View, PointCloudRenderSettings, ViewDepthTarget>().each())
+	{
+		if (view.viewport.isEmpty() || !settings.interpolation.has_value())
+		{
+			continue;
+		}
+
+		const auto& accumulate = registry.emplace_or_replace<AccumulateTarget>(
+			entity, AccumulateTarget{
+				.cachedTexture = textureCache.acquire({
+					.label = "point_cloud_accumulate_target",
+					.usage = wgpu::TextureUsage::RenderAttachment |
+						wgpu::TextureUsage::TextureBinding,
+					.width = view.viewport.widthPixels(),
+					.height = view.viewport.heightPixels(),
+					.depthOrArrayLayers = 1,
+					.format = AccumulateTarget::FORMAT,
+				}),
+			});
+
+		const auto* accumulateBindGroup =
+			registry.try_get<AccumulateBindGroup>(entity);
+		if (!accumulateBindGroup ||
+			accumulateBindGroup->currentCachedTextureId !=
+				depth.cachedTexture.id)
+		{
+			registry.emplace_or_replace<AccumulateBindGroup>(entity,
+				depth.cachedTexture.id,
+				device.createBindGroup(graphics::BindGroupDescriptor{
+					.label = "point_cloud_accumulate",
+					.layout = *pipelineCache.load(AccumulateBindGroup::LAYOUT),
+					.entries = std::array{
+						wgpu::BindGroupEntry{
+							.binding = 0,
+							.textureView = depth.cachedTexture.view,
+						},
+					},
+				}));
+		}
+
+		const auto* normalizeBindGroup =
+			registry.try_get<NormalizeBindGroup>(entity);
+		if (!normalizeBindGroup ||
+			normalizeBindGroup->currentCachedTextureId !=
+				accumulate.cachedTexture.id)
+		{
+			registry.emplace_or_replace<NormalizeBindGroup>(entity,
+				accumulate.cachedTexture.id,
+				device.createBindGroup(graphics::BindGroupDescriptor{
+					.label = "point_cloud_normalize",
+					.layout = *pipelineCache.load(NormalizeBindGroup::LAYOUT),
+					.entries = std::array{
+						wgpu::BindGroupEntry{
+							.binding = 0,
+							.textureView = accumulate.cachedTexture.view,
 						},
 					},
 				}));
@@ -174,26 +296,6 @@ const graphics::VertexBufferLayout VERTEX_BUFFER_LAYOUT{
 	},
 };
 
-void draw_points(entt::registry& registry,
-	const wgpu::RenderPassEncoder& passEncoder,
-	RenderVisibleEntities& visibleEntities)
-{
-	for (const entt::entity visibleEntity :
-		visibleEntities[entt::type_hash<PointCloud>::value()])
-	{
-		const auto& buffer = registry.get<PointsBuffer>(visibleEntity);
-		const uint32_t objectOffset =
-			registry.get<ObjectIndex>(visibleEntity).offset();
-
-		passEncoder.SetVertexBuffer(0, buffer.buffer, 0,
-			buffer.count * sizeof(Point));
-		passEncoder.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
-			1, &objectOffset);
-
-		passEncoder.Draw(6, buffer.count);
-	}
-}
-
 graphics::RenderPipelineKeyDescriptor specialize_nearest_pipeline(
 	entt::registry& registry, const PointKernel& kernel)
 {
@@ -207,7 +309,7 @@ graphics::RenderPipelineKeyDescriptor specialize_nearest_pipeline(
 		.layout = {
 			ViewBindGroup::LAYOUT,
 			ObjectBindGroup::LAYOUT,
-			PointCloudRenderSettingsBindGroup::LAYOUT
+			RenderSettingsBindGroup::LAYOUT
 		},
 		.vertex = {
 			.shader = shader,
@@ -229,6 +331,138 @@ graphics::RenderPipelineKeyDescriptor specialize_nearest_pipeline(
 	};
 }
 
+graphics::RenderPipelineKeyDescriptor specialize_depth_pipeline(
+	entt::registry& registry, const PointKernel& kernel)
+{
+	const graphics::ShaderModuleKey shader{
+		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
+			.loadPersistent("engine://shaders/point_cloud/interpolated/depth.wgsl"),
+		.defines = kernel_defines(kernel) };
+
+	return graphics::RenderPipelineKeyDescriptor{
+		.label = "point_cloud_depth",
+		.layout = { ViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT,
+			RenderSettingsBindGroup::LAYOUT },
+		.vertex = {
+			.shader = shader,
+			.entryPoint = "vertex",
+			// Depth pre-pass reads only position (no colour).
+			.buffers = {
+				graphics::VertexBufferLayout{
+					.stepMode = wgpu::VertexStepMode::Instance,
+					.arrayStride = sizeof(Point),
+					.attributes = {
+						wgpu::VertexAttribute{
+							.format = wgpu::VertexFormat::Float32x3,
+							.offset = offsetof(Point, position),
+							.shaderLocation = 0,
+						},
+					},
+				},
+			},
+		},
+		.fragment = graphics::FragmentState{
+			.shader = shader,
+			.entryPoint = "fragment",
+		},
+		.depthStencilState = wgpu::DepthStencilState{
+			.format = ViewDepthTarget::FORMAT,
+			.depthWriteEnabled = true,
+			.depthCompare = ViewDepthTarget::COMPARE,
+		},
+	};
+}
+
+graphics::RenderPipelineKeyDescriptor specialize_accumulate_pipeline(
+	entt::registry& registry, const PointKernel& kernel)
+{
+	const graphics::ShaderModuleKey shader{
+		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
+			.loadPersistent(
+				"engine://shaders/point_cloud/interpolated/accumulate.wgsl"),
+		.defines = kernel_defines(kernel) };
+
+	return graphics::RenderPipelineKeyDescriptor{
+		.label = "point_cloud_accumulate",
+		.layout = { ViewBindGroup::LAYOUT, ObjectBindGroup::LAYOUT,
+			RenderSettingsBindGroup::LAYOUT, AccumulateBindGroup::LAYOUT },
+		.vertex = {
+			.shader = shader,
+			.entryPoint = "vertex",
+			.buffers = { VERTEX_BUFFER_LAYOUT },
+		},
+		.fragment = graphics::FragmentState{
+			.shader = shader,
+			.entryPoint = "fragment",
+			.colorTargets = {
+				graphics::ColorTargetState{
+					.format = AccumulateTarget::FORMAT,
+					// Additive: sum weighted colours and weights across splats.
+					.blend = wgpu::BlendState{
+						.color = {
+							.operation = wgpu::BlendOperation::Add,
+							.srcFactor = wgpu::BlendFactor::One,
+							.dstFactor = wgpu::BlendFactor::One,
+						},
+						.alpha = {
+							.operation = wgpu::BlendOperation::Add,
+							.srcFactor = wgpu::BlendFactor::One,
+							.dstFactor = wgpu::BlendFactor::One,
+						},
+					},
+				},
+			},
+		},
+	};
+}
+
+graphics::RenderPipelineKeyDescriptor specialize_normalize_pipeline(
+	entt::registry& registry)
+{
+	const graphics::ShaderModuleKey shader{
+		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
+			.loadPersistent(
+				"engine://shaders/point_cloud/interpolated/normalize.wgsl") };
+
+	return graphics::RenderPipelineKeyDescriptor{
+		.label = "point_cloud_normalize",
+		.layout = { NormalizeBindGroup::LAYOUT },
+		.vertex = {
+			.shader = shader,
+			.entryPoint = "vertex",
+		},
+		.fragment = graphics::FragmentState{
+			.shader = shader,
+			.entryPoint = "fragment",
+			.colorTargets = {
+				graphics::ColorTargetState{ .format = ViewColorTargets::FORMAT },
+			},
+		},
+	};
+}
+
+// Helper that draws every visible point cloud
+// as instanced quads into the given render pass encoder.
+void draw_points(entt::registry& registry,
+	const wgpu::RenderPassEncoder& passEncoder,
+	RenderVisibleEntities& visibleEntities)
+{
+	for (const entt::entity visibleEntity :
+		visibleEntities[entt::type_hash<PointCloud>::value()])
+	{
+		const auto& buffer = registry.get<PointsBuffer>(visibleEntity);
+		const uint32_t objectOffset =
+			registry.get<ObjectIndex>(visibleEntity).offset();
+
+		passEncoder.SetVertexBuffer(0, buffer.buffer, 0,
+			buffer.count * sizeof(Point));
+		passEncoder.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
+			1, &objectOffset);
+
+		passEncoder.Draw(6, buffer.count);
+	}
+}
+
 void draw_nearest(entt::registry& registry)
 {
 	auto& encoder = registry.ctx().get<DrawContext>().encoder;
@@ -237,7 +471,7 @@ void draw_nearest(entt::registry& registry)
 	for (auto [entity, viewBindGroup, colorTargets, depthTarget,
 		renderSettings, renderSettingsBindGroup, visibleEntities] :
 		registry.view<ViewBindGroup, ViewColorTargets, ViewDepthTarget,
-		PointCloudRenderSettings, PointCloudRenderSettingsBindGroup,
+		PointCloudRenderSettings, RenderSettingsBindGroup,
 		RenderVisibleEntities>().each())
 	{
 		if (renderSettings.interpolation.has_value())
@@ -280,8 +514,94 @@ void draw_nearest(entt::registry& registry)
 	}
 }
 
-// TODO: refactor and inline here.
-#include "detail/point_cloud_interpolated.hpp"
+void draw_interpolated(entt::registry& registry)
+{
+	auto& encoder = registry.ctx().get<DrawContext>().encoder;
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
+
+	for (auto [entity, viewBindGroup, color, depth, settings, settingsBindGroup,
+		accumulate, accumulateBindGroup, normalizeBindGroup, visibleEntities] :
+		registry.view<ViewBindGroup, ViewColorTargets, ViewDepthTarget,
+		PointCloudRenderSettings, RenderSettingsBindGroup,
+		AccumulateTarget, AccumulateBindGroup, NormalizeBindGroup,
+		RenderVisibleEntities>().each())
+	{
+		// Depth pass.
+		wgpu::RenderPassEncoder depthPassEncoder = encoder.beginRenderPass({
+			.label = "point_cloud_depth",
+			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
+				.view = depth.cachedTexture.view,
+				.depthLoadOp = wgpu::LoadOp::Clear,
+				.depthStoreOp = wgpu::StoreOp::Store,
+				.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
+			},
+			.timestampWrites = profiler
+				? profiler->trackPass("point_cloud_depth")
+				: std::nullopt,
+		});
+
+		depthPassEncoder.SetPipeline(*pipelineCache.load(
+			specialize_depth_pipeline(registry, settings.kernel)));
+		depthPassEncoder.SetBindGroup(0, viewBindGroup);
+		depthPassEncoder.SetBindGroup(2, settingsBindGroup);
+
+		draw_points(registry, depthPassEncoder, visibleEntities);
+
+		depthPassEncoder.End();
+
+		// Accumulate pass.
+		wgpu::RenderPassEncoder accumulatePassEncoder =
+			encoder.beginRenderPass({
+				.label = "point_cloud_accumulate",
+				.colorAttachments = {
+					wgpu::RenderPassColorAttachment{
+						.view = accumulate.cachedTexture.view,
+						.loadOp = wgpu::LoadOp::Clear,
+						.storeOp = wgpu::StoreOp::Store,
+						.clearValue = { 0.0, 0.0, 0.0, 0.0 },
+					},
+				},
+				.timestampWrites = profiler
+					? profiler->trackPass("point_cloud_accumulate")
+					: std::nullopt,
+			});
+
+		accumulatePassEncoder.SetPipeline(*pipelineCache.load(
+			specialize_accumulate_pipeline(registry, settings.kernel)));
+		accumulatePassEncoder.SetBindGroup(0, viewBindGroup);
+		accumulatePassEncoder.SetBindGroup(2, settingsBindGroup);
+		accumulatePassEncoder.SetBindGroup(3, accumulateBindGroup);
+
+		draw_points(registry, accumulatePassEncoder, visibleEntities);
+
+		accumulatePassEncoder.End();
+
+		// Normalize pass.
+		wgpu::RenderPassEncoder normalizePassEncoder = encoder.beginRenderPass({
+			.label = "point_cloud_normalize",
+			.colorAttachments = {
+				wgpu::RenderPassColorAttachment{
+					.view = color.current().view,
+					.loadOp = wgpu::LoadOp::Clear,
+					.storeOp = wgpu::StoreOp::Store,
+					.clearValue = { 0.0, 0.0, 0.0, 1.0 },
+				},
+			},
+			.timestampWrites = profiler
+				? profiler->trackPass("point_cloud_normalize")
+				: std::nullopt,
+		});
+
+		normalizePassEncoder.SetPipeline(*pipelineCache.load(
+			specialize_normalize_pipeline(registry)));
+		normalizePassEncoder.SetBindGroup(0, normalizeBindGroup);
+
+		normalizePassEncoder.Draw(3);
+
+		normalizePassEncoder.End();
+	}
+}
 
 } // anonymous namespace
 
@@ -299,9 +619,7 @@ void PointCloudPlugin::build(Engine& engine)
 
 	engine.addSystem<Render, Prepare>(upload_points);
 	engine.addSystem<Render, Prepare>(prepare_render_settings);
-	engine.addSystem<Render, Prepare>(prepare_accumulate_targets);
-	engine.addSystem<Render, Prepare>(prepare_accumulate_bind_groups);
-	engine.addSystem<Render, Prepare>(prepare_normalize_bind_groups);
+	engine.addSystem<Render, Prepare>(prepare_interpolated);
 
 	engine.addSystem<Render, Draw>(draw_nearest);
 	engine.addSystem<Render, Draw>(draw_interpolated);

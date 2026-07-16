@@ -3,9 +3,10 @@
 
 @group(0) @binding(0) var<uniform> view: View;
 @group(1) @binding(0) var<storage, read> object: Object;
-@group(2) @binding(0) var<uniform> renderSettings: PointCloudRenderSettings;
+@group(2) @binding(0) var<uniform> renderSettings: RenderSettings;
 
 struct VertexInput {
+    @builtin(vertex_index) vertexIndex: u32,
     @location(0) position: vec3f,
 }
 
@@ -15,9 +16,8 @@ struct VertexOutput {
 }
 
 @vertex
-fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput)
-    -> VertexOutput {
-    let quadVertex = quad_vertex(vertexIndex);
+fn vertex(in: VertexInput) -> VertexOutput {
+    let quadVertex = quad_vertex(in.vertexIndex);
 
     var out: VertexOutput;
     out.position = kernel_vertex_position(view, object, in.position, quadVertex,
@@ -32,5 +32,5 @@ fn fragment(in: VertexOutput) {
     // An empty fragment shader keeps early-Z.
     // This is important as if KERNEL_SQUARE is defined
     // below function preprocesses to empty.
-    kernel_clip(in.quadVertex);
+    kernel_discard(in.quadVertex);
 }

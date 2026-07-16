@@ -3,10 +3,11 @@
 
 @group(0) @binding(0) var<uniform> view: View;
 @group(1) @binding(0) var<storage, read> object: Object;
-@group(2) @binding(0) var depthTexture: texture_depth_2d;
-@group(2) @binding(1) var<uniform> renderSettings: PointCloudRenderSettings;
+@group(2) @binding(0) var<uniform> renderSettings: RenderSettings;
+@group(3) @binding(0) var depthTexture: texture_depth_2d;
 
 struct VertexInput {
+    @builtin(vertex_index) vertexIndex: u32,
     @location(0) position: vec3f,
     @location(1) color: u32,
 }
@@ -18,9 +19,8 @@ struct VertexOutput {
 }
 
 @vertex
-fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput)
-    -> VertexOutput {
-    let quadVertex = quad_vertex(vertexIndex);
+fn vertex(in: VertexInput) -> VertexOutput {
+    let quadVertex = quad_vertex(in.vertexIndex);
 
     var out: VertexOutput;
     out.position = kernel_vertex_position(view, object, in.position, quadVertex,
@@ -33,9 +33,7 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32, in: VertexInput)
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4f {
-    kernel_clip(in.quadVertex);
-
-    // Nearest surface at this pixel, from the depth pre-pass.
+    kernel_discard(in.quadVertex);
     let pixel = vec2i(floor(in.position.xy));
     let nearestReciprocalDepth = textureLoad(depthTexture, pixel, 0);
     let nearestLinearDepth =

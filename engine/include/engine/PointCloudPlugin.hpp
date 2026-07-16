@@ -41,9 +41,11 @@ struct PointKernel
 {
 	PointKernelShape shape = PointKernelShape::Square;
 	float size = 0.05f; // square's half-side or disk's radius
-	float distanceSizeGrowth = 0.001f; // support radius growth per unit distance
+	float distanceSizeGrowth = 0.001f;
 };
 
+// TODO: possibly standardize currently inconsistent naming
+// "interpolation" and "interpolated".
 struct SurfaceInterpolation
 {
 	// Fraction of linear depth within which points blend as one surface.

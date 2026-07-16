@@ -26,8 +26,6 @@ struct CameraControllerInput
 	const MouseButtonState& mouseButtonState;
 	const MouseScroll& mouseScroll;
 
-	// For unprojecting the cursor into a world-space ray (e.g. grab-pan):
-	// the projection matrix (NDC<-view) and the pixel viewport (pixel<->NDC).
 	glm::mat4 viewToClip{ 1.0f };
 	graphics::Viewport viewport;
 };
@@ -59,8 +57,6 @@ void drive_camera_controllers(entt::registry& registry)
 			continue;
 		}
 
-		// Same pixel viewport the renderer builds (Camera's normalized rect
-		// scaled by the window), so picks match what's on screen.
 		const graphics::Viewport viewport = graphics::Viewport::fromNormalized(
 			camera.viewport.x, camera.viewport.y,
 			camera.viewport.width, camera.viewport.height,

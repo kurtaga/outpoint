@@ -15,27 +15,28 @@ fn quad_vertex(vertexIndex: u32) -> vec2f {
 }
 
 fn kernel_vertex_position(view: View, object: Object, localPosition: vec3f,
-    quadVertex: vec2f, size: f32, distanceSizeGrowth: f32) -> vec4f {
+    quadVertex: vec2f, kernelSize: f32,
+    kernelDistanceSizeGrowth: f32) -> vec4f {
     let centerPosition =
         (object.localToWorldRotationScale * vec4f(localPosition, 1.0)).xyz +
         relative_translation(object.positionHigh, object.positionLow,
             view.positionHigh, view.positionLow);
 
-    let billboardNormal = -view.forward;
-    let billboardRight = normalize(cross(view.up, billboardNormal));
-    let billboardUp = cross(billboardNormal, billboardRight);
+    let kernelNormal = -view.forward;
+    let kernelRight = normalize(cross(view.up, kernelNormal));
+    let kernelUp = cross(kernelNormal, kernelRight);
 
     let distanceToEye = length(centerPosition);
-    let radius = size + distanceToEye * distanceSizeGrowth;
+    let radius = kernelSize + distanceToEye * kernelDistanceSizeGrowth;
 
     let vertexPosition = centerPosition +
-        (billboardRight * quadVertex.x + billboardUp * quadVertex.y) * radius;
+        (kernelRight * quadVertex.x + kernelUp * quadVertex.y) * radius;
 
     return view.viewToClip *
         (view.worldToViewRotation * vec4f(vertexPosition, 1.0));
 }
 
-fn kernel_clip(quadVertex: vec2f) {
+fn kernel_discard(quadVertex: vec2f) {
 #if defined KERNEL_SQUARE
     // NOTE: explicitly define, for clarity purposes.
     // Nothing to discard.
