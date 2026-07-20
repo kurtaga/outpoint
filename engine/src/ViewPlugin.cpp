@@ -35,12 +35,12 @@ void prepare_view_buffers(entt::registry& registry)
 		const glm::mat3 inverseRotation =
 			glm::transpose(view.viewRotationToWorld);
 
-		glm::mat4 worldToViewRotationMatrix{ inverseRotation };
+		glm::mat4 worldToViewLinearMatrix{ inverseRotation };
 
 		valueBuffer.set(ViewGpu{
-			.positionHigh = encodedPosition.high,
-			.positionLow = encodedPosition.low,
-			.worldToViewRotation = worldToViewRotationMatrix,
+			.translationHigh = encodedPosition.high,
+			.translationLow = encodedPosition.low,
+			.worldToViewLinear = worldToViewLinearMatrix,
 			.viewToClip = view.viewToClip,
 			.forward = view.viewRotationToWorld[2] * -1.0f,
 			.up = view.viewRotationToWorld[1],
@@ -54,6 +54,18 @@ void prepare_view_buffers(entt::registry& registry)
 		});
 
 		valueBuffer.flush(device);
+
+		if (!registry.all_of<ViewBindGroupEntry>(entity))
+		{
+			registry.emplace<ViewBindGroupEntry>(entity, ViewBindGroupEntry{
+				.bindGroupEntry = {
+					.binding = 0,
+					.buffer = static_cast<wgpu::Buffer>(valueBuffer),
+					.offset = 0,
+					.size = sizeof(ViewGpu),
+				},
+			});
+		}
 	}
 }
 

@@ -73,7 +73,8 @@ struct ScrolledEvent
 };
 
 using WindowEvent = std::variant<ResizedEvent, FocusedEvent, HoveredEvent,
-    CloseRequestedEvent, KeyEvent, MouseButtonEvent, MouseMovedEvent, ScrolledEvent>;
+    CloseRequestedEvent, KeyEvent, MouseButtonEvent, MouseMovedEvent,
+	ScrolledEvent>;
 
 struct WindowDesc
 {
@@ -82,7 +83,7 @@ struct WindowDesc
 
     std::string title = "";
 
-    bool resizable = true;
+    bool isResizable = true;
 };
 
 class Window
@@ -112,11 +113,13 @@ public:
     // Call once per frame.
     void clearEvents() noexcept;
 
-    // Accessors
-    [[nodiscard]] float aspectRatio() const noexcept;
-    [[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
+	[[nodiscard]] bool isMinimized() const noexcept;
 
-    // Getters
+	[[nodiscard]] float aspectRatio() const noexcept;
+
+	[[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
+
+    // Getters.
     [[nodiscard]] uint32_t width() const noexcept
         { return width_; }
     [[nodiscard]] uint32_t height() const noexcept

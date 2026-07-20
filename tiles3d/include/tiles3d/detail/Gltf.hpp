@@ -9,6 +9,7 @@
 
 #include "math/Aabb.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "engine/GaussianSplatPlugin.hpp"
 
 // Forward declare, so cesium-native libraries stay out of the header.
 namespace CesiumGltf
@@ -25,7 +26,7 @@ namespace tiles3d
 // TODO: could be nested as LoadedGltfPrimitive::Content.
 // However across the codebase we rarely nest structs.
 // Think about this convention.
-using LoadedGltfContent = std::variant<engine::Points>;
+using LoadedGltfContent = std::variant<engine::Points, engine::Gaussians>;
 
 struct LoadedGltfPrimitive
 {

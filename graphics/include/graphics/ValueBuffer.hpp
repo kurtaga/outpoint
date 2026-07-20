@@ -39,13 +39,13 @@ public:
 		// Compare bytes directly.
 		// TODO: could compare with std::equality_comparable,
 		// but it requires manual operator== for T.
-		if (std::memcmp(&value_, &newValue, sizeof(T)) == 0)
-		{
-			return;
-		}
+		// if (std::memcmp(&value_, &newValue, sizeof(T)) == 0)
+		// {
+			// return;
+		// }
 
-		value_ = newValue;
-		dirty_ = true;
+		currentValue_ = newValue;
+		// dirty_ = true;
 	}
 
 	bool flush(Device& device)
@@ -61,12 +61,12 @@ public:
 			allocated = true;
 		}
 
-		if (dirty_ || allocated)
-		{
+		// if (dirty_ || allocated)
+		// {
 			device.writeBuffer(buffer_, 0,
-				std::as_bytes(std::span<const T>{ &value_, 1 }));
-			dirty_ = false;
-		}
+				std::as_bytes(std::span<const T>{ &currentValue_, 1 }));
+			// dirty_ = false;
+		// }
 
 		return allocated;
 	}
@@ -75,8 +75,10 @@ private:
 	std::string label_{};
 	wgpu::BufferUsage usage_;
 
-	T value_{};
-	bool dirty_ = true;
+	T currentValue_{};
+	// TODO: decided to delegate dirty tracking to the caller
+	// on purpose. Double check this decision.
+	// bool dirty_ = true;
 	wgpu::Buffer buffer_;
 };
 

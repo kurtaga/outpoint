@@ -31,16 +31,16 @@ struct View
 // GPU uniform data for a view (std140 layout).
 struct alignas(16) ViewGpu
 {
-	glm::vec3 positionHigh{ 0.0f };
+	glm::vec3 translationHigh{ 0.0f };
 	float _pad0 = 0.0f;
-	glm::vec3 positionLow{ 0.0f };
+	glm::vec3 translationLow{ 0.0f };
 	float _pad1 = 0.0f;
 
 	// NOTE: glm::mat3's columns are 12-byte,
 	// but WGSL pads every vec3 to 16 bytes.
 	// glm::mat4's columns are already 16-byte, so we use it instead,
-	// and leave its translation column unused (position encoded above).
-	glm::mat4 worldToViewRotation{ 1.0f }; // rotation only view matrix
+	// and leave its translation column unused (translation encoded above).
+	glm::mat4 worldToViewLinear{ 1.0f }; // rotation only view matrix
 	glm::mat4 viewToClip{ 1.0f }; // projection matrix
 
 	glm::vec3 forward{ 0.0f, 0.0f, -1.0f };
@@ -61,17 +61,27 @@ struct alignas(16) ViewGpu
 };
 static_assert(sizeof(ViewGpu) % 16 == 0);
 
-inline constexpr wgpu::BindGroupLayoutEntry VIEW_LAYOUT_ENTRY =
-	graphics::layout_entry::uniform(0, wgpu::ShaderStage::Vertex |
-		wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
-		sizeof(ViewGpu));
+struct ViewBindGroupEntry
+{
+	static constexpr wgpu::BindGroupLayoutEntry LAYOUT =
+		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Vertex |
+			wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
+			sizeof(ViewGpu));
 
-// TODO: possibly leave ViewBindGroup as default view bind group.
+	wgpu::BindGroupEntry bindGroupEntry;
+
+	operator wgpu::BindGroupEntry() const { return bindGroupEntry; }
+};
+
+// TODO: possibly leave this as default view bind group.
 // struct ViewBindGroup {
-// 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-// 		.label = "view",
-// 		.entries = { VIEW_LAYOUT_ENTRY },   // single source of truth
-// 	};
+//		static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
+// 			.label = "view",
+// 			.entries = {
+// 				ViewBindGroupEntry::LAYOUT
+// 			},
+//		}
+// };
 //
 // 	wgpu::BindGroup bindGroup;
 // 	operator wgpu::BindGroup() const { return bindGroup; }

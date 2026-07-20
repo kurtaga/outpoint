@@ -25,18 +25,13 @@ struct SurfaceConfig
 	uint32_t height = 0;
 	// TODO: query surface capabilities and pick the supported format.
 	wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
-	// TODO: research other present modes (such as Immediate
-	// and Mailbox - lower latency?).
-	wgpu::PresentMode presentMode = wgpu::PresentMode::Fifo; // VSync on.
+	// TODO: query surface-supported present modes rather than hard-coding
+	// (only Fifo is guaranteed available; prefer Mailbox when present).
+	wgpu::PresentMode presentMode = wgpu::PresentMode::Fifo;
 
 	bool operator==(const SurfaceConfig&) const = default;
 };
 
-struct SurfaceResize
-{
-	uint32_t width = 0;
-	uint32_t height = 0;
-};
 
 class Surface
 {

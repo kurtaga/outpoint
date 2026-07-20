@@ -67,9 +67,9 @@ void prepare_object_buffers(entt::registry& registry)
 			glm::vec4(0.0f, 0.0f, 0.0f, 1.0f); // cancel in-matrix position
 
 		const ObjectGpu uniform{
-			.positionHigh = position.high,
-			.positionLow = position.low,
-			.localToWorldRotationScale = rotationScale,
+			.translationHigh = position.high,
+			.translationLow = position.low,
+			.localToWorldLinear = rotationScale,
 		};
 
 		if (const auto* slot = registry.try_get<ObjectIndex>(entity))

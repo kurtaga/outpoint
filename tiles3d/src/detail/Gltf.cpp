@@ -15,6 +15,7 @@
 #include <CesiumGltf/Accessor.h>
 #include <CesiumGltf/AccessorView.h>
 #include <CesiumGltf/AccessorUtility.h>
+#include <CesiumGltf/ExtensionKhrGaussianSplatting.h>
 
 #include "core/Log.hpp"
 #include "math/Color.hpp"
@@ -83,30 +84,123 @@ engine::Points load_points(const CesiumGltf::Model& model,
 
 		points.data.push_back(engine::PointGpu{
 			.position = glm::vec3(*position),
-			.rgba8 = math::Color{ rgba.x, rgba.y, rgba.z, rgba.w }.pack(),
+			.rgba = math::Color{ rgba.x, rgba.y, rgba.z, rgba.w }.pack(),
 		});
 	}
 
 	return points;
 }
 
+engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
+	const CesiumGltf::MeshPrimitive& primitive)
+{
+	// After cesium-native decodes SPZ (GltfReaderOptions::decodeSpz, on by
+	// default) every KHR_gaussian_splatting attribute is plain FLOAT. There is no
+	// separate OPACITY accessor: COLOR_0 is a VEC4 whose rgb is the resolved
+	// colour (0.5 + C0 * dc, already applied) and whose alpha is the opacity
+	// (sigmoid, already applied).
+	const CesiumGltf::PositionAccessorType positionView =
+		CesiumGltf::getPositionAccessorView(model, primitive);
+	const int64_t count = std::visit(
+		[](const auto& view) -> int64_t { return view.size(); }, positionView);
+
+	const auto attributeIndex = [&](const char* semantic)
+		-> std::optional<int32_t>
+	{
+		const auto it = primitive.attributes.find(semantic);
+		return it != primitive.attributes.end()
+			? std::optional<int32_t>{ it->second }
+			: std::nullopt;
+	};
+
+	const std::optional<int32_t> scaleIndex =
+		attributeIndex("KHR_gaussian_splatting:SCALE");
+	const std::optional<int32_t> rotationIndex =
+		attributeIndex("KHR_gaussian_splatting:ROTATION");
+
+	if (!scaleIndex || !rotationIndex)
+	{
+		OP_LOG_WARN("KHR_gaussian_splatting primitive missing a required "
+			"attribute; skipping");
+		return {};
+	}
+
+	// Scale is plain FLOAT VEC3 after decode. Rotation goes through cesium's
+	// type-aware visitor (a glm::dquat in w, x, y, z order). Colour and opacity
+	// both come from COLOR_0 (rgb resolved, alpha = opacity).
+	const CesiumGltf::AccessorView<glm::vec3> scaleView(model, *scaleIndex);
+	const CesiumGltf::QuaternionAccessorType rotationView =
+		CesiumGltf::getQuaternionAccessorView(model, *rotationIndex);
+	const CesiumGltf::ColorAccessorType colorView =
+		CesiumGltf::getColorAccessorView(model, primitive, 0);
+
+	if (scaleView.status() != CesiumGltf::AccessorViewStatus::Valid ||
+		static_cast<int64_t>(scaleView.size()) < count)
+	{
+		OP_LOG_WARN("KHR_gaussian_splatting scale accessor invalid; skipping");
+		return {};
+	}
+
+	engine::Gaussians gaussians;
+	gaussians.data.reserve(static_cast<size_t>(std::max<int64_t>(count, 0)));
+	for (int64_t i = 0; i < count; i++)
+	{
+		const std::optional<glm::dvec3> position =
+			std::visit(CesiumGltf::PositionFromAccessor{ i }, positionView);
+		if (!position)
+		{
+			continue;
+		}
+
+		const std::optional<glm::dquat> rotation =
+			std::visit(CesiumGltf::QuaternionFromAccessor{ i }, rotationView);
+		const std::optional<glm::dvec4> color =
+			std::visit(CesiumGltf::ColorFromAccessor{ i }, colorView);
+
+		const glm::vec4 rgba = color ? glm::vec4(*color) : glm::vec4(1.0f);
+		const glm::quat rotationQuat = rotation
+			? glm::quat(*rotation)
+			: glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+
+		gaussians.data.push_back(engine::GaussianGpu{
+			.position = glm::vec3(*position),
+			.scale = scaleView[i],
+			.rotation = rotationQuat,
+			.shDc = math::Color{ rgba.x, rgba.y, rgba.z, 1.0f }.pack(),
+			.opacity = rgba.w,
+		});
+	}
+
+	return gaussians;
+}
+
 std::optional<LoadedGltfPrimitive> load_primitive(
 	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive)
 {
-	// TODO: check the KHR_gaussian_splatting extension for gaussian splats.
-	if (primitive.mode == CesiumGltf::MeshPrimitive::Mode::POINTS)
+	LoadedGltfPrimitive loadedPrimitive{
+		.aabb = read_aabb(model, primitive),
+	};
+
+	// Gaussian splats are POINTS primitives carrying KHR_gaussian_splatting,
+	// so check the extension before the plain POINTS mode for point clouds.
+	if (primitive.getExtension<CesiumGltf::ExtensionKhrGaussianSplatting>())
 	{
-		return LoadedGltfPrimitive{
-			.aabb = read_aabb(model, primitive),
-			.content = load_points(model, primitive),
-		};
+		loadedPrimitive.content = load_gaussians(model, primitive);
+	}
+	else if (primitive.mode == CesiumGltf::MeshPrimitive::Mode::POINTS)
+	{
+		loadedPrimitive.content = load_points(model, primitive);
+	}
+	else
+	{
+		// Unsupported primitive modes (triangles, lines, ...) are common,
+		// so skip them gracefully rather than asserting.
+		OP_LOG_WARN("Gltf primitive with unsupported mode {}",
+			static_cast<int>(primitive.mode));
+		return std::nullopt;
 	}
 
-	// Unsupported primitive modes (triangles, lines, ...) are common,
-	// so skip them gracefully rather than asserting.
-	OP_LOG_WARN("Gltf primitive with unsupported mode {}",
-		static_cast<int>(primitive.mode));
-	return std::nullopt;
+	return loadedPrimitive;
 }
 
 // Cache of loaded meshes, keyed by mesh index.

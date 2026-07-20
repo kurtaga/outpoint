@@ -20,6 +20,7 @@
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "engine/GaussianSplatPlugin.hpp"
 #include "engine/BlitPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
@@ -39,6 +40,18 @@
 
 #include "engine/CameraControllerPlugin.hpp"
 #include "engine/GlobeCameraController.hpp"
+
+#include "engine/RadixSort.hpp"
+#include "core/Assets.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/PipelineCache.hpp"
+#include "graphics/ShaderLoader.hpp"
+#include "graphics/WgpuInstance.hpp"
+
+#include <array>
+#include <numeric>
+#include <span>
+#include <vector>
 
 namespace app
 {
@@ -76,9 +89,9 @@ namespace // anonymous
 		const uint32_t r = static_cast<uint32_t>(x * 255 / (N - 1));
 		const uint32_t g = static_cast<uint32_t>(y * 255 / (N - 1));
 		const uint32_t b = static_cast<uint32_t>(z * 255 / (N - 1));
-		const uint32_t rgba8 = r | (g << 8) | (b << 16) | (0xFFu << 24);
+		const uint32_t rgba = r | (g << 8) | (b << 16) | (0xFFu << 24);
 
-		points.data.push_back(PointGpu{ position, rgba8 });
+		points.data.push_back(PointGpu{ position, rgba });
 	}
 
 	return points;
@@ -140,6 +153,7 @@ void setup_scene(entt::registry& registry)
 			},
 			.interpolation = SurfaceInterpolation{}
 		});
+	registry.emplace<GaussianSplatSettings>(camera);
 
 	const entt::entity window2 = registry.create();
 	registry.emplace<WindowDesc>(window2, WindowDesc{ .title = "Lower quality" });
@@ -163,12 +177,25 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Transform>(tileset);
 	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
 		.ion = tiles3d::CesiumIon{
-			.assetId = 4513857, // stadium
-			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+			// .assetId = 4513857, // stadium
+			// .accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+			.assetId = 4770876, // splat bridge
+			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
 		},
 		// Aggressive refinement — load much finer detail (more points).
-		.maximumScreenSpaceError = 2.0,
+		.maximumScreenSpaceError = 32.0,
 	});
+
+	// const entt::entity tileset2 = registry.create();
+	// registry.emplace<Transform>(tileset2);
+	// registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
+	// 	.ion = tiles3d::CesiumIon{
+	// 		.assetId = 4513857, // stadium
+	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+	// 	},
+	// 	// Aggressive refinement — load much finer detail (more points).
+	// 	.maximumScreenSpaceError = 32.0,
+	// });
 }
 
 } // anonymous namespace
@@ -184,7 +211,12 @@ void App::run()
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(GlfwPlugin{});
-	engine.addPlugin(WindowPlugin{});
+	engine.addPlugin(WindowPlugin{
+		.primaryWindowDesc = WindowDesc{
+		.width = 1600,
+		.height = 800,
+		.title = "Primary",
+		}});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
 	// engine.addPlugin(GpuMetricsPlugin{});
@@ -197,6 +229,7 @@ void App::run()
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
+	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
 

@@ -185,6 +185,8 @@ void update_tilesets(entt::registry& registry)
 
 			for (const entt::entity primitive : spawned->primitiveEntities)
 			{
+				// TODO: research and possibly use this TileOpacity,
+				// as it's currently unused component in practice.
 				registry.emplace_or_replace<TileOpacity>(primitive, opacity);
 				allVisibleEntities.push_back(primitive);
 			}
@@ -217,7 +219,10 @@ void update_tilesets(entt::registry& registry)
 			if (engine::visibility::layers_of(registry, cameraEntity).anyOf(
 				engine::visibility::layers_of(registry, visibleEntity)))
 			{
-				visible.entities[engine::type::id<engine::PointCloud>()]
+				// FIXME: expects VisibilityClass to be present on the entity.
+				// Think about if we should try_get instead.
+				visible.entities[
+					registry.get<engine::VisibilityClass>(visibleEntity).id]
 					.push_back(visibleEntity);
 			}
 		}

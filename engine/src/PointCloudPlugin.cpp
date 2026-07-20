@@ -31,8 +31,8 @@ struct PointCloudSettingsGpu
 {
 	float kernelSize = 0.05f;
 	float kernelDistanceSizeGrowth = 0.05f;
-	float depthThreshold = 0.01f;
-	float falloff = 5.0f;
+	float interpolationDepthThreshold = 0.01f;
+	float interpolationFalloff = 5.0f;
 };
 static_assert(sizeof(PointCloudSettingsGpu) % 16 == 0);
 
@@ -41,7 +41,7 @@ struct PointCloudViewBindGroup
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
 		.label = type::label<PointCloudViewBindGroup>(),
 		.entries = {
-			VIEW_LAYOUT_ENTRY,
+			ViewBindGroupEntry::LAYOUT,
 			wgpu::BindGroupLayoutEntry{
 				.binding = 1,
 				.visibility =
@@ -123,6 +123,11 @@ void upload_points(entt::registry& registry)
 
 	for (auto [entity, points] : registry.view<Points>().each())
 	{
+		if (points.data.empty())
+		{
+			continue;
+		}
+
 		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
 			.label = "points",
 			.usage = wgpu::BufferUsage::Vertex | wgpu::BufferUsage::CopyDst,
@@ -159,9 +164,9 @@ void prepare_buffers_and_textures(entt::registry& registry)
 		};
 		if (settings.interpolation.has_value())
 		{
-			settingsGpu.depthThreshold =
+			settingsGpu.interpolationDepthThreshold =
 				settings.interpolation->depthThreshold;
-			settingsGpu.falloff = settings.interpolation->falloff;
+			settingsGpu.interpolationFalloff = settings.interpolation->falloff;
 		}
 
 		valueBuffer.set(settingsGpu);
@@ -195,8 +200,8 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, viewBuffer, settingsBuffer] :
-		registry.view<graphics::ValueBuffer<ViewGpu>,
+	for (auto [entity, viewEntry, settingsBuffer] :
+		registry.view<ViewBindGroupEntry,
 			graphics::ValueBuffer<PointCloudSettingsGpu>>().each())
 	{
 		if (registry.all_of<PointCloudViewBindGroup>(entity))
@@ -209,12 +214,7 @@ void prepare_bind_groups(entt::registry& registry)
 				.label = type::label<PointCloudViewBindGroup>(),
 				.layout = *pipelineCache.load(PointCloudViewBindGroup::LAYOUT),
 				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.buffer = static_cast<wgpu::Buffer>(viewBuffer),
-						.offset = 0,
-						.size = sizeof(ViewGpu),
-					},
+					static_cast<wgpu::BindGroupEntry>(viewEntry),
 					wgpu::BindGroupEntry{
 						.binding = 1,
 						.buffer = static_cast<wgpu::Buffer>(settingsBuffer),
@@ -298,7 +298,7 @@ const graphics::VertexBufferLayout VERTEX_BUFFER_LAYOUT{
 		},
 		wgpu::VertexAttribute{
 			.format = wgpu::VertexFormat::Uint32,
-			.offset = offsetof(PointGpu, rgba8),
+			.offset = offsetof(PointGpu, rgba),
 			.shaderLocation = 1,
 		},
 	},
@@ -456,16 +456,20 @@ void draw_points(entt::registry& registry,
 	for (const entt::entity visibleEntity :
 		visibleEntities[entt::type_hash<PointCloud>::value()])
 	{
-		const auto& buffer = registry.get<PointsBuffer>(visibleEntity);
+		const auto& buffer = registry.try_get<PointsBuffer>(visibleEntity);
+		if (!buffer)
+		{
+			continue;
+		}
 		const uint32_t objectOffset =
 			registry.get<ObjectIndex>(visibleEntity).offset();
 
-		passEncoder.SetVertexBuffer(0, buffer.buffer, 0,
-			buffer.count * sizeof(PointGpu));
+		passEncoder.SetVertexBuffer(0, buffer->buffer, 0,
+			buffer->count * sizeof(PointGpu));
 		passEncoder.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
 			1, &objectOffset);
 
-		passEncoder.Draw(6, buffer.count);
+		passEncoder.Draw(6, buffer->count);
 	}
 }
 

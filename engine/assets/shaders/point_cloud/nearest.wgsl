@@ -8,12 +8,12 @@
 struct VertexInput {
     @builtin(vertex_index) vertexIndex: u32,
     @location(0) position: vec3f,
-    @location(1) color: u32,
+    @location(1) rgba: u32,
 }
 
 struct VertexOutput {
     @builtin(position) position: vec4f,
-    @location(0) color: vec4f,
+    @location(0) rgba: vec4f,
     @location(1) quadVertex: vec2f,
 }
 
@@ -25,7 +25,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     out.position = kernel_vertex_position(view, object, in.position,
         quadVertex, settings.kernelSize,
         settings.kernelDistanceSizeGrowth);
-    out.color = unpack_rgba(in.color);
+    out.rgba = unpack4x8unorm(in.rgba);
     out.quadVertex = quadVertex;
 
     return out;
@@ -35,5 +35,5 @@ fn vertex(in: VertexInput) -> VertexOutput {
 fn fragment(in: VertexOutput) -> @location(0) vec4f {
     kernel_discard(in.quadVertex);
 
-    return in.color;
+    return in.rgba;
 }

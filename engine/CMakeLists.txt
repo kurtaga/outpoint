@@ -22,6 +22,8 @@ add_library(engine STATIC
     src/VisibilityPlugin.cpp
     src/ObjectPlugin.cpp
     src/PointCloudPlugin.cpp
+    src/RadixSort.cpp
+    src/GaussianSplatPlugin.cpp
     src/BlitPlugin.cpp
     src/EdlPlugin.cpp
 )

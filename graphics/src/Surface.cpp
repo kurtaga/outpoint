@@ -47,12 +47,10 @@ wgpu::Texture Surface::currentTexture()
 	wgpu::SurfaceTexture surfaceTexture;
 	surface_.GetCurrentTexture(&surfaceTexture);
 
-	OP_CHECK(
+	OP_CHECK(surfaceTexture.status ==
+		wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal ||
 		surfaceTexture.status ==
-			wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal ||
-		surfaceTexture.status ==
-			wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal
-		);
+			wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal);
 
 	return surfaceTexture.texture;
 }

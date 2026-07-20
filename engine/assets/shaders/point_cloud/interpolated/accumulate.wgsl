@@ -9,12 +9,12 @@
 struct VertexInput {
     @builtin(vertex_index) vertexIndex: u32,
     @location(0) position: vec3f,
-    @location(1) color: u32,
+    @location(1) rgba: u32,
 }
 
 struct VertexOutput {
     @builtin(position) position: vec4f,
-    @location(0) color: vec4f,
+    @location(0) rgba: vec4f,
     @location(1) quadVertex: vec2f,
 }
 
@@ -24,7 +24,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
     out.position = kernel_vertex_position(view, object, in.position,
         quad_vertex(in.vertexIndex), settings.kernelSize,
         settings.kernelDistanceSizeGrowth);
-    out.color = unpack_rgba(in.color);
+    out.rgba = unpack4x8unorm(in.rgba);
     out.quadVertex = quad_vertex(in.vertexIndex);;
 
     return out;
@@ -42,13 +42,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4f {
 
     // Only points within the depth threshold count as the same surface.
     if (fragmentLinearDepth >
-        nearestLinearDepth * (1.0 + settings.depthThreshold)) {
+        nearestLinearDepth * (1.0 + settings.interpolationDepthThreshold)) {
         discard;
     }
 
-    let weight = kernel_weight(in.quadVertex, settings.falloff);
+    let weight = kernel_weight(in.quadVertex, settings.interpolationFalloff);
 
     // Accumulate weight in alpha channel (used afterwards
     // by normalization pass).
-    return vec4f(in.color.rgb * weight, weight);
+    return vec4f(in.rgba.rgb * weight, weight);
 }

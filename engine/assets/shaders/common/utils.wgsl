@@ -1,19 +1,8 @@
-// TODO: rename to unpack_rgba8?
-fn unpack_rgba(packedColor: u32) -> vec4f
+fn relative_translation(translationHigh: vec3f, translationLow: vec3f,
+    viewTranslationHigh: vec3f, viewTranslationLow: vec3f) -> vec3f
 {
-    let r = f32((packedColor) & 0xFFu) / 255.0;
-    let g = f32((packedColor >> 8) & 0xFFu) / 255.0;
-    let b = f32((packedColor >> 16) & 0xFFu) / 255.0;
-    let a = f32((packedColor >> 24) & 0xFFu) / 255.0;
-
-    return vec4f(r, g, b, a);
-}
-
-fn relative_translation(positionHigh: vec3f, positionLow: vec3f,
-    viewPositionHigh: vec3f, viewPositionLow: vec3f) -> vec3f
-{
-    let highDifference = positionHigh - viewPositionHigh;
-    let lowDifference = positionLow - viewPositionLow;
+    let highDifference = translationHigh - viewTranslationHigh;
+    let lowDifference = translationLow - viewTranslationLow;
 
     return highDifference + lowDifference;
 }

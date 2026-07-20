@@ -14,9 +14,7 @@ class Engine;
 
 struct GaussianSplatSettings
 {
-	// TODO: research and better set these defaults.
-	float sigma = 3.0f;
-	float dilation = 0.3f;
+	float splatScale = 1.0f;
 };
 
 struct GaussianGpu

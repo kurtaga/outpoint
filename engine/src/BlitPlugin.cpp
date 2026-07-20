@@ -123,13 +123,19 @@ void post_process_blit(entt::registry& registry)
 	for (auto [entity, view, blitBindGroup, windowEntity] :
 		registry.view<View, BlitBindGroup, Relation<RendersTo>>().each())
 	{
-		const auto& surfaceTarget = registry.get<SurfaceTarget>(windowEntity);
+		// Skip minimized and zero-sized surfaces.
+		const auto* surfaceTarget =
+			registry.try_get<SurfaceTarget>(windowEntity);
+		if (!surfaceTarget)
+		{
+			continue;
+		}
 
 		wgpu::RenderPassEncoder pass = encoder.beginRenderPass({
 			.label = "blit",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
-					.view = surfaceTarget.view,
+					.view = surfaceTarget->view,
 					.loadOp = wgpu::LoadOp::Clear,
 					.storeOp = wgpu::StoreOp::Store,
 					.clearValue = { 0.0, 0.0, 0.0, 1.0 }
@@ -142,7 +148,7 @@ void post_process_blit(entt::registry& registry)
 
 		const wgpu::RenderPipeline pipeline = *pipelineCache.load(
 			specialize_blit_pipeline(registry,
-				surfaceTarget.texture.GetFormat()));
+				surfaceTarget->texture.GetFormat()));
 
 		pass.SetViewport(view.viewport.x, view.viewport.y,
 			view.viewport.width, view.viewport.height, 0.0f, 1.0f);

@@ -135,7 +135,7 @@ void WindowPlugin::build(Engine& engine)
 	registry.ctx().get<entt::dispatcher>().sink<WindowCloseRequestedEvent>()
 		.connect<&on_window_close>(registry);
 
-	// If WindowDesc is in context, it's to spawn primary window.
+	// If WindowDesc is in registry's context, it's to spawn primary window.
 	registry.ctx().emplace<WindowDesc>(*primaryWindowDesc);
 
 	engine.addSystem<Main, Startup>(spawn_primary_window);

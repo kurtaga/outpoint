@@ -28,7 +28,7 @@ Window::Window(const WindowDesc& desc)
     detail::glfw_acquire();
 
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    glfwWindowHint(GLFW_RESIZABLE, desc.resizable ? GLFW_TRUE : GLFW_FALSE);
+    glfwWindowHint(GLFW_RESIZABLE, desc.isResizable ? GLFW_TRUE : GLFW_FALSE);
 
     window_ = glfwCreateWindow(
         static_cast<int>(width_),
@@ -116,6 +116,12 @@ void Window::retitle(std::string_view title)
 void Window::clearEvents() noexcept
 {
     events_.clear();
+}
+
+bool Window::isMinimized() const noexcept
+{
+    return window_ &&
+        glfwGetWindowAttrib(window_, GLFW_ICONIFIED) == GLFW_TRUE;
 }
 
 float Window::aspectRatio() const noexcept

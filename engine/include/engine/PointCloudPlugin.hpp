@@ -49,7 +49,7 @@ struct PointCloudSettings
 struct PointGpu
 {
 	glm::vec3 position;
-	uint32_t rgba8;
+	uint32_t rgba;
 };
 
 struct Points

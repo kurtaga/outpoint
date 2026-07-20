@@ -18,9 +18,9 @@ fn kernel_vertex_position(view: View, object: Object, localPosition: vec3f,
     quadVertex: vec2f, kernelSize: f32,
     kernelDistanceSizeGrowth: f32) -> vec4f {
     let centerPosition =
-        (object.localToWorldRotationScale * vec4f(localPosition, 1.0)).xyz +
-        relative_translation(object.positionHigh, object.positionLow,
-            view.positionHigh, view.positionLow);
+        (object.localToWorldLinear * vec4f(localPosition, 1.0)).xyz +
+        relative_translation(object.translationHigh, object.translationLow,
+            view.translationHigh, view.translationLow);
 
     let kernelNormal = -view.forward;
     let kernelRight = normalize(cross(view.up, kernelNormal));
@@ -33,7 +33,7 @@ fn kernel_vertex_position(view: View, object: Object, localPosition: vec3f,
         (kernelRight * quadVertex.x + kernelUp * quadVertex.y) * radius;
 
     return view.viewToClip *
-        (view.worldToViewRotation * vec4f(vertexPosition, 1.0));
+        (view.worldToViewLinear * vec4f(vertexPosition, 1.0));
 }
 
 fn kernel_discard(quadVertex: vec2f) {

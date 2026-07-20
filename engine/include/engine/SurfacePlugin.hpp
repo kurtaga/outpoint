@@ -21,6 +21,7 @@ struct ExtractedWindow
 	uint32_t height = 0;
 
 	bool isPrimary = false;
+	bool isMinimized = false;
 };
 
 struct WindowSurface

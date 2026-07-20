@@ -1,5 +1,6 @@
 #include "tiles3d/detail/ResourcePreparer.hpp"
 
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -11,9 +12,11 @@
 #include <CesiumGltf/Model.h>
 #include <CesiumGltfContent/GltfUtilities.h>
 
+#include "core/Assert.hpp"
 #include "core/Log.hpp"
 #include "engine/HierarchyPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "engine/GaussianSplatPlugin.hpp"
 #include "engine/Relation.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
@@ -23,8 +26,8 @@
 namespace tiles3d
 {
 
-// "tileTransform" is already propagated from all the parent tiles
-// in the JSON schema.
+// "tileTransform" is tile's transform from the JSON schema,
+// already propagated from all the parent tiles in the JSON schema.
 CesiumAsync::Future<Cesium3DTilesSelection::TileLoadResultAndRenderResources>
 ResourcePreparer::prepareInLoadThread(
 	const CesiumAsync::AsyncSystem& asyncSystem,
@@ -61,14 +64,8 @@ ResourcePreparer::prepareInLoadThread(
 void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	void* pLoadThreadResult)
 {
-	LoadedTile* loadThreadResult =
+	auto* loadThreadResult =
 		static_cast<LoadedTile*>(pLoadThreadResult);
-
-	// Log the tile's ECEF placement so the camera can be aimed there.
-	const glm::dvec3 tilePosition =
-		glm::dvec3(loadThreadResult->transform[3]);
-	OP_LOG_INFO("tiles3d tile loaded at ECEF ({}, {}, {})",
-		tilePosition.x, tilePosition.y, tilePosition.z);
 
 	const entt::entity tileEntity = registry_.create();
 	registry_.emplace<engine::Transform>(tileEntity,
@@ -80,16 +77,18 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 
 	std::vector<entt::entity> primitiveEntities;
 
-	std::vector<std::pair<const LoadedGltfNode*, glm::dmat4>> stack;
+	// A stack with a pair of a node and its parent's transform.
+	std::vector<std::pair<const LoadedGltfNode*, glm::dmat4>> nodeStack;
+	nodeStack.reserve(loadThreadResult->model.rootNodes.size());
 	for (const LoadedGltfNode& rootNode : loadThreadResult->model.rootNodes)
 	{
-		stack.emplace_back(&rootNode, glm::dmat4{ 1.0 });
+		nodeStack.emplace_back(&rootNode, glm::dmat4{ 1.0 });
 	}
 
-	while (!stack.empty())
+	while (!nodeStack.empty())
 	{
-		const auto [node, parentTransform] = stack.back();
-		stack.pop_back();
+		const auto [node, parentTransform] = nodeStack.back();
+		nodeStack.pop_back();
 
 		const glm::dmat4 nodeTransform = parentTransform * node->transform;
 
@@ -97,30 +96,50 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 		{
 			for (const auto& primitive : node->mesh->primitives)
 			{
+				const entt::entity primitiveEntity = registry_.create();
+				// Cesium owns tile visibility.
+				// Make this entity opt out of the engine's culling.
+				registry_.emplace<engine::CustomVisibilityCheck>(
+					primitiveEntity);
+				registry_.emplace<engine::Transform>(primitiveEntity,
+					engine::Transform{ nodeTransform });
+				registry_.emplace<engine::Relation<engine::ChildOf>>(
+					primitiveEntity, tileEntity);
+
 				std::visit(
-					[&](const engine::Points& points)
+					[&]<typename T>(T&& content)
 					{
-						const entt::entity primitiveEntity = registry_.create();
-						registry_.emplace<engine::Transform>(primitiveEntity,
-							engine::Transform{ nodeTransform });
-						registry_.emplace<engine::Relation<engine::ChildOf>>(
-							primitiveEntity, tileEntity);
-						registry_.emplace<engine::PointCloud>(primitiveEntity);
-						registry_.emplace<engine::Points>(primitiveEntity,
-							points);
-						// Cesium owns tile visibility; opt this entity out of
-						// the engine's cull so update_tilesets drives it.
-						registry_.emplace<engine::CustomVisibilityCheck>(
-							primitiveEntity);
-						primitiveEntities.push_back(primitiveEntity);
+						using Content = std::decay_t<T>;
+						if constexpr (std::is_same_v<Content, engine::Points>)
+						{
+							registry_.emplace<engine::PointCloud>(
+								primitiveEntity);
+							registry_.emplace<engine::Points>(
+								primitiveEntity, content);
+						}
+						else if constexpr (
+							std::is_same_v<Content, engine::Gaussians>)
+						{
+							registry_.emplace<engine::GaussianSplat>(
+								primitiveEntity);
+							registry_.emplace<engine::Gaussians>(
+								primitiveEntity, content);
+						}
+						else
+						{
+							OP_ASSERT(false &&
+								"Unhandled LoadedGltfContent type");
+						}
 					},
 					primitive->content);
+
+				primitiveEntities.push_back(primitiveEntity);
 			}
 		}
 
 		for (const LoadedGltfNode& child : node->children)
 		{
-			stack.emplace_back(&child, nodeTransform);
+			nodeStack.emplace_back(&child, nodeTransform);
 		}
 	}
 

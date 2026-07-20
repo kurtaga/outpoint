@@ -37,7 +37,7 @@ struct EdlViewBindGroup
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
 		.label = "edl",
 		.entries = {
-			VIEW_LAYOUT_ENTRY,
+			ViewBindGroupEntry::LAYOUT,
 			wgpu::BindGroupLayoutEntry{
 				.binding = 1,
 				.visibility = wgpu::ShaderStage::Fragment,
@@ -85,9 +85,9 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, valueBufer, viewBuffer, depth] :
+	for (auto [entity, valueBufer, viewEntry, depth] :
 		registry.view<graphics::ValueBuffer<EdlSettingsGpu>,
-			graphics::ValueBuffer<ViewGpu>, ViewDepthTarget>().each())
+			ViewBindGroupEntry, ViewDepthTarget>().each())
 	{
 		auto* existing = registry.try_get<EdlViewBindGroup>(entity);
 		if (existing &&
@@ -103,12 +103,7 @@ void prepare_bind_groups(entt::registry& registry)
 				.label = type::label<EdlViewBindGroup>(),
 				.layout = *pipelineCache.load(EdlViewBindGroup::LAYOUT),
 				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.buffer = static_cast<wgpu::Buffer>(viewBuffer),
-						.offset = 0,
-						.size = sizeof(ViewGpu),
-					},
+					static_cast<wgpu::BindGroupEntry>(viewEntry),
 					wgpu::BindGroupEntry{
 						.binding = 1,
 						.buffer = static_cast<wgpu::Buffer>(valueBufer),

@@ -1,10 +1,10 @@
-struct View {
-    positionHigh: vec3f,
+  struct View {
+    translationHigh: vec3f,
     _pad0: f32,
-    positionLow: vec3f,
+    translationLow: vec3f,
     _pad1: f32,
 
-    worldToViewRotation: mat4x4f, // rotation only view matrix
+    worldToViewLinear: mat4x4f, // rotation only view matrix
     viewToClip: mat4x4f, // projection matrix
 
     forward: vec3f,

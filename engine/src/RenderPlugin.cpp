@@ -70,8 +70,8 @@ void RenderPlugin::build(Engine& engine)
 
 	auto& wgpuInstance = renderRegistry.ctx().emplace<graphics::WgpuInstance>();
 
-	// FIXME: dropped compatible surface heuristic for adapter selection
-	// due to additional complexity it introduces.
+	// FIXME: (issue #3) dropped compatible surface heuristic
+	// for adapter selection due to additional complexity it introduces.
 	// On single GPU devices there should be no difference,
 	// while multi GPU environments could cause issues.
 	// TODO: each plugin should opt in the requirements it needs,

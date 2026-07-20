@@ -18,6 +18,7 @@ struct UninitBufferDescriptor
 	wgpu::BufferUsage usage = wgpu::BufferUsage::Storage;
 };
 
+// TODO: really require trivially copyablehere, probably not?
 template<typename T>
 	requires std::is_trivially_copyable_v<T>
 class UninitBuffer
@@ -37,8 +38,7 @@ public:
 			return false;
 		}
 
-		// Grow to exactly what's needed: the contents are GPU-written each
-		// pass, so realloc copies nothing and over-allocating only wastes VRAM.
+		// Grow to exactly what's needed.
 		capacity_ = count;
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),

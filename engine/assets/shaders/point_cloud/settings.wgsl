@@ -3,6 +3,6 @@ struct PointCloudSettings {
     kernelDistanceSizeGrowth: f32,
 
     // For surface interpolation.
-    depthThreshold: f32,
-    falloff: f32,
+    interpolationDepthThreshold: f32,
+    interpolationFalloff: f32,
 }
