@@ -8,6 +8,15 @@
     "glfw3",
     "dawn",
     "cesium-native",
-    "offset-allocator"
+    "offset-allocator",
+    {
+      "name": "imgui",
+      "features": [
+        "glfw-binding",
+        "webgpu-binding",
+        "docking-experimental",
+        "freetype"
+      ]
+    }
   ]
 }

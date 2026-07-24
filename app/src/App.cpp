@@ -22,6 +22,7 @@
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/BlitPlugin.hpp"
+#include "engine/UiPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
@@ -97,8 +98,14 @@ namespace // anonymous
 	return points;
 }
 
-// Point every globe camera's target at a tileset when its bounds are
-// published, so the controller frames it (and pan works around it).
+// Links a camera to the tileset it should frame.
+struct FramesTileset
+{
+	entt::entity tileset = entt::null;
+};
+
+// Frame the camera(s) bound to a tileset once its bounds are published, so the
+// controller centres on it (and pan works around it).
 void frame_camera_on_tileset(entt::registry& registry,
 	const tiles3d::TilesetLoadedEvent& event)
 {
@@ -110,10 +117,15 @@ void frame_camera_on_tileset(entt::registry& registry,
 		glm::dvec3(tilesetTransform.matrix * glm::dvec4(bounds.center, 1.0));
 	const double radius = bounds.radius;
 
-	for (auto [camera, projection, globe] :
+	for (auto [camera, projection, globe, frames] :
 		registry.view<ActiveCamera, PerspectiveProjection,
-			GlobeCameraController>().each())
+			GlobeCameraController, FramesTileset>().each())
 	{
+		if (frames.tileset != event.entity)
+		{
+			continue; // this camera frames a different tileset
+		}
+
 		globe.target = center;
 		// Back off far enough to fit the bounding sphere, with a little margin.
 		globe.distance = 1.3 * radius /
@@ -156,7 +168,9 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<GaussianSplatSettings>(camera);
 
 	const entt::entity window2 = registry.create();
-	registry.emplace<WindowDesc>(window2, WindowDesc{ .title = "Lower quality" });
+	registry.emplace<WindowDesc>(window2,
+		WindowDesc{ .title = "Outpoint Point Cloud" });
+	registry.emplace<UiSettings>(window2);
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2);
@@ -166,36 +180,42 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<Relation<RendersTo>>(camera2, window2);
 	registry.emplace<GlobeCameraController>(camera2);
 	// Disk splats, simple pass.
+	registry.emplace<EdlSettings>(camera2);
+	// Disk splats, interpolated (blended into a smooth surface).
 	registry.emplace<PointCloudSettings>(camera2,
 		PointCloudSettings{
 			.kernel = {
 				.shape = PointKernelShape::Square
-			}
+			},
+			.interpolation = SurfaceInterpolation{}
 		});
-
-	const entt::entity tileset = registry.create();
-	registry.emplace<Transform>(tileset);
-	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
-		.ion = tiles3d::CesiumIon{
-			// .assetId = 4513857, // stadium
-			// .accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
-			.assetId = 4770876, // splat bridge
-			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
-		},
-		// Aggressive refinement — load much finer detail (more points).
-		.maximumScreenSpaceError = 32.0,
-	});
-
-	// const entt::entity tileset2 = registry.create();
-	// registry.emplace<Transform>(tileset2);
-	// registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
+	// const entt::entity tileset = registry.create();
+	// registry.emplace<Transform>(tileset);
+	// registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
 	// 	.ion = tiles3d::CesiumIon{
-	// 		.assetId = 4513857, // stadium
-	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+	// 		// .assetId = 4513857, // stadium
+	// 		// .accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+	// 		.assetId = 4770876, // splat bridge
+	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
 	// 	},
 	// 	// Aggressive refinement — load much finer detail (more points).
-	// 	.maximumScreenSpaceError = 32.0,
+	// 	.maximumScreenSpaceError = 8.0,
 	// });
+	//
+	const entt::entity tileset2 = registry.create();
+	registry.emplace<Transform>(tileset2);
+	registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
+		.ion = tiles3d::CesiumIon{
+			.assetId = 4513857, // stadium (point cloud)
+			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+		},
+		// Aggressive refinement — load much finer detail (more points).
+		.maximumScreenSpaceError = 8.0,
+	});
+
+	// Each camera frames its own tileset: primary → splats, secondary → points.
+	// registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
+	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
 }
 
 } // anonymous namespace
@@ -215,7 +235,7 @@ void App::run()
 		.primaryWindowDesc = WindowDesc{
 		.width = 1600,
 		.height = 800,
-		.title = "Primary",
+		.title = "Outpoint Gaussian Splat",
 		}});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
@@ -224,6 +244,9 @@ void App::run()
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
 	engine.addPlugin(BlitPlugin{});
+	// After BlitPlugin: UiPlugin::finish adds its draw system last, so the UI
+	// overlays the blitted scene.
+	engine.addPlugin(UiPlugin{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});

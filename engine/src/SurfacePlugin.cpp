@@ -46,15 +46,15 @@ void extract_windows(entt::registry& renderRegistry)
 		const bool isPrimary = mainRegistry.all_of<PrimaryWindow>(mainEntity);
 
 		const platform::NativeWindowHandle nativeHandle =
-			window.instance.nativeHandle();
+			window.platform.nativeHandle();
 
 		renderRegistry.emplace_or_replace<ExtractedWindow>(
 			renderEntity, ExtractedWindow{
 				.agnosticHandle = native_to_agnostic_handle(nativeHandle),
-				.width = window.instance.width(),
-				.height = window.instance.height(),
+				.width = window.platform.width(),
+				.height = window.platform.height(),
 				.isPrimary = isPrimary,
-				.isMinimized = window.instance.isMinimized()
+				.isMinimized = window.platform.isMinimized()
 			});
 	}
 }

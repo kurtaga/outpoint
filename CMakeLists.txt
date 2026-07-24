@@ -17,11 +17,13 @@
  find_package(glfw3 CONFIG REQUIRED)
  find_package(Dawn CONFIG REQUIRED)
  find_package(cesium-native CONFIG REQUIRED)
+ find_package(imgui CONFIG REQUIRED)
 
  add_subdirectory(core)
  add_subdirectory(math)
  add_subdirectory(platform)
  add_subdirectory(graphics)
+ add_subdirectory(ui)
  add_subdirectory(engine)
  add_subdirectory(tiles3d)
  add_subdirectory(app)

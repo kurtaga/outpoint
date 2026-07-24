@@ -74,7 +74,7 @@ struct Window
 {
 	static constexpr bool in_place_delete = true;
 
-	platform::Window instance;
+	platform::Window platform;
 
 	bool isFocused = false;
 	bool isHovered = false;
@@ -95,7 +95,7 @@ struct WindowDesc
 	bool resizable = true;
 
 	static void on_construct(entt::registry& registry,
-		const entt::entity entity);
+		entt::entity entity);
 };
 
 struct WindowPlugin

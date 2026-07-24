@@ -14,6 +14,8 @@
 namespace engine::radix
 {
 
+// TODO: rework this whole file and its shaders.
+
 namespace // anonymous
 {
 

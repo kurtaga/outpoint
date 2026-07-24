@@ -27,7 +27,7 @@ void flush_platform_events(entt::registry& registry)
 
 	for (auto [entity, window] : registry.view<Window>().each())
 	{
-		for (const auto& event : window.instance.events())
+		for (const auto& event : window.platform.events())
 		{
 			if (auto* resizeEvent =
 				std::get_if<platform::ResizedEvent>(&event))
@@ -82,7 +82,7 @@ void flush_platform_events(entt::registry& registry)
 			}
 		}
 
-		window.instance.clearEvents();
+		window.platform.clearEvents();
 	}
 }
 
@@ -117,7 +117,7 @@ void WindowDesc::on_construct(entt::registry& registry,
 	const WindowDesc& desc = registry.get<WindowDesc>(entity);
 
 	registry.emplace<Window>(entity, Window{
-		.instance = platform::Window{ { desc.width, desc.height,
+		.platform = platform::Window{ { desc.width, desc.height,
 			desc.title, desc.resizable } }
 		});
 }

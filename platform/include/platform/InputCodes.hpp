@@ -6,6 +6,9 @@
 namespace platform
 {
 
+// TODO: InputCodes file possibly belongs in core module,
+// as ui module might want to use it without depending on platform.
+
 // NOTE: physical keyboard key, which is layout-independent.
 enum class Key : uint16_t
 {

@@ -68,8 +68,8 @@ std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
 		return std::nullopt; // skip, not rendering to any window
 	}
 
-	const double width = window->instance.width();
-	const double height = window->instance.height();
+	const double width = window->platform.width();
+	const double height = window->platform.height();
 	if (width <= 0.0 || height <= 0.0)
 	{
 		return std::nullopt; // skip, window most likely minimized

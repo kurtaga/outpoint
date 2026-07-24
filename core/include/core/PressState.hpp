@@ -7,7 +7,7 @@ namespace core
 {
 
 template<typename T, size_t N>
-class ButtonState
+class PressState
 {
 public:
     void press(T button)

@@ -12,18 +12,27 @@
 #include "engine/WindowPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
+#include "engine/UiPlugin.hpp"
 #include "graphics/Viewport.hpp"
 
 namespace engine
 {
+
+// TODO: currently we use these to avoid camera controller
+// moving the camera, when user interacts with UI.
+// Think about a possibly better solution.
+inline const KeyState DEFAULT_KEY_STATE{};
+inline const MouseButtonState DEFAULT_MOUSE_BUTTON_STATE{};
+inline const MouseMotion DEFAULT_MOUSE_MOTION{};
+inline const MouseScroll DEFAULT_MOUSE_SCROLL{};
 
 struct CameraControllerInput
 {
 	double dtSec = 0.0;
 	
 	const KeyState& keyState;
-	const MouseMotion& mouseMotion;
 	const MouseButtonState& mouseButtonState;
+	const MouseMotion& mouseMotion;
 	const MouseScroll& mouseScroll;
 
 	glm::mat4 viewToClip{ 1.0f };
@@ -57,13 +66,21 @@ void drive_camera_controllers(entt::registry& registry)
 			continue;
 		}
 
+		const auto* capture = registry.try_get<UiInputCapture>(rendersTo);
+		const bool uiWantsMouse = capture && capture->wantsMouse;
+		const bool uiWantsKeyboard = capture && capture->wantsKeyboard;
+
 		const graphics::Viewport viewport = graphics::Viewport::fromNormalized(
 			camera.viewport.x, camera.viewport.y,
 			camera.viewport.width, camera.viewport.height,
-			window.instance.width(), window.instance.height());
+			window.platform.width(), window.platform.height());
 
 		const CameraControllerInput input{
-			dtSec, keyState, mouseMotion, mouseButtonState, mouseScroll,
+			dtSec,
+			uiWantsKeyboard ? DEFAULT_KEY_STATE : keyState,
+			uiWantsMouse ? DEFAULT_MOUSE_BUTTON_STATE : mouseButtonState,
+			uiWantsMouse ? DEFAULT_MOUSE_MOTION : mouseMotion,
+			uiWantsMouse ? DEFAULT_MOUSE_SCROLL : mouseScroll,
 			projection.toMatrix(viewport.aspectRatio()),
 			viewport,
 		};

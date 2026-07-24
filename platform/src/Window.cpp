@@ -21,14 +21,16 @@
 namespace platform
 {
 
-Window::Window(const WindowDesc& desc)
-    : width_(desc.width), height_(desc.height), title_(desc.title)
+Window::Window(const WindowDescriptor& descriptor)
+    : width_(descriptor.width), height_(descriptor.height), title_(descriptor.title)
 {
     // Glfw initialization is ref counted.
     detail::glfw_acquire();
 
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    glfwWindowHint(GLFW_RESIZABLE, desc.isResizable ? GLFW_TRUE : GLFW_FALSE);
+    glfwWindowHint(GLFW_RESIZABLE, descriptor.isResizable
+    	? GLFW_TRUE
+    	: GLFW_FALSE);
 
     window_ = glfwCreateWindow(
         static_cast<int>(width_),

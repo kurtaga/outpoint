@@ -25,6 +25,8 @@
 namespace engine
 {
 
+// TODO: rework this whole file and its shaders.
+
 namespace // anonymous
 {
 

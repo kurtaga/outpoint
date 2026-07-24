@@ -186,8 +186,8 @@ void BlitPlugin::build(Engine& engine)
 
 void BlitPlugin::finish(Engine& engine)
 {
-	// NOTE: this is a "hack" to add blit after all the other draw
-	// systems, as it needs to run last.
+	// NOTE: this is a "hack" to add blit post-process after
+	// all the other draw systems, as it needs to run last.
 	engine.addSystem<Render, Draw>(post_process_blit)
 		.label("post_process_blit");
 }

@@ -1,0 +1,43 @@
+#pragma once
+
+#include <entt/entt.hpp>
+
+namespace engine
+{
+
+class Engine;
+
+struct UiSettings
+{
+	// TODO.
+
+	static void on_construct(entt::registry& registry,
+		entt::entity entity);
+
+	static void on_destroy(entt::registry& registry,
+		entt::entity entity);
+};
+
+// Input consumers (e.g. CameraControllerPlugin) read this component
+// to determine whether to skip reacting to input
+// if the user is interacting with UI.
+struct UiInputCapture
+{
+	bool wantsMouse = false;
+	bool wantsKeyboard = false;
+};
+
+struct UiDrawEvent
+{
+	entt::entity window = entt::null;
+};
+
+struct UiPlugin
+{
+	void require(Engine& engine);
+
+	void build(Engine& engine);
+
+	void finish(Engine& engine);
+};
+} // namespace engine

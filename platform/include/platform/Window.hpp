@@ -76,7 +76,7 @@ using WindowEvent = std::variant<ResizedEvent, FocusedEvent, HoveredEvent,
     CloseRequestedEvent, KeyEvent, MouseButtonEvent, MouseMovedEvent,
 	ScrolledEvent>;
 
-struct WindowDesc
+struct WindowDescriptor
 {
     uint32_t width = 1280;
     uint32_t height = 720;
@@ -89,7 +89,7 @@ struct WindowDesc
 class Window
 {
 public:
-    explicit Window(const WindowDesc& desc);
+    explicit Window(const WindowDescriptor& descriptor);
     ~Window();
 
     // Non-copyable.
@@ -100,10 +100,12 @@ public:
     Window(Window&& other) noexcept;
     Window& operator=(Window&& other) noexcept;
 
-    // Check if window should close
+	operator GLFWwindow*() const noexcept { return window_; }
+
+    // Check if window should close.
     [[nodiscard]] bool shouldClose() const noexcept;
 
-    // Request window to close
+    // Request window to close.
     void requestClose() noexcept;
 
     // Set a new title.
@@ -118,6 +120,9 @@ public:
 	[[nodiscard]] float aspectRatio() const noexcept;
 
 	[[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
+
+	// TODO: remove/redo.
+	// Raw GLFW handle, e.g. for ImGui_ImplGlfw_InitForOther.
 
     // Getters.
     [[nodiscard]] uint32_t width() const noexcept

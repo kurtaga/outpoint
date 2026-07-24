@@ -7,15 +7,15 @@
 namespace platform::detail
 {
 
-// "s" prefix for static variables.
-static std::mutex sMutex;
-static int sRefCount = 0;
+// Not capitalized as these are not constants.
+static std::mutex mutex;
+static int refCount = 0;
 
 void glfw_acquire()
 {
-    std::lock_guard lock(sMutex);
+    std::lock_guard lock(mutex);
 
-    if (sRefCount == 0)
+    if (refCount == 0)
     {
         if (!glfwInit())
         {
@@ -23,16 +23,16 @@ void glfw_acquire()
         }
     }
 
-    sRefCount++;
+    refCount++;
 }
 
 void glfw_release()
 {
-    std::lock_guard lock(sMutex);
+    std::lock_guard lock(mutex);
 
-    sRefCount--;
+    refCount--;
 
-    if (sRefCount == 0)
+    if (refCount == 0)
     {
         glfwTerminate();
     }

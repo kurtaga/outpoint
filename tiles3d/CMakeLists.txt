@@ -1,7 +1,7 @@
 add_library(tiles3d STATIC
     src/detail/Gltf.cpp
     src/detail/ResourcePreparer.cpp
-src/TilesPlugin.cpp
+    src/TilesPlugin.cpp
 )
 
 target_include_directories(tiles3d PUBLIC include)
