@@ -30,10 +30,17 @@ struct UiInputCapture
 	bool wantsKeyboard = false;
 };
 
-struct UiDrawEvent
+struct UiBuildEvent
 {
-	entt::entity window = entt::null;
+	entt::handle window;
 };
+
+namespace systems
+{
+
+void build_ui(entt::registry& registry);
+
+} // namespace systems
 
 struct UiPlugin
 {
@@ -43,4 +50,5 @@ struct UiPlugin
 
 	void finish(Engine& engine);
 };
+
 } // namespace engine

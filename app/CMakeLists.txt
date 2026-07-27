@@ -7,6 +7,10 @@ target_include_directories(app PRIVATE include)
 
 target_link_libraries(app PRIVATE engine tiles3d)
 
+# Escaped quotes so the macro is a C++ string literal.
+target_compile_definitions(app PRIVATE
+    "OP_APP_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
+
 add_custom_command(TARGET app POST_BUILD
         # Ensure the parent exists,
         # as create_symlink does not create missing parent directories.

@@ -101,7 +101,7 @@ void add(Engine& engine)
 {
 	// OP_ADD_SYSTEM macro stringify wouldn't resolve template type,
 	// so do not use the macro, do it manually.
-	engine.addSystem<Main, PreUpdate>(&update_camera_controllers<Controller>)
+	engine.addSystem<Main, Update>(&update_camera_controllers<Controller>)
 		.label(std::string(type::label<Controller>()));
 }
 

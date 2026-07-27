@@ -19,6 +19,7 @@
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "engine/PointCloudPanel.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/BlitPlugin.hpp"
 #include "engine/UiPlugin.hpp"
@@ -148,6 +149,11 @@ void setup_scene(entt::registry& registry)
 		.sink<tiles3d::TilesetLoadedEvent>()
 		.connect<&frame_camera_on_tileset>(registry);
 
+	// Point cloud stats panel; builds in the main world on UiBuildEvent.
+	auto& pointCloudPanel = registry.ctx().emplace<PointCloudPanel>();
+	registry.ctx().get<entt::dispatcher>()
+		.sink<UiBuildEvent>().connect<&PointCloudPanel::build>(pointCloudPanel);
+
 	const entt::entity camera = registry.create();
 	registry.emplace<Camera>(camera);
 	registry.emplace<ActiveCamera>(camera);
@@ -227,7 +233,14 @@ void App::run()
 	engine.addPlugin(MainPlugin{});
 	engine.addPlugin(ThreadPoolPlugin{ 4 });
 	engine.addPlugin(TimePlugin{});
-	engine.addPlugin(FileSystemPlugin{});
+	engine.addPlugin(FileSystemPlugin{
+		{
+			std::pair{
+				"app",
+				OP_APP_ASSETS_DIRECTORY
+			}
+		}
+	});
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(GlfwPlugin{});
@@ -243,8 +256,6 @@ void App::run()
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
 	engine.addPlugin(BlitPlugin{});
-	// After BlitPlugin: UiPlugin::finish adds its draw system last, so the UI
-	// overlays the blitted scene.
 	engine.addPlugin(UiPlugin{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(CameraControllerPlugin{});

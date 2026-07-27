@@ -10,7 +10,8 @@ namespace core
 
 // TODO: rework logs and error handling across the file.
 
-void FileSystem::mount(std::string mountPoint, std::filesystem::path source)
+void FileSystem::mount(std::string mountPoint,
+	const std::filesystem::path& source)
 {
     mounts_.insert_or_assign(std::move(mountPoint), source.lexically_normal());
 }

@@ -12,8 +12,9 @@ namespace ui
 {
 
 Overlay::Overlay(const OverlayDescriptor& descriptor)
-	: context_{ detail::create_imgui_context() }, window_{ descriptor.window },
-	  font_{ descriptor.font }
+	: context_{ detail::create_imgui_context() },
+	window_{ descriptor.window }, font_{ descriptor.font },
+	currentTextureFormat_{ wgpu::TextureFormat::Undefined }
 {
 	makeCurrentContext();
 
@@ -44,7 +45,7 @@ Overlay::~Overlay()
 {
 	makeCurrentContext();
 
-	// Overlay::configure ran?
+	// Did Overlay::configure ran?
 	if (ImGui::GetIO().BackendRendererUserData != nullptr)
 	{
 		ImGui_ImplWGPU_Shutdown();
@@ -81,15 +82,21 @@ void Overlay::configure(const wgpu::Device& device,
 	info.DepthStencilFormat = WGPUTextureFormat_Undefined;
 
 	ImGui_ImplWGPU_Init(&info);
-
+	
 	currentTextureFormat_ = textureFormat;
+}
+
+bool Overlay::isConfigured() const
+{
+	makeCurrentContext();
+
+	return ImGui::GetIO().BackendRendererUserData != nullptr;
 }
 
 void Overlay::beginFrame(uint32_t targetWidth, uint32_t targetHeight) const
 {
 	makeCurrentContext();
 
-	ImGui_ImplWGPU_NewFrame();
 	ImGui_ImplGlfw_NewFrame(); // gives mouse position, hover and focus
 
 	// ImGui_ImplGlfw_NewFrame() just set DisplaySize by querying GLFW directly
@@ -119,14 +126,30 @@ void Overlay::beginFrame(uint32_t targetWidth, uint32_t targetHeight) const
 	ImGui::NewFrame();
 }
 
-void Overlay::render(const wgpu::RenderPassEncoder& passEncoder) const
+void Overlay::endFrame() const
 {
 	makeCurrentContext();
 
 	// Finalize draw data, so we can call ImGui::GetDrawData.
 	ImGui::Render(); // calls ImGui::EndFrame internally
+}
 
-	ImGui_ImplWGPU_RenderDrawData(ImGui::GetDrawData(), passEncoder.Get());
+void Overlay::draw(const wgpu::RenderPassEncoder& passEncoder) const
+{
+	makeCurrentContext();
+
+	ImGui_ImplWGPU_NewFrame();
+
+	// Null until the main-world build half has produced a frame (e.g. before
+	// the backend is configured). Nothing to submit then.
+	ImDrawData* drawData = ImGui::GetDrawData();
+	if (!drawData)
+	{
+		return;
+	}
+
+	// Submit the built UI's draw commands into the render pass encoder.
+	ImGui_ImplWGPU_RenderDrawData(drawData, passEncoder.Get());
 }
 
 bool Overlay::wantsMouse() const

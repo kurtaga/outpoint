@@ -475,7 +475,8 @@ void GaussianSplatPlugin::require(Engine& engine)
 void GaussianSplatPlugin::build(Engine& engine)
 {
 	OP_ADD_SYSTEM(Render, Extract, systems::extract_move<Gaussians>);
-	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<GaussianSplatSettings>);
+	OP_ADD_SYSTEM(Render, Extract,
+		systems::extract_copy<GaussianSplatSettings>);
 
 	OP_ADD_SYSTEM(Render, Prepare, upload_gaussians);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);

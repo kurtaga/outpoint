@@ -18,7 +18,8 @@ class FileSystem
 public:
     static constexpr std::string_view SEPARATOR = "://";
 
-    void mount(std::string mountPoint, std::filesystem::path source);
+    void mount(std::string mountPoint,
+    	const std::filesystem::path& source);
 
     void unmount(std::string_view mountPoint);
 

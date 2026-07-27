@@ -25,7 +25,7 @@ void FileSystemPlugin::build(Engine& engine)
 
 	for (auto& [mountPoint, root] : mounts)
 	{
-		fileSystem.mount(std::move(mountPoint), std::move(root));
+		fileSystem.mount(std::move(mountPoint), root);
 	}
 
 	// Generic asset loader.

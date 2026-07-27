@@ -9,20 +9,18 @@
 #include <utility>
 #include <vector>
 
-#include <imgui.h>
-
 #include "core/Assets.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/GpuProfiler.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/ValueBuffer.hpp"
 #include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
-#include "engine/UiPlugin.hpp"
 
 namespace engine
 {
@@ -62,12 +60,17 @@ struct PointCloudViewBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
+struct PointCount
+{
+	uint32_t value = 0;
+
+	operator uint32_t() const { return value; }
+};
+
 struct PointsBuffer
 {
 	wgpu::Buffer buffer;
-	uint32_t count = 0;
 };
-
 
 struct AccumulateTarget
 {
@@ -121,6 +124,30 @@ struct NormalizeBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
+// TODO: counts the visible point count of all CPU cullum frusted point clouds
+// that go into the draw call. It is not the final point count
+// that is rendered on the screen. Research and think if this is the right call
+// and terminology.
+void count_visible_points(entt::registry& registry)
+{
+	for (auto [cameraEntity, visible] :
+		registry.view<VisibleEntities>().each())
+	{
+		uint32_t total = 0;
+		for (const entt::entity visibleEntity :
+			visible[entt::type_hash<PointCloud>::value()])
+		{
+			if (const auto* count =
+				registry.try_get<PointCount>(visibleEntity))
+			{
+				total += *count;
+			}
+		}
+
+		registry.emplace_or_replace<VisiblePointCount>(cameraEntity, total);
+	}
+}
+
 void upload_points(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
@@ -141,31 +168,10 @@ void upload_points(entt::registry& registry)
 		device.writeBuffer(buffer, 0,
 			std::as_bytes(std::span{ points.data }));
 
-		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer),
-			static_cast<uint32_t>(points.data.size()));
+		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer));
 	}
 
 	registry.clear<Points>();
-}
-
-void count_points(entt::registry& registry)
-{
-	auto& counter = registry.ctx().get<PointsCount>();
-
-	counter.value = 0;
-	for (auto [entity, points] : registry.view<PointsBuffer>().each())
-	{
-		counter.value += points.count;
-	}
-}
-
-void draw_point_count(entt::registry& registry, const UiDrawEvent&)
-{
-	const uint32_t points = registry.ctx().get<PointsCount>().value;
-
-	ImGui::Begin("Scene");
-	ImGui::Text("Points: %u", points);
-	ImGui::End();
 }
 
 void prepare_buffers_and_textures(entt::registry& registry)
@@ -376,7 +382,6 @@ graphics::RenderPipelineKeyDescriptor specialize_depth_pipeline(
 		.vertex = {
 			.shader = shader,
 			.entryPoint = "vertex",
-			// Depth pre-pass reads only position (no colour).
 			.buffers = {
 				graphics::VertexBufferLayout{
 					.stepMode = wgpu::VertexStepMode::Instance,
@@ -387,6 +392,7 @@ graphics::RenderPipelineKeyDescriptor specialize_depth_pipeline(
 							.offset = offsetof(PointGpu, position),
 							.shaderLocation = 0,
 						},
+						// Depth pre-pass reads only position (no color).
 					},
 				},
 			},
@@ -427,7 +433,6 @@ graphics::RenderPipelineKeyDescriptor specialize_accumulate_pipeline(
 			.colorTargets = {
 				graphics::ColorTargetState{
 					.format = AccumulateTarget::FORMAT,
-					// Additive: sum weighted colours and weights across splats.
 					.blend = wgpu::BlendState{
 						.color = {
 							.operation = wgpu::BlendOperation::Add,
@@ -480,8 +485,9 @@ void draw_points(entt::registry& registry,
 	for (const entt::entity visibleEntity :
 		visibleEntities[entt::type_hash<PointCloud>::value()])
 	{
-		const auto& buffer = registry.try_get<PointsBuffer>(visibleEntity);
-		if (!buffer)
+		const auto* buffer = registry.try_get<PointsBuffer>(visibleEntity);
+		const auto* pointCount = registry.try_get<PointCount>(visibleEntity);
+		if (!buffer || !pointCount)
 		{
 			continue;
 		}
@@ -489,11 +495,11 @@ void draw_points(entt::registry& registry,
 			registry.get<ObjectIndex>(visibleEntity).offset();
 
 		passEncoder.SetVertexBuffer(0, buffer->buffer, 0,
-			buffer->count * sizeof(PointGpu));
+			*pointCount * sizeof(PointGpu));
 		passEncoder.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
 			1, &objectOffset);
 
-		passEncoder.Draw(6, buffer->count);
+		passEncoder.Draw(6, *pointCount);
 	}
 }
 
@@ -630,6 +636,12 @@ void PointCloud::on_construct(entt::registry& registry, entt::entity entity)
 		VisibilityClass{ entt::type_hash<PointCloud>::value() });
 }
 
+void Points::on_construct(entt::registry& registry, entt::entity entity)
+{
+	registry.emplace<PointCount>(entity,
+		static_cast<uint32_t>(registry.get<Points>(entity).data.size()));
+}
+
 void PointCloudPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(PointCloudPlugin, ObjectPlugin);
@@ -638,20 +650,16 @@ void PointCloudPlugin::require(Engine& engine)
 
 void PointCloudPlugin::build(Engine& engine)
 {
-	auto& renderRegistry = engine.registry<Render>();
 
-	renderRegistry.ctx().emplace<PointsCount>();
-	renderRegistry.ctx().get<entt::dispatcher>()
-		.sink<UiDrawEvent>()
-		.connect<&draw_point_count>(renderRegistry);
+	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_points);
 
 	OP_ADD_SYSTEM(Render, Extract, systems::extract_move<Points>);
+	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<PointCount>);
 	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<PointCloudSettings>);
 
 	OP_ADD_SYSTEM(Render, Prepare, upload_points);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers_and_textures);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
-	OP_ADD_SYSTEM(Render, Prepare, count_points);
 
 	OP_ADD_SYSTEM(Render, Draw, draw_nearest);
 	OP_ADD_SYSTEM(Render, Draw, draw_interpolated);

@@ -17,7 +17,6 @@ enum class PointKernelShape : uint8_t
 	Square,
 	Disk,
 	// TODO: research about supporting paraboloids.
-	// Paraboloid
 };
 
 struct PointKernel
@@ -32,7 +31,7 @@ struct PointKernel
 struct SurfaceInterpolation
 {
 	// Fraction of linear depth within which points blend as one surface.
-	// 1% value is from Schütz's 2019 paper
+	// 1% value is from Schütz's 2019 paper:
 	// https://ar5iv.labs.arxiv.org/html/1908.02681.
 	float depthThreshold = 0.05f;
 	// TODO: research and better set this falloff default.
@@ -55,11 +54,15 @@ struct PointGpu
 struct Points
 {
 	std::vector<PointGpu> data;
+
+	static void on_construct(entt::registry& registry, entt::entity entity);
 };
 
-struct PointsCount
+struct VisiblePointCount
 {
 	uint32_t value = 0;
+
+	operator uint32_t() const { return value; }
 };
 
 struct PointCloud

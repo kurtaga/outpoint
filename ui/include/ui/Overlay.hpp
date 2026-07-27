@@ -29,10 +29,16 @@ public:
 
 	void configure(const wgpu::Device& device,
 		wgpu::TextureFormat textureFormat);
-	
+
+	// True once configure has initialized the WGPU backend. The main-world
+	// build must wait for this, as it happens render-side.
+	[[nodiscard]] bool isConfigured() const;
+
 	void beginFrame(uint32_t targetWidth, uint32_t targetHeight) const;
 
-	void render(const wgpu::RenderPassEncoder& passEncoder) const;
+	void endFrame() const;
+
+	void draw(const wgpu::RenderPassEncoder& passEncoder) const;
 
 	[[nodiscard]] bool wantsMouse() const;
 

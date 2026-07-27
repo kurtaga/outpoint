@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <vector>
 
+#include <GLFW/glfw3.h>
 #include <entt/entt.hpp>
 #include <imgui.h>
 #include <webgpu/webgpu_cpp.h>
@@ -34,7 +35,7 @@ struct WindowOverlay
 	std::shared_ptr<ui::Overlay> overlay;
 };
 
-void draw_demo(const UiDrawEvent& event)
+void draw_demo(const UiBuildEvent& event)
 {
 	ImGui::ShowDemoWindow();
 }
@@ -54,11 +55,6 @@ void capture_ui_input(entt::registry& registry)
 
 void draw_ui(entt::registry& registry)
 {
-	// Drawing is a render-world concern, so the draw event fires on the render
-	// dispatcher -- handlers run here with render access (and reach main via
-	// MainRegistry if they need it).
-	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
-
 	for (auto [entity, windowOverlay, surfaceTarget] :
 		registry.view<WindowOverlay, SurfaceTarget>().each())
 	{
@@ -67,10 +63,6 @@ void draw_ui(entt::registry& registry)
 		overlay.configure(static_cast<wgpu::Device&>(
 			registry.ctx().get<graphics::Device>()),
 			surfaceTarget.texture.GetFormat());
-		overlay.beginFrame(surfaceTarget.texture.GetWidth(),
-			surfaceTarget.texture.GetHeight());
-
-		dispatcher.trigger(UiDrawEvent{ entity });
 
 		const wgpu::RenderPassEncoder pass =
 			registry.ctx().get<DrawContext>().encoder.beginRenderPass({
@@ -84,12 +76,38 @@ void draw_ui(entt::registry& registry)
 					},
 				}});
 
-		overlay.render(pass);
+		overlay.draw(pass);
 		pass.End();
 	}
 }
 
 } // anonymous namespace
+
+namespace systems
+{
+
+void build_ui(entt::registry& registry)
+{
+	for (auto [entity, windowOverlay, window] :
+		registry.view<WindowOverlay, Window>().each())
+	{
+		ui::Overlay& overlay = *windowOverlay.overlay;
+
+		if (!overlay.isConfigured())
+		{
+			continue;
+		}
+
+		overlay.beginFrame(window.platform.width(), window.platform.height());
+
+		registry.ctx().get<entt::dispatcher>()
+			.trigger(UiBuildEvent{ entt::handle{ registry, entity } });
+
+		overlay.endFrame();
+	}
+}
+
+} // namespace systems
 
 void UiSettings::on_construct(entt::registry &registry, entt::entity entity)
 {
@@ -123,8 +141,8 @@ void UiPlugin::require(Engine& engine)
 
 void UiPlugin::build(Engine& engine)
 {
-	engine.registry<Render>().ctx().get<entt::dispatcher>()
-		.sink<UiDrawEvent>().connect<&draw_demo>();
+	engine.registry<Main>().ctx().get<entt::dispatcher>()
+		.sink<UiBuildEvent>().connect<&draw_demo>();
 
 	OP_ADD_SYSTEM(Main, PreUpdate, capture_ui_input);
 
@@ -133,8 +151,10 @@ void UiPlugin::build(Engine& engine)
 
 void UiPlugin::finish(Engine& engine)
 {
-	// NOTE: this is a "hack" to add UI rendering after all the other draw
+	// NOTE: this is a "hack" to add UI building after other PostUpdate systems
+	// (e.g. point counting) and UI rendering after all the other draw
 	// systems, as it needs to run last (mirroring BlitPlugin).
+	OP_ADD_SYSTEM(Main, PostUpdate, systems::build_ui);
 	OP_ADD_SYSTEM(Render, Draw, draw_ui);
 }
 
