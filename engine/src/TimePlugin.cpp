@@ -27,7 +27,7 @@ void TimePlugin::build(Engine& engine)
 {
 	engine.registry<Main>().ctx().emplace<core::Time>();
 
-	engine.addSystem<Main, PreStartup>(tick);
+	OP_ADD_SYSTEM(Main, PreUpdate, tick);
 }
 
 } // namespace engine

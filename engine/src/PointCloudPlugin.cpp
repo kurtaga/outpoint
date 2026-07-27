@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+#include <imgui.h>
+
 #include "core/Assets.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/GpuProfiler.hpp"
@@ -20,6 +22,7 @@
 #include "engine/ViewPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
+#include "engine/UiPlugin.hpp"
 
 namespace engine
 {
@@ -64,6 +67,7 @@ struct PointsBuffer
 	wgpu::Buffer buffer;
 	uint32_t count = 0;
 };
+
 
 struct AccumulateTarget
 {
@@ -142,6 +146,26 @@ void upload_points(entt::registry& registry)
 	}
 
 	registry.clear<Points>();
+}
+
+void count_points(entt::registry& registry)
+{
+	auto& counter = registry.ctx().get<PointsCount>();
+
+	counter.value = 0;
+	for (auto [entity, points] : registry.view<PointsBuffer>().each())
+	{
+		counter.value += points.count;
+	}
+}
+
+void draw_point_count(entt::registry& registry, const UiDrawEvent&)
+{
+	const uint32_t points = registry.ctx().get<PointsCount>().value;
+
+	ImGui::Begin("Scene");
+	ImGui::Text("Points: %u", points);
+	ImGui::End();
 }
 
 void prepare_buffers_and_textures(entt::registry& registry)
@@ -475,8 +499,7 @@ void draw_points(entt::registry& registry,
 
 void draw_nearest(entt::registry& registry)
 {
-	auto& encoder = registry.ctx().get<DrawContext>().encoder;
-	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
+	auto& draw = registry.ctx().get<DrawContext>();
 
 	for (auto [entity, pointCloudViewBindGroup, colorTargets, depthTarget,
 		settings, visibleEntities] :
@@ -489,7 +512,7 @@ void draw_nearest(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::RenderPassEncoder passEncoder = encoder.beginRenderPass({
+		wgpu::RenderPassEncoder passEncoder = draw.beginProfiledRenderPass({
 			.label = "point_cloud_nearest",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
@@ -505,9 +528,6 @@ void draw_nearest(entt::registry& registry)
 				.depthStoreOp = wgpu::StoreOp::Store,
 				.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
 			},
-			.timestampWrites = profiler
-				? profiler->trackPass("point_cloud_nearest")
-				: std::nullopt,
 		});
 
 		// TODO: could be stored, not specialized each frame.
@@ -525,9 +545,8 @@ void draw_nearest(entt::registry& registry)
 
 void draw_interpolated(entt::registry& registry)
 {
-	auto& encoder = registry.ctx().get<DrawContext>().encoder;
+	auto& draw = registry.ctx().get<DrawContext>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
 	for (auto [entity, pointCloudViewBindGroup, color, depth, settings,
 		accumulate, accumulateBindGroup, normalizeBindGroup, visibleEntities] :
@@ -537,7 +556,7 @@ void draw_interpolated(entt::registry& registry)
 		RenderVisibleEntities>().each())
 	{
 		// Depth pass.
-		wgpu::RenderPassEncoder depthPassEncoder = encoder.beginRenderPass({
+		wgpu::RenderPassEncoder depthPassEncoder = draw.beginProfiledRenderPass({
 			.label = "point_cloud_depth",
 			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
 				.view = depth.cachedTexture.view,
@@ -545,9 +564,6 @@ void draw_interpolated(entt::registry& registry)
 				.depthStoreOp = wgpu::StoreOp::Store,
 				.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
 			},
-			.timestampWrites = profiler
-				? profiler->trackPass("point_cloud_depth")
-				: std::nullopt,
 		});
 
 		depthPassEncoder.SetPipeline(*pipelineCache.load(
@@ -560,7 +576,7 @@ void draw_interpolated(entt::registry& registry)
 
 		// Accumulate pass.
 		wgpu::RenderPassEncoder accumulatePassEncoder =
-			encoder.beginRenderPass({
+			draw.beginProfiledRenderPass({
 				.label = "point_cloud_accumulate",
 				.colorAttachments = {
 					wgpu::RenderPassColorAttachment{
@@ -570,9 +586,6 @@ void draw_interpolated(entt::registry& registry)
 						.clearValue = { 0.0, 0.0, 0.0, 0.0 },
 					},
 				},
-				.timestampWrites = profiler
-					? profiler->trackPass("point_cloud_accumulate")
-					: std::nullopt,
 			});
 
 		accumulatePassEncoder.SetPipeline(*pipelineCache.load(
@@ -585,20 +598,18 @@ void draw_interpolated(entt::registry& registry)
 		accumulatePassEncoder.End();
 
 		// Normalize pass.
-		wgpu::RenderPassEncoder normalizePassEncoder = encoder.beginRenderPass({
-			.label = "point_cloud_normalize",
-			.colorAttachments = {
-				wgpu::RenderPassColorAttachment{
-					.view = color.current().view,
-					.loadOp = wgpu::LoadOp::Clear,
-					.storeOp = wgpu::StoreOp::Store,
-					.clearValue = { 0.0, 0.0, 0.0, 1.0 },
+		wgpu::RenderPassEncoder normalizePassEncoder =
+			draw.beginProfiledRenderPass({
+				.label = "point_cloud_normalize",
+				.colorAttachments = {
+					wgpu::RenderPassColorAttachment{
+						.view = color.current().view,
+						.loadOp = wgpu::LoadOp::Clear,
+						.storeOp = wgpu::StoreOp::Store,
+						.clearValue = { 0.0, 0.0, 0.0, 1.0 },
+					},
 				},
-			},
-			.timestampWrites = profiler
-				? profiler->trackPass("point_cloud_normalize")
-				: std::nullopt,
-		});
+			});
 
 		normalizePassEncoder.SetPipeline(*pipelineCache.load(
 			specialize_normalize_pipeline(registry)));
@@ -627,16 +638,23 @@ void PointCloudPlugin::require(Engine& engine)
 
 void PointCloudPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Extract>(systems::extract_move<Points>);
-	engine.addSystem<Render, Extract>(
-		systems::extract_copy<PointCloudSettings>);
+	auto& renderRegistry = engine.registry<Render>();
 
-	engine.addSystem<Render, Prepare>(upload_points);
-	engine.addSystem<Render, Prepare>(prepare_buffers_and_textures);
-	engine.addSystem<Render, Prepare>(prepare_bind_groups);
+	renderRegistry.ctx().emplace<PointsCount>();
+	renderRegistry.ctx().get<entt::dispatcher>()
+		.sink<UiDrawEvent>()
+		.connect<&draw_point_count>(renderRegistry);
 
-	engine.addSystem<Render, Draw>(draw_nearest);
-	engine.addSystem<Render, Draw>(draw_interpolated);
+	OP_ADD_SYSTEM(Render, Extract, systems::extract_move<Points>);
+	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<PointCloudSettings>);
+
+	OP_ADD_SYSTEM(Render, Prepare, upload_points);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers_and_textures);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
+	OP_ADD_SYSTEM(Render, Prepare, count_points);
+
+	OP_ADD_SYSTEM(Render, Draw, draw_nearest);
+	OP_ADD_SYSTEM(Render, Draw, draw_interpolated);
 }
 
 } // namespace engine

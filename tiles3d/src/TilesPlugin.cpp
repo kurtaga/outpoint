@@ -294,8 +294,8 @@ void TilesPlugin::build(engine::Engine& engine)
 				std::make_shared<CesiumCurl::CurlAssetAccessor>()),
 		});
 
-	engine.addSystem<engine::Main, engine::PostUpdate>(update_tilesets);
-	engine.addSystem<engine::Main, engine::PostUpdate>(add_tileset_bounds);
+	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets);
+	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, add_tileset_bounds);
 }
 
 } // namespace tiles3d

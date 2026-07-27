@@ -5,11 +5,10 @@
 
 #include "core/Assert.hpp"
 #include "core/Assets.hpp"
-#include "graphics/CommandEncoder.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/GpuProfiler.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/ShaderLoader.hpp"
+#include "engine/DrawContext.hpp"
 
 namespace engine::radix
 {
@@ -350,11 +349,10 @@ void prepare_bind_groups(graphics::Device& device,
 	}
 }
 
-void sort(graphics::CommandEncoder& encoder,
+void sort(DrawContext& draw,
 	graphics::PipelineCache& pipelineCache,
 	core::Assets<graphics::ShaderLoader>& shaders,
-	const RadixSortResources& resources, uint32_t bitCount,
-	graphics::GpuProfiler* profiler)
+	const RadixSortResources& resources, uint32_t bitCount)
 {
 	OP_CHECK(resources.capacity > 0 &&
 		"RadixSortResources not prepared");
@@ -363,11 +361,8 @@ void sort(graphics::CommandEncoder& encoder,
 	OP_CHECK(bitCount % 8 == 0 && bitCount > 0 && bitCount <= 32 &&
 		"bitCount must be 8, 16, 24 or 32");
 
-	wgpu::ComputePassEncoder passEncoder = encoder.beginComputePass({
+	wgpu::ComputePassEncoder passEncoder = draw.beginProfiledComputePass({
 		.label = "radix_sort",
-		.timestampWrites = profiler
-			? profiler->trackPass("radix_sort")
-			: std::nullopt,
 	});
 
 	// Passes of 4-bit digits, least significant first; each pass counts,

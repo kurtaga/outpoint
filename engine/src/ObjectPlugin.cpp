@@ -177,9 +177,9 @@ void ObjectPlugin::build(Engine& engine)
 
 	registry.on_destroy<ObjectIndex>().connect<&on_object_index_destroy>();
 
-	engine.addSystem<Render, Extract>(extract_objects);
-	engine.addSystem<Render, Prepare>(prepare_object_buffers);
-	engine.addSystem<Render, Prepare>(prepare_object_bind_groups);
+	OP_ADD_SYSTEM(Render, Extract, extract_objects);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_object_buffers);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_object_bind_groups);
 }
 
 } // namespace engine

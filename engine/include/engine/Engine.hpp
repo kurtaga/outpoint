@@ -2,11 +2,32 @@
 
 #include <functional>
 #include <algorithm>
+#include <string>
+#include <tracy/Tracy.hpp>
 
+#include "core/Assert.hpp"
 #include "core/Log.hpp"
 #include "engine/World.hpp"
 #include "engine/Plugin.hpp"
 #include "engine/Type.hpp"
+
+// Use inside a plugin's require(Engine& engine).
+// NOTE: this macro assumes the parameter is named "engine".
+#define OP_REQUIRE_PLUGIN(Self, Required) \
+	do \
+	{ \
+		OP_CHECK(engine.hasPlugin<Required>() && \
+			#Self " requires " #Required); \
+		OP_LOG_DEBUG("{} requires {}", ::engine::type::label<Self>(), \
+			::engine::type::label<Required>()); \
+	} while (0)
+// OP_CHECK captures the expression at compile time
+// and never evaluates runtime values.
+// That is why type::label<Type>() cannot be used in there.
+
+// NOTE: this macro assumes the parameter is named "engine".
+#define OP_ADD_SYSTEM(World, Phase, fn) \
+	engine.addSystem<World, Phase>(fn).label(#fn)
 
 namespace engine
 {
@@ -30,7 +51,8 @@ public:
 	{
 		const auto id = type::id<WorldTag>();
 
-		if (worlds_.try_emplace(id).second)
+		if (worlds_.try_emplace(id,
+			std::string(type::label<WorldTag>())).second)
 		{
 			worldOrder_.push_back(id);
 		}
@@ -61,11 +83,14 @@ public:
 	template<typename WorldTag, typename... PhaseTags>
 	void setStartupPhases()
 	{
-		(world<WorldTag>().schedules.try_emplace(type::id<PhaseTags>()), ...);
+		(world<WorldTag>().schedules.try_emplace(
+			type::id<PhaseTags>(),
+			std::string(type::label<PhaseTags>())), ...);
 
 		world<WorldTag>().startupOrder = { type::id<PhaseTags>()... };
 
-		OP_LOG_DEBUG("set startup phases for world {}:", type::label<WorldTag>());
+		OP_LOG_DEBUG("set startup phases for world {}:",
+			type::label<WorldTag>());
 		std::size_t index = 0;
 		for (auto label : { type::label<PhaseTags>()... })
 		{
@@ -76,7 +101,9 @@ public:
 	template<typename WorldTag, typename... PhaseTags>
 	void setFramePhases()
 	{
-		(world<WorldTag>().schedules.try_emplace(type::id<PhaseTags>()), ...);
+		(world<WorldTag>().schedules.try_emplace(
+			type::id<PhaseTags>(),
+			std::string(type::label<PhaseTags>())), ...);
 
 		world<WorldTag>().frameOrder = { type::id<PhaseTags>()... };
 
@@ -102,7 +129,6 @@ public:
 
 		return builder;
 	}
-
 
 	template<Plugin P>
 	Engine& addPlugin(P plugin)
@@ -130,8 +156,7 @@ public:
 				return plugin.id() == id;
 			});
 	}
-
-
+	
 	void run()
 	{
 		// Finish plugins.
@@ -163,6 +188,8 @@ public:
 
 				target.update();
 			}
+
+			FrameMark; // Tracy
 		}
 	}
 

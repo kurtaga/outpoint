@@ -14,10 +14,9 @@ namespace // anonymous
 
 void spawn_primary_window(entt::registry& registry)
 {
-	auto& primaryWindowDesc = registry.ctx().get<WindowDesc>();
-
 	entt::entity entity = registry.create();
-	registry.emplace<WindowDesc>(entity, primaryWindowDesc);
+	registry.emplace<WindowDescriptor>(entity,
+		registry.ctx().get<WindowDescriptor>());
 	registry.emplace<PrimaryWindow>(entity);
 }
 
@@ -111,14 +110,14 @@ void check_primary_window_closed(entt::registry& registry)
 
 } // anonymous namespace
 
-void WindowDesc::on_construct(entt::registry& registry,
+void WindowDescriptor::on_construct(entt::registry& registry,
 	const entt::entity entity)
 {
-	const WindowDesc& desc = registry.get<WindowDesc>(entity);
+	const WindowDescriptor& descriptor = registry.get<WindowDescriptor>(entity);
 
 	registry.emplace<Window>(entity, Window{
-		.platform = platform::Window{ { desc.width, desc.height,
-			desc.title, desc.resizable } }
+		.platform = platform::Window{ { descriptor.width, descriptor.height,
+			descriptor.title, descriptor.resizable } }
 		});
 }
 
@@ -136,12 +135,12 @@ void WindowPlugin::build(Engine& engine)
 		.connect<&on_window_close>(registry);
 
 	// If WindowDesc is in registry's context, it's to spawn primary window.
-	registry.ctx().emplace<WindowDesc>(*primaryWindowDesc);
+	registry.ctx().emplace<WindowDescriptor>(*primaryWindowDescriptor);
 
-	engine.addSystem<Main, Startup>(spawn_primary_window);
-	engine.addSystem<Main, PreUpdate>(flush_platform_events);
-	engine.addSystem<Main, PostUpdate>(dispatch_window_close);
-	engine.addSystem<Main, PostUpdate>(check_primary_window_closed);
+	OP_ADD_SYSTEM(Main, Startup, spawn_primary_window);
+	OP_ADD_SYSTEM(Main, PreUpdate, flush_platform_events);
+	OP_ADD_SYSTEM(Main, PostUpdate, dispatch_window_close);
+	OP_ADD_SYSTEM(Main, PostUpdate, check_primary_window_closed);
 }
 
 } // namespace engine

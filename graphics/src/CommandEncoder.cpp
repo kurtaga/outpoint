@@ -5,8 +5,8 @@
 namespace graphics
 {
 
-CommandEncoder::CommandEncoder(wgpu::CommandEncoder encoder)
-	: encoder_(std::move(encoder))
+CommandEncoder::CommandEncoder(wgpu::CommandEncoder commandEncoder)
+	: commandEncoder_(std::move(commandEncoder))
 {
 }
 
@@ -17,15 +17,15 @@ wgpu::RenderPassEncoder CommandEncoder::beginRenderPass(
 		.label = descriptor.label,
 		.colorAttachmentCount = descriptor.colorAttachments.size(),
 		.colorAttachments = descriptor.colorAttachments.begin(),
-		.depthStencilAttachment = descriptor.depthAttachment ?
-			&*descriptor.depthAttachment :
-			     nullptr,
-		.timestampWrites = descriptor.timestampWrites ?
-			&*descriptor.timestampWrites :
-			     nullptr,
+		.depthStencilAttachment = descriptor.depthAttachment
+		? &*descriptor.depthAttachment
+		: nullptr,
+		.timestampWrites = descriptor.timestampWrites
+		? &*descriptor.timestampWrites
+		: nullptr,
 	};
 
-	return encoder_.BeginRenderPass(&wgpuDescriptor);
+	return commandEncoder_.BeginRenderPass(&wgpuDescriptor);
 }
 
 wgpu::ComputePassEncoder CommandEncoder::beginComputePass(
@@ -38,29 +38,30 @@ wgpu::ComputePassEncoder CommandEncoder::beginComputePass(
 			     nullptr,
 	};
 
-	return encoder_.BeginComputePass(&wgpuDescriptor);
+	return commandEncoder_.BeginComputePass(&wgpuDescriptor);
 }
 
-void CommandEncoder::copyBuffer(wgpu::Buffer source, uint64_t sourceOffsetBytes,
-	wgpu::Buffer destination, uint64_t destinationOffsetBytes, uint64_t sizeBytes)
+void CommandEncoder::copyBuffer(wgpu::Buffer source,
+	uint64_t sourceOffsetBytes, wgpu::Buffer destination,
+	uint64_t destinationOffsetBytes, uint64_t sizeBytes) const
 {
 	// Out-of-bounds will raise a Wgpu validation error.
-	encoder_.CopyBufferToBuffer(source, sourceOffsetBytes,
+	commandEncoder_.CopyBufferToBuffer(source, sourceOffsetBytes,
 		destination, destinationOffsetBytes, sizeBytes);
 }
 
 void CommandEncoder::resolveQuerySet(const wgpu::QuerySet& querySet,
 	uint32_t firstQuery, uint32_t queryCount,
-	const wgpu::Buffer& destination, uint64_t destinationOffsetBytes)
+	const wgpu::Buffer& destination, uint64_t destinationOffsetBytes) const
 {
-	encoder_.ResolveQuerySet(querySet, firstQuery, queryCount,
+	commandEncoder_.ResolveQuerySet(querySet, firstQuery, queryCount,
 		destination, destinationOffsetBytes);
 }
 
 wgpu::CommandBuffer CommandEncoder::finish(
 	const wgpu::CommandBufferDescriptor& descriptor)
 {
-	return encoder_.Finish(&descriptor);
+	return commandEncoder_.Finish(&descriptor);
 }
 
 } // namespace graphics

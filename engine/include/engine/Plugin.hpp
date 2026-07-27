@@ -40,10 +40,9 @@ class AnyPlugin {
 public:
     template<Plugin P>
     explicit AnyPlugin(P plugin)
-        : id_{type::id<P>()}
-        , label_{type::label<P>()}
+        : id_{type::id<P>()}, label_{type::label<P>()}
         , hasFinish_{PluginFinishes<P>}
-        , self_{std::make_unique<Model<P>>(std::move(plugin))}
+		, self_{std::make_unique<Model<P>>(std::move(plugin))}
     {
     }
 
@@ -87,8 +86,8 @@ public:
 
 private:
 	// NOTE: this interface is called "concept" in original idiom.
-	// However in C++20 the term "concept" has concrete language feature meaning.
-	// Thus we name this base struct "interface".
+	// However, in C++20 the term "concept" has concrete
+	// language feature meaning. Thus, we name this base struct "interface".
     struct Interface
 	{
         virtual ~Interface() = default;
@@ -143,17 +142,3 @@ private:
 };
 
 } // namespace engine
-
-// Use inside a plugin's require(Engine& engine).
-// NOTE: This macro assumes the parameter is named "engine".
-#define OP_REQUIRE_PLUGIN(Self, Required) \
-	do \
-	{ \
-		OP_CHECK(engine.hasPlugin<Required>() && \
-			#Self " requires " #Required); \
-		OP_LOG_DEBUG("{} requires {}", ::engine::type::label<Self>(), \
-			::engine::type::label<Required>()); \
-	} while (0)
-// OP_CHECK captures the expression at compile time
-// and never evaluates runtime values.
-// That is why type::label<Type>() cannot be used in there.

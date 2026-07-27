@@ -1,5 +1,7 @@
 #include "core/Time.hpp"
 
+#include "core/Assert.hpp"
+
 namespace core
 {
 
@@ -22,7 +24,7 @@ double Time::tick()
     durationSec_ += dt;
 
     // Keep the buffer from growing infinitely.
-    while (durationSec_ > MAX_DURATION_SEC)
+    while (durationSec_ > HISTORY_SEC)
     {
         durationSec_ -= frameTimesSec_.front();
         frameTimesSec_.pop_front();
@@ -46,17 +48,20 @@ double Time::deltaMs() const
     return deltaSec() * 1000.0;
 }
 
-double Time::averageFps(double windowSec) const
+double Time::averageFps(double historySec) const
 {
     double accumulatedTimeSec = 0.0;
     int accumulatedFrameCount = 0;
+
+	OP_CHECK(historySec <= HISTORY_SEC &&
+		"Requested FPS history exceeds tracked history");
 
     for (auto it = frameTimesSec_.rbegin(); it != frameTimesSec_.rend(); it++)
     {
         accumulatedTimeSec += *it;
         accumulatedFrameCount++;
 
-        if (accumulatedTimeSec >= windowSec)
+        if (accumulatedTimeSec >= historySec)
         {
             break;
         }

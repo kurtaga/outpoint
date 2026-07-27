@@ -85,7 +85,7 @@ struct PrimaryWindow
 {
 };
 
-struct WindowDesc
+struct WindowDescriptor
 {
 	uint32_t width = 1280;
 	uint32_t height = 720;
@@ -101,7 +101,8 @@ struct WindowDesc
 struct WindowPlugin
 {
 	// Default to default window descriptor.
-	std::optional<WindowDesc> primaryWindowDesc = WindowDesc{};
+	std::optional<WindowDescriptor> primaryWindowDescriptor =
+		WindowDescriptor{};
 
 	void require(Engine& engine);
 

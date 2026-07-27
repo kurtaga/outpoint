@@ -1,10 +1,16 @@
 #include "engine/UiPlugin.hpp"
 
+#include <cstddef>
+#include <vector>
+
 #include <entt/entt.hpp>
 #include <imgui.h>
 #include <webgpu/webgpu_cpp.h>
 
+#include "core/Assets.hpp"
+#include "core/BytesLoader.hpp"
 #include "engine/Engine.hpp"
+#include "engine/FileSystemPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
@@ -16,6 +22,9 @@
 
 namespace engine
 {
+
+// TODO: whole UI logic, as structured right now, will probably
+// not work if/when multi-threading (pipelined rendering) arrives.
 
 namespace // anonymous
 {
@@ -45,20 +54,23 @@ void capture_ui_input(entt::registry& registry)
 
 void draw_ui(entt::registry& registry)
 {
-	entt::registry& mainRegistry = registry.ctx().get<MainRegistry>();
-	auto& dispatcher = mainRegistry.ctx().get<entt::dispatcher>();
+	// Drawing is a render-world concern, so the draw event fires on the render
+	// dispatcher -- handlers run here with render access (and reach main via
+	// MainRegistry if they need it).
+	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
 
-	for (auto [entity, windowOverlay, mainEntity, surfaceTarget] :
-		registry.view<WindowOverlay, MainEntity, SurfaceTarget>().each())
+	for (auto [entity, windowOverlay, surfaceTarget] :
+		registry.view<WindowOverlay, SurfaceTarget>().each())
 	{
 		ui::Overlay& overlay = *windowOverlay.overlay;
 
 		overlay.configure(static_cast<wgpu::Device&>(
 			registry.ctx().get<graphics::Device>()),
 			surfaceTarget.texture.GetFormat());
-		overlay.tick();
+		overlay.beginFrame(surfaceTarget.texture.GetWidth(),
+			surfaceTarget.texture.GetHeight());
 
-		dispatcher.trigger(UiDrawEvent{ mainEntity });
+		dispatcher.trigger(UiDrawEvent{ entity });
 
 		const wgpu::RenderPassEncoder pass =
 			registry.ctx().get<DrawContext>().encoder.beginRenderPass({
@@ -66,7 +78,7 @@ void draw_ui(entt::registry& registry)
 				.colorAttachments = {
 					wgpu::RenderPassColorAttachment{
 						.view = surfaceTarget.view,
-						// Load, not Clear: draw over the blitted scene.
+						// Load, not clear.
 						.loadOp = wgpu::LoadOp::Load,
 						.storeOp = wgpu::StoreOp::Store,
 					},
@@ -81,10 +93,20 @@ void draw_ui(entt::registry& registry)
 
 void UiSettings::on_construct(entt::registry &registry, entt::entity entity)
 {
+	ui::OverlayDescriptor descriptor{
+		.window =
+			static_cast<GLFWwindow*>(registry.get<Window>(entity).platform),
+	};
+
+	const UiSettings& settings = registry.get<UiSettings>(entity);
+	if (settings.fontUri)
+	{
+		descriptor.font = registry.ctx().get<core::Assets<core::BytesLoader>>()
+			.load(*settings.fontUri);
+	}
+
 	registry.emplace<WindowOverlay>(entity,
-		std::make_shared<ui::Overlay>(
-			static_cast<GLFWwindow*>(
-				registry.get<Window>(entity).platform)));
+		std::make_shared<ui::Overlay>(descriptor));
 }
 
 void UiSettings::on_destroy(entt::registry &registry, entt::entity entity)
@@ -96,25 +118,24 @@ void UiPlugin::require(Engine& engine)
 {
 	// TODO: require BlitPlugin, as draw_ui needs to run after blit?
 	OP_REQUIRE_PLUGIN(UiPlugin, SurfacePlugin);
+	OP_REQUIRE_PLUGIN(UiPlugin, FileSystemPlugin);
 }
 
 void UiPlugin::build(Engine& engine)
 {
-	engine.registry<Main>().ctx().get<entt::dispatcher>()
+	engine.registry<Render>().ctx().get<entt::dispatcher>()
 		.sink<UiDrawEvent>().connect<&draw_demo>();
 
-	engine.addSystem<Main, PreUpdate>(capture_ui_input);
+	OP_ADD_SYSTEM(Main, PreUpdate, capture_ui_input);
 
-	engine.addSystem<Render, Extract>(systems::extract_copy<WindowOverlay>);
+	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<WindowOverlay>);
 }
 
 void UiPlugin::finish(Engine& engine)
 {
 	// NOTE: this is a "hack" to add UI rendering after all the other draw
 	// systems, as it needs to run last (mirroring BlitPlugin).
-	// TODO: make a macro for adding systems
-	// that automatically appends the label.
-	engine.addSystem<Render, Draw>(draw_ui).label("draw_ui");
+	OP_ADD_SYSTEM(Render, Draw, draw_ui);
 }
 
 } // namespace engine

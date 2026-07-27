@@ -10,6 +10,13 @@
     "cesium-native",
     "offset-allocator",
     {
+      "name": "tracy",
+      "features": [
+        "gui-tools",
+        "cli-tools"
+      ]
+    },
+    {
       "name": "imgui",
       "features": [
         "glfw-binding",

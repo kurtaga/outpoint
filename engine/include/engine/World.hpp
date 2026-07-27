@@ -1,6 +1,9 @@
 #pragma once
 
+#include <string>
+
 #include <entt/entt.hpp>
+#include <tracy/Tracy.hpp>
 
 #include "engine/Schedule.hpp"
 
@@ -9,6 +12,8 @@ namespace engine
 
 struct World
 {
+	std::string label = "unlabeled";
+
 	entt::registry registry;
 
 	// Phases.
@@ -20,6 +25,9 @@ struct World
 
 	void update()
 	{
+		ZoneScoped;
+		ZoneName(label.data(), label.size());
+
 		// Startup.
 		if (!hasStarted)
 		{

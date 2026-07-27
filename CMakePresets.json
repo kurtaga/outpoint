@@ -24,14 +24,24 @@
       "name": "linux-clang-debug",
       "inherits": "linux-clang-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
+        "CMAKE_BUILD_TYPE": "Debug",
+        "OP_ENABLE_TRACY": "OFF"
       }
     },
     {
       "name": "linux-clang-release",
       "inherits": "linux-clang-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release"
+        "CMAKE_BUILD_TYPE": "Release",
+        "OP_ENABLE_TRACY": "OFF"
+      }
+    },
+    {
+      "name": "linux-clang-profile",
+      "inherits": "linux-clang-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "OP_ENABLE_TRACY": "ON"
       }
     }
   ],
@@ -44,6 +54,10 @@
     {
       "name": "linux-clang-release",
       "configurePreset": "linux-clang-release"
+    },
+    {
+      "name": "linux-clang-profile",
+      "configurePreset": "linux-clang-profile"
     }
   ]
 }

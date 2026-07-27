@@ -15,7 +15,6 @@ ImGuiContext* create_imgui_context()
 		versionChecked = true;
 	}
 
-	// ImGui::CreateContext sets the new context as current implicitly.
 	return ImGui::CreateContext();
 }
 

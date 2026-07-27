@@ -12,7 +12,6 @@
 #include "engine/WindowPlugin.hpp"
 #include "engine/InputPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/GpuMetricsPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/SurfacePlugin.hpp"
 #include "engine/ViewPlugin.hpp"
@@ -168,9 +167,10 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<GaussianSplatSettings>(camera);
 
 	const entt::entity window2 = registry.create();
-	registry.emplace<WindowDesc>(window2,
-		WindowDesc{ .title = "Outpoint Point Cloud" });
-	registry.emplace<UiSettings>(window2);
+	registry.emplace<WindowDescriptor>(window2,
+		WindowDescriptor{ .title = "Outpoint Point Cloud" });
+	registry.emplace<UiSettings>(window2,
+		UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2);
@@ -189,19 +189,19 @@ void setup_scene(entt::registry& registry)
 			},
 			.interpolation = SurfaceInterpolation{}
 		});
-	// const entt::entity tileset = registry.create();
-	// registry.emplace<Transform>(tileset);
-	// registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
-	// 	.ion = tiles3d::CesiumIon{
-	// 		// .assetId = 4513857, // stadium
-	// 		// .accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
-	// 		.assetId = 4770876, // splat bridge
-	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
-	// 	},
-	// 	// Aggressive refinement — load much finer detail (more points).
-	// 	.maximumScreenSpaceError = 8.0,
-	// });
-	//
+	const entt::entity tileset = registry.create();
+	registry.emplace<Transform>(tileset);
+	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
+		.ion = tiles3d::CesiumIon{
+			// .assetId = 4513857, // stadium
+			// .accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+			.assetId = 4770876, // splat bridge
+			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
+		},
+		// Aggressive refinement — load much finer detail (more points).
+		.maximumScreenSpaceError = 8.0,
+	});
+
 	const entt::entity tileset2 = registry.create();
 	registry.emplace<Transform>(tileset2);
 	registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
@@ -214,7 +214,7 @@ void setup_scene(entt::registry& registry)
 	});
 
 	// Each camera frames its own tileset: primary → splats, secondary → points.
-	// registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
+	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
 	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
 }
 
@@ -225,21 +225,20 @@ void App::run()
 	Engine engine;
 
 	engine.addPlugin(MainPlugin{});
-	engine.addPlugin(ThreadPoolPlugin{});
+	engine.addPlugin(ThreadPoolPlugin{ 4 });
 	engine.addPlugin(TimePlugin{});
 	engine.addPlugin(FileSystemPlugin{});
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(GlfwPlugin{});
 	engine.addPlugin(WindowPlugin{
-		.primaryWindowDesc = WindowDesc{
+		.primaryWindowDescriptor = WindowDescriptor{
 		.width = 1600,
 		.height = 800,
 		.title = "Outpoint Gaussian Splat",
 		}});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
-	// engine.addPlugin(GpuMetricsPlugin{});
 	engine.addPlugin(ExtractPlugin{});
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
@@ -256,7 +255,7 @@ void App::run()
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
 
-	engine.addSystem<Main, Startup>(setup_scene);
+	OP_ADD_SYSTEM(Main, Startup, setup_scene);
 
 	engine.run();
 }

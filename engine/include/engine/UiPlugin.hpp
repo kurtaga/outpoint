@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+#include <string>
+
 #include <entt/entt.hpp>
 
 namespace engine
@@ -9,7 +12,7 @@ class Engine;
 
 struct UiSettings
 {
-	// TODO.
+	std::optional<std::string> fontUri;
 
 	static void on_construct(entt::registry& registry,
 		entt::entity entity);

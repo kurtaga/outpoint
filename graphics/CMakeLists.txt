@@ -6,6 +6,7 @@ add_library(graphics STATIC
     src/PipelineCache.cpp
     src/CommandEncoder.cpp
     src/GpuProfiler.cpp
+    src/detail/TracyWgpu.cpp
     src/TextureCache.cpp
 )
 

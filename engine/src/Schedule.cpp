@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <unordered_map>
 
+#include <tracy/Tracy.hpp>
+
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
 
@@ -22,6 +24,9 @@ SystemBuilder Schedule::addSystem(RunFn run)
 
 void Schedule::run(entt::registry& registry)
 {
+	ZoneScoped;
+	ZoneName(label_.data(), label_.size());
+
 	if (isDirty_)
 	{
 		sort();
@@ -44,6 +49,9 @@ void Schedule::run(entt::registry& registry)
 
 		if (canRun)
 		{
+			ZoneScoped;
+			ZoneName(system.label.data(), system.label.size());
+
 			system.run(registry);
 		}
 	}
@@ -61,7 +69,7 @@ void Schedule::sort()
 	std::vector<std::vector<std::size_t>> adjacency(systems_.size());
 	std::vector<int> indegree(systems_.size(), 0);
 
-	auto edge = [&](std::size_t from, std::size_t to)
+	auto edge = [&](const std::size_t from, const std::size_t to)
 	{
 		adjacency[from].push_back(to);
 		indegree[to]++;
@@ -121,11 +129,10 @@ void Schedule::sort()
 	OP_CHECK(sorted_.size() == systems_.size() &&
 		"Systems forming a dependency cycle");
 
-	OP_LOG_DEBUG("sorted {} systems:", sorted_.size());
+	OP_LOG_DEBUG("sorted {} systems in phase '{}':", sorted_.size(), label_);
 	for (std::size_t i = 0; i < sorted_.size(); i++)
 	{
-		const std::string_view label = systems_[sorted_[i]].label;
-		OP_LOG_DEBUG("{} {}", i, label.empty() ? "unlabeled" : label);
+		OP_LOG_DEBUG("{} {}", i, systems_[sorted_[i]].label);
 	}
 
 }

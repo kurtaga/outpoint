@@ -1,6 +1,7 @@
 #pragma once
 
 #include <concepts>
+#include <string>
 
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
@@ -47,7 +48,7 @@ concept CameraController = requires(T& controller,
 };
 
 template<CameraController Controller>
-void drive_camera_controllers(entt::registry& registry)
+void update_camera_controllers(entt::registry& registry)
 {
 	const KeyState& keyState = registry.ctx().get<KeyState>();
 	const MouseMotion& mouseMotion = registry.ctx().get<MouseMotion>();
@@ -98,7 +99,10 @@ namespace controllers
 template<CameraController Controller>
 void add(Engine& engine)
 {
-	engine.addSystem<Main, PreUpdate>(&drive_camera_controllers<Controller>);
+	// OP_ADD_SYSTEM macro stringify wouldn't resolve template type,
+	// so do not use the macro, do it manually.
+	engine.addSystem<Main, PreUpdate>(&update_camera_controllers<Controller>)
+		.label(std::string(type::label<Controller>()));
 }
 
 } // namespace controllers

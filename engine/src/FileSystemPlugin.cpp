@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "core/Assets.hpp"
+#include "core/BytesLoader.hpp"
 #include "core/FileSystem.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
@@ -25,6 +27,10 @@ void FileSystemPlugin::build(Engine& engine)
 	{
 		fileSystem.mount(std::move(mountPoint), std::move(root));
 	}
+
+	// Generic asset loader.
+	engine.registry<Main>().ctx().emplace<core::Assets<core::BytesLoader>>(
+		core::BytesLoader{ &fileSystem });
 }
 
 } // namespace engine

@@ -9,6 +9,8 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "graphics/detail/TracyWgpu.hpp"
+
 namespace graphics
 {
 
@@ -35,7 +37,7 @@ public:
 
 	void beginFrame();
 
-	[[nodiscard]] std::optional<wgpu::PassTimestampWrites> trackPass(
+	[[nodiscard]] std::optional<wgpu::PassTimestampWrites> profilePass(
 		std::string_view label = {});
 
 	void resolveTimestamps(CommandEncoder& encoder);
@@ -55,6 +57,8 @@ private:
 
 	std::vector<std::string_view> labels_;
 	uint32_t cursor_ = 0;
+
+	TracyWgpu tracyWgpu_;
 };
 
 } // namespace graphics

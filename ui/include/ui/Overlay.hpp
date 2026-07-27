@@ -1,6 +1,12 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 #include <webgpu/webgpu_cpp.h>
+
+#include "core/Assets.hpp"
 
 struct GLFWwindow;
 struct ImGuiContext;
@@ -8,17 +14,23 @@ struct ImGuiContext;
 namespace ui
 {
 
+struct OverlayDescriptor
+{
+	GLFWwindow* window;
+	core::Asset<std::vector<std::byte>> font = {};
+};
+
 class Overlay
 {
 public:
-	Overlay(GLFWwindow* window);
+	Overlay(const OverlayDescriptor &descriptor);
 
 	~Overlay();
 
 	void configure(const wgpu::Device& device,
 		wgpu::TextureFormat textureFormat);
-
-	void tick() const;
+	
+	void beginFrame(uint32_t targetWidth, uint32_t targetHeight) const;
 
 	void render(const wgpu::RenderPassEncoder& passEncoder) const;
 
@@ -31,6 +43,7 @@ private:
 
 	ImGuiContext* context_;
 	GLFWwindow* window_;
+	core::Asset<std::vector<std::byte>> font_;
 	wgpu::TextureFormat currentTextureFormat_;
 };
 

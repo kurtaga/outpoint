@@ -16,6 +16,8 @@ struct Asset
 	size_t id = 0;
 	std::shared_ptr<A> resource;
 
+	explicit operator bool() const noexcept { return resource != nullptr; }
+
 	A& operator*()  const { return *resource; }
 	A* operator->() const { return resource.get(); }
 };

@@ -52,12 +52,12 @@ wgpu::ShaderModule Device::createShaderModule(
 		}
 	};
 
-	const wgpu::ShaderModuleDescriptor desc{
+	const wgpu::ShaderModuleDescriptor wgpuDescriptor{
 		.nextInChain = &wgslSource,
 		.label = sourceDescriptor.label,
 	};
 
-	return device_.CreateShaderModule(&desc);
+	return device_.CreateShaderModule(&wgpuDescriptor);
 }
 
 wgpu::BindGroupLayout Device::createBindGroupLayout(
@@ -65,13 +65,13 @@ wgpu::BindGroupLayout Device::createBindGroupLayout(
 {
 	OP_LOG_TRACE("creating bind group layout '{}'", descriptor.label);
 
-	wgpu::BindGroupLayoutDescriptor desc{
+	wgpu::BindGroupLayoutDescriptor wgpuDescriptor{
 		.label = descriptor.label,
 		.entryCount = descriptor.entries.size(),
 		.entries = descriptor.entries.data(),
 	};
 
-	return device_.CreateBindGroupLayout(&desc);
+	return device_.CreateBindGroupLayout(&wgpuDescriptor);
 }
 
 wgpu::BindGroup Device::createBindGroup(
@@ -79,14 +79,14 @@ wgpu::BindGroup Device::createBindGroup(
 {
 	OP_LOG_TRACE("creating bind group '{}'", descriptor.label);
 
-	wgpu::BindGroupDescriptor desc{
+	wgpu::BindGroupDescriptor wgpuDescriptor{
 		.label = descriptor.label,
 		.layout = descriptor.layout,
 		.entryCount = descriptor.entries.size(),
 		.entries = descriptor.entries.data(),
 	};
 
-	return device_.CreateBindGroup(&desc);
+	return device_.CreateBindGroup(&wgpuDescriptor);
 }
 
 wgpu::PipelineLayout Device::createPipelineLayout(
@@ -94,13 +94,13 @@ wgpu::PipelineLayout Device::createPipelineLayout(
 {
 	OP_LOG_TRACE("creating pipeline layout '{}'", descriptor.label);
 
-	wgpu::PipelineLayoutDescriptor desc{
+	wgpu::PipelineLayoutDescriptor wgpuDescriptor{
 		.label = descriptor.label,
 		.bindGroupLayoutCount = descriptor.bindGroupLayouts.size(),
 		.bindGroupLayouts = descriptor.bindGroupLayouts.data(),
 	};
 
-	return device_.CreatePipelineLayout(&desc);
+	return device_.CreatePipelineLayout(&wgpuDescriptor);
 }
 
 wgpu::RenderPipeline Device::createRenderPipeline(
@@ -280,13 +280,32 @@ void Device::requestDevice(WgpuInstance& instance,
 		[](const wgpu::Device& device, wgpu::ErrorType type,
 			wgpu::StringView message)
 		{
-			OP_LOG_ERROR("Wgpu error [{}]: {}",
+			OP_LOG_ERROR("WebGPU error [{}]: {}",
 				static_cast<int>(type),
 				message.data ? message.data : "(no message)");
 
 			// We abort on error since continuing with a broken GPU state
 			// is dangerous.
 			std::abort();
+		}
+	);
+
+	// Device loss is distinct from an uncaptured error.
+	// Read more https://toji.dev/webgpu-best-practices/device-loss.html.
+	wgpuDescriptor.SetDeviceLostCallback(
+		wgpu::CallbackMode::AllowSpontaneous,
+		[](const wgpu::Device& device, wgpu::DeviceLostReason reason,
+			wgpu::StringView message)
+		{
+			if (reason == wgpu::DeviceLostReason::Destroyed ||
+				reason == wgpu::DeviceLostReason::CallbackCancelled)
+			{
+				return;
+			}
+
+			OP_LOG_ERROR("WebGPU device lost [{}]: {}",
+				static_cast<int>(reason),
+				message.data ? message.data : "(no message)");
 		}
 	);
 

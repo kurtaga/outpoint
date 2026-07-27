@@ -20,7 +20,7 @@ void poll_glfw_events(entt::registry& registry)
 
 void GlfwPlugin::build(Engine& engine)
 {
-	engine.addSystem<Main, PreUpdate>(poll_glfw_events);
+	OP_ADD_SYSTEM(Main, PreUpdate, poll_glfw_events);
 }
 
 } // namespace engine

@@ -115,10 +115,8 @@ void prepare_blit_bind_groups(entt::registry& registry)
 
 void post_process_blit(entt::registry& registry)
 {
-	auto& encoder = registry.ctx().get<DrawContext>().encoder;
+	auto& draw = registry.ctx().get<DrawContext>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-
-	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
 	for (auto [entity, view, blitBindGroup, windowEntity] :
 		registry.view<View, BlitBindGroup, Relation<RendersTo>>().each())
@@ -131,7 +129,7 @@ void post_process_blit(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::RenderPassEncoder pass = encoder.beginRenderPass({
+		wgpu::RenderPassEncoder pass = draw.beginProfiledRenderPass({
 			.label = "blit",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
@@ -141,9 +139,6 @@ void post_process_blit(entt::registry& registry)
 					.clearValue = { 0.0, 0.0, 0.0, 1.0 }
 				}
 			},
-			.timestampWrites = profiler ?
-				profiler->trackPass("blit") :
-				std::nullopt,
 		});
 
 		const wgpu::RenderPipeline pipeline = *pipelineCache.load(
@@ -181,15 +176,14 @@ void BlitPlugin::build(Engine& engine)
 		}),
 	});
 
-	engine.addSystem<Render, Prepare>(prepare_blit_bind_groups);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_blit_bind_groups);
 }
 
 void BlitPlugin::finish(Engine& engine)
 {
 	// NOTE: this is a "hack" to add blit post-process after
 	// all the other draw systems, as it needs to run last.
-	engine.addSystem<Render, Draw>(post_process_blit)
-		.label("post_process_blit");
+	OP_ADD_SYSTEM(Render, Draw, post_process_blit);
 }
 
 } // namespace engine

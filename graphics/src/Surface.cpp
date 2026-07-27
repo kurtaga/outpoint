@@ -42,11 +42,27 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 
 wgpu::Texture Surface::currentTexture()
 {
-	OP_CHECK(isConfigured_);
+	OP_CHECK(isConfigured_ && "Surface not configured");
 
 	wgpu::SurfaceTexture surfaceTexture;
 	surface_.GetCurrentTexture(&surfaceTexture);
 
+	switch (surfaceTexture.status)
+	{
+		case wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal:
+		case wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal:
+			return surfaceTexture.texture;
+		case wgpu::SurfaceGetCurrentTextureStatus::Timeout:
+		case wgpu::SurfaceGetCurrentTextureStatus::Outdated:
+			// TODO: we should probably re-configure the surface here.
+			return wgpu::Texture{ nullptr };
+		case wgpu::SurfaceGetCurrentTextureStatus::Lost:
+		case wgpu::SurfaceGetCurrentTextureStatus::Error:
+			OP_CHECK(false && "Failed to get current texture");
+			return wgpu::Texture{ nullptr };
+	}
+
+	// TODO: handle this gracefully.
 	OP_CHECK(surfaceTexture.status ==
 		wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal ||
 		surfaceTexture.status ==
@@ -57,7 +73,7 @@ wgpu::Texture Surface::currentTexture()
 
 void Surface::present()
 {
-	OP_CHECK(isConfigured_);
+	OP_CHECK(isConfigured_ && "Surface not configured");
 
 	surface_.Present();
 }

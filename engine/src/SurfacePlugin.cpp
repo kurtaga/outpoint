@@ -100,6 +100,13 @@ void prepare_surfaces(entt::registry& registry)
 		wgpu::Texture surfaceTexture =
 			windowSurface->surface.currentTexture(); // get swapchain texture
 
+		// Check surface texture status.
+		if (!surfaceTexture)
+		{
+			// SurfaceTarget components are cleared in present_surfaces system.
+			continue; // not successful status, skip
+		}
+
 		registry.emplace_or_replace<SurfaceTarget>(entity,
 			SurfaceTarget{
 				.texture = surfaceTexture,
@@ -136,9 +143,9 @@ void SurfacePlugin::build(Engine& engine)
 	engine.registry<Main>().on_construct<Window>()
 		.connect<&on_window_construct>();
 
-	engine.addSystem<Render, Extract>(extract_windows);
-	engine.addSystem<Render, Prepare>(prepare_surfaces);
-	engine.addSystem<Render, PostDraw>(present_surfaces);
+	OP_ADD_SYSTEM(Render, Extract, extract_windows);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_surfaces);
+	OP_ADD_SYSTEM(Render, PostDraw, present_surfaces);
 }
 
 } // namespace engine

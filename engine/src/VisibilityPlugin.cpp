@@ -101,11 +101,11 @@ void VisibilityPlugin::require(Engine& engine)
 
 void VisibilityPlugin::build(Engine& engine)
 {
-	engine.addSystem<Main, PostUpdate>(reset_visibility);
-	engine.addSystem<Main, PostUpdate>(check_visibility);
+	OP_ADD_SYSTEM(Main, PostUpdate, reset_visibility);
+	OP_ADD_SYSTEM(Main, PostUpdate, check_visibility);
 
-	engine.addSystem<Render, Extract>(reset_render_visibility);
-	engine.addSystem<Render, Extract>(extract_visibility);
+	OP_ADD_SYSTEM(Render, Extract, reset_render_visibility);
+	OP_ADD_SYSTEM(Render, Extract, extract_visibility);
 }
 
 } // namespace engine

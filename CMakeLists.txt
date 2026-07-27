@@ -6,7 +6,10 @@
  set(CMAKE_CXX_STANDARD_REQUIRED ON)
  set(CMAKE_CXX_EXTENSIONS OFF)
 
+ option(OP_ENABLE_TRACY "Enable the Tracy profiler" ON)
+
  find_package(spdlog CONFIG REQUIRED)
+ find_package(Tracy CONFIG REQUIRED)
  # TODO: unify glm config project-wide.
  # cesium-native forces GLM_FORCE_XYZW_ONLY and other macros on its INTERFACE.
  # Modules tiles3d and app use glm compiled with those macros,

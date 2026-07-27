@@ -150,9 +150,9 @@ void ViewPlugin::require(Engine& engine)
 
 void ViewPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Prepare>(prepare_view_buffers);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_view_buffers);
 	// engine.addSystem<Render, Prepare>(prepare_view_bind_groups);
-	engine.addSystem<Render, Prepare>(prepare_view_targets);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_view_targets);
 }
 
 } // namespace engine

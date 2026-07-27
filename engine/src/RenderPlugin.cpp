@@ -1,5 +1,7 @@
 #include "engine/RenderPlugin.hpp"
 
+#include <span>
+
 #include "graphics/WgpuInstance.hpp"
 #include "graphics/Device.hpp"
 // #include "graphics/ShaderModule.hpp"
@@ -11,39 +13,53 @@
 #include "graphics/PipelineCache.hpp"
 #include "graphics/TextureCache.hpp"
 #include "graphics/ShaderLoader.hpp"
+#include "graphics/GpuProfiler.hpp"
 
 namespace engine
 {
 
-namespace systems
-{
-
-void end_draw(entt::registry& registry)
-{
-	auto& draw = registry.ctx().get<DrawContext>();
-
-	wgpu::CommandBuffer commands = draw.encoder.finish({ .label = "draw" });
-
-	registry.ctx().get<graphics::Device>().submit({ &commands, 1 });
-}
-
-} // namespace systems
-
 namespace // anonymous
 {
 
-void process_events(entt::registry& registry)
+void process_wgpu_events(entt::registry& registry)
 {
 	registry.ctx().get<graphics::WgpuInstance>().processEvents();
 }
 
 void begin_draw(entt::registry& registry)
 {
-	auto& device = registry.ctx().get<graphics::Device>();
 	auto& draw = registry.ctx().get<DrawContext>();
 
-	draw.encoder = device.createCommandEncoder({ .label = "draw" });
+	draw.encoder = registry.ctx().get<graphics::Device>()
+		.createCommandEncoder({ .label = "draw" });
+	draw.profiler = registry.ctx().find<graphics::GpuProfiler>();
 	draw.frameIndex++;
+
+	if (draw.profiler)
+	{
+		draw.profiler->beginFrame();
+	}
+}
+
+void end_draw(entt::registry& registry)
+{
+	auto& draw = registry.ctx().get<DrawContext>();
+
+	// Resolve timestamps into the encoder before it is finished.
+	if (draw.profiler)
+	{
+		draw.profiler->resolveTimestamps(draw.encoder);
+	}
+
+	wgpu::CommandBuffer commands = draw.encoder.finish({ .label = "draw" });
+
+	registry.ctx().get<graphics::Device>().submit({ &commands, 1 });
+
+	if (draw.profiler)
+	{
+		draw.profiler->finishFrame(
+			[](std::span<const graphics::PassTiming>) {});
+	}
 }
 
 void sweep_texture_cache(entt::registry& registry)
@@ -68,6 +84,8 @@ void RenderPlugin::build(Engine& engine)
 
 	entt::registry& renderRegistry = engine.registry<Render>();
 
+	renderRegistry.ctx().emplace<entt::dispatcher>();
+
 	auto& wgpuInstance = renderRegistry.ctx().emplace<graphics::WgpuInstance>();
 
 	// FIXME: (issue #3) dropped compatible surface heuristic
@@ -76,11 +94,13 @@ void RenderPlugin::build(Engine& engine)
 	// while multi GPU environments could cause issues.
 	// TODO: each plugin should opt in the requirements it needs,
 	// instead of it being centralized and hardcoded like it is now.
+	// TODO: profiling requires quantization toggle off as well,
+	// which introduces security risks (but its profile-only-build anyway?).
 	auto& device = renderRegistry.ctx().emplace<graphics::Device>(wgpuInstance,
 		graphics::DeviceDescriptor{
 			// Subgroups required by GaussianSplattingPlugin.
 			.requiredFeatures = { wgpu::FeatureName::Subgroups },
-			// TimestampQuery required by GpuMetricsPlugin.
+			// TimestampQuery is used by GpuProfiler when GPU timing is driven.
 			.optionalFeatures = { wgpu::FeatureName::TimestampQuery },
 		});
 
@@ -94,12 +114,16 @@ void RenderPlugin::build(Engine& engine)
 
 	renderRegistry.ctx().emplace<graphics::TextureCache>(device);
 
+#ifdef OP_ENABLE_TRACY
+		renderRegistry.ctx().emplace<graphics::GpuProfiler>(device);
+#endif
+
 	renderRegistry.ctx().emplace<DrawContext>();
 
-	engine.addSystem<Render, PreDraw>(process_events);
-	engine.addSystem<Render, PreDraw>(begin_draw);
-	engine.addSystem<Render, PostDraw>(systems::end_draw);
-	engine.addSystem<Render, PostDraw>(sweep_texture_cache);
+	OP_ADD_SYSTEM(Render, PreDraw, process_wgpu_events);
+	OP_ADD_SYSTEM(Render, PreDraw, begin_draw);
+	OP_ADD_SYSTEM(Render, PostDraw, end_draw);
+	OP_ADD_SYSTEM(Render, PostDraw, sweep_texture_cache);
 }
 
 } // namespace engine

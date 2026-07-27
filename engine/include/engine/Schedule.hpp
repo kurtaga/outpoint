@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <string>
 #include <string_view>
 
 #include <entt/entt.hpp>
@@ -13,13 +14,13 @@ using ConditionFn = bool (*)(entt::registry&);
 
 struct System
 {
+	std::string label = "unlabeled";
+
 	RunFn run = nullptr;
 
 	std::vector<ConditionFn> conditions;
 	std::vector<RunFn> afters;
 	std::vector<RunFn> befores;
-
-	std::string_view label;
 };
 
 class SystemBuilder
@@ -51,9 +52,9 @@ public:
 		return *this;
 	}
 
-	SystemBuilder& label(std::string_view label)
+	SystemBuilder& label(std::string label)
 	{
-		system_.label = label;
+		system_.label = std::move(label);
 
 		return *this;
 	}
@@ -65,15 +66,21 @@ private:
 class Schedule
 {
 public:
-	// TODO: Schedule should have a label (for debug logs).
+	explicit Schedule(std::string label)
+		: label_(std::move(label))
+	{
+	}
 
 	SystemBuilder addSystem(RunFn run);
 
 	void run(entt::registry& registry);
 
+	std::string_view label() { return label_; }
+
 private:
 	void sort();
 
+	std::string label_ = "unlabeled";
 	std::vector<System> systems_;
 	std::vector<std::size_t> sorted_;
 	bool isDirty_ = true;

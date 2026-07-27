@@ -73,7 +73,7 @@ void HierarchyPlugin::build(Engine& engine)
 		.ctx().emplace<OrphanedChildren>();
 	orphaned.storage.bind(engine.registry<Main>());
 
-	engine.addSystem<Main, PostUpdate>(flush_pending_destroys);
+	OP_ADD_SYSTEM(Main, PostUpdate, flush_pending_destroys);
 }
 
 

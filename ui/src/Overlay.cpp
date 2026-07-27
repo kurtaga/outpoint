@@ -11,11 +11,31 @@
 namespace ui
 {
 
-Overlay::Overlay(GLFWwindow* window)
-	: context_{ detail::create_imgui_context() }
-	, window_{ window }
+Overlay::Overlay(const OverlayDescriptor& descriptor)
+	: context_{ detail::create_imgui_context() }, window_{ descriptor.window },
+	  font_{ descriptor.font }
 {
 	makeCurrentContext();
+
+	// Style is per-context, so set it here for every window's overlay.
+	ImGui::StyleColorsLight();
+
+	// NOTE: currently disabling persistent state, due to multi-window.
+	ImGuiIO& io = ImGui::GetIO();
+	io.IniFilename = nullptr;
+
+	if (font_)
+	{
+		ImFontConfig config;
+		config.FontDataOwnedByAtlas = false;
+		io.Fonts->AddFontFromMemoryTTF(
+			font_->data(),
+			static_cast<int>(font_->size()),
+			// TODO: understand this rasterization font size.
+			// Probably should take DPI into account.
+			16.0f,
+			&config);
+	}
 
 	ImGui_ImplGlfw_InitForOther(window_, /*install_callbacks=*/false);
 }
@@ -65,17 +85,30 @@ void Overlay::configure(const wgpu::Device& device,
 	currentTextureFormat_ = textureFormat;
 }
 
-void Overlay::tick() const
+void Overlay::beginFrame(uint32_t targetWidth, uint32_t targetHeight) const
 {
 	makeCurrentContext();
 
 	ImGui_ImplWGPU_NewFrame();
-	ImGui_ImplGlfw_NewFrame(); // gives mouse position / hover / focus
+	ImGui_ImplGlfw_NewFrame(); // gives mouse position, hover and focus
+
+	// ImGui_ImplGlfw_NewFrame() just set DisplaySize by querying GLFW directly
+	// for the live window size, bypassing our Window resize event. That event
+	// is the ground truth for the whole frame and already sized the surface we
+	// render into. So the two can disagree mid-frame. That is why we pass in
+	// targetWidth and targetHeight and overwrite DisplaySize with them.
+
+	// We divide by FramebufferScale (which the backend multiplies back in) so
+	// the result lands exactly on the target pixels regardless of DPI. The
+	// scale cancels.
+	ImGuiIO& io = ImGui::GetIO();
+	io.DisplaySize = ImVec2(
+		static_cast<float>(targetWidth) / io.DisplayFramebufferScale.x,
+		static_cast<float>(targetHeight) / io.DisplayFramebufferScale.y);
 
 	// TODO: keyboard input wiring still not done.
 	// Possibly make ui depend on platform module to reach into input codes
 	// and make a new mapping?
-	ImGuiIO& io = ImGui::GetIO();
 	for (int button = 0; button < 3; button++)
 	{
 		io.AddMouseButtonEvent(button,
@@ -99,7 +132,7 @@ void Overlay::render(const wgpu::RenderPassEncoder& passEncoder) const
 bool Overlay::wantsMouse() const
 {
 	makeCurrentContext();
-	
+
 	return ImGui::GetIO().WantCaptureMouse;
 }
 

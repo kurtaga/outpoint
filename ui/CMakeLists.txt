@@ -10,5 +10,5 @@ target_include_directories(ui PUBLIC include)
 # Technically we could not explicitly specify Dawn and GLFW and it would
 # work due to transitive propagation.
 target_link_libraries(ui
-    PUBLIC imgui::imgui dawn::webgpu_dawn
+    PUBLIC imgui::imgui dawn::webgpu_dawn core
     PRIVATE glfw)

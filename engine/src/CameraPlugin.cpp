@@ -121,7 +121,7 @@ void CameraPlugin::build(Engine& engine)
 	engine.registry<Main>().on_construct<Camera>()
 		.connect<&sync_camera>();
 
-	engine.addSystem<Render, Extract>(extract_cameras);
+	OP_ADD_SYSTEM(Render, Extract, extract_cameras);
 }
 
 } // namespace engine

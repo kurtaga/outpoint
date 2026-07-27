@@ -20,7 +20,10 @@ public:
 
 	void startTask(std::function<void()> task) override
 	{
-		threadPool_.enqueue(std::move(task));
+		threadPool_.enqueue(core::ThreadPoolTask{
+			.label = "Cesium task",
+			.fn = std::move(task)
+		});
 	}
 
 private:

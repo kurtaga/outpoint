@@ -15,15 +15,9 @@ struct Ellipsoid
 
 	Ellipsoid() = default;
 
-	Ellipsoid(double x, double y, double z)
-		: semiAxes(x, y, z)
-	{
-	}
+	Ellipsoid(double x, double y, double z);
 
-	explicit Ellipsoid(const glm::dvec3& semiAxes)
-		: semiAxes(semiAxes)
-	{
-	}
+	explicit Ellipsoid(const glm::dvec3& semiAxes);
 
 	// TODO: understand more math around this.
 
@@ -32,43 +26,9 @@ struct Ellipsoid
 	// passes through the point.
 	// Aka the normal of a point geocentrically (not geodetically)
 	// projected on to the ellipsoid.
-	glm::dvec3 normalAt(const glm::dvec3& point) const
-	{
-		return glm::normalize(point / (semiAxes * semiAxes));
-	}
+	glm::dvec3 normalAt(const glm::dvec3& point) const;
 
-	std::optional<double> intersect(const Ray& ray) const
-	{
-		// Transform into the space where the ellipsoid becomes the unit sphere.
-		const glm::dvec3 unitSphereOrigin = ray.origin / semiAxes;
-		const glm::dvec3 unitSphereDirection = ray.direction / semiAxes;
-
-		// Solve unit sphere intersection:
-		// a*t^2 + b*t + c = 0 for t.
-		const double a = glm::dot(unitSphereDirection, unitSphereDirection);
-		const double b = 2.0 * glm::dot(unitSphereOrigin, unitSphereDirection);
-		const double c = glm::dot(unitSphereOrigin, unitSphereOrigin) - 1.0;
-
-		const double D = b * b - 4.0 * a * c;
-		if (D < 0.0)
-		{
-			return std::nullopt; // miss
-		}
-
-		double sqrtD = glm::sqrt(D);
-
-		double t = (-b - sqrtD) / (2.0 * a);
-		if (t < 0.0)
-		{
-			t = (-b + sqrtD) / (2.0 * a);
-		}
-		if (t < 0.0)
-		{
-			return std::nullopt; // ellipsoid behind origin
-		}
-
-		return t;
-	}
+	std::optional<double> intersect(const Ray& ray) const;
 };
 
 } // namespace math

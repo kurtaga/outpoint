@@ -12,7 +12,7 @@
 #include <entt/entt.hpp>
 
 #include "engine/StartupPhases.hpp"
-#include "graphics/CommandEncoder.hpp"
+#include "engine/DrawContext.hpp"
 #include "graphics/PipelineCache.hpp"
 
 namespace core
@@ -53,20 +53,6 @@ struct PostDraw
 {
 };
 
-struct DrawContext
-{
-	graphics::CommandEncoder encoder;
-	uint64_t frameIndex = 0;
-};
-
-// In the header, as GpuDiagnosticPlugin needs to reference it for scheduling
-// its system after submit_draw.
-namespace systems
-{
-
-void end_draw(entt::registry& registry);
-
-} // namespace systems
 
 struct RenderPlugin
 {

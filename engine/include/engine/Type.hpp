@@ -7,6 +7,8 @@
 namespace engine::type
 {
 
+// TODO: waiting for C++26 reflection...
+
 template <typename T>
 constexpr entt::id_type id()
 {

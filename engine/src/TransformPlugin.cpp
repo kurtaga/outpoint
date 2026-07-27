@@ -94,7 +94,7 @@ void TransformPlugin::build(Engine& engine)
 		.on_construct<Transform>()
 		.on_update<Transform>();
 
-	engine.addSystem<Main, PostUpdate>(update_global_transforms);
+	OP_ADD_SYSTEM(Main, PostUpdate, update_global_transforms);
 }
 
 } // namespace engine

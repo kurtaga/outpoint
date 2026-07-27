@@ -2,7 +2,8 @@
 
 #include <GLFW/glfw3.h>
 #include <mutex>
-#include <stdexcept>
+
+#include "core/Assert.hpp"
 
 namespace platform::detail
 {
@@ -17,10 +18,7 @@ void glfw_acquire()
 
     if (refCount == 0)
     {
-        if (!glfwInit())
-        {
-            throw std::runtime_error("Failed to initialize GLFW");
-        }
+        OP_CHECK(glfwInit() && "Failed to initialize GLFW");
     }
 
     refCount++;

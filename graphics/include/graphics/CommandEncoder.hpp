@@ -28,9 +28,10 @@ class CommandEncoder
 public:
 	CommandEncoder() = default;
 	
-	explicit CommandEncoder(wgpu::CommandEncoder encoder);
+	explicit CommandEncoder(wgpu::CommandEncoder commandEncoder);
 
-	explicit operator wgpu::CommandEncoder&() noexcept { return encoder_; }
+	explicit operator wgpu::CommandEncoder&() noexcept
+		{ return commandEncoder_; }
 
 	[[nodiscard]] wgpu::RenderPassEncoder beginRenderPass(
 		const RenderPassDescriptor& descriptor);
@@ -40,17 +41,18 @@ public:
 
 	void copyBuffer(wgpu::Buffer source, uint64_t sourceOffsetBytes,
 		wgpu::Buffer destination, uint64_t destinationOffsetBytes,
-		uint64_t sizeBytes);
+		uint64_t sizeBytes) const;
 
 	void resolveQuerySet(const wgpu::QuerySet& querySet,
 		uint32_t firstQuery, uint32_t queryCount,
-		const wgpu::Buffer& destination, uint64_t destinationOffsetBytes = 0);
+		const wgpu::Buffer& destination,
+		uint64_t destinationOffsetBytes = 0) const;
 
 	[[nodiscard]] wgpu::CommandBuffer finish(
 		const wgpu::CommandBufferDescriptor& descriptor);
 
 private:
-	wgpu::CommandEncoder encoder_;
+	wgpu::CommandEncoder commandEncoder_;
 };
 
 } // namespace graphics

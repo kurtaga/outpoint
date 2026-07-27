@@ -369,11 +369,11 @@ graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
 
 void draw_splats(entt::registry& registry)
 {
-	auto& encoder = registry.ctx().get<DrawContext>().encoder;
+	auto& draw = registry.ctx().get<DrawContext>();
+	auto& encoder = draw.encoder;
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 	auto& shaders =
 		registry.ctx().get<core::Assets<graphics::ShaderLoader>>();
-	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
 	for (auto [entity, viewBindGroup, splatsBindGroup, renderBindGroup, splats,
 		drawArgs, sort, visibleEntities, colorTargets] :
@@ -388,12 +388,10 @@ void draw_splats(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::ComputePassEncoder projectPassEncoder = encoder.beginComputePass({
-			.label = "gaussian_splat_project",
-			.timestampWrites = profiler
-				? profiler->trackPass("gaussian_splat_project")
-				: std::nullopt,
-		});
+		wgpu::ComputePassEncoder projectPassEncoder =
+			draw.beginProfiledComputePass({
+				.label = "gaussian_splat_project",
+			});
 
 		projectPassEncoder.SetPipeline(*pipelineCache.load(
 			specialize_project_pipeline(registry)));
@@ -433,22 +431,20 @@ void draw_splats(entt::registry& registry)
 
 		// TODO: 16-bit depth keys in project.wgsl
 		// would turn this into 4 passes.
-		radix::sort(encoder, pipelineCache, shaders,
-			sort, /*bitCount=*/32, profiler);
+		radix::sort(draw, pipelineCache, shaders,
+			sort, /*bitCount=*/32);
 
-		wgpu::RenderPassEncoder renderPassEncoder = encoder.beginRenderPass({
-			.label = "gaussian_splat_render",
-			.colorAttachments = {
-				wgpu::RenderPassColorAttachment{
-					.view = colorTargets.current().view,
-					.loadOp = wgpu::LoadOp::Load,
-					.storeOp = wgpu::StoreOp::Store,
+		wgpu::RenderPassEncoder renderPassEncoder =
+			draw.beginProfiledRenderPass({
+				.label = "gaussian_splat_render",
+				.colorAttachments = {
+					wgpu::RenderPassColorAttachment{
+						.view = colorTargets.current().view,
+						.loadOp = wgpu::LoadOp::Load,
+						.storeOp = wgpu::StoreOp::Store,
+					},
 				},
-			},
-			.timestampWrites = profiler
-				? profiler->trackPass("gaussian_splat_render")
-				: std::nullopt,
-		});
+			});
 
 		renderPassEncoder.SetPipeline(*pipelineCache.load(
 			specialize_render_pipeline(registry)));
@@ -478,15 +474,14 @@ void GaussianSplatPlugin::require(Engine& engine)
 
 void GaussianSplatPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Extract>(systems::extract_move<Gaussians>);
-	engine.addSystem<Render, Extract>(
-		systems::extract_copy<GaussianSplatSettings>);
+	OP_ADD_SYSTEM(Render, Extract, systems::extract_move<Gaussians>);
+	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<GaussianSplatSettings>);
 
-	engine.addSystem<Render, Prepare>(upload_gaussians);
-	engine.addSystem<Render, Prepare>(prepare_buffers);
-	engine.addSystem<Render, Prepare>(prepare_bind_groups);
+	OP_ADD_SYSTEM(Render, Prepare, upload_gaussians);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 
-	engine.addSystem<Render, Draw>(draw_splats);
+	OP_ADD_SYSTEM(Render, Draw, draw_splats);
 }
 
 } // namespace engine

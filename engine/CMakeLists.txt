@@ -10,7 +10,7 @@ add_library(engine STATIC
     src/HierarchyPlugin.cpp
     src/TransformPlugin.cpp
     src/RenderPlugin.cpp
-    src/GpuMetricsPlugin.cpp
+    src/DrawContext.cpp
     src/ExtractPlugin.cpp
     src/SurfacePlugin.cpp
     src/ViewPlugin.cpp

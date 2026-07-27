@@ -159,15 +159,13 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 
 void draw(entt::registry& registry)
 {
-	auto& encoder = registry.ctx().get<DrawContext>().encoder;
+	auto& draw = registry.ctx().get<DrawContext>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-
-	auto* profiler = registry.ctx().find<graphics::GpuProfiler>();
 
 	for (auto [entity, colorTargets, edlViewBindGroup] :
 		registry.view<ViewColorTargets, EdlViewBindGroup>().each())
 	{
-		wgpu::RenderPassEncoder pass = encoder.beginRenderPass({
+		wgpu::RenderPassEncoder pass = draw.beginProfiledRenderPass({
 			.label = "edl",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
@@ -176,9 +174,6 @@ void draw(entt::registry& registry)
 					.storeOp = wgpu::StoreOp::Store,
 				},
 			},
-			.timestampWrites = profiler ?
-				profiler->trackPass("edl") :
-				std::nullopt,
 		});
 
 		// TODO: can be stored, not specialized each frame.
@@ -204,11 +199,11 @@ void EdlPlugin::require(Engine& engine)
 
 void EdlPlugin::build(Engine& engine)
 {
-	engine.addSystem<Render, Extract>(systems::extract_copy<EdlSettings>);
-	engine.addSystem<Render, Prepare>(prepare_buffers);
-	engine.addSystem<Render, Prepare>(prepare_bind_groups);
+	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<EdlSettings>);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 
-	engine.addSystem<Render, Draw>(draw);
+	OP_ADD_SYSTEM(Render, Draw, draw);
 }
 
 } // namespace engine

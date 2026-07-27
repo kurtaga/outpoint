@@ -73,6 +73,7 @@ void log_shutdown()
 bool log_enabled(LogLevel level)
 {
 	log_init();
+
 	return logger->should_log(to_spdlog(level));
 }
 
@@ -80,8 +81,8 @@ void log_message(LogLevel level, const char* file, int line,
 	const char* func, std::string_view message)
 {
 	log_init();
-	spdlog::source_loc loc{ file, line, func };
-	logger->log(loc, to_spdlog(level), message);
+	const spdlog::source_loc sourceLocation{ file, line, func };
+	logger->log(sourceLocation, to_spdlog(level), message);
 }
 
 } // namespace core

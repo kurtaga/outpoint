@@ -53,7 +53,7 @@ void ExtractPlugin::build(Engine& engine)
 	engine.registry<Render>().ctx()
 		.emplace<MainRegistry>(&engine.registry<Main>());
 
-	engine.addSystem<Render, Extract>(sync_entities);
+	OP_ADD_SYSTEM(Render, Extract, sync_entities);
 }
 
 } // namespace engine

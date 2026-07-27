@@ -1,7 +1,8 @@
 #include "platform/Window.hpp"
 
-#include <stdexcept>
 #include <utility>
+
+#include "core/Assert.hpp"
 
 #include <GLFW/glfw3.h>
 
@@ -40,11 +41,7 @@ Window::Window(const WindowDescriptor& descriptor)
         nullptr
     );
 
-    if (!window_)
-    {
-        detail::glfw_release();
-        throw std::runtime_error("Failed to create GLFW window");
-    }
+    OP_CHECK(window_ && "Failed to create GLFW window");
 
     glfwSetWindowUserPointer(window_, this);
     setupCallbacks();

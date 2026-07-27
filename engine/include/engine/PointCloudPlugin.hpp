@@ -57,6 +57,11 @@ struct Points
 	std::vector<PointGpu> data;
 };
 
+struct PointsCount
+{
+	uint32_t value = 0;
+};
+
 struct PointCloud
 {
 	static void on_construct(entt::registry& registry,

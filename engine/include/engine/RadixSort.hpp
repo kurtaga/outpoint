@@ -175,6 +175,8 @@ struct RadixSortResources
 	uint32_t workgroupCount = 0;
 };
 
+struct DrawContext;
+
 namespace radix
 {
 
@@ -184,12 +186,11 @@ void prepare_buffers(graphics::Device& device,
 void prepare_bind_groups(graphics::Device& device,
 	graphics::PipelineCache& pipelineCache, RadixSortResources& resources);
 
-void sort(graphics::CommandEncoder& encoder,
+void sort(DrawContext& draw,
 	graphics::PipelineCache& pipelineCache,
 	core::Assets<graphics::ShaderLoader>& shaders,
 	const RadixSortResources& resources,
-	uint32_t bitCount = 32,
-	graphics::GpuProfiler* profiler = nullptr);
+	uint32_t bitCount = 32);
 
 } // namespace radix
 

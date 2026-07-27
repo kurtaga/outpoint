@@ -41,7 +41,7 @@ void GpuProfiler::beginFrame()
 	cursor_ = 0;
 }
 
-std::optional<wgpu::PassTimestampWrites> GpuProfiler::trackPass(
+std::optional<wgpu::PassTimestampWrites> GpuProfiler::profilePass(
 	std::string_view label)
 {
 	if (!querySet_)
@@ -121,6 +121,15 @@ void GpuProfiler::finishFrame(TimingsCallback onTimings)
 					// Clamp so the unsigned subtraction can't underflow
 					// into a huge value.
 					const uint64_t deltaNs = end > begin ? end - begin : 0;
+
+					// Mirror the timestamps onto Tracy's timeline.
+					tracyWgpu_.ensureContext(static_cast<int64_t>(begin));
+					if (end >= begin)
+					{
+						tracyWgpu_.emitZone(labels[pass],
+							static_cast<int64_t>(begin),
+							static_cast<int64_t>(end));
+					}
 
 					// Wgpu timestamps are in nanoseconds.
 					timings.push_back(PassTiming{

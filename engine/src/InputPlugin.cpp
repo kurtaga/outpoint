@@ -103,8 +103,8 @@ void InputPlugin::build(Engine& engine)
 	dispatcher.sink<WindowScrolledEvent>()
 		.connect<&on_mouse_scroll>(mouseScroll);
 
-	engine.addSystem<Main, PreUpdate>(clear_input_state);
-	engine.addSystem<Main, PreUpdate>(dispatch_input_events);
+	OP_ADD_SYSTEM(Main, PreUpdate, clear_input_state);
+	OP_ADD_SYSTEM(Main, PreUpdate, dispatch_input_events);
 }
 
 } // namespace engine
