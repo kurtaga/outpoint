@@ -13,36 +13,37 @@ namespace engine
 
 class Engine; // forward declare
 
-template<typename T>
-concept PluginBuildable = requires(T plugin, Engine& engine)
+template<typename Type>
+concept PluginBuildable = requires(Type plugin, Engine& engine)
 {
 	{ plugin.build(engine) } -> std::same_as<void>;
 };
 
-template<typename T>
-concept PluginRequires = requires(T plugin, Engine& engine)
+template<typename Type>
+concept PluginRequires = requires(Type plugin, Engine& engine)
 {
 	{ plugin.require(engine) } -> std::same_as<void>;
 };
 
-template<typename T>
-concept PluginFinishes = requires(T plugin, Engine& engine)
+template<typename Type>
+concept PluginFinishes = requires(Type plugin, Engine& engine)
 {
 	{ plugin.finish(engine)	} -> std::same_as<void>;
 };
 
-template<typename T>
-concept Plugin = PluginBuildable<T>;
+template<typename Type>
+concept Plugin = PluginBuildable<Type>;
 
 // Concept-model idiom.
 // https://gracicot.github.io/conceptmodel/2017/09/13/concept-model-part1.html
+// TODO: research and possibly use entt::poly instead of Concept-model idiom.
 class AnyPlugin {
 public:
-    template<Plugin P>
-    explicit AnyPlugin(P plugin)
-        : id_{type::id<P>()}, label_{type::label<P>()}
-        , hasFinish_{PluginFinishes<P>}
-		, self_{std::make_unique<Model<P>>(std::move(plugin))}
+    template<Plugin PluginType>
+    explicit AnyPlugin(PluginType plugin)
+        : id_{type::id<PluginType>()}, label_{type::label<PluginType>()}
+        , hasFinish_{PluginFinishes<PluginType>}
+		, self_{std::make_unique<Model<PluginType>>(std::move(plugin))}
     {
     }
 
@@ -103,19 +104,19 @@ private:
         }
     };
 
-    template<Plugin P>
+    template<Plugin PluginType>
     struct Model final : Interface
 	{
-        P plugin;
+        PluginType plugin;
 
-        explicit Model(P plugin)
+        explicit Model(PluginType plugin)
             : plugin{std::move(plugin)}
         {
         }
 
         void require(Engine& engine) override
     	{
-            if constexpr (PluginRequires<P>)
+            if constexpr (PluginRequires<PluginType>)
             {
                 plugin.require(engine);
             }
@@ -128,7 +129,7 @@ private:
 
         void finish(Engine& engine) override
     	{
-            if constexpr (PluginFinishes<P>)
+            if constexpr (PluginFinishes<PluginType>)
             {
                 plugin.finish(engine);
             }

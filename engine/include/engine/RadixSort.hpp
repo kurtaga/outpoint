@@ -14,7 +14,7 @@
 namespace core
 {
 
-template <typename T>
+template <typename AssetLoaderType>
 class Assets;
 
 } // namespace core
@@ -31,6 +31,8 @@ struct ShaderLoader;
 
 namespace engine
 {
+
+struct DrawContext;
 
 struct RadixSortCountsGpu
 {
@@ -174,8 +176,6 @@ struct RadixSortResources
 	uint32_t capacity = 0;
 	uint32_t workgroupCount = 0;
 };
-
-struct DrawContext;
 
 namespace radix
 {

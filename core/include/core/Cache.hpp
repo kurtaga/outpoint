@@ -11,36 +11,36 @@
 namespace core
 {
 
-// Types with std::hash<T> specialization.
-template<typename T>
-concept Hashable = requires(const T& value)
+// Types with std::hash<Type> specialization.
+template<typename Type>
+concept Hashable = requires(const Type& value)
 {
-	{ std::hash<T>{}(value) } -> std::convertible_to<std::size_t>;
+	{ std::hash<Type>{}(value) } -> std::convertible_to<std::size_t>;
 };
 
-template<typename Resource>
+template<typename ResourceType>
 struct Cached
 {
 	size_t id = 0;
-	Resource resource; // this is stored inside the cache.
+	ResourceType resource; // this is stored inside the cache.
 
-	const Resource& operator*()  const { return resource; }
-	const Resource* operator->() const { return &resource; }
+	const ResourceType& operator*()  const { return resource; }
+	const ResourceType* operator->() const { return &resource; }
 };
 
 // TODO: possibly rename to PersistentCache for clarity.
-template<typename Loader>
+template<typename LoaderType>
 class Cache
 {
 public:
 	// "typename" keyword says "trust me, it's a type".
 	// TODO: understand better when exactly we need it when using templates.
-	using value_type = typename Loader::result_type;
+	using value_type = typename LoaderType::result_type;
 
-	template<Hashable Key, typename... Args>
-	[[nodiscard]] const Cached<value_type>& load(const Key& key, Args&&... args)
+	template<Hashable KeyType, typename... Args>
+	[[nodiscard]] const Cached<value_type>& load(const KeyType& key, Args&&... args)
 	{
-		const size_t id = std::hash<Key>{}(key);
+		const size_t id = std::hash<KeyType>{}(key);
 
 		auto it = map_.find(id);
 		if (it == map_.end())
@@ -55,7 +55,7 @@ public:
 	}
 
 private:
-	Loader loader_;
+	LoaderType loader_;
 	std::unordered_map<size_t, Cached<value_type>> map_;
 };
 

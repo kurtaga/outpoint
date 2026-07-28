@@ -6,13 +6,13 @@
 namespace core
 {
 
-template<typename T, size_t N>
+template<typename InputType, size_t Count>
 class PressState
 {
 public:
-    void press(T button)
+    void press(InputType input)
     {
-        auto i = index(button);
+        auto i = index(input);
         if (!pressed_[i])
         {
             justPressed_[i] = true;
@@ -20,9 +20,9 @@ public:
         pressed_[i] = true;
     }
 
-    void release(T button)
+    void release(InputType input)
     {
-        auto i = index(button);
+        auto i = index(input);
         pressed_[i] = false;
         justReleased_[i] = true;
     }
@@ -33,20 +33,20 @@ public:
         justReleased_.fill(false);
     }
 
-    bool isPressed(T button) const { return pressed_[index(button)]; }
+    bool isPressed(InputType input) const { return pressed_[index(input)]; }
 
-    bool isJustPressed(T button) const
-        { return justPressed_[index(button)]; }
+    bool isJustPressed(InputType input) const
+        { return justPressed_[index(input)]; }
 
-    bool isJustReleased(T button) const
-        { return justReleased_[index(button)]; }
+    bool isJustReleased(InputType input) const
+        { return justReleased_[index(input)]; }
 
 private:
-    static size_t index(T button) { return static_cast<size_t>(button); }
+    static size_t index(InputType input) { return static_cast<size_t>(input); }
 
-    std::array<bool, N> pressed_{};
-    std::array<bool, N> justPressed_{};
-    std::array<bool, N> justReleased_{};
+    std::array<bool, Count> pressed_{};
+    std::array<bool, Count> justPressed_{};
+    std::array<bool, Count> justReleased_{};
 };
 
 } // namespace engine

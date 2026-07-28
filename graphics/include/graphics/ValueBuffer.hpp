@@ -20,8 +20,8 @@ struct ValueBufferDescriptor
 
 // Needs trivially copyable because of std::as_bytes,
 // which reinterprets Element as raw bytes.
-template<typename T>
-	requires std::is_trivially_copyable_v<T>
+template<typename ValueType>
+	requires std::is_trivially_copyable_v<ValueType>
 class ValueBuffer
 {
 public:
@@ -33,13 +33,13 @@ public:
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
 
-	void set(const T& newValue)
+	void set(const ValueType& newValue)
 	{
 		// Only re-upload when the value actually changed.
 		// Compare bytes directly.
 		// TODO: could compare with std::equality_comparable,
-		// but it requires manual operator== for T.
-		// if (std::memcmp(&value_, &newValue, sizeof(T)) == 0)
+		// but it requires manual operator== for ValueType.
+		// if (std::memcmp(&value_, &newValue, sizeof(ValueType)) == 0)
 		// {
 			// return;
 		// }
@@ -56,7 +56,7 @@ public:
 			buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 				.label = label_.c_str(),
 				.usage = usage_,
-				.size = sizeof(T),
+				.size = sizeof(ValueType),
 			});
 			allocated = true;
 		}
@@ -64,7 +64,7 @@ public:
 		// if (dirty_ || allocated)
 		// {
 			device.writeBuffer(buffer_, 0,
-				std::as_bytes(std::span<const T>{ &currentValue_, 1 }));
+				std::as_bytes(std::span<const ValueType>{ &currentValue_, 1 }));
 			// dirty_ = false;
 		// }
 
@@ -75,7 +75,7 @@ private:
 	std::string label_{};
 	wgpu::BufferUsage usage_;
 
-	T currentValue_{};
+	ValueType currentValue_{};
 	// TODO: decided to delegate dirty tracking to the caller
 	// on purpose. Double check this decision.
 	// bool dirty_ = true;

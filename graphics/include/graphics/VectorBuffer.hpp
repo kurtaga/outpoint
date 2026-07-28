@@ -21,9 +21,9 @@ struct VectorBufferDescriptor
 };
 
 // Needs trivially copyable because of std::as_bytes,
-// which reinterprets Element as raw bytes.
-template<typename Element>
-	requires std::is_trivially_copyable_v<Element>
+// which reinterprets ValueType as raw bytes.
+template<typename ValueType>
+	requires std::is_trivially_copyable_v<ValueType>
 class VectorBuffer
 {
 public:
@@ -48,20 +48,20 @@ public:
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
-			.size = static_cast<uint64_t>(capacity_) * sizeof(Element),
+			.size = static_cast<uint64_t>(capacity_) * sizeof(ValueType),
 		});
 
 		return true;
 	}
 
-	uint32_t push(const Element& value)
+	uint32_t push(const ValueType& value)
 	{
 		staging_.emplace_back(value);
 
 		return static_cast<uint32_t>(staging_.size() - 1);
 	}
 
-	void set(uint32_t index, const Element& value)
+	void set(uint32_t index, const ValueType& value)
 	{
 		OP_CHECK(index < staging_.size());
 
@@ -79,7 +79,7 @@ public:
 			reserve(device, size());
 
 		device.writeBuffer(buffer_, 0,
-			std::as_bytes(std::span<const Element>{ staging_ }));
+			std::as_bytes(std::span<const ValueType>{ staging_ }));
 
 		return reallocated;
 	}
@@ -105,7 +105,7 @@ private:
 	uint32_t capacity_ = 0; // elements the GPU buffer can hold
 	wgpu::Buffer buffer_;
 
-	std::vector<Element> staging_;
+	std::vector<ValueType> staging_;
 };
 
 } // namespace graphics

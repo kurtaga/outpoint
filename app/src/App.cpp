@@ -151,7 +151,7 @@ void setup_scene(entt::registry& registry)
 
 	const entt::entity camera = registry.create();
 	registry.emplace<Camera>(camera,
-		Camera{ .clearColor = math::Color::fromRgb(44, 44, 44) });
+		Camera{ .clearColor = math::Color::fromHex(0x0c0c0d) });
 	registry.emplace<ActiveCamera>(camera);
 	registry.emplace<PerspectiveProjection>(camera);
 	registry.emplace<Transform>(camera);
@@ -174,14 +174,20 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<UiSettings>(window2,
 		UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
 
-	// Panels live on the window entity they draw into; the per-type systems
-	// (registered in App::run) iterate windows carrying each panel component.
-	registry.emplace<PointCloudPanel>(window2);
-	registry.emplace<ImGuiDemoPanel>(window2);
+	// UI chrome on the window: a top menu bar and a right-edge properties
+	// sidebar. Panels are content widgets pushed into the sidebar (no floating
+	// windows); the per-type systems are registered in App::run.
+	registry.emplace<MenuBar>(window2);
+	auto& sidebar = registry.emplace<Sidebar>(window2);
+	sidebar.widgets.push_back(
+		[](entt::registry& registry, entt::entity window)
+		{
+			PointCloudPanel{}.build(registry, window);
+		});
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2,
-		Camera{ .clearColor = math::Color::fromRgb(44, 44, 44) });
+		Camera{ .clearColor = math::Color::fromHex(0x0c0c0d) });
 	registry.emplace<ActiveCamera>(camera2);
 	registry.emplace<PerspectiveProjection>(camera2);
 	registry.emplace<Transform>(camera2);
@@ -265,8 +271,10 @@ void App::run()
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
 
-	panels::add<PointCloudPanel>(engine);
-	panels::add<ImGuiDemoPanel>(engine);
+	// MenuBar before Sidebar so the sidebar's fixed height accounts for the
+	// menu bar (it reads the viewport work area the menu bar reserves).
+	panels::add<MenuBar>(engine);
+	panels::add<Sidebar>(engine);
 
 	OP_ADD_SYSTEM(Main, Startup, setup_scene);
 

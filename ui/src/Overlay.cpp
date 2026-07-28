@@ -19,7 +19,20 @@ Overlay::Overlay(const OverlayDescriptor& descriptor)
 	makeCurrentContext();
 
 	// Style is per-context, so set it here for every window's overlay.
-	ImGui::StyleColorsLight();
+	// Dark theme: white text, backgrounds matched to the scene clear color.
+	ImGui::StyleColorsDark();
+
+	const ImVec4 background{ 0x0c / 255.0f, 0x0c / 255.0f, 0x0d / 255.0f, 1.0f };
+
+	ImVec4* colors = ImGui::GetStyle().Colors;
+	colors[ImGuiCol_Text] = ImVec4{ 1.0f, 1.0f, 1.0f, 1.0f };
+	colors[ImGuiCol_WindowBg] = background;
+	colors[ImGuiCol_ChildBg] = background;
+	colors[ImGuiCol_PopupBg] = background;
+	colors[ImGuiCol_TitleBg] = background;
+	colors[ImGuiCol_TitleBgActive] = background;
+	colors[ImGuiCol_TitleBgCollapsed] = background;
+	colors[ImGuiCol_MenuBarBg] = background;
 
 	// NOTE: currently disabling persistent state, due to multi-window.
 	ImGuiIO& io = ImGui::GetIO();

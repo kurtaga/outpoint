@@ -130,25 +130,25 @@ public:
 		return builder;
 	}
 
-	template<Plugin P>
-	Engine& addPlugin(P plugin)
+	template<Plugin PluginType>
+	Engine& addPlugin(PluginType plugin)
 	{
 		AnyPlugin& any = plugins_.emplace_back(std::move(plugin));
 
-		OP_LOG_DEBUG("added plugin: {}", type::label<P>());
+		OP_LOG_DEBUG("added plugin: {}", type::label<PluginType>());
 
 		any.require(*this);
 		any.build(*this);
 
-		OP_LOG_DEBUG("built plugin: {}", type::label<P>());
+		OP_LOG_DEBUG("built plugin: {}", type::label<PluginType>());
 
 		return *this;
 	}
 
-	template<Plugin P>
+	template<Plugin PluginType>
 	[[nodiscard]] bool hasPlugin() const
 	{
-		const auto id = type::id<P>();
+		const auto id = type::id<PluginType>();
 
 		return std::ranges::any_of(plugins_,
 			[id](const AnyPlugin& plugin)

@@ -36,30 +36,30 @@ struct MainRegistry
 namespace extract
 {
 
-template<typename Component>
+template<typename ComponentType>
 void copy(entt::registry& render)
 {
 	entt::registry& main = render.ctx().get<MainRegistry>();
 
 	for (auto [entity, link, component] :
-		main.view<RenderEntity, Component>().each())
+		main.view<RenderEntity, ComponentType>().each())
 	{
-		render.emplace_or_replace<Component>(link.entity, component);
+		render.emplace_or_replace<ComponentType>(link.entity, component);
 	}
 }
 
-template<typename Component>
+template<typename ComponentType>
 void move(entt::registry& render)
 {
 	entt::registry& main = render.ctx().get<MainRegistry>();
 
 	for (auto [entity, link, component] :
-		main.view<RenderEntity, Component>().each())
+		main.view<RenderEntity, ComponentType>().each())
 	{
-		render.emplace_or_replace<Component>(link.entity, std::move(component));
+		render.emplace_or_replace<ComponentType>(link.entity, std::move(component));
 	}
 
-	main.clear<Component>();
+	main.clear<ComponentType>();
 }
 
 } // namespace systems

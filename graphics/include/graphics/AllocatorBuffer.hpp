@@ -34,8 +34,8 @@ struct BufferAllocation
 	[[nodiscard]] uint32_t offset() const { return offsetAllocation.offset; }
 };
 
-template<typename T>
-	requires std::is_trivially_copyable_v<T>
+template<typename ValueType>
+	requires std::is_trivially_copyable_v<ValueType>
 class AllocatorBuffer
 {
 public:
@@ -74,12 +74,12 @@ public:
 	}
 
 	void write(Device& device, const BufferAllocation& allocation,
-		std::span<const T> data)
+		std::span<const ValueType> data)
 	{
 		OP_CHECK(data.size() <= allocation.count);
 
 		device.writeBuffer(buffer_,
-			static_cast<uint64_t>(allocation.offset()) * sizeof(T),
+			static_cast<uint64_t>(allocation.offset()) * sizeof(ValueType),
 			std::as_bytes(data));
 	}
 
@@ -104,7 +104,7 @@ private:
 		wgpu::Buffer newBuffer = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
-			.size = static_cast<uint64_t>(newCapacity) * sizeof(T),
+			.size = static_cast<uint64_t>(newCapacity) * sizeof(ValueType),
 		});
 
 		if (buffer_)
@@ -114,7 +114,7 @@ private:
 			});
 
 			encoder.copyBuffer(buffer_, 0, newBuffer, 0,
-				static_cast<uint64_t>(capacity_) * sizeof(T));
+				static_cast<uint64_t>(capacity_) * sizeof(ValueType));
 
 			const wgpu::CommandBuffer commands = encoder.finish({});
 

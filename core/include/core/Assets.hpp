@@ -10,22 +10,22 @@
 namespace core
 {
 
-template<typename A>
+template<typename ResourceType>
 struct Asset
 {
 	size_t id = 0;
-	std::shared_ptr<A> resource;
+	std::shared_ptr<ResourceType> resource;
 
 	explicit operator bool() const noexcept { return resource != nullptr; }
 
-	A& operator*()  const { return *resource; }
-	A* operator->() const { return resource.get(); }
+	ResourceType& operator*()  const { return *resource; }
+	ResourceType* operator->() const { return resource.get(); }
 };
 
 // An asset is identified by a uri string.
 // What the uri means and how its bytes are fetched
 // is entirely the loader's business.
-template<typename AssetLoader>
+template<typename AssetLoaderType>
 class Assets
 {
 public:
@@ -33,10 +33,10 @@ public:
 	// produced type from the call. Instead we read the loader's
 	// declared result_type (same as core/Cache.hpp).
 	// Thus research for options do to deduce automatically.
-	// using result_type = std::invoke_result_t<AssetLoader, std::string_view>;
-	using value_type = typename AssetLoader::result_type;
+	// using result_type = std::invoke_result_t<AssetLoaderType, std::string_view>;
+	using value_type = typename AssetLoaderType::result_type;
 
-	explicit Assets(AssetLoader loader)
+	explicit Assets(AssetLoaderType loader)
 		: loader_(std::move(loader))
 	{
 	}
@@ -108,7 +108,7 @@ public:
 	}
 
 private:
-	// A stable id per distinct uri (assigned once, reused forever).
+	// ResourceType stable id per distinct uri (assigned once, reused forever).
 	size_t id(const std::string& uri)
 	{
 		const auto [it, inserted] = ids_.try_emplace(uri, nextId_);
@@ -120,7 +120,7 @@ private:
 		return it->second;
 	}
 
-	AssetLoader loader_;
+	AssetLoaderType loader_;
 
 	size_t nextId_ = 0;
 	std::unordered_map<std::string, size_t> ids_;

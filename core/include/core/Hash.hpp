@@ -16,20 +16,20 @@ namespace core::hash
 void combine(std::size_t& seed, std::size_t hash);
 
 // Hash integers directly.
-template <typename T>
-	requires std::is_integral_v<T>
-void field(std::size_t& seed, T value)
+template <typename Type>
+	requires std::is_integral_v<Type>
+void field(std::size_t& seed, Type value)
 {
 	combine(seed, static_cast<std::size_t>(value));
 }
 
 // Hash enums by their underlying integer.
-// Don't rely on std::hash<T> for enums we don't control.
-template <typename T>
-	requires std::is_enum_v<T>
-void field(std::size_t& seed, T value)
+// Don't rely on std::hash<Type> for enums we don't control.
+template <typename Type>
+	requires std::is_enum_v<Type>
+void field(std::size_t& seed, Type value)
 {
-	field(seed, static_cast<std::underlying_type_t<T>>(value));
+	field(seed, static_cast<std::underlying_type_t<Type>>(value));
 }
 
 // Explicit bool overload for bool-like wrapper types (e.g. wgpu::Bool).

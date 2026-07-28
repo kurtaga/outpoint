@@ -19,8 +19,8 @@ struct UninitBufferDescriptor
 };
 
 // TODO: really require trivially copyablehere, probably not?
-template<typename T>
-	requires std::is_trivially_copyable_v<T>
+template<typename ValueType>
+	requires std::is_trivially_copyable_v<ValueType>
 class UninitBuffer
 {
 public:
@@ -43,7 +43,7 @@ public:
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
-			.size = static_cast<uint64_t>(capacity_) * sizeof(T),
+			.size = static_cast<uint64_t>(capacity_) * sizeof(ValueType),
 		});
 
 		return true;

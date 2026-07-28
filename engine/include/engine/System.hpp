@@ -43,26 +43,26 @@ public:
 		return *this;
 	}
 
-	template<typename Set>
+	template<typename SetTag>
 	SystemBuilder& in()
 	{
-		system_.inSets.push_back(type::id<Set>());
+		system_.inSets.push_back(type::id<SetTag>());
 
 		return *this;
 	}
 
-	template<typename Set>
+	template<typename SetTag>
 	SystemBuilder& after()
 	{
-		system_.afterSets.push_back(type::id<Set>());
+		system_.afterSets.push_back(type::id<SetTag>());
 
 		return *this;
 	}
 
-	template<typename Set>
+	template<typename SetTag>
 	SystemBuilder& before()
 	{
-		system_.beforeSets.push_back(type::id<Set>());
+		system_.beforeSets.push_back(type::id<SetTag>());
 
 		return *this;
 	}

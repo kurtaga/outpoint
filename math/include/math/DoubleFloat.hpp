@@ -6,23 +6,23 @@ namespace math
 {
 
 // A glm::vec of doubles, each double encoded by two floats.
-template<glm::length_t L>
+template<glm::length_t Length>
 struct DoubleFloat
 {
-	glm::vec<L, float> high{ 0.0f };
-	glm::vec<L, float> low{ 0.0f };
+	glm::vec<Length, float> high{ 0.0f };
+	glm::vec<Length, float> low{ 0.0f };
 
 	DoubleFloat() = default;
 
-	explicit DoubleFloat(const glm::vec<L, double>& value)
-			: high{ glm::vec<L, float>(value) }
-	, low{ glm::vec<L, float>(value - glm::vec<L, double>(high)) }
+	explicit DoubleFloat(const glm::vec<Length, double>& value)
+			: high{ glm::vec<Length, float>(value) }
+	, low{ glm::vec<Length, float>(value - glm::vec<Length, double>(high)) }
 	{
 	}
 
-	[[nodiscard]] glm::vec<L, double> value() const
+	[[nodiscard]] glm::vec<Length, double> value() const
 	{
-		return glm::vec<L, double>(high) + glm::vec<L, double>(low);
+		return glm::vec<Length, double>(high) + glm::vec<Length, double>(low);
 	}
 };
 

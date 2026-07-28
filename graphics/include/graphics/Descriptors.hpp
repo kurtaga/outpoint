@@ -103,33 +103,33 @@ struct VertexBufferLayout
 	std::vector<wgpu::VertexAttribute> attributes;
 };
 
-template<typename Shader>
+template<typename ShaderType>
 struct VertexState
 {
-	Shader shader;
+	ShaderType shader;
 	std::string_view entryPoint;
 	std::vector<VertexBufferLayout> buffers;
 	std::vector<wgpu::ConstantEntry> constants;
 };
 
-template<typename Shader>
+template<typename ShaderType>
 struct FragmentState
 {
-	Shader shader;
+	ShaderType shader;
 	std::string_view entryPoint;
 	std::vector<ColorTargetState> colorTargets;
 	std::vector<wgpu::ConstantEntry> constants;
 };
 
-template<typename Layout, typename Shader>
+template<typename LayoutType, typename ShaderType>
 struct BasicRenderPipelineDescriptor
 {
 	std::string_view label;
 
-	Layout layout;
+	LayoutType layout;
 
-	VertexState<Shader> vertex;
-	std::optional<FragmentState<Shader>> fragment;
+	VertexState<ShaderType> vertex;
+	std::optional<FragmentState<ShaderType>> fragment;
 
 	wgpu::PrimitiveTopology topology = wgpu::PrimitiveTopology::TriangleList;
 	wgpu::CullMode cullMode = wgpu::CullMode::None;
@@ -139,14 +139,14 @@ struct BasicRenderPipelineDescriptor
 	uint32_t sampleCount = 1;
 };
 
-template<typename Layout, typename Shader>
+template<typename LayoutType, typename ShaderType>
 struct BasicComputePipelineDescriptor
 {
 	std::string_view label;
 
-	Layout layout;
+	LayoutType layout;
 
-	Shader shader;
+	ShaderType shader;
 	std::string_view entryPoint;
 	std::vector<wgpu::ConstantEntry> constants;
 };
