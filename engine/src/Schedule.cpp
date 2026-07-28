@@ -59,10 +59,14 @@ void Schedule::run(entt::registry& registry)
 
 void Schedule::sort()
 {
-	std::unordered_map<RunFn, std::size_t> indexOf;
+	// Gather every system of each set.
+	std::unordered_map<entt::id_type, std::vector<std::size_t>> membersOf;
 	for (std::size_t i = 0; i < systems_.size(); i++)
 	{
-		indexOf[systems_[i].run] = i;
+		for (entt::id_type set : systems_[i].inSets)
+		{
+			membersOf[set].push_back(i);
+		}
 	}
 
 	// NOTE: adjacency list, not adjacency matrix.
@@ -75,29 +79,44 @@ void Schedule::sort()
 		indegree[to]++;
 	};
 
-	for (std::size_t i = 0; i < systems_.size(); i++)
+	// TODO: better understand this edge adjacency building with sets.
+	auto expand = [&](std::size_t i, entt::id_type set, bool isAfter)
 	{
-		for (RunFn after : systems_[i].afters)
+		auto it = membersOf.find(set);
+		if (it == membersOf.end())
 		{
-			auto it = indexOf.find(after);
+			OP_LOG_WARN("system '{}' orders {} a set with no members in "
+				"schedule '{}'", systems_[i].label,
+				isAfter ? "after" : "before", label_);
 
-			OP_CHECK(it != indexOf.end() &&
-				"After system not in this schedule");
-
-			edge(it->second, i); // "after" runs before i
+			return;
 		}
 
-		for (RunFn before : systems_[i].befores)
+		for (std::size_t member : it->second)
 		{
-			auto it = indexOf.find(before);
+			if (member == i)
+			{
+				continue; // a system ordering against its own set
+			}
 
-			OP_CHECK(it != indexOf.end() &&
-				"Before system not in this schedule");
+			isAfter ? edge(member, i) : edge(i, member);
+		}
+	};
 
-			edge(i, it->second); // i runs before "before"
+	for (std::size_t i = 0; i < systems_.size(); i++)
+	{
+		for (entt::id_type set : systems_[i].afterSets)
+		{
+			expand(i, set, /*isAfter=*/true);
+		}
+
+		for (entt::id_type set : systems_[i].beforeSets)
+		{
+			expand(i, set, /*isAfter=*/false);
 		}
 	}
 
+	// Kahn's algorithm from here below.
 	std::vector<std::size_t> ready;
 	for (std::size_t i = 0; i < systems_.size(); i++)
 	{
@@ -126,10 +145,23 @@ void Schedule::sort()
 		}
 	}
 
+	if (sorted_.size() != systems_.size())
+	{
+		OP_LOG_ERROR("dependency cycle in schedule '{}'; unscheduled systems:",
+			label_);
+		for (std::size_t i = 0; i < systems_.size(); i++)
+		{
+			if (indegree[i] > 0)
+			{
+				OP_LOG_ERROR("  {}", systems_[i].label);
+			}
+		}
+	}
+
 	OP_CHECK(sorted_.size() == systems_.size() &&
 		"Systems forming a dependency cycle");
 
-	OP_LOG_DEBUG("sorted {} systems in phase '{}':", sorted_.size(), label_);
+	OP_LOG_DEBUG("sorted {} systems in schedule '{}':", sorted_.size(), label_);
 	for (std::size_t i = 0; i < sorted_.size(); i++)
 	{
 		OP_LOG_DEBUG("{} {}", i, systems_[sorted_[i]].label);

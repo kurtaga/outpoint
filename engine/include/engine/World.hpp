@@ -15,8 +15,7 @@ struct World
 	std::string label = "unlabeled";
 
 	entt::registry registry;
-
-	// Phases.
+	
 	entt::dense_map<entt::id_type, Schedule> schedules;
 	std::vector<entt::id_type> startupOrder;
 	std::vector<entt::id_type> frameOrder;
@@ -31,18 +30,18 @@ struct World
 		// Startup.
 		if (!hasStarted)
 		{
-			for (entt::id_type phase : startupOrder)
+			for (entt::id_type schedule : startupOrder)
 			{
-				schedules.at(phase).run(registry);
+				schedules.at(schedule).run(registry);
 			}
 
 			hasStarted = true;
 		}
 
 		// Frame.
-		for (entt::id_type phase : frameOrder)
+		for (entt::id_type schedule : frameOrder)
 		{
-			schedules.at(phase).run(registry);
+			schedules.at(schedule).run(registry);
 		}
 	}
 };

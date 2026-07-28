@@ -10,9 +10,9 @@ void MainPlugin::build(Engine& engine)
 	// Create main world.
 	engine.addWorld<Main>();
 
-	engine.setStartupPhases<Main, PreStartup, Startup, PostStartup>();
+	engine.setStartupSchedules<Main, PreStartup, Startup, PostStartup>();
 
-	engine.setFramePhases<Main, PreUpdate, Update, PostUpdate>();
+	engine.setFrameSchedules<Main, PreUpdate, Update, PostUpdate>();
 
 	auto& dispatcher = engine.registry<Main>().ctx()
 		.emplace<entt::dispatcher>();

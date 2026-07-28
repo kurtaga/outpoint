@@ -101,8 +101,8 @@ void VisibilityPlugin::require(Engine& engine)
 
 void VisibilityPlugin::build(Engine& engine)
 {
-	OP_ADD_SYSTEM(Main, PostUpdate, reset_visibility);
-	OP_ADD_SYSTEM(Main, PostUpdate, check_visibility);
+	OP_ADD_SYSTEM(Main, PostUpdate, reset_visibility).before<VisibilitySet>();
+	OP_ADD_SYSTEM(Main, PostUpdate, check_visibility).in<VisibilitySet>();
 
 	OP_ADD_SYSTEM(Render, Extract, reset_render_visibility);
 	OP_ADD_SYSTEM(Render, Extract, extract_visibility);

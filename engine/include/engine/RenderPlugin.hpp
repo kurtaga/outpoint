@@ -11,7 +11,7 @@
 
 #include <entt/entt.hpp>
 
-#include "engine/StartupPhases.hpp"
+#include "engine/StartupSchedules.hpp"
 #include "engine/DrawContext.hpp"
 #include "graphics/PipelineCache.hpp"
 
@@ -32,7 +32,7 @@ struct Render
 {
 };
 
-// Frame phase tags.
+// Frame schedule tags.
 struct Extract
 {
 };
@@ -52,7 +52,6 @@ struct Draw
 struct PostDraw
 {
 };
-
 
 struct RenderPlugin
 {

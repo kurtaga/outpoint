@@ -3,7 +3,7 @@
 namespace engine
 {
 
-// Shared startup phase tags, can be reused across worlds.
+// Shared startup schedule tags, can be reused across worlds.
 struct PreStartup
 {
 };

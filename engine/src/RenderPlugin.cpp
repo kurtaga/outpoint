@@ -79,8 +79,8 @@ void RenderPlugin::build(Engine& engine)
 {
 	engine.addWorld<Render>();
 
-	engine.setStartupPhases<Render, PreStartup, Startup, PostStartup>();
-	engine.setFramePhases<Render, Extract, Prepare, PreDraw, Draw, PostDraw>();
+	engine.setStartupSchedules<Render, PreStartup, Startup, PostStartup>();
+	engine.setFrameSchedules<Render, Extract, Prepare, PreDraw, Draw, PostDraw>();
 
 	entt::registry& renderRegistry = engine.registry<Render>();
 

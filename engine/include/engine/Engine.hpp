@@ -26,8 +26,8 @@
 // That is why type::label<Type>() cannot be used in there.
 
 // NOTE: this macro assumes the parameter is named "engine".
-#define OP_ADD_SYSTEM(World, Phase, fn) \
-	engine.addSystem<World, Phase>(fn).label(#fn)
+#define OP_ADD_SYSTEM(World, ScheduleTag, fn) \
+	engine.addSystem<World, ScheduleTag>(fn).label(#fn)
 
 namespace engine
 {
@@ -80,52 +80,52 @@ public:
 		return world<WorldTag>().registry;
 	}
 
-	template<typename WorldTag, typename... PhaseTags>
-	void setStartupPhases()
+	template<typename WorldTag, typename... ScheduleTags>
+	void setStartupSchedules()
 	{
 		(world<WorldTag>().schedules.try_emplace(
-			type::id<PhaseTags>(),
-			std::string(type::label<PhaseTags>())), ...);
+			type::id<ScheduleTags>(),
+			std::string(type::label<ScheduleTags>())), ...);
 
-		world<WorldTag>().startupOrder = { type::id<PhaseTags>()... };
+		world<WorldTag>().startupOrder = { type::id<ScheduleTags>()... };
 
-		OP_LOG_DEBUG("set startup phases for world {}:",
+		OP_LOG_DEBUG("set startup schedules for world {}:",
 			type::label<WorldTag>());
 		std::size_t index = 0;
-		for (auto label : { type::label<PhaseTags>()... })
+		for (auto label : { type::label<ScheduleTags>()... })
 		{
 			OP_LOG_DEBUG("{} {}", index++, label);
 		}
 	}
 
-	template<typename WorldTag, typename... PhaseTags>
-	void setFramePhases()
+	template<typename WorldTag, typename... ScheduleTags>
+	void setFrameSchedules()
 	{
 		(world<WorldTag>().schedules.try_emplace(
-			type::id<PhaseTags>(),
-			std::string(type::label<PhaseTags>())), ...);
+			type::id<ScheduleTags>(),
+			std::string(type::label<ScheduleTags>())), ...);
 
-		world<WorldTag>().frameOrder = { type::id<PhaseTags>()... };
+		world<WorldTag>().frameOrder = { type::id<ScheduleTags>()... };
 
-		OP_LOG_DEBUG("set frame phases for world {}:", type::label<WorldTag>());
+		OP_LOG_DEBUG("set frame schedules for world {}:", type::label<WorldTag>());
 		std::size_t index = 0;
-		for (auto label : { type::label<PhaseTags>()... })
+		for (auto label : { type::label<ScheduleTags>()... })
 		{
 			OP_LOG_DEBUG("{} {}", index++, label);
 		}
 	}
 
-	template<typename WorldTag, typename PhaseTag>
+	template<typename WorldTag, typename ScheduleTag>
 	SystemBuilder addSystem(RunFn run)
 	{
 		const SystemBuilder builder =
-				world<WorldTag>().schedules.at(type::id<PhaseTag>())
+				world<WorldTag>().schedules.at(type::id<ScheduleTag>())
 					.addSystem(run);
 
 		// TODO: would be nice if label of the system would
 		// somehow be displayed here as welly.
-		OP_LOG_DEBUG("added system to phase {} in world {}",
-				type::label<PhaseTag>(), type::label<WorldTag>());
+		OP_LOG_DEBUG("added system to schedule {} in world {}",
+				type::label<ScheduleTag>(), type::label<WorldTag>());
 
 		return builder;
 	}

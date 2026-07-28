@@ -294,7 +294,8 @@ void TilesPlugin::build(engine::Engine& engine)
 				std::make_shared<CesiumCurl::CurlAssetAccessor>()),
 		});
 
-	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets);
+	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets)
+		.in<engine::VisibilitySet>();
 	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, add_tileset_bounds);
 }
 

@@ -491,6 +491,7 @@ void draw_points(entt::registry& registry,
 		{
 			continue;
 		}
+
 		const uint32_t objectOffset =
 			registry.get<ObjectIndex>(visibleEntity).offset();
 
@@ -650,8 +651,8 @@ void PointCloudPlugin::require(Engine& engine)
 
 void PointCloudPlugin::build(Engine& engine)
 {
-
-	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_points);
+	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_points)
+		.after<VisibilitySet>();
 
 	OP_ADD_SYSTEM(Render, Extract, systems::extract_move<Points>);
 	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<PointCount>);

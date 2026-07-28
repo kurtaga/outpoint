@@ -1,6 +1,6 @@
 #pragma once
 
-#include "engine/StartupPhases.hpp"
+#include "engine/StartupSchedules.hpp"
 
 namespace engine
 {
@@ -12,7 +12,7 @@ struct Main
 {
 };
 
-// Frame phase tags.
+// Frame schedule tags.
 struct PreUpdate
 {
 };

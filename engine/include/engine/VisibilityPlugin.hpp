@@ -35,6 +35,10 @@ struct CustomVisibilityCheck
 {
 };
 
+struct VisibilitySet
+{
+};
+
 struct VisibleEntities
 {
 	entt::dense_map<entt::id_type, std::vector<entt::entity>> entities;
