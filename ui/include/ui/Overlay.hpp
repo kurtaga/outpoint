@@ -44,9 +44,13 @@ public:
 
 	[[nodiscard]] bool wantsKeyboard() const;
 
-private:
+	// Make this overlay's ImGui context the current one. Each overlay owns its
+	// own context, so anything issuing ImGui commands for a specific window
+	// (e.g. a panel building between beginFrame and endFrame) must call this
+	// first.
 	void makeCurrentContext() const;
 
+private:
 	ImGuiContext* context_;
 	GLFWwindow* window_;
 	core::Asset<std::vector<std::byte>> font_;

@@ -33,11 +33,11 @@ struct MainRegistry
 	operator entt::registry&() const { return *registry; }
 };
 
-namespace systems
+namespace extract
 {
 
 template<typename Component>
-void extract_copy(entt::registry& render)
+void copy(entt::registry& render)
 {
 	entt::registry& main = render.ctx().get<MainRegistry>();
 
@@ -49,7 +49,7 @@ void extract_copy(entt::registry& render)
 }
 
 template<typename Component>
-void extract_move(entt::registry& render)
+void move(entt::registry& render)
 {
 	entt::registry& main = render.ctx().get<MainRegistry>();
 

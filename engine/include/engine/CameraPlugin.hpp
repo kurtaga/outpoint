@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 
 #include "math/Rect.hpp"
+#include "math/Color.hpp"
 #include "engine/Relation.hpp"
 #include "engine/ViewPlugin.hpp"
 
@@ -19,6 +20,8 @@ struct Camera
 
 	// Normalized viewport.
 	math::Rect viewport{ 0.0f, 0.0f, 1.0f, 1.0f };
+
+	math::Color clearColor{};
 };
 
 struct ActiveCamera

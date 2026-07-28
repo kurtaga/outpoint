@@ -438,11 +438,7 @@ void draw_splats(entt::registry& registry)
 			draw.beginProfiledRenderPass({
 				.label = "gaussian_splat_render",
 				.colorAttachments = {
-					wgpu::RenderPassColorAttachment{
-						.view = colorTargets.current().view,
-						.loadOp = wgpu::LoadOp::Load,
-						.storeOp = wgpu::StoreOp::Store,
-					},
+					colorTargets.colorAttachment(),
 				},
 			});
 
@@ -474,9 +470,9 @@ void GaussianSplatPlugin::require(Engine& engine)
 
 void GaussianSplatPlugin::build(Engine& engine)
 {
-	OP_ADD_SYSTEM(Render, Extract, systems::extract_move<Gaussians>);
+	OP_ADD_SYSTEM(Render, Extract, extract::move<Gaussians>);
 	OP_ADD_SYSTEM(Render, Extract,
-		systems::extract_copy<GaussianSplatSettings>);
+		extract::copy<GaussianSplatSettings>);
 
 	OP_ADD_SYSTEM(Render, Prepare, upload_gaussians);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);

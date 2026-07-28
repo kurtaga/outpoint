@@ -149,13 +149,9 @@ void setup_scene(entt::registry& registry)
 		.sink<tiles3d::TilesetLoadedEvent>()
 		.connect<&frame_camera_on_tileset>(registry);
 
-	// Point cloud stats panel; builds in the main world on UiBuildEvent.
-	auto& pointCloudPanel = registry.ctx().emplace<PointCloudPanel>();
-	registry.ctx().get<entt::dispatcher>()
-		.sink<UiBuildEvent>().connect<&PointCloudPanel::build>(pointCloudPanel);
-
 	const entt::entity camera = registry.create();
-	registry.emplace<Camera>(camera);
+	registry.emplace<Camera>(camera,
+		Camera{ .clearColor = math::Color::fromRgb(44, 44, 44) });
 	registry.emplace<ActiveCamera>(camera);
 	registry.emplace<PerspectiveProjection>(camera);
 	registry.emplace<Transform>(camera);
@@ -178,8 +174,14 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<UiSettings>(window2,
 		UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
 
+	// Panels live on the window entity they draw into; the per-type systems
+	// (registered in App::run) iterate windows carrying each panel component.
+	registry.emplace<PointCloudPanel>(window2);
+	registry.emplace<ImGuiDemoPanel>(window2);
+
 	const entt::entity camera2 = registry.create();
-	registry.emplace<Camera>(camera2);
+	registry.emplace<Camera>(camera2,
+		Camera{ .clearColor = math::Color::fromRgb(44, 44, 44) });
 	registry.emplace<ActiveCamera>(camera2);
 	registry.emplace<PerspectiveProjection>(camera2);
 	registry.emplace<Transform>(camera2);
@@ -195,6 +197,7 @@ void setup_scene(entt::registry& registry)
 			},
 			.interpolation = SurfaceInterpolation{}
 		});
+
 	const entt::entity tileset = registry.create();
 	registry.emplace<Transform>(tileset);
 	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
@@ -235,12 +238,8 @@ void App::run()
 	engine.addPlugin(TimePlugin{});
 	engine.addPlugin(FileSystemPlugin{
 		{
-			std::pair{
-				"app",
-				OP_APP_ASSETS_DIRECTORY
-			}
-		}
-	});
+			std::pair{"app", OP_APP_ASSETS_DIRECTORY}
+		}});
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(GlfwPlugin{});
@@ -265,6 +264,9 @@ void App::run()
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
+
+	panels::add<PointCloudPanel>(engine);
+	panels::add<ImGuiDemoPanel>(engine);
 
 	OP_ADD_SYSTEM(Main, Startup, setup_scene);
 

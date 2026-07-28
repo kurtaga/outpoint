@@ -10,6 +10,7 @@
 #include "graphics/Descriptors.hpp"
 #include "graphics/TextureCache.hpp"
 #include "engine/Type.hpp"
+#include "math/Color.hpp"
 
 namespace engine
 {
@@ -26,6 +27,8 @@ struct View
 	float nearPlane = 0.1f;
 
 	graphics::Viewport viewport;
+
+	math::Color clearColor{};
 };
 
 // GPU uniform data for a view (std140 layout).
@@ -111,15 +114,32 @@ struct ViewColorTargets
 	static constexpr wgpu::TextureFormat FORMAT =
 		wgpu::TextureFormat::RGBA8Unorm;
 
+	math::Color clearColor{};
+	bool shouldClear = true;
+
 	std::array<graphics::CachedTexture, 2> cachedTextures;
 	bool currentIndex = 0; // 1 bit (0 or 1)
 
-	// NOTE: only interact with bottom two methods from outside.
+	// NOTE: only interact with bottom methods from outside.
 	// TODO: in reality this should be be a class so the invariant
 	// (currentIndex either 0 or 1) cannot be corrupted from outside.
 	const graphics::CachedTexture& current() const
 	{
 		return cachedTextures[currentIndex];
+	}
+
+	wgpu::RenderPassColorAttachment colorAttachment()
+	{
+		const bool clear = shouldClear;
+		shouldClear = false;
+
+		return wgpu::RenderPassColorAttachment{
+			.view = current().view,
+			.loadOp = clear ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load,
+			.storeOp = wgpu::StoreOp::Store,
+			.clearValue = { clearColor.r, clearColor.g,
+				clearColor.b, clearColor.a },
+		};
 	}
 
 	PingPong pingPong()

@@ -30,16 +30,6 @@ namespace engine
 namespace // anonymous
 {
 
-struct WindowOverlay
-{
-	std::shared_ptr<ui::Overlay> overlay;
-};
-
-void draw_demo(const UiBuildEvent& event)
-{
-	ImGui::ShowDemoWindow();
-}
-
 void capture_ui_input(entt::registry& registry)
 {
 	for (auto [entity, windowOverlay] : registry.view<WindowOverlay>().each())
@@ -50,6 +40,37 @@ void capture_ui_input(entt::registry& registry)
 				overlay.wantsMouse(),
 				overlay.wantsKeyboard()
 			});
+	}
+}
+
+void begin_ui(entt::registry& registry)
+{
+	for (auto [entity, windowOverlay, window] :
+		registry.view<WindowOverlay, Window>().each())
+	{
+		ui::Overlay& overlay = *windowOverlay.overlay;
+
+		if (!overlay.isConfigured())
+		{
+			continue;
+		}
+
+		overlay.beginFrame(window.platform.width(), window.platform.height());
+	}
+}
+
+void end_ui(entt::registry& registry)
+{
+	for (auto [entity, windowOverlay] : registry.view<WindowOverlay>().each())
+	{
+		ui::Overlay& overlay = *windowOverlay.overlay;
+
+		if (!overlay.isConfigured())
+		{
+			continue;
+		}
+
+		overlay.endFrame();
 	}
 }
 
@@ -83,31 +104,6 @@ void draw_ui(entt::registry& registry)
 
 } // anonymous namespace
 
-namespace systems
-{
-
-void build_ui(entt::registry& registry)
-{
-	for (auto [entity, windowOverlay, window] :
-		registry.view<WindowOverlay, Window>().each())
-	{
-		ui::Overlay& overlay = *windowOverlay.overlay;
-
-		if (!overlay.isConfigured())
-		{
-			continue;
-		}
-
-		overlay.beginFrame(window.platform.width(), window.platform.height());
-
-		registry.ctx().get<entt::dispatcher>()
-			.trigger(UiBuildEvent{ entt::handle{ registry, entity } });
-
-		overlay.endFrame();
-	}
-}
-
-} // namespace systems
 
 void UiSettings::on_construct(entt::registry &registry, entt::entity entity)
 {
@@ -141,20 +137,18 @@ void UiPlugin::require(Engine& engine)
 
 void UiPlugin::build(Engine& engine)
 {
-	engine.registry<Main>().ctx().get<entt::dispatcher>()
-		.sink<UiBuildEvent>().connect<&draw_demo>();
-
 	OP_ADD_SYSTEM(Main, PreUpdate, capture_ui_input);
 
-	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<WindowOverlay>);
+	OP_ADD_SYSTEM(Main, PostUpdate, begin_ui).before<UiBuildSet>();
+	OP_ADD_SYSTEM(Main, PostUpdate, end_ui).after<UiBuildSet>();
+
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<WindowOverlay>);
 }
 
 void UiPlugin::finish(Engine& engine)
 {
-	// NOTE: this is a "hack" to add UI building after other PostUpdate systems
-	// (e.g. point counting) and UI rendering after all the other draw
+	// NOTE: this is a "hack" to add UI rendering after all the other draw
 	// systems, as it needs to run last (mirroring BlitPlugin).
-	OP_ADD_SYSTEM(Main, PostUpdate, systems::build_ui);
 	OP_ADD_SYSTEM(Render, Draw, draw_ui);
 }
 

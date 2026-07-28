@@ -1,9 +1,17 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
 
 #include <entt/entt.hpp>
+#include <imgui.h>
+
+#include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/Type.hpp"
+#include "ui/Overlay.hpp"
 
 namespace engine
 {
@@ -30,17 +38,74 @@ struct UiInputCapture
 	bool wantsKeyboard = false;
 };
 
-struct UiBuildEvent
+struct WindowOverlay
 {
-	entt::handle window;
+	std::shared_ptr<ui::Overlay> overlay;
 };
 
-namespace systems
+struct UiBuildSet {};
+
+template<typename T>
+concept Panel = requires(T& panel, entt::handle window)
+{
+	{ panel.build(window) };
+};
+
+template<Panel P>
+void build_panels(entt::registry& registry)
+{
+	// NOTE: iterate by entity rather than via .each().
+	// A stateless panel is an empty component, which entt omits
+	// from .each() as an optimization.
+	auto view = registry.view<WindowOverlay, P>();
+	for (const entt::entity entity : view)
+	{
+		ui::Overlay& overlay = *view.template get<WindowOverlay>(entity).overlay;
+
+		if (!overlay.isConfigured())
+		{
+			continue;
+		}
+
+		overlay.makeCurrentContext();
+
+		const entt::handle window{ registry, entity };
+
+		// A stateless panel is an empty component.
+		// entt stores no instance of it.
+		// So build a throwaway.
+		if constexpr (std::is_empty_v<P>)
+		{
+			P{}.build(window);
+		}
+		else
+		{
+			registry.get<P>(entity).build(window);
+		}
+	}
+}
+
+struct ImGuiDemoPanel
+{
+	void build(entt::handle window)
+	{
+		ImGui::ShowDemoWindow();
+	}
+};
+
+namespace panels
 {
 
-void build_ui(entt::registry& registry);
+template<Panel P>
+void add(Engine& engine)
+{
+	// OP_ADD_SYSTEM macro stringify wouldn't resolve template type,
+	// so do not use the macro, do it manually.
+	engine.addSystem<Main, PostUpdate>(&build_panels<P>)
+		.template in<UiBuildSet>().label(std::string(type::label<P>()));
+}
 
-} // namespace systems
+} // namespace panels
 
 struct UiPlugin
 {

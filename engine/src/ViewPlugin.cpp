@@ -110,6 +110,10 @@ void prepare_view_targets(entt::registry& registry)
 		}
 
 		auto& colorTargets = registry.get_or_emplace<ViewColorTargets>(entity);
+
+		colorTargets.clearColor = view.clearColor;
+		colorTargets.shouldClear = true;
+
 		graphics::TextureKey colorKey{
 			.usage = wgpu::TextureUsage::RenderAttachment |
 				wgpu::TextureUsage::TextureBinding,
@@ -126,7 +130,7 @@ void prepare_view_targets(entt::registry& registry)
 		colorTargets.cachedTextures[0] = textureCache.acquire(colorKey);
 		colorKey.label = "view_color_target_b";
 		colorTargets.cachedTextures[1] = textureCache.acquire(colorKey);
-
+		
 		registry.emplace_or_replace<ViewDepthTarget>(entity, ViewDepthTarget{
 			.cachedTexture = textureCache.acquire({
 				.label = "view_depth_target",

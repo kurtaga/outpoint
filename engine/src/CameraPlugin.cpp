@@ -98,6 +98,7 @@ void extract_cameras(entt::registry& renderRegistry)
 			.viewToClip = viewToClipMatrix,
 			.nearPlane = projection.nearPlane,
 			.viewport = pixelsViewport,
+			.clearColor = camera.clearColor,
 		});
 	}
 }

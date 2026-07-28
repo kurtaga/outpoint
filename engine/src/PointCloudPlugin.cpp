@@ -522,12 +522,7 @@ void draw_nearest(entt::registry& registry)
 		wgpu::RenderPassEncoder passEncoder = draw.beginProfiledRenderPass({
 			.label = "point_cloud_nearest",
 			.colorAttachments = {
-				wgpu::RenderPassColorAttachment{
-					.view = colorTargets.current().view,
-					.loadOp = wgpu::LoadOp::Clear,
-					.storeOp = wgpu::StoreOp::Store,
-					.clearValue = { 0.0, 0.0, 0.0, 1.0 },
-				},
+				colorTargets.colorAttachment(),
 			},
 			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
 				.view = depthTarget.cachedTexture.view,
@@ -609,12 +604,7 @@ void draw_interpolated(entt::registry& registry)
 			draw.beginProfiledRenderPass({
 				.label = "point_cloud_normalize",
 				.colorAttachments = {
-					wgpu::RenderPassColorAttachment{
-						.view = color.current().view,
-						.loadOp = wgpu::LoadOp::Clear,
-						.storeOp = wgpu::StoreOp::Store,
-						.clearValue = { 0.0, 0.0, 0.0, 1.0 },
-					},
+					color.colorAttachment(),
 				},
 			});
 
@@ -654,9 +644,9 @@ void PointCloudPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_points)
 		.after<VisibilitySet>();
 
-	OP_ADD_SYSTEM(Render, Extract, systems::extract_move<Points>);
-	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<PointCount>);
-	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<PointCloudSettings>);
+	OP_ADD_SYSTEM(Render, Extract, extract::move<Points>);
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCount>);
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCloudSettings>);
 
 	OP_ADD_SYSTEM(Render, Prepare, upload_points);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers_and_textures);

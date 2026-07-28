@@ -199,7 +199,7 @@ void EdlPlugin::require(Engine& engine)
 
 void EdlPlugin::build(Engine& engine)
 {
-	OP_ADD_SYSTEM(Render, Extract, systems::extract_copy<EdlSettings>);
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<EdlSettings>);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 
