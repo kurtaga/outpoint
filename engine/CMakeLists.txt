@@ -33,6 +33,13 @@ target_include_directories(engine PUBLIC include)
 target_link_libraries(engine PUBLIC core math graphics platform EnTT::EnTT)
 
 # Escaped quotes so the macro is a C++ string literal.
-target_compile_definitions(engine PRIVATE
-    "OP_ENGINE_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
+if(EMSCRIPTEN)
+    # On web the assets are baked into Emscripten's virtual FS via --preload-file
+    # on the executable (see the web test target); mount that virtual path.
+    target_compile_definitions(engine PRIVATE
+        "OP_ENGINE_ASSETS_DIRECTORY=\"/assets/engine\"")
+else()
+    target_compile_definitions(engine PRIVATE
+        "OP_ENGINE_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
+endif()
 

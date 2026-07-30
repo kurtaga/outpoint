@@ -6,6 +6,7 @@
 
 #include <GLFW/glfw3.h>
 
+#ifndef __EMSCRIPTEN__
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
 #elif defined(__APPLE__)
@@ -15,6 +16,7 @@
 #endif
 
 #include <GLFW/glfw3native.h>
+#endif // !__EMSCRIPTEN__
 
 #include "platform/detail/GlfwInputMappings.hpp"
 #include "platform/detail/GlfwLifetime.hpp"
@@ -134,7 +136,10 @@ float Window::aspectRatio() const noexcept
 
 NativeWindowHandle Window::nativeHandle() const noexcept
 {
-#ifdef _WIN32
+#if defined(__EMSCRIPTEN__)
+    // No native handle on the web.
+    return NativeWindowHandle{};
+#elif defined(_WIN32)
     return NativeWindowHandle{
         .hwnd = glfwGetWin32Window(window_),
         .hinstance = GetModuleHandle(nullptr)

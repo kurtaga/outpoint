@@ -10,7 +10,10 @@
     "vcpkg-cmake",
     "vcpkg-cmake-config",
     "asyncplusplus",
-    "curl",
+    {
+      "name": "curl",
+      "platform": "!wasm32"
+    },
     "doctest",
     "expected-lite",
     "fmt",
@@ -36,7 +39,10 @@
     "zlib-ng",
     "picosha2",
     "earcut-hpp",
-    "cpp-httplib",
+    {
+      "name": "cpp-httplib",
+      "platform": "!wasm32"
+    },
     "libmorton",
     {
       "name": "blend2d",
@@ -44,13 +50,13 @@
       "features": [
         {
           "name": "jit",
-          "platform": "!ios"
+          "platform": "!ios & !wasm32"
         }
       ]
     },
     {
       "name": "asmjit",
-      "platform": "!ios"
+      "platform": "!ios & !wasm32"
     },
     "spz",
     "zstd",

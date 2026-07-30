@@ -79,7 +79,15 @@ struct Window
 
 	math::Color clearColor{};
 
+#ifdef __EMSCRIPTEN__
+	// The canvas is effectively always the focused "window", and Emscripten's
+	// GLFW port may not deliver an initial focus event — so default to focused
+	// (blur/focus events still update it). Without this the camera controllers,
+	// which gate on isFocused, never run on web.
+	bool isFocused = true;
+#else
 	bool isFocused = false;
+#endif
 	bool isHovered = false;
 };
 

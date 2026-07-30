@@ -43,6 +43,22 @@
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "OP_ENABLE_TRACY": "ON"
       }
+    },
+    {
+      "name": "web",
+      "displayName": "Web (Emscripten + vcpkg)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/web",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "VCPKG_TARGET_TRIPLET": "wasm32-emscripten-cesium",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/vcpkg-overlays-web/triplets",
+        "VCPKG_OVERLAY_PORTS": "${sourceDir}/vcpkg-overlays-web;${sourceDir}/vcpkg-overlays",
+        "VCPKG_INSTALL_OPTIONS": "--allow-unsupported"
+      }
     }
   ],
 
@@ -58,6 +74,10 @@
     {
       "name": "linux-clang-profile",
       "configurePreset": "linux-clang-profile"
+    },
+    {
+      "name": "web",
+      "configurePreset": "web"
     }
   ]
 }

@@ -49,11 +49,22 @@ void field(std::size_t& seed, double value)
 	// Normalize all NaNs to a single bit pattern.
 	if (std::isnan(value))
 	{
-		combine(seed, static_cast<std::size_t>(0x7FF8000000000000ULL));
+		combine(seed, static_cast<std::size_t>(0x7FC00000u));
 		return;
 	}
 
-	combine(seed, static_cast<std::size_t>(std::bit_cast<uint64_t>(value)));
+	// Fold the 64-bit pattern into size_t rather than casting it. std::size_t is
+	// 32-bit on wasm32, so a plain static_cast<size_t> would DROP the high 32
+	// bits — catastrophic for small integer-valued doubles (0.0, 4.0, 8.0, ...),
+	// whose sign/exponent bits live entirely in the high half while the low half
+	// is all zero, so they would all hash identically. That collided every
+	// radix-sort CURRENT_BIT pipeline in the hash-keyed pipeline cache on the
+	// web (every pass got pass 0's pipeline), breaking the GPU sort in-browser
+	// while native (64-bit size_t) was unaffected.
+	const std::uint64_t bits = std::bit_cast<std::uint64_t>(value);
+	combine(seed, static_cast<std::size_t>(
+		static_cast<std::uint32_t>(bits) ^
+		static_cast<std::uint32_t>(bits >> 32)));
 }
 
 void field(std::size_t& seed, std::string_view value)

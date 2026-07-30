@@ -11,6 +11,10 @@
 #include "engine/Plugin.hpp"
 #include "engine/Type.hpp"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 // Use inside a plugin's require(Engine& engine).
 // NOTE: this macro assumes the parameter is named "engine".
 #define OP_REQUIRE_PLUGIN(Self, Required) \
@@ -157,6 +161,22 @@ public:
 			});
 	}
 	
+	// One iteration of the main loop: advance the Main (source) world, then each
+	// extract-target world in order. Factored out so the web build can drive it
+	// from emscripten_set_main_loop instead of a blocking while-loop.
+	void tick()
+	{
+		// The first world added (Main) is the source others extract from.
+		worlds_.at(worldOrder_.front()).update();
+
+		for (std::size_t i = 1; i < worldOrder_.size(); i++)
+		{
+			worlds_.at(worldOrder_[i]).update();
+		}
+
+		FrameMark; // Tracy
+	}
+
 	void run()
 	{
 		// Finish plugins.
@@ -172,25 +192,20 @@ public:
 
 		isRunning_ = true;
 
-		// The first world added (Main) is the source
-		// other worlds extract from.
-		World& source = worlds_.at(worldOrder_.front());
-
-		// Main loop.
 		OP_LOG_DEBUG("main loop running");
+#ifdef __EMSCRIPTEN__
+		// The browser owns the event loop: register the per-frame callback and
+		// return. The Engine MUST outlive the loop (the callback holds `this`),
+		// so the caller keeps it alive (e.g. a static/heap Engine).
+		emscripten_set_main_loop_arg(
+			[](void* self) { static_cast<Engine*>(self)->tick(); },
+			this, 0, false);
+#else
 		while (isRunning_)
 		{
-			source.update();
-
-			for (std::size_t i = 1; i < worldOrder_.size(); i++)
-			{
-				World& target = worlds_.at(worldOrder_[i]);
-
-				target.update();
-			}
-
-			FrameMark; // Tracy
+			tick();
 		}
+#endif
 	}
 
 	void stop()

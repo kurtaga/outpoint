@@ -147,6 +147,44 @@ void frame_camera_on_tileset(entt::registry& registry,
 	}
 }
 
+// Tag placed on the tileset that pressing "0" snaps the camera to.
+struct SplatJumpTarget
+{
+};
+
+// Press "0" to snap the camera to frame the Gaussian-splat tileset. Holding it
+// just keeps the camera parked there; release and orbit as usual. No-op until
+// the tileset's bounds have loaded (TilesetBounds present).
+void jump_to_splat(entt::registry& registry)
+{
+	if (!registry.ctx().get<KeyState>().isPressed(platform::Key::J))
+	{
+		return;
+	}
+
+	for (const entt::entity tileset :
+		registry.view<SplatJumpTarget, tiles3d::TilesetBounds, GlobalTransform>())
+	{
+		const auto& bounds = registry.get<tiles3d::TilesetBounds>(tileset);
+		const auto& transform = registry.get<GlobalTransform>(tileset);
+		const glm::dvec3 center =
+			glm::dvec3(transform.matrix * glm::dvec4(bounds.center, 1.0));
+
+		for (auto [camera, projection, globe] :
+			registry.view<ActiveCamera, PerspectiveProjection,
+				GlobeCameraController>().each())
+		{
+			globe.target = center;
+			globe.distance = 1.3 * bounds.radius /
+				glm::sin(0.5 * static_cast<double>(projection.verticalFov));
+			globe.yawDeg = 30.0f;
+			globe.pitchDeg = 45.0f;
+			projection.nearPlane = 1.0f;
+		}
+		break; // only one splat tileset
+	}
+}
+
 // Point cloud settings panel. The panel being open means "render point clouds":
 // closing it removes PointCloudSettings (see the panel's onClose), and
 // extract::drop mirrors that removal to the render world. Kernel has no enable
@@ -248,6 +286,35 @@ void setup_scene(entt::registry& registry)
 			reg.remove<PointCloudSettings>(camera); // closing = stop rendering
 		} });
 
+	// One streamed 3D Tiles point cloud (Cesium ion), framed by the camera once
+	// its bounds arrive (see frame_camera_on_tileset). Single window on web.
+	const entt::entity tileset = registry.create();
+	registry.emplace<Transform>(tileset);
+	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
+		.ion = tiles3d::CesiumIon{
+			.assetId = 4513857, // stadium (point cloud)
+			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+		},
+		.maximumScreenSpaceError = 8.0,
+	});
+	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
+
+	// A second streamed tileset: Gaussian splats. Not framed at startup — press
+	// "0" to snap the camera to it (see jump_to_splat / SplatJumpTarget).
+	const entt::entity splatTileset = registry.create();
+	registry.emplace<Transform>(splatTileset);
+	registry.emplace<SplatJumpTarget>(splatTileset);
+	registry.emplace<tiles3d::Tileset>(splatTileset, tiles3d::Tileset{
+		.ion = tiles3d::CesiumIon{
+			.assetId = 4770876, // splat bridge (Gaussian splats)
+			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs",
+		},
+		.maximumScreenSpaceError = 8.0,
+	});
+
+	// Native reference: split-screen on a second window + a second tileset. The
+	// web build is single-window (Emscripten GLFW), so this stays disabled.
+#if 0
 	const entt::entity window2 = registry.create();
 	registry.emplace<WindowDescriptor>(window2,
 		WindowDescriptor{ .title = "Outpoint Point Cloud" });
@@ -290,6 +357,8 @@ void setup_scene(entt::registry& registry)
 			},
 			.interpolation = SurfaceInterpolation{}
 		});
+	registry.emplace<GaussianSplatSettings>(camera3);
+
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<Transform>(tileset);
@@ -321,13 +390,17 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset2 });
 	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
 	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset });
+#endif // tiles3d split-screen + streamed tilesets
 }
 
 } // anonymous namespace
 
 void App::run()
 {
-	Engine engine;
+	// Static so the Engine outlives run() returning on web (the browser drives
+	// the loop via emscripten_set_main_loop and holds a pointer to it). Harmless
+	// on native, where run() blocks until stop().
+	static Engine engine;
 
 	engine.addPlugin(MainPlugin{});
 	engine.addPlugin(ThreadPoolPlugin{ 4 });
@@ -364,6 +437,7 @@ void App::run()
 	engine.addPlugin(ui::UiPlugin{});
 
 	OP_ADD_SYSTEM(Main, Startup, setup_scene);
+	OP_ADD_SYSTEM(Main, Update, jump_to_splat);
 
 	engine.run();
 }

@@ -75,7 +75,12 @@ void Surface::present()
 {
 	OP_CHECK(isConfigured_ && "Surface not configured");
 
+	// On the web the browser presents the canvas automatically when control
+	// returns to the event loop; calling Present() is unnecessary (and skipped
+	// by convention, matching the cross-platform WebGPU examples).
+#ifndef __EMSCRIPTEN__
 	surface_.Present();
+#endif
 }
 
 } // namespace graphics

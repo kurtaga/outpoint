@@ -3,7 +3,7 @@ add_library(core STATIC
     src/FileSystem.cpp
     src/Hash.cpp
     src/Log.cpp
-src/MemoryProfiler.cpp
+    src/MemoryProfiler.cpp
     src/ScopedTimer.cpp
     src/ThreadPool.cpp
     src/Time.cpp
@@ -16,7 +16,7 @@ target_link_libraries(core PRIVATE spdlog::spdlog)
 # FIXME: (issue #7) wait for this known, annoying issue to be resolved
 # https://github.com/microsoft/vcpkg/issues/36725.
 if(OP_ENABLE_TRACY)
-    target_link_libraries(core PUBLIC Tracy::TracyClient)
+    target_link_libraries(core PUBLIC Tracy::TracyClient) # defines ENABLE_TRACY
 
     target_compile_definitions(core PUBLIC OP_ENABLE_TRACY)
 else()

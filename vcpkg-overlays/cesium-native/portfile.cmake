@@ -17,6 +17,16 @@ vcpkg_from_github(
         HEAD_REF main
 )
 
+# cesium-native only auto-enables its wasm code paths (disabling curl / httplib /
+# asmjit) when CMAKE_TOOLCHAIN_FILE is literally "Emscripten.cmake" — which is
+# true for their `emcmake` CI, but NOT here: as a vcpkg port the toolchain is
+# vcpkg.cmake (chainloading Emscripten). So force CESIUM_TARGET_WASM on the wasm
+# triplet to reproduce what their emscripten build does.
+set(CESIUM_WASM_OPTIONS "")
+if(VCPKG_TARGET_ARCHITECTURE STREQUAL "wasm32")
+    set(CESIUM_WASM_OPTIONS -DCESIUM_TARGET_WASM=ON)
+endif()
+
 # cesium-native doesn't provide a convenient way to turn off
 # warning-as-error, but compiling with clang can produce a spew of
 # errors
@@ -26,6 +36,7 @@ vcpkg_cmake_configure(
         OPTIONS
         -DCESIUM_USE_EZVCPKG=OFF
         --compile-no-warning-as-error
+        ${CESIUM_WASM_OPTIONS}
 )
 
 vcpkg_cmake_install()

@@ -35,6 +35,8 @@ constexpr uint32_t SORT_THREADS_PER_WORKGROUP =
 constexpr uint32_t SORT_ELEMENTS_PER_THREAD = 8;
 constexpr uint32_t SORT_ELEMENTS_PER_WORKGROUP =
 	SORT_THREADS_PER_WORKGROUP * SORT_ELEMENTS_PER_THREAD;
+// Scatter's per-digit thread bitmask: one u32 word per 32 threads.
+constexpr uint32_t SORT_MASK_WORDS = SORT_THREADS_PER_WORKGROUP / 32;
 // 4-bit digits: 16 buckets per workgroup in blockSums.
 constexpr uint32_t SORT_BUCKET_COUNT = 16;
 
@@ -111,8 +113,10 @@ graphics::ComputePipelineKeyDescriptor specialize_histogram_pipeline(
 		.shader = shaders.loadPersistent(
 			"engine://shaders/sort/radix/histogram.wgsl")
 	};
-	// ELEMENTS_PER_WORKGROUP derives itself in the shader; the digit position
-	// is baked per pipeline, one pipeline per 4-bit pass.
+	// The digit position is baked per pipeline, one pipeline per 4-bit pass.
+	// ELEMENTS_PER_WORKGROUP is passed explicitly rather than derived in-shader:
+	// derived override constants are the one place Chrome's Tint and native Dawn
+	// could evaluate differently, so pin it to one authoritative CPU value.
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "radix_histogram",
 		.layout = { RadixSortHistogramBindGroup::LAYOUT },
@@ -139,6 +143,10 @@ graphics::ComputePipelineKeyDescriptor specialize_histogram_pipeline(
 				.key = "ELEMENTS_PER_THREAD",
 				.value = SORT_ELEMENTS_PER_THREAD
 			},
+			wgpu::ConstantEntry{
+				.key = "ELEMENTS_PER_WORKGROUP",
+				.value = SORT_ELEMENTS_PER_WORKGROUP
+			},
 		}
 	};
 }
@@ -151,7 +159,10 @@ graphics::ComputePipelineKeyDescriptor specialize_scatter_pipeline(
 		.shader = shaders.loadPersistent(
 			"engine://shaders/sort/radix/scatter.wgsl")
 	};
-	// ELEMENTS_PER_WORKGROUP and MASK_WORDS derive themselves in the shader.
+	// ELEMENTS_PER_WORKGROUP and MASK_WORDS are passed explicitly rather than
+	// derived in-shader: derived override constants are the one place Chrome's
+	// Tint and native Dawn could evaluate differently, so pin them to one
+	// authoritative CPU value.
 	// The first pass synthesizes values from GID instead of reading
 	// inputValues; the last pass may skip the key write when only values are
 	// consumed afterwards.
@@ -188,6 +199,14 @@ graphics::ComputePipelineKeyDescriptor specialize_scatter_pipeline(
 			wgpu::ConstantEntry{
 				.key = "ELEMENTS_PER_THREAD",
 				.value = SORT_ELEMENTS_PER_THREAD
+			},
+			wgpu::ConstantEntry{
+				.key = "ELEMENTS_PER_WORKGROUP",
+				.value = SORT_ELEMENTS_PER_WORKGROUP
+			},
+			wgpu::ConstantEntry{
+				.key = "MASK_WORDS",
+				.value = SORT_MASK_WORDS
 			},
 		}
 	};
@@ -361,6 +380,13 @@ void sort(DrawContext& draw,
 	OP_CHECK(bitCount % 8 == 0 && bitCount > 0 && bitCount <= 32 &&
 		"bitCount must be 8, 16, 24 or 32");
 
+	// One compute pass for the whole sort: all dependent dispatches (histogram
+	// -> scan -> scatter, ping-ponging per digit) share it. WebGPU auto-inserts
+	// the storage barriers between consecutive dispatches WITHIN a pass. We do
+	// this rather than a pass-per-dispatch because Chrome's Dawn mishandles the
+	// cross-pass barriers (same class of bug as its compute->indirect hazard) —
+	// separate passes left the sort output unsorted in-browser. This intra-pass
+	// form is what kishimisu's browser-proven WebGPU radix sort uses.
 	wgpu::ComputePassEncoder passEncoder = draw.beginProfiledComputePass({
 		.label = "radix_sort",
 	});

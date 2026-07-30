@@ -59,10 +59,12 @@ math::Ray make_ray(const Viewport& viewport,
 Transform GlobeCameraController::update(const Transform& transform,
 	const CameraControllerInput& input)
 {
+	// TODO: rethink this.
 	// If target is at ellipsoid's center, math::Ellipsoid::normalAt's
 	// glm::normalize will return NaN.
 	if (distance <= 0.0 || target == glm::dvec3{ 0.0 })
 	{
+		OP_LOG_WARN("Globe controller needs a valid geodetic position");
 		return transform;
 	}
 

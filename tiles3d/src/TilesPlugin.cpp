@@ -19,7 +19,11 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumAsync/GunzipAssetAccessor.h>
 #include <CesiumAsync/IAssetAccessor.h>
+#ifdef __EMSCRIPTEN__
+#include "tiles3d/detail/FetchAssetAccessor.hpp" // curl isn't built for wasm
+#else
 #include <CesiumCurl/CurlAssetAccessor.h>
+#endif
 #include <CesiumGeometry/OrientedBoundingBox.h>
 
 #include "core/Log.hpp"
@@ -284,7 +288,11 @@ void TilesPlugin::build(engine::Engine& engine)
 				std::make_shared<TaskProcessor>(threadPool)),
 			// TODO: understand gunzip accessor.
 			.assetAccessor = std::make_shared<CesiumAsync::GunzipAssetAccessor>(
+#ifdef __EMSCRIPTEN__
+				std::make_shared<FetchAssetAccessor>()),
+#else
 				std::make_shared<CesiumCurl::CurlAssetAccessor>()),
+#endif
 		});
 
 	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets)

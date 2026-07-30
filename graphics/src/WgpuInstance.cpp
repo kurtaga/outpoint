@@ -32,7 +32,13 @@ Surface WgpuInstance::createSurface(SurfaceWindowHandle handle)
 {
 	wgpu::SurfaceDescriptor desc{};
 
-#ifdef _WIN32
+#if defined(__EMSCRIPTEN__)
+	// On the web the surface targets an HTML canvas by CSS selector, not an OS
+	// window handle. Our page (and the GLFW port) use a canvas with id="canvas".
+	wgpu::EmscriptenSurfaceSourceCanvasHTMLSelector src{};
+	src.selector = "#canvas";
+	desc.nextInChain = &src;
+#elif defined(_WIN32)
 	wgpu::SurfaceSourceWindowsHWND src{};
 	src.hwnd = handle.window;
 	src.hinstance = handle.display;
