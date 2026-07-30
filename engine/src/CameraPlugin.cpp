@@ -4,7 +4,6 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "graphics/Viewport.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -43,63 +42,37 @@ void extract_cameras(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	// Synced active cameras (RenderEntity = they've been mirrored to render).
-	for (auto [mainEntity, camera, rendersTo, projection, transform, renderEntity] :
-		mainRegistry.view<ActiveCamera, Camera, Relation<RendersTo>,
+	renderRegistry.clear<View>();
+
+	for (auto [mainEntity, camera, viewport,
+		projection, transform, renderEntity] :
+		mainRegistry.view<ActiveCamera, Camera, Viewport,
 			PerspectiveProjection, GlobalTransform, RenderEntity>().each())
 	{
-		// The window the camera renders to must be synced too.
-		const auto* targetRender =
-			mainRegistry.try_get<RenderEntity>(rendersTo.target);
-		if (!targetRender)
-		{
-			continue;
-		}
 
-		const entt::entity cameraRender = renderEntity.entity;
-		const entt::entity windowRender = targetRender->entity;
-
-		if (!renderRegistry.all_of<Relation<RendersTo>>(cameraRender))
-		{
-			renderRegistry
-				.emplace<Relation<RendersTo>>(cameraRender, windowRender);
-		}
-
-		renderRegistry.emplace_or_replace<ExtractedCamera>(cameraRender,
+		renderRegistry.emplace_or_replace<ExtractedCamera>(renderEntity,
 			ExtractedCamera{ .order = camera.order });
-
-		// Need the target window's pixel size for the viewport / aspect.
-		const auto* extractedWindow =
-			renderRegistry.try_get<ExtractedWindow>(windowRender);
-		if (!extractedWindow)
-		{
-			continue;
-		}
-
-		const graphics::Viewport pixelsViewport =
-			graphics::Viewport::fromNormalized(
-				camera.viewport.x,
-				camera.viewport.y,
-				camera.viewport.width,
-				camera.viewport.height,
-				extractedWindow->width,
-				extractedWindow->height
-				);
 
 		const glm::dvec3 position = glm::dvec3(transform.matrix[3]);
 		const glm::mat3 rotationMatrix = glm::mat3(transform.matrix);
 
-		const glm::mat4 viewToClipMatrix =
-			projection.toMatrix(pixelsViewport.aspectRatio());
+		if (viewport.width > 0 && viewport.height > 0)
+		{
+			const float aspectRatio = static_cast<float>(viewport.width) /
+				static_cast<float>(viewport.height);
 
-		renderRegistry.emplace_or_replace<View>(cameraRender, View{
-			.position = position,
-			.viewRotationToWorld = rotationMatrix,
-			.viewToClip = viewToClipMatrix,
-			.nearPlane = projection.nearPlane,
-			.viewport = pixelsViewport,
-			.clearColor = camera.clearColor,
-		});
+			const glm::mat4 viewToClipMatrix = projection.toMatrix(aspectRatio);
+
+			renderRegistry.emplace_or_replace<View>(renderEntity, View{
+				.position = position,
+				.viewRotationToWorld = rotationMatrix,
+				.viewToClip = viewToClipMatrix,
+				.nearPlane = projection.nearPlane,
+				.width = viewport.width,
+				.height = viewport.height,
+				.clearColor = camera.clearColor,
+			});
+		}
 	}
 }
 
@@ -122,7 +95,10 @@ void CameraPlugin::build(Engine& engine)
 	engine.registry<Main>().on_construct<Camera>()
 		.connect<&sync_camera>();
 
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<Viewport>);
+	OP_ADD_SYSTEM(Render, Extract, extract::relation<RendersTo>);
 	OP_ADD_SYSTEM(Render, Extract, extract_cameras);
+
 }
 
 } // namespace engine

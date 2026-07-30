@@ -14,19 +14,9 @@
 #include "engine/WindowPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "engine/UiPlugin.hpp"
-#include "graphics/Viewport.hpp"
 
 namespace engine
 {
-
-// TODO: currently we use these to avoid camera controller
-// moving the camera, when user interacts with UI.
-// Think about a possibly better solution.
-inline const KeyState DEFAULT_KEY_STATE{};
-inline const MouseButtonState DEFAULT_MOUSE_BUTTON_STATE{};
-inline const MouseMotion DEFAULT_MOUSE_MOTION{};
-inline const MouseScroll DEFAULT_MOUSE_SCROLL{};
 
 struct CameraControllerInput
 {
@@ -37,8 +27,9 @@ struct CameraControllerInput
 	const MouseMotion& mouseMotion;
 	const MouseScroll& mouseScroll;
 
+	Viewport viewport;
+	
 	glm::mat4 viewToClip{ 1.0f };
-	graphics::Viewport viewport;
 };
 
 template<typename Type>
@@ -58,61 +49,56 @@ void update_camera_controllers(entt::registry& registry)
 	const MouseScroll& mouseScroll = registry.ctx().get<MouseScroll>();
 	const double dtSec = registry.ctx().get<core::Time>().deltaSec();
 
-	// NOTE: iterate by entity, not via .each() as a stateless component
-	// is not stored by entt as an optimization (ETO).
-	// Iterating by entity works whether ControllerType is empty or carries state.
-	for (const entt::entity entity :
-		registry.view<Relation<RendersTo>, ControllerType, Transform,
-			PerspectiveProjection, Camera>())
+	// FIXME: ControllerType could be an empty component or not.
+	// Iterate by entity as a empty components are not
+	// stored by entt (ETO optimization).
+	// Iterating by entity works whether ControllerType is empty or not.
+	// Then use "if constexpr (std::is_empty_v<ControllerType>)".
+	for (auto&& [entity, controller, viewport, projection,
+		transform, rendersTo] :
+		registry.view<ControllerType, Viewport, PerspectiveProjection,
+			Transform, Relation<RendersTo>>().each())
 	{
-		const Relation<RendersTo>& rendersTo =
-			registry.get<Relation<RendersTo>>(entity);
-
 		const Window& window = registry.get<Window>(rendersTo);
 		if (!window.isFocused)
 		{
 			continue;
 		}
 
-		const auto* capture = registry.try_get<UiInputCapture>(rendersTo);
-		const bool uiWantsMouse = capture && capture->wantsMouse;
-		const bool uiWantsKeyboard = capture && capture->wantsKeyboard;
+		const auto* inputCaptured = registry.try_get<InputCaptured>(rendersTo);
+		const bool isMouseCaptured =
+			inputCaptured && inputCaptured->isMouseCaptured;
+		const bool isKeyboardCaptured =
+			inputCaptured && inputCaptured->isKeyboardCaptured;
 
-		const Camera& camera = registry.get<Camera>(entity);
+		// Only control the camera whose viewport is currently
+		// under the cursor.
+		// This supports split-screen camera controlling.
+		if (!viewport.contains(mouseMotion.x, mouseMotion.y))
+		{
+			continue;
+		}
 
-		const graphics::Viewport viewport = graphics::Viewport::fromNormalized(
-			camera.viewport.x, camera.viewport.y,
-			camera.viewport.width, camera.viewport.height,
-			window.platform.width(), window.platform.height());
-
-		const PerspectiveProjection& projection =
-			registry.get<PerspectiveProjection>(entity);
-		const Transform& transform = registry.get<Transform>(entity);
+		OP_CHECK(!viewport.isEmpty() && "Viewport is empty");
+		// Viewport is not empty, thus viewport height is not 0,
+		// thus aspect ratio is valid.
+		const float aspectRatio = *viewport.aspectRatio();
+		// TODO: we are computing view to clip matrix twice (also in
+		// extract_cameras system).
+		const glm::mat4 viewToClip = projection.toMatrix(aspectRatio);
 
 		const CameraControllerInput input{
 			dtSec,
-			uiWantsKeyboard ? DEFAULT_KEY_STATE : keyState,
-			uiWantsMouse ? DEFAULT_MOUSE_BUTTON_STATE : mouseButtonState,
-			uiWantsMouse ? DEFAULT_MOUSE_MOTION : mouseMotion,
-			uiWantsMouse ? DEFAULT_MOUSE_SCROLL : mouseScroll,
-			projection.toMatrix(viewport.aspectRatio()),
+			isKeyboardCaptured ? DEFAULT_KEY_STATE : keyState,
+			isMouseCaptured ? DEFAULT_MOUSE_BUTTON_STATE : mouseButtonState,
+			isMouseCaptured ? DEFAULT_MOUSE_MOTION : mouseMotion,
+			isMouseCaptured ? DEFAULT_MOUSE_SCROLL : mouseScroll,
 			viewport,
+			viewToClip,
 		};
 
-		// Replace so that on_update<Transform> fires,
-		// which TransformPlugin observes to recompute GlobalTransform.
-		if constexpr (std::is_empty_v<ControllerType>)
-		{
-			// Empty component is not stored by entt (ETO),
-			// so build a throwaway ControllerType{}.
-			registry.replace<Transform>(entity,
-				ControllerType{}.update(transform, input));
-		}
-		else
-		{
-			registry.replace<Transform>(entity,
-				registry.get<ControllerType>(entity).update(transform, input));
-		}
+		registry.replace<Transform>(entity,
+			controller.update(transform, input));
 	}
 }
 

@@ -54,7 +54,8 @@ void extract_windows(entt::registry& renderRegistry)
 				.width = window.platform.width(),
 				.height = window.platform.height(),
 				.isPrimary = isPrimary,
-				.isMinimized = window.platform.isMinimized()
+				.isMinimized = window.platform.isMinimized(),
+				.clearColor = window.clearColor,
 			});
 	}
 }

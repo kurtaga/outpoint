@@ -40,8 +40,6 @@ public:
 	Device(Device&& other)  noexcept = default;
 	Device& operator=(Device&& other)  noexcept = default;
 
-	explicit operator wgpu::Device&() noexcept { return device_; }
-
 	[[nodiscard]] wgpu::Buffer createBuffer(
 		const wgpu::BufferDescriptor& descriptor);
 	
@@ -88,6 +86,8 @@ public:
 	[[nodiscard]] bool hasFeature(wgpu::FeatureName feature) const;
 
 	[[nodiscard]] wgpu::Queue& queue() noexcept { return queue_; }
+	
+	wgpu::Device& wgpu() noexcept { return device_; }
 
 private:
 	void requestDevice(WgpuInstance& instance,

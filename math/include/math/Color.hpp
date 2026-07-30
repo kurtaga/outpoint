@@ -26,9 +26,19 @@ struct Color
 
     static constexpr Color fromHex(uint32_t hex)
     {
-        return fromRgb(static_cast<uint8_t>((hex >> 16) & 0xFF),
-                   static_cast<uint8_t>((hex >>  8) & 0xFF),
-                   static_cast<uint8_t>((hex >>  0) & 0xFF));
+        return fromRgb(
+        	static_cast<uint8_t>((hex >> 16) & 0xFF),
+            static_cast<uint8_t>((hex >>  8) & 0xFF),
+            static_cast<uint8_t>((hex >>  0) & 0xFF));
+    }
+
+	static constexpr Color fromHexa(uint32_t hexa)
+    {
+    	return fromRgba(
+    		static_cast<uint8_t>((hexa >> 24) & 0xFF),
+    		static_cast<uint8_t>((hexa >> 16) & 0xFF),
+			static_cast<uint8_t>((hexa >>  8) & 0xFF),
+			static_cast<uint8_t>((hexa >>  0) & 0xFF));
     }
 
     [[nodiscard]] constexpr uint32_t pack() const

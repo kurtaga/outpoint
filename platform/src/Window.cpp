@@ -32,6 +32,9 @@ Window::Window(const WindowDescriptor& descriptor)
     glfwWindowHint(GLFW_RESIZABLE, descriptor.isResizable
     	? GLFW_TRUE
     	: GLFW_FALSE);
+    glfwWindowHint(GLFW_DECORATED, descriptor.isDecorated
+    	? GLFW_TRUE
+    	: GLFW_FALSE);
 
     window_ = glfwCreateWindow(
         static_cast<int>(width_),

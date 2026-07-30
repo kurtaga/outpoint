@@ -3,7 +3,7 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include "math/Rect.hpp"
+#include "math/Rectangle.hpp"
 #include "math/Color.hpp"
 #include "engine/Relation.hpp"
 #include "engine/ViewPlugin.hpp"
@@ -18,9 +18,6 @@ struct Camera
 	// Integer to allow negative values for ordering.
 	int32_t order = 0;
 
-	// Normalized viewport.
-	math::Rect viewport{ 0.0f, 0.0f, 1.0f, 1.0f };
-
 	math::Color clearColor{};
 };
 
@@ -28,7 +25,6 @@ struct ActiveCamera
 {
 };
 
-// Relation tag.
 struct RendersTo
 {
 };
@@ -38,6 +34,9 @@ struct RelationTraits<RendersTo>
 {
 	static constexpr bool multi_source = true;
 };
+
+// Set by BlitPlugin.
+using Viewport = math::Rectangle<uint32_t>; // holds resolution
 
 struct PerspectiveProjection
 {

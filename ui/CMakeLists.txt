@@ -1,6 +1,6 @@
 add_library(ui STATIC
-    src/detail/ImGuiContextLifetime.cpp
-    src/Overlay.cpp
+    src/UiPlugin.cpp
+    src/Widgets.cpp
 )
 
 target_include_directories(ui PUBLIC include)
@@ -10,5 +10,9 @@ target_include_directories(ui PUBLIC include)
 # Technically we could not explicitly specify Dawn and GLFW and it would
 # work due to transitive propagation.
 target_link_libraries(ui
-    PUBLIC imgui::imgui dawn::webgpu_dawn core
+    PUBLIC engine imgui::imgui dawn::webgpu_dawn
     PRIVATE glfw)
+
+# Escaped quotes so the macro is a C++ string literal.
+target_compile_definitions(ui PRIVATE
+    "OP_UI_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")

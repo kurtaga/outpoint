@@ -84,6 +84,7 @@ struct WindowDescriptor
     std::string title = "";
 
     bool isResizable = true;
+    bool isDecorated = true;
 };
 
 class Window
@@ -99,8 +100,6 @@ public:
     // Moveable.
     Window(Window&& other) noexcept;
     Window& operator=(Window&& other) noexcept;
-
-	operator GLFWwindow*() const noexcept { return window_; }
 
     // Check if window should close.
     [[nodiscard]] bool shouldClose() const noexcept;
@@ -121,20 +120,24 @@ public:
 
 	[[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
 
-	// TODO: remove/redo.
-	// Raw GLFW handle, e.g. for ImGui_ImplGlfw_InitForOther.
-
     // Getters.
     [[nodiscard]] uint32_t width() const noexcept
         { return width_; }
+
     [[nodiscard]] uint32_t height() const noexcept
         { return height_; }
+
     [[nodiscard]] std::pair<uint32_t, uint32_t> size() const noexcept
         { return { width_, height_ }; }
+
     [[nodiscard]] const std::string& title() const noexcept
         { return title_; }
+
     [[nodiscard]] std::span<const WindowEvent> events() const noexcept
         { return events_; }
+
+	[[nodiscard]] GLFWwindow* glfw() const { return window_; }
+
    
 private:
     void setupCallbacks();

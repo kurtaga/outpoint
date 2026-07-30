@@ -19,14 +19,16 @@
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
-#include "engine/PointCloudPanel.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/BlitPlugin.hpp"
-#include "engine/UiPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/Relation.hpp"
+
+#include "ui/UiPlugin.hpp"
+#include "ui/Widgets.hpp"
+#include "ui/detail/IconsLucide.h"
 
 #include "tiles3d/TilesPlugin.hpp"
 
@@ -117,6 +119,7 @@ void frame_camera_on_tileset(entt::registry& registry,
 		glm::dvec3(tilesetTransform.matrix * glm::dvec4(bounds.center, 1.0));
 	const double radius = bounds.radius;
 
+	int index = 0;
 	for (auto [camera, projection, globe, frames] :
 		registry.view<ActiveCamera, PerspectiveProjection,
 			GlobeCameraController, FramesTileset>().each())
@@ -130,20 +133,82 @@ void frame_camera_on_tileset(entt::registry& registry,
 		// Back off far enough to fit the bounding sphere, with a little margin.
 		globe.distance = 1.3 * radius /
 			glm::sin(0.5 * static_cast<double>(projection.verticalFov));
-		globe.yawDeg = 0.0f;    // face north
-		globe.pitchDeg = 90.0f; // straight-down (nadir) view
+
+		// Vary the angle per camera so split-screen views differ: first camera
+		// is a straight-down nadir, subsequent ones are yawed and tilted.
+		globe.yawDeg = index * 45.0f;
+		globe.pitchDeg = 90.0f - index * 35.0f;
 
 		// Reverse-Z with an infinite far plane: keep the near plane small so
 		// flying close to the cloud doesn't clip it.
 		projection.nearPlane = 1.0f;
+
+		++index;
 	}
+}
+
+// Point cloud settings panel. The panel being open means "render point clouds":
+// closing it removes PointCloudSettings (see the panel's onClose), and
+// extract::drop mirrors that removal to the render world. Kernel has no enable
+// checkbox (the panel itself is the switch); Surface Interpolation is an optional
+// sub-feature within the settings.
+void draw_point_cloud_panel(entt::registry& registry, entt::entity camera)
+{
+	if (!registry.all_of<PointCloudSettings>(camera))
+	{
+		return; // being closed this frame; nothing to edit
+	}
+	PointCloudSettings& settings = registry.get<PointCloudSettings>(camera);
+
+	static const char* const shapeItems[] = { "Square", "Disk" };
+
+	ui::begin_section("Kernel");
+	if (ui::begin_properties("pc_kernel"))
+	{
+		int shape = static_cast<int>(settings.kernel.shape);
+		ui::property_combo("Shape", &shape, shapeItems, 2);
+		settings.kernel.shape = static_cast<PointKernelShape>(shape);
+
+		ui::property_slider("Size", &settings.kernel.size, 0.0f, 0.5f, "%.3f");
+		ui::property_slider("Growth", &settings.kernel.distanceSizeGrowth,
+			0.0f, 0.01f, "%.4f");
+		ui::end_properties();
+	}
+	ui::end_section();
+
+	// Interpolation keeps its own cache so its values survive being switched off.
+	static SurfaceInterpolation interpolationCache{};
+	if (settings.interpolation)
+	{
+		interpolationCache = *settings.interpolation;
+	}
+	bool surfaceEnabled = settings.interpolation.has_value();
+
+	ui::begin_category("Surface Interpolation", &surfaceEnabled);
+	if (ui::begin_properties("pc_interp"))
+	{
+		ui::property_slider("Depth", &interpolationCache.depthThreshold,
+			0.0f, 0.01f, "%.4f");
+		ui::property_slider("Falloff", &interpolationCache.falloff,
+			0.0f, 20.0f, "%.1f");
+		ui::end_properties();
+	}
+	ui::end_category();
+
+	settings.interpolation = surfaceEnabled
+		? std::optional<SurfaceInterpolation>(interpolationCache)
+		: std::nullopt;
 }
 
 void setup_scene(entt::registry& registry)
 {
 	// WindowPlugin already spawned the primary window; use it for the main view.
 	const entt::entity window = registry.view<PrimaryWindow>().front();
-	
+
+	// Primary window hosts the UI; window2 stays pure rendering (no marker).
+	// Fonts come from the ui module's own assets (ui://), so nothing to set.
+	registry.emplace<ui::UiSettings>(window);
+
 	// Frame the cameras on the tileset once its bounds are published.
 	registry.ctx().get<entt::dispatcher>()
 		.sink<tiles3d::TilesetLoadedEvent>()
@@ -151,11 +216,12 @@ void setup_scene(entt::registry& registry)
 
 	const entt::entity camera = registry.create();
 	registry.emplace<Camera>(camera,
-		Camera{ .clearColor = math::Color::fromHex(0x0c0c0d) });
+		Camera{ .clearColor = math::Color::fromHex(0x111113) });
+	registry.emplace<Relation<RendersTo>>(camera, window);
+	registry.emplace<ui::UiPresent>(camera); // present as an image in the UI
 	registry.emplace<ActiveCamera>(camera);
 	registry.emplace<PerspectiveProjection>(camera);
 	registry.emplace<Transform>(camera);
-	registry.emplace<Relation<RendersTo>>(camera, window);
 	registry.emplace<GlobeCameraController>(camera);
 	registry.emplace<EdlSettings>(camera);
 	// Disk splats, interpolated (blended into a smooth surface).
@@ -168,35 +234,56 @@ void setup_scene(entt::registry& registry)
 		});
 	registry.emplace<GaussianSplatSettings>(camera);
 
+	// Register the sidebar panels the app provides (the ui module draws them).
+	// The panel captures its camera so it can add/remove PointCloudSettings.
+	const entt::entity pointCloudPanel = registry.create();
+	registry.emplace<ui::Panel>(pointCloudPanel, ui::Panel{
+		.title = ICON_LC_BOX "  Point Cloud###point_cloud",
+		.draw = [camera](entt::registry& reg)
+		{
+			draw_point_cloud_panel(reg, camera);
+		},
+		.onClose = [camera](entt::registry& reg)
+		{
+			reg.remove<PointCloudSettings>(camera); // closing = stop rendering
+		} });
+
 	const entt::entity window2 = registry.create();
 	registry.emplace<WindowDescriptor>(window2,
 		WindowDescriptor{ .title = "Outpoint Point Cloud" });
-	registry.emplace<UiSettings>(window2,
-		UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
-
-	// UI chrome on the window: a top menu bar and a right-edge properties
-	// sidebar. Panels are content widgets pushed into the sidebar (no floating
-	// windows); the per-type systems are registered in App::run.
-	registry.emplace<MenuBar>(window2);
-	auto& sidebar = registry.emplace<Sidebar>(window2);
-	sidebar.widgets.push_back(
-		[](entt::registry& registry, entt::entity window)
-		{
-			PointCloudPanel{}.build(registry, window);
-		});
-
+	//
+	// // Split-screen on window2: camera2 = left half, camera3 = right half.
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2,
 		Camera{ .clearColor = math::Color::fromHex(0x0c0c0d) });
+	registry.emplace<Relation<RendersTo>>(camera2, window2);
+	registry.emplace<BlitPresent>(camera2,
+		BlitPresent{ .normalizedViewport = math::Rectangle{ 0.0f, 0.0f, 0.5f, 1.0f } }); // left half
 	registry.emplace<ActiveCamera>(camera2);
 	registry.emplace<PerspectiveProjection>(camera2);
 	registry.emplace<Transform>(camera2);
-	registry.emplace<Relation<RendersTo>>(camera2, window2);
 	registry.emplace<GlobeCameraController>(camera2);
-	// Disk splats, simple pass.
 	registry.emplace<EdlSettings>(camera2);
-	// Disk splats, interpolated (blended into a smooth surface).
 	registry.emplace<PointCloudSettings>(camera2,
+		PointCloudSettings{
+			.kernel = {
+				.shape = PointKernelShape::Square
+			},
+			.interpolation = SurfaceInterpolation{}
+		});
+
+	const entt::entity camera3 = registry.create();
+	registry.emplace<Camera>(camera3,
+		Camera{ .clearColor = math::Color::fromHex(0x0c0c0d) });
+	registry.emplace<Relation<RendersTo>>(camera3, window2);
+	registry.emplace<BlitPresent>(camera3,
+		BlitPresent{ .normalizedViewport = math::Rectangle{ 0.5f, 0.0f, 0.5f, 1.0f } }); // right half
+	registry.emplace<ActiveCamera>(camera3);
+	registry.emplace<PerspectiveProjection>(camera3);
+	registry.emplace<Transform>(camera3);
+	registry.emplace<GlobeCameraController>(camera3);
+	registry.emplace<EdlSettings>(camera3);
+	registry.emplace<PointCloudSettings>(camera3,
 		PointCloudSettings{
 			.kernel = {
 				.shape = PointKernelShape::Square
@@ -229,8 +316,11 @@ void setup_scene(entt::registry& registry)
 	});
 
 	// Each camera frames its own tileset: primary → splats, secondary → points.
-	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
+	// camera2 and camera3 both frame the point cloud (split-screen), each at a
+	// different angle (see frame_camera_on_tileset).
+	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset2 });
 	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
+	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset });
 }
 
 } // anonymous namespace
@@ -253,16 +343,17 @@ void App::run()
 		.primaryWindowDescriptor = WindowDescriptor{
 		.width = 1600,
 		.height = 800,
-		.title = "Outpoint Gaussian Splat",
+		.title = "Outpoint",
+		.isDecorated = true,
+		.clearColor = math::Color::fromHex(0x0A0A0B)
 		}});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
 	engine.addPlugin(ExtractPlugin{});
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
-	engine.addPlugin(BlitPlugin{});
-	engine.addPlugin(UiPlugin{});
 	engine.addPlugin(CameraPlugin{});
+	engine.addPlugin(BlitPlugin{});
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
@@ -270,11 +361,7 @@ void App::run()
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
-
-	// MenuBar before Sidebar so the sidebar's fixed height accounts for the
-	// menu bar (it reads the viewport work area the menu bar reserves).
-	panels::add<MenuBar>(engine);
-	panels::add<Sidebar>(engine);
+	engine.addPlugin(ui::UiPlugin{});
 
 	OP_ADD_SYSTEM(Main, Startup, setup_scene);
 

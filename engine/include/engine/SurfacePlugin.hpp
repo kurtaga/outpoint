@@ -7,6 +7,7 @@
 
 #include "platform/Window.hpp"
 #include "graphics/Surface.hpp"
+#include "math/Color.hpp"
 
 namespace engine
 {
@@ -22,6 +23,8 @@ struct ExtractedWindow
 
 	bool isPrimary = false;
 	bool isMinimized = false;
+
+	math::Color clearColor{};
 };
 
 struct WindowSurface

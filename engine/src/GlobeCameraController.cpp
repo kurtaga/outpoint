@@ -7,7 +7,6 @@
 
 #include "math/Ellipsoid.hpp"
 #include "math/Ray.hpp"
-#include "graphics/Viewport.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/CameraControllerPlugin.hpp"
 
@@ -29,13 +28,17 @@ glm::dvec3 ndc_to_view(const glm::dmat4& clipToView, const glm::dvec3& ndc)
 	return glm::dvec3(view) / view.w; // homogeneous divide!
 }
 
-math::Ray make_ray(const graphics::Viewport& viewport,
+math::Ray make_ray(const Viewport& viewport,
 	const glm::mat4& viewToClip, float px, float py)
 {
 	const glm::dmat4 clipToView = glm::inverse(glm::dmat4(viewToClip));
 
-	const glm::vec2 normalizedPixel =
-		viewport.toNormalizedPixel(px, py);
+	const glm::vec2 normalizedPixel{
+		(px - static_cast<float>(viewport.x)) /
+			static_cast<float>(viewport.width),
+		(py - static_cast<float>(viewport.y)) /
+			static_cast<float>(viewport.height),
+	};
 
 	const glm::dvec2 ndc2d{ 2.0 * normalizedPixel.x - 1.0,
 		1.0 - 2.0 * normalizedPixel.y };

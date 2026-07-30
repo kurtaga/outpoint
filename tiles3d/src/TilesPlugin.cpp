@@ -57,19 +57,12 @@ struct CesiumTileset
 };
 
 std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
-	entt::registry& registry, const engine::PerspectiveProjection& projection,
-	const engine::GlobalTransform& transform,
-	const engine::Relation<engine::RendersTo>& rendersTo)
+	const engine::Viewport& viewport,
+	const engine::PerspectiveProjection& projection,
+	const engine::GlobalTransform& transform)
 {
-	const engine::Window* window =
-		registry.try_get<engine::Window>(rendersTo.target);
-	if (!window)
-	{
-		return std::nullopt; // skip, not rendering to any window
-	}
-
-	const double width = window->platform.width();
-	const double height = window->platform.height();
+	const double width = viewport.width;
+	const double height = viewport.height;
 	if (width <= 0.0 || height <= 0.0)
 	{
 		return std::nullopt; // skip, window most likely minimized
@@ -123,20 +116,20 @@ void add_tileset_bounds(entt::registry& registry)
 
 void update_tilesets(entt::registry& registry)
 {
-	registry.ctx().get<CesiumTilesetServices>().asyncSystem.dispatchMainThreadTasks();
+	registry.ctx().get<CesiumTilesetServices>()
+		.asyncSystem.dispatchMainThreadTasks();
 
 	// TODO: possibly make each view its own view group.
 	// However this has some trade offs, has to be researched more.
 
 	// Gather all view states from all cameras.
 	std::vector<Cesium3DTilesSelection::ViewState> allViewStates;
-	for (const auto [cameraEntity, projection, transform, rendersTo] :
-		registry.view<engine::ActiveCamera, engine::PerspectiveProjection,
-			engine::GlobalTransform, engine::Relation<engine::RendersTo>>()
-				.each())
+	for (const auto [cameraEntity, viewport, projection, transform] :
+		registry.view<engine::ActiveCamera, engine::Viewport,
+			engine::PerspectiveProjection, engine::GlobalTransform>().each())
 	{
 		if (const std::optional<Cesium3DTilesSelection::ViewState> viewState =
-			to_view_state(registry, projection, transform, rendersTo))
+			to_view_state(viewport, projection, transform))
 		{
 			allViewStates.push_back(*viewState);
 		}

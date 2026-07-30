@@ -2,16 +2,20 @@
 
 #include <array>
 #include <optional>
+#include <unordered_set>
 
 #include <entt/entt.hpp>
 #include <webgpu/webgpu_cpp.h>
 
 #include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/SurfacePlugin.hpp"
 #include "core/Assets.hpp"
 #include "engine/RenderPlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
+#include "engine/WindowPlugin.hpp"
 #include "engine/Type.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/GpuProfiler.hpp"
@@ -55,28 +59,35 @@ struct BlitBindGroup
 	wgpu::BindGroup bindGroup;
 };
 
-graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
-	entt::registry& registry, wgpu::TextureFormat colorFormat)
+void compute_blit_viewport(entt::registry& registry)
 {
-	const graphics::ShaderModuleKey shader{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent("engine://shaders/post_process/blit.wgsl") };
+	for (auto [entity, rendersTo, blitRegion] :
+		registry.view<Relation<RendersTo>, BlitPresent>().each())
+	{
+		const auto* window = registry.try_get<Window>(rendersTo);
 
-	return graphics::RenderPipelineKeyDescriptor{
-		.label = "blit",
-		.layout = { BlitBindGroup::LAYOUT },
-		.vertex = {
-			.shader = shader,
-			.entryPoint = "vertex",
-		},
-		.fragment = graphics::FragmentState{
-			.shader = shader,
-			.entryPoint = "fragment",
-			.colorTargets = {
-				graphics::ColorTargetState{ .format = colorFormat },
-			},
-		},
-	};
+		// TODO: take into account minimized and overlapped windows.
+		if (!window)
+		{
+			continue;
+		}
+
+		const uint32_t windowWidth = window->platform.width();
+		const uint32_t windowHeight = window->platform.height();
+
+		const Viewport viewport{
+			.x = static_cast<uint32_t>(static_cast<float>(windowWidth) *
+				blitRegion.normalizedViewport.x),
+			.y = static_cast<uint32_t>(static_cast<float>(windowHeight) *
+				blitRegion.normalizedViewport.y),
+			.width = static_cast<uint32_t>(static_cast<float>(windowWidth) *
+				blitRegion.normalizedViewport.width),
+			.height = static_cast<uint32_t>(static_cast<float>(windowHeight) *
+				blitRegion.normalizedViewport.height),
+		};
+
+		registry.emplace_or_replace<Viewport>(entity, viewport);
+	}
 }
 
 void prepare_blit_bind_groups(entt::registry& registry)
@@ -85,7 +96,10 @@ void prepare_blit_bind_groups(entt::registry& registry)
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 	const wgpu::Sampler& sampler = registry.ctx().get<BlitSampler>().sampler;
 
-	for (auto [entity, colorTarget] : registry.view<ViewColorTargets>().each())
+	// Only blit-presented cameras (those with a BlitPresent component) get a bind
+	// group; other presenters (e.g. the UI panel) show the texture themselves.
+	for (auto [entity, colorTarget, blit] :
+		registry.view<ViewColorTargets, BlitPresent>().each())
 	{
 		if (auto* existing = registry.try_get<BlitBindGroup>(entity);
 			existing &&
@@ -113,31 +127,75 @@ void prepare_blit_bind_groups(entt::registry& registry)
 	}
 }
 
-void post_process_blit(entt::registry& registry)
+graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
+	entt::registry& registry, wgpu::TextureFormat colorFormat)
+{
+	const graphics::ShaderModuleKey shader{
+		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
+			.loadPersistent("engine://shaders/post_process/blit.wgsl") };
+
+	return graphics::RenderPipelineKeyDescriptor{
+		.label = "blit",
+		.layout = { BlitBindGroup::LAYOUT },
+		.vertex = {
+			.shader = shader,
+			.entryPoint = "vertex",
+		},
+		.fragment = graphics::FragmentState{
+			.shader = shader,
+			.entryPoint = "fragment",
+			.colorTargets = {
+				graphics::ColorTargetState{ .format = colorFormat },
+			},
+		},
+	};
+}
+
+void draw_blit(entt::registry& registry)
 {
 	auto& draw = registry.ctx().get<DrawContext>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, view, blitBindGroup, windowEntity] :
-		registry.view<View, BlitBindGroup, Relation<RendersTo>>().each())
+	// Clear each surface once.
+	for (auto [windowEntity, surfaceTarget, extractedWindow] :
+		registry.view<SurfaceTarget, ExtractedWindow>().each())
 	{
-		// Skip minimized and zero-sized surfaces.
-		const auto* surfaceTarget =
-			registry.try_get<SurfaceTarget>(windowEntity);
+		const math::Color& clearColor = extractedWindow.clearColor;
+
+		wgpu::RenderPassEncoder passEncoder = draw.beginProfiledRenderPass({
+			.label = "clear_surface",
+			.colorAttachments = {
+				wgpu::RenderPassColorAttachment{
+					.view = surfaceTarget.view,
+					.loadOp = wgpu::LoadOp::Clear,
+					.storeOp = wgpu::StoreOp::Store,
+					.clearValue = { clearColor.r, clearColor.g,
+						clearColor.b, clearColor.a },
+				},
+			},
+		});
+
+		passEncoder.End();
+	}
+
+	for (auto [entity, viewport, blitBindGroup, rendersTo] :
+		registry.view<Viewport, BlitBindGroup,
+			Relation<RendersTo>>().each())
+	{
+		const auto* surfaceTarget = registry.try_get<SurfaceTarget>(rendersTo);
 		if (!surfaceTarget)
 		{
 			continue;
 		}
 
-		wgpu::RenderPassEncoder pass = draw.beginProfiledRenderPass({
+		wgpu::RenderPassEncoder passEncoder = draw.beginProfiledRenderPass({
 			.label = "blit",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
 					.view = surfaceTarget->view,
-					.loadOp = wgpu::LoadOp::Clear,
+					.loadOp = wgpu::LoadOp::Load,
 					.storeOp = wgpu::StoreOp::Store,
-					.clearValue = { 0.0, 0.0, 0.0, 1.0 }
-				}
+				},
 			},
 		});
 
@@ -145,12 +203,16 @@ void post_process_blit(entt::registry& registry)
 			specialize_blit_pipeline(registry,
 				surfaceTarget->texture.GetFormat()));
 
-		pass.SetViewport(view.viewport.x, view.viewport.y,
-			view.viewport.width, view.viewport.height, 0.0f, 1.0f);
-		pass.SetPipeline(pipeline);
-		pass.SetBindGroup(0, blitBindGroup.bindGroup);
-		pass.Draw(3);
-		pass.End();
+		passEncoder.SetViewport(viewport.x, viewport.y,
+			viewport.width, viewport.height, 0.0f, 1.0f);
+
+		passEncoder.SetPipeline(pipeline);
+
+		passEncoder.SetBindGroup(0, blitBindGroup.bindGroup);
+
+		passEncoder.Draw(3);
+		
+		passEncoder.End();
 	}
 }
 
@@ -159,7 +221,8 @@ void post_process_blit(entt::registry& registry)
 void BlitPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(BlitPlugin, SurfacePlugin);
-	OP_REQUIRE_PLUGIN(BlitPlugin, ViewPlugin);
+	OP_REQUIRE_PLUGIN(BlitPlugin, CameraPlugin);
+	OP_REQUIRE_PLUGIN(BlitPlugin, WindowPlugin);
 }
 
 void BlitPlugin::build(Engine& engine)
@@ -176,6 +239,10 @@ void BlitPlugin::build(Engine& engine)
 		}),
 	});
 
+	OP_ADD_SYSTEM(Main, PostUpdate, compute_blit_viewport);
+
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<BlitPresent>);
+
 	OP_ADD_SYSTEM(Render, Prepare, prepare_blit_bind_groups);
 }
 
@@ -183,7 +250,7 @@ void BlitPlugin::finish(Engine& engine)
 {
 	// NOTE: this is a "hack" to add blit post-process after
 	// all the other draw systems, as it needs to run last.
-	OP_ADD_SYSTEM(Render, Draw, post_process_blit);
+	OP_ADD_SYSTEM(Render, Draw, draw_blit);
 }
 
 } // namespace engine

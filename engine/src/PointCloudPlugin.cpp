@@ -206,7 +206,7 @@ void prepare_buffers_and_textures(entt::registry& registry)
 	for (auto [entity, view, settings] :
 		registry.view<View, PointCloudSettings>().each())
 	{
-		if (view.viewport.isEmpty() || !settings.interpolation.has_value())
+		if (!settings.interpolation.has_value())
 		{
 			continue;
 		}
@@ -216,8 +216,8 @@ void prepare_buffers_and_textures(entt::registry& registry)
 				.label = "point_cloud_accumulate_target",
 				.usage = wgpu::TextureUsage::RenderAttachment |
 					wgpu::TextureUsage::TextureBinding,
-				.width = view.viewport.widthPixels(),
-				.height = view.viewport.heightPixels(),
+				.width = view.width,
+				.height = view.height,
 				.depthOrArrayLayers = 1,
 				.format = AccumulateTarget::FORMAT,
 			}),
@@ -557,6 +557,11 @@ void draw_interpolated(entt::registry& registry)
 		AccumulateTarget, AccumulateBindGroup, NormalizeBindGroup,
 		RenderVisibleEntities>().each())
 	{
+		if (!settings.interpolation.has_value())
+		{
+			continue;
+		}
+
 		// Depth pass.
 		wgpu::RenderPassEncoder depthPassEncoder = draw.beginProfiledRenderPass({
 			.label = "point_cloud_depth",
@@ -647,6 +652,9 @@ void PointCloudPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Points>);
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCount>);
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCloudSettings>);
+	// Presence of PointCloudSettings means "render point clouds"; drop mirrors
+	// its removal (disabling) to the render world, since copy only adds/updates.
+	OP_ADD_SYSTEM(Render, Extract, extract::drop<PointCloudSettings>);
 
 	OP_ADD_SYSTEM(Render, Prepare, upload_points);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers_and_textures);

@@ -5,6 +5,7 @@
 #include <entt/entt.hpp>
 
 #include "platform/Window.hpp"
+#include "math/Color.hpp"
 
 namespace engine
 {
@@ -76,6 +77,8 @@ struct Window
 
 	platform::Window platform;
 
+	math::Color clearColor{};
+
 	bool isFocused = false;
 	bool isHovered = false;
 };
@@ -85,6 +88,7 @@ struct PrimaryWindow
 {
 };
 
+// TODO: think abut removing this component and users spawn window directly.
 struct WindowDescriptor
 {
 	uint32_t width = 1280;
@@ -92,7 +96,10 @@ struct WindowDescriptor
 
 	std::string title = "Outpoint";
 
-	bool resizable = true;
+	bool isResizable = true;
+	bool isDecorated = true;
+
+	math::Color clearColor{};
 
 	static void on_construct(entt::registry& registry,
 		entt::entity entity);

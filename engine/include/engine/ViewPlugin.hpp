@@ -6,7 +6,6 @@
 #include <glm/glm.hpp>
 
 #include "graphics/Device.hpp"
-#include "graphics/Viewport.hpp"
 #include "graphics/Descriptors.hpp"
 #include "graphics/TextureCache.hpp"
 #include "engine/Type.hpp"
@@ -26,7 +25,8 @@ struct View
 
 	float nearPlane = 0.1f;
 
-	graphics::Viewport viewport;
+	uint32_t width;
+	uint32_t height;
 
 	math::Color clearColor{};
 };
@@ -76,33 +76,6 @@ struct ViewBindGroupEntry
 	operator wgpu::BindGroupEntry() const { return bindGroupEntry; }
 };
 
-// TODO: possibly leave this as default view bind group.
-// struct ViewBindGroup {
-//		static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-// 			.label = "view",
-// 			.entries = {
-// 				ViewBindGroupEntry::LAYOUT
-// 			},
-//		}
-// };
-//
-// 	wgpu::BindGroup bindGroup;
-// 	operator wgpu::BindGroup() const { return bindGroup; }
-// };
-
-struct ViewDepthTarget
-{
-	static constexpr wgpu::TextureFormat FORMAT =
-		wgpu::TextureFormat::Depth32Float;
-
-	// Use this as reversed-Z depth.
-	static constexpr wgpu::CompareFunction COMPARE =
-		wgpu::CompareFunction::Greater;
-	static constexpr float CLEAR_VALUE = 0.0f;
-
-	graphics::CachedTexture cachedTexture;
-};
-
 struct PingPong
 {
 	wgpu::TextureView& source;
@@ -128,6 +101,7 @@ struct ViewColorTargets
 		return cachedTextures[currentIndex];
 	}
 
+	// TODO: rethink this, and take into account pingPong as well.
 	wgpu::RenderPassColorAttachment colorAttachment()
 	{
 		const bool clear = shouldClear;
@@ -150,6 +124,19 @@ struct ViewColorTargets
 
 		return PingPong{ source, cachedTextures[currentIndex].view };
 	}
+};
+
+struct ViewDepthTarget
+{
+	static constexpr wgpu::TextureFormat FORMAT =
+		wgpu::TextureFormat::Depth32Float;
+
+	// Use this as reversed-Z depth.
+	static constexpr wgpu::CompareFunction COMPARE =
+		wgpu::CompareFunction::Greater;
+	static constexpr float CLEAR_VALUE = 0.0f;
+
+	graphics::CachedTexture cachedTexture;
 };
 
 struct ViewPlugin

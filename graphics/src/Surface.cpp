@@ -18,7 +18,7 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 	}
 
 	wgpu::SurfaceConfiguration wgpuConfig{
-		.device = static_cast<wgpu::Device>(device),
+		.device = device.wgpu(),
 		.format = config.format,
 		.usage = wgpu::TextureUsage::RenderAttachment,
 		.width = config.width,
