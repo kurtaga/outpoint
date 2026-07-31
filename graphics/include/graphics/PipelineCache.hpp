@@ -131,33 +131,38 @@ private:
 
 } // namespace graphics
 
-template<>
-struct std::hash<graphics::ShaderModuleKey>
+namespace core
 {
-	std::size_t operator()(const graphics::ShaderModuleKey& key) const;
+
+template<>
+struct Hasher<graphics::ShaderModuleKey>
+{
+	std::uint64_t operator()(const graphics::ShaderModuleKey& key) const;
 };
 
 template<>
-struct std::hash<graphics::BindGroupLayoutDescriptor>
+struct Hasher<graphics::BindGroupLayoutDescriptor>
 {
-	std::size_t operator()(
+	std::uint64_t operator()(
 		const graphics::BindGroupLayoutDescriptor& descriptor) const;
 };
 
 template<>
-struct std::hash<graphics::PipelineLayoutKey>
+struct Hasher<graphics::PipelineLayoutKey>
 {
-	std::size_t operator()(const graphics::PipelineLayoutKey& key) const;
+	std::uint64_t operator()(const graphics::PipelineLayoutKey& key) const;
 };
 
 template<>
-struct std::hash<graphics::RenderPipelineKey>
+struct Hasher<graphics::RenderPipelineKey>
 {
-	std::size_t operator()(const graphics::RenderPipelineKey& key) const;
+	std::uint64_t operator()(const graphics::RenderPipelineKey& key) const;
 };
 
 template<>
-struct std::hash<graphics::ComputePipelineKey>
+struct Hasher<graphics::ComputePipelineKey>
 {
-	std::size_t operator()(const graphics::ComputePipelineKey& key) const;
+	std::uint64_t operator()(const graphics::ComputePipelineKey& key) const;
 };
+
+} // namespace core

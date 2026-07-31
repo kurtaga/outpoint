@@ -1,51 +1,102 @@
 #pragma once
 
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <type_traits>
+#include <string>
 #include <string_view>
 
-namespace core::hash
+namespace core
 {
 
-// NOTE: When hashing exclude debug fields like labels/names.
-// Two resources with identical functional state but different debug names
-// should hash the same to enable deduplication.
+// NOTE: the annoying thing is that std::hash returns std::size_t, which
+// can be 32-bit on some targets (like WASM).
+// 32-bit hash width causes collisions earlier and the annoying part
+// is that it's not standardized.
+// This file works on std::uint64_t explicitly, preventing that.
 
-// Boost-style hash combine.
-void combine(std::size_t& seed, std::size_t hash);
+template<typename Type>
+struct Hasher; // intentionally not implemented
 
-// Hash integers directly.
-template <typename Type>
-	requires std::is_integral_v<Type>
-void field(std::size_t& seed, Type value)
+// Types with Hasher<Type> specialization.
+template<typename Type>
+concept Hashable = requires(const Type& value)
 {
-	combine(seed, static_cast<std::size_t>(value));
+	{ Hasher<Type>{}(value) } -> std::convertible_to<std::uint64_t>;
+};
+
+// "FNV" stands for Fowler–Noll–Vo hash function.
+constexpr std::uint64_t FNV1A_64_OFFSET_BASIS = 0xcbf29ce484222325ULL;
+constexpr std::uint64_t FNV1A_64_PRIME = 0x00000100000001b3ULL;
+
+namespace hash
+{
+
+// The FNV-1a algorithm explained:
+// https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function.
+constexpr uint64_t fnv1a_64(const std::uint64_t hash, const std::uint8_t byte)
+{
+	return (hash ^ byte) * FNV1A_64_PRIME;
 }
 
-// Hash enums by their underlying integer.
-// Don't rely on std::hash<Type> for enums we don't control.
-template <typename Type>
-	requires std::is_enum_v<Type>
-void field(std::size_t& seed, Type value)
+} // namespace hash
+
+// FNV-1a 64-bit hash builder.
+class HashBuilder
 {
-	field(seed, static_cast<std::underlying_type_t<Type>>(value));
-}
+public:
+	HashBuilder() = default;
 
-// Explicit bool overload for bool-like wrapper types (e.g. wgpu::Bool).
-// Preferred over float/double due to shorter conversion path.
-void field(std::size_t& seed, bool value);
+	void combine(float value)
+	{
+		if (value == 0.0f)
+		{
+			value = 0.0f; // maps -0.0f to +0.0f
+		}
 
-// Hash floats by their bit pattern, with normalization:
-// - Negative zero (-0.0f) to positive zero (0.0f),
-// - NaN to canonical NaN bit pattern (all NaNs hash the same).
-void field(std::size_t& seed, float value);
+		combine(std::bit_cast<std::uint32_t>(value));
+	}
 
-void field(std::size_t& seed, double value);
+	void combine(double value)
+	{
+		if (value == 0.0)
+		{
+			value = 0.0; // maps -0.0 to +0.0
+		}
 
-void field(std::size_t& seed, std::string_view value);
+		combine(std::bit_cast<std::uint64_t>(value));
+	}
 
-// Safe to call even if input is already 32-bit (high half is zero).
-std::uint32_t fold_64_to_32(std::size_t hash);
+	void combine(const std::string_view value)
+	{
+		for (const unsigned char c : value)
+		{
+			hash_ = hash::fnv1a_64(hash_, c);
+		}
+	}
 
-} // namespace core::hash
+	template <typename T>
+		  requires (std::is_arithmetic_v<T> || std::is_enum_v<T>)
+	void combine(const T& value)
+	{
+		const auto* bytes = reinterpret_cast<const std::uint8_t*>(&value);
+		for (std::size_t i = 0; i < sizeof(value); i++)
+		{
+			hash_ = hash::fnv1a_64(hash_, bytes[i]);
+		}
+	}
+
+	// NOTE: finalize accessor is mostly for future-proofing.
+	// Fnv-1a needs no finalization, so it just returns raw hash.
+	// But some other hash algorithms have this final "avalanche" step.
+	std::uint64_t finalize() const
+	{
+		return hash_;
+	}
+
+private:
+	std::uint64_t hash_ = FNV1A_64_OFFSET_BASIS;
+};
+
+} // namespace core

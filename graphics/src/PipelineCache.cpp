@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <algorithm>
 
 #include "core/Hash.hpp"
 #include "graphics/Device.hpp"
@@ -185,7 +186,7 @@ core::Cached<wgpu::ComputePipeline> PipelineCache::load(
 namespace // anonymous
 {
 
-void hash_constants(std::size_t& seed,
+void hash_constants(core::HashBuilder& hash,
 	const std::vector<wgpu::ConstantEntry>& constants)
 {
 	for (const wgpu::ConstantEntry& constant : constants)
@@ -198,141 +199,160 @@ void hash_constants(std::size_t& seed,
 				: std::string_view{ constant.key.data, constant.key.length };
 		}
 
-		core::hash::field(seed, name);
-		core::hash::field(seed, constant.value);
+		hash.combine(name);
+		hash.combine(constant.value);
 	}
 }
 
 } // anonymous namespace
 
-std::size_t std::hash<graphics::ShaderModuleKey>::operator()(
+namespace core
+{
+
+std::uint64_t Hasher<graphics::ShaderModuleKey>::operator()(
 	const graphics::ShaderModuleKey& key) const
 {
-	std::size_t seed = 0;
+	HashBuilder builder;
 
-	core::hash::field(seed, key.shader.id);
+	builder.combine(key.shader.id);
 
-	// XOR so the define set hashes order-independently.
-	for (const std::string& define : key.defines)
+	// We need to sort, so that the define set hashes order-independently.
+	std::vector<std::string_view> defines{ key.defines.begin(),
+		key.defines.end() };
+	// TODO: this allocates a vector and sorts on every hash,
+	// i.e. every cache lookup and could be a bit too costly.
+	std::ranges::sort(defines);
+	for (std::string_view define : defines)
 	{
-		seed ^= std::hash<std::string>{}(define);
+		builder.combine(define);
 	}
 
-	return seed;
+	std::uint64_t definesHash = 0;
+	for (const std::string& define : key.defines)
+	{
+		HashBuilder defineHash;
+		defineHash.combine(std::string_view{ define });
+		definesHash ^= defineHash.finalize();
+	}
+	builder.combine(definesHash);
+
+	return builder.finalize();
 }
 
-std::size_t std::hash<graphics::BindGroupLayoutDescriptor>::operator()(
+std::uint64_t Hasher<graphics::BindGroupLayoutDescriptor>::operator()(
 	const graphics::BindGroupLayoutDescriptor& descriptor) const
 {
-	std::size_t seed = 0;
+	HashBuilder builder;
 
 	for (const wgpu::BindGroupLayoutEntry& entry : descriptor.entries)
 	{
-		core::hash::field(seed, entry.binding);
-		core::hash::field(seed, entry.visibility);
+		builder.combine(entry.binding);
+		builder.combine(entry.visibility);
 
-		core::hash::field(seed, entry.buffer.type);
-		core::hash::field(seed, entry.buffer.hasDynamicOffset);
-		core::hash::field(seed, entry.buffer.minBindingSize);
+		builder.combine(entry.buffer.type);
+		builder.combine(static_cast<bool>(entry.buffer.hasDynamicOffset));
+		builder.combine(entry.buffer.minBindingSize);
 
-		core::hash::field(seed, entry.sampler.type);
+		builder.combine(entry.sampler.type);
 
-		core::hash::field(seed, entry.texture.sampleType);
-		core::hash::field(seed, entry.texture.viewDimension);
-		core::hash::field(seed, entry.texture.multisampled);
+		builder.combine(entry.texture.sampleType);
+		builder.combine(entry.texture.viewDimension);
+		builder.combine(static_cast<bool>(entry.texture.multisampled));
 
-		core::hash::field(seed, entry.storageTexture.access);
-		core::hash::field(seed, entry.storageTexture.format);
-		core::hash::field(seed, entry.storageTexture.viewDimension);
+		builder.combine(entry.storageTexture.access);
+		builder.combine(entry.storageTexture.format);
+		builder.combine(entry.storageTexture.viewDimension);
 	}
 
-	return seed;
+	return builder.finalize();
 }
 
-std::size_t std::hash<graphics::PipelineLayoutKey>::operator()(
+std::uint64_t Hasher<graphics::PipelineLayoutKey>::operator()(
 	const graphics::PipelineLayoutKey& key) const
 {
-	std::size_t seed = 0;
+	HashBuilder builder;
 
-	for (const core::Cached<wgpu::BindGroupLayout>& cached : key.cachedLayouts)
+	for (const Cached<wgpu::BindGroupLayout>& cached : key.cachedLayouts)
 	{
-		core::hash::field(seed, cached.id);
+		builder.combine(cached.id);
 	}
 
-	return seed;
+	return builder.finalize();
 }
 
-std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
+std::uint64_t Hasher<graphics::RenderPipelineKey>::operator()(
 	const graphics::RenderPipelineKey& key) const
 {
-	std::size_t seed = 0;
+	HashBuilder builder;
 
-	core::hash::field(seed, key.layout.id);
+	builder.combine(key.layout.id);
 
-	core::hash::field(seed, key.vertex.shader.id);
-	core::hash::field(seed, key.vertex.entryPoint);
+	builder.combine(key.vertex.shader.id);
+	builder.combine(key.vertex.entryPoint);
 	for (const graphics::VertexBufferLayout& buffer : key.vertex.buffers)
 	{
-		core::hash::field(seed, buffer.stepMode);
-		core::hash::field(seed, buffer.arrayStride);
+		builder.combine(buffer.stepMode);
+		builder.combine(buffer.arrayStride);
 		for (const wgpu::VertexAttribute& attribute : buffer.attributes)
 		{
-			core::hash::field(seed, attribute.format);
-			core::hash::field(seed, attribute.offset);
-			core::hash::field(seed, attribute.shaderLocation);
+			builder.combine(attribute.format);
+			builder.combine(attribute.offset);
+			builder.combine(attribute.shaderLocation);
 		}
 	}
-	hash_constants(seed, key.vertex.constants);
+	hash_constants(builder, key.vertex.constants);
 
 	if (key.fragment)
 	{
-		core::hash::field(seed, key.fragment->shader.id);
-		core::hash::field(seed, key.fragment->entryPoint);
+		builder.combine(key.fragment->shader.id);
+		builder.combine(key.fragment->entryPoint);
 
 		for (const graphics::ColorTargetState& target : key.fragment->colorTargets)
 		{
-			core::hash::field(seed, target.format);
-			core::hash::field(seed, target.writeMask);
+			builder.combine(target.format);
+			builder.combine(target.writeMask);
 			if (target.blend)
 			{
-				core::hash::field(seed, target.blend->color.operation);
-				core::hash::field(seed, target.blend->color.srcFactor);
-				core::hash::field(seed, target.blend->color.dstFactor);
-				core::hash::field(seed, target.blend->alpha.operation);
-				core::hash::field(seed, target.blend->alpha.srcFactor);
-				core::hash::field(seed, target.blend->alpha.dstFactor);
+				builder.combine(target.blend->color.operation);
+				builder.combine(target.blend->color.srcFactor);
+				builder.combine(target.blend->color.dstFactor);
+				builder.combine(target.blend->alpha.operation);
+				builder.combine(target.blend->alpha.srcFactor);
+				builder.combine(target.blend->alpha.dstFactor);
 			}
 		}
-		hash_constants(seed, key.fragment->constants);
+		hash_constants(builder, key.fragment->constants);
 	}
 
-	core::hash::field(seed, key.topology);
-	core::hash::field(seed, key.cullMode);
-	core::hash::field(seed, key.frontFace);
+	builder.combine(key.topology);
+	builder.combine(key.cullMode);
+	builder.combine(key.frontFace);
 
 	if (key.depthStencilState)
 	{
-		core::hash::field(seed, key.depthStencilState->format);
-		core::hash::field(seed, key.depthStencilState->depthCompare);
-		core::hash::field(seed, static_cast<WGPUOptionalBool>(
+		builder.combine(key.depthStencilState->format);
+		builder.combine(key.depthStencilState->depthCompare);
+		builder.combine(static_cast<WGPUOptionalBool>(
 			key.depthStencilState->depthWriteEnabled));
 	}
 
-	core::hash::field(seed, key.sampleCount);
+	builder.combine(key.sampleCount);
 
-	return seed;
+	return builder.finalize();
 }
 
-std::size_t std::hash<graphics::ComputePipelineKey>::operator()(
+std::uint64_t Hasher<graphics::ComputePipelineKey>::operator()(
 	const graphics::ComputePipelineKey& key) const
 {
-	std::size_t seed = 0;
+	HashBuilder builder;
 
-	core::hash::field(seed, key.layout.id);
-	core::hash::field(seed, key.shader.id);
-	core::hash::field(seed, key.entryPoint);
+	builder.combine(key.layout.id);
+	builder.combine(key.shader.id);
+	builder.combine(key.entryPoint);
 
-	hash_constants(seed, key.constants);
+	hash_constants(builder, key.constants);
 
-	return seed;
+	return builder.finalize();
 }
+
+} // namespace core

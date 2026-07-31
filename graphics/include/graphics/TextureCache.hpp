@@ -5,10 +5,10 @@
 #include <string_view>
 #include <unordered_map>
 #include <vector>
-#include <functional>
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "core/Hash.hpp"
 #include "graphics/Device.hpp"
 
 namespace graphics
@@ -44,14 +44,29 @@ struct TextureKey
 	// to avoid/resolve hash collisions, when two hashes map to the same
 	// size_t.
 	// This also has to be done in PipelineCache.
-	// bool operator==(const TextureKey&) const = default;
+	bool operator==(const TextureKey& key) const = default;
 };
+
+} // namespace graphics
+
+namespace core
+{
+
+template<>
+struct Hasher<graphics::TextureKey>
+{
+	std::uint64_t operator()(const graphics::TextureKey& key) const;
+};
+
+} // namespace core
+
+namespace graphics
+{
 
 class TextureCache
 {
 public:
-	// TODO: you pass Device in ctor in caches
-	// and on call sites in buffers.
+	// TODO: Device is passed in ctor in caches and on call sites in buffers.
 	// It is true storing a reference makes the class non-move-assignable,
 	// which is problematic for storing it as components.
 	// However this needs more attention and be more standardized
@@ -77,14 +92,12 @@ private:
 
 	Device& device_;
 	size_t nextId_ = 1;
-	std::unordered_map<size_t, std::vector<Entry>> map_;
-
+	// std::uint64_t collapses to std::size_t (which could be 32-bit
+	// on some targets, like WASM) in std::unordered_map.
+	// But it doesn't matter, since TextureKey has operator== defined
+	// that resolves hash collisions anyway.
+	std::unordered_map<TextureKey, std::vector<Entry>,
+		core::Hasher<TextureKey>> map_;
 };
 
 } // namespace graphics
-
-template<>
-struct std::hash<graphics::TextureKey>
-{
-	std::size_t operator()(const graphics::TextureKey& key) const;
-};

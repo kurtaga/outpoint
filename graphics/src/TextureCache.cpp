@@ -1,16 +1,37 @@
 #include "graphics/TextureCache.hpp"
 #include "core/Hash.hpp"
 
+namespace core
+{
+
+std::uint64_t Hasher<graphics::TextureKey>::operator()(
+	const graphics::TextureKey& key) const
+{
+	HashBuilder builder;
+
+	builder.combine(key.label);
+	builder.combine(key.usage);
+	builder.combine(key.dimension);
+	builder.combine(key.width);
+	builder.combine(key.height);
+	builder.combine(key.depthOrArrayLayers);
+	builder.combine(key.format);
+	builder.combine(key.mipLevels);
+	builder.combine(key.sampleCount);
+
+	return builder.finalize();
+}
+
+} // namespace core
+
 namespace graphics
 {
 
 CachedTexture TextureCache::acquire(TextureKey key)
 {
-	const size_t id = std::hash<TextureKey>{}(key);
-
 	// operator[] inserts an empty vector for a new key,
 	// which is what we actually want in this case.
-	std::vector<Entry>& entries = map_[id];
+	std::vector<Entry>& entries = map_[key];
 
 	for (Entry& entry : entries)
 	{ 
@@ -76,21 +97,3 @@ void TextureCache::sweep()
 }
 
 } // namespace graphics
-
-std::size_t std::hash<graphics::TextureKey>::operator()(
-  const graphics::TextureKey& key) const
-{
-  std::size_t seed = 0;
-
-  core::hash::field(seed, key.label);
-  core::hash::field(seed, key.usage);
-  core::hash::field(seed, key.dimension);
-  core::hash::field(seed, key.width);
-  core::hash::field(seed, key.height);
-  core::hash::field(seed, key.depthOrArrayLayers);
-  core::hash::field(seed, key.format);
-  core::hash::field(seed, key.mipLevels);
-  core::hash::field(seed, key.sampleCount);
-
-  return seed;
-}   

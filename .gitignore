@@ -14,6 +14,7 @@ CMakeUserPresets.json
 
 # CLion
 .idea/
+cmake-build-*/
 
 # Prerequisites
 *.d

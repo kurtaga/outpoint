@@ -33,8 +33,9 @@ public:
 	// produced type from the call. Instead we read the loader's
 	// declared result_type (same as core/Cache.hpp).
 	// Thus research for options do to deduce automatically.
-	// using result_type = std::invoke_result_t<AssetLoaderType, std::string_view>;
-	using value_type = typename AssetLoaderType::result_type;
+	// using result_type =
+	// std::invoke_result_t<AssetLoaderType, std::string_view>;
+	using resource_type = typename AssetLoaderType::result_type;
 
 	explicit Assets(AssetLoaderType loader)
 		: loader_(std::move(loader))
@@ -42,7 +43,7 @@ public:
 	}
 
 	template<typename... Args>
-	Asset<value_type> load(std::string_view uri, Args&&... args)
+	Asset<resource_type> load(std::string_view uri, Args&&... args)
 	{
 		// TODO: deep dive strings if this is idiomatic principle
 		// (string_view as parameter, then allocate actual string).
@@ -51,27 +52,27 @@ public:
 		if (auto it = assets_.find(key); it != assets_.end())
 		{
 			// Found in cache, try to revive the weak pointer.
-			std::shared_ptr<value_type> asset = it->second.lock();
+			std::shared_ptr<resource_type> asset = it->second.lock();
 
 			// Succeeds if someone still holds the asset alive.
 			if (asset)
 			{
-				return Asset<value_type>{ .id = id(key), .resource = asset };
+				return Asset<resource_type>{ .id = id(key), .resource = asset };
 			}
 		}
 
-		std::shared_ptr<value_type> asset = std::make_shared<value_type>(
+		std::shared_ptr<resource_type> asset = std::make_shared<resource_type>(
 			loader_(uri, std::forward<Args>(args)...));
 
-		assets_.insert_or_assign(key, std::weak_ptr<value_type>{ asset });
+		assets_.insert_or_assign(key, std::weak_ptr<resource_type>{ asset });
 
-		return Asset<value_type>{ .id = id(key), .resource = asset };
+		return Asset<resource_type>{ .id = id(key), .resource = asset };
 	}
 
 	template<typename... Args>
-	Asset<value_type> loadPersistent(std::string_view uri, Args&&... args)
+	Asset<resource_type> loadPersistent(std::string_view uri, Args&&... args)
 	{
-		Asset<value_type> asset = load(uri, std::forward<Args>(args)...);
+		Asset<resource_type> asset = load(uri, std::forward<Args>(args)...);
 
 		const std::string key{ uri };
 
@@ -81,30 +82,31 @@ public:
 	}
 
 	template<typename... Args>
-	Asset<value_type> reload(std::string_view uri, Args&&... args)
+	Asset<resource_type> reload(std::string_view uri, Args&&... args)
 	{
 		const std::string key{ uri };
 
-		value_type fresh = loader_(uri, std::forward<Args>(args)...);
+		resource_type fresh = loader_(uri, std::forward<Args>(args)...);
 
 		if (auto it = assets_.find(key); it != assets_.end())
 		{
-			std::shared_ptr<value_type> existing = it->second.lock();
+			std::shared_ptr<resource_type> existing = it->second.lock();
 
 			if (existing)
 			{
 				*existing = std::move(fresh); // in-place
 
-				return Asset<value_type>{ .id = id(key), .resource = existing };
+				return Asset<resource_type>{ .id = id(key),
+					.resource = existing };
 			}
 		}
 
-		std::shared_ptr<value_type> resource =
-			std::make_shared<value_type>(std::move(fresh));
+		std::shared_ptr<resource_type> resource =
+			std::make_shared<resource_type>(std::move(fresh));
 
 		assets_.insert_or_assign(key, resource);
 
-		return Asset<value_type>{ .id = id(key), .resource = resource };
+		return Asset<resource_type>{ .id = id(key), .resource = resource };
 	}
 
 private:
@@ -124,11 +126,11 @@ private:
 
 	size_t nextId_ = 0;
 	std::unordered_map<std::string, size_t> ids_;
-	std::unordered_map<std::string, std::weak_ptr<value_type>> assets_;
+	std::unordered_map<std::string, std::weak_ptr<resource_type>> assets_;
 	// TODO: how to format below nicely to multiple lines.
 	// Figure this out when you have code style refactoring.
 	std::unordered_map<std::string,
-		std::shared_ptr<value_type>> persistentAssets_;
+		std::shared_ptr<resource_type>> persistentAssets_;
 };
 
 } // namespace core

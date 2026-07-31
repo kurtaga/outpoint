@@ -54,6 +54,8 @@
 #include <span>
 #include <vector>
 
+#include "core/Hash.hpp"
+
 namespace app
 {
 
@@ -64,7 +66,6 @@ App::App(Settings settings)
 {
 	init();
 }
-
 
 namespace // anonymous
 {

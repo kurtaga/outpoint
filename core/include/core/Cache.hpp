@@ -7,16 +7,10 @@
 #include <utility>
 
 #include "core/Assert.hpp"
+#include "core/Hash.hpp"
 
 namespace core
 {
-
-// Types with std::hash<Type> specialization.
-template<typename Type>
-concept Hashable = requires(const Type& value)
-{
-	{ std::hash<Type>{}(value) } -> std::convertible_to<std::size_t>;
-};
 
 template<typename ResourceType>
 struct Cached
@@ -35,19 +29,20 @@ class Cache
 public:
 	// "typename" keyword says "trust me, it's a type".
 	// TODO: understand better when exactly we need it when using templates.
-	using value_type = typename LoaderType::result_type;
+	using resource_type = typename LoaderType::result_type;
 
 	template<Hashable KeyType, typename... Args>
-	[[nodiscard]] const Cached<value_type>& load(const KeyType& key, Args&&... args)
+	[[nodiscard]] const Cached<resource_type>& load(const KeyType& key,
+		Args&&... args)
 	{
-		const size_t id = std::hash<KeyType>{}(key);
+		const std::uint64_t hash = Hasher<KeyType>{}(key);
 
-		auto it = map_.find(id);
+		auto it = map_.find(hash);
 		if (it == map_.end())
 		{
-			it = map_.emplace(id,
-				Cached<value_type>{
-					id,
+			it = map_.emplace(hash,
+				Cached<resource_type>{
+					nextId_++,
 					loader_(key, std::forward<Args>(args)...)
 				}).first;
 		}
@@ -56,7 +51,10 @@ public:
 
 private:
 	LoaderType loader_;
-	std::unordered_map<size_t, Cached<value_type>> map_;
+
+	size_t nextId_ = 0;
+
+	std::unordered_map<std::uint64_t, Cached<resource_type>> map_;
 };
 
 } // namespace core
