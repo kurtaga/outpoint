@@ -13,7 +13,7 @@ namespace core
 template<typename ResourceType>
 struct Asset
 {
-	size_t id = 0;
+	std::size_t id = 0;
 	std::shared_ptr<ResourceType> resource;
 
 	explicit operator bool() const noexcept { return resource != nullptr; }
@@ -111,7 +111,7 @@ public:
 
 private:
 	// ResourceType stable id per distinct uri (assigned once, reused forever).
-	size_t id(const std::string& uri)
+	std::size_t id(const std::string& uri)
 	{
 		const auto [it, inserted] = ids_.try_emplace(uri, nextId_);
 		if (inserted)
@@ -124,8 +124,8 @@ private:
 
 	AssetLoaderType loader_;
 
-	size_t nextId_ = 0;
-	std::unordered_map<std::string, size_t> ids_;
+	std::size_t nextId_ = 0;
+	std::unordered_map<std::string, std::size_t> ids_;
 	std::unordered_map<std::string, std::weak_ptr<resource_type>> assets_;
 	// TODO: how to format below nicely to multiple lines.
 	// Figure this out when you have code style refactoring.

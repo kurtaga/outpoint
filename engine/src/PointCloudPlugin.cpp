@@ -62,9 +62,9 @@ struct PointCloudViewBindGroup
 
 struct PointCount
 {
-	uint32_t value = 0;
+	std::uint32_t value = 0;
 
-	operator uint32_t() const { return value; }
+	operator std::uint32_t() const { return value; }
 };
 
 struct PointsBuffer
@@ -96,7 +96,7 @@ struct AccumulateBindGroup
 		},
 	};
 
-	size_t currentCachedTextureId = 0;
+	std::size_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -118,7 +118,7 @@ struct NormalizeBindGroup
 		},
 	};
 
-	size_t currentCachedTextureId = 0;
+	std::size_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -133,7 +133,7 @@ void count_visible_points(entt::registry& registry)
 	for (auto [cameraEntity, visible] :
 		registry.view<VisibleEntities>().each())
 	{
-		uint32_t total = 0;
+		std::uint32_t total = 0;
 		for (const entt::entity visibleEntity :
 			visible[entt::type_hash<PointCloud>::value()])
 		{
@@ -492,7 +492,7 @@ void draw_points(entt::registry& registry,
 			continue;
 		}
 
-		const uint32_t objectOffset =
+		const std::uint32_t objectOffset =
 			registry.get<ObjectIndex>(visibleEntity).offset();
 
 		passEncoder.SetVertexBuffer(0, buffer->buffer, 0,
@@ -630,7 +630,7 @@ void PointCloud::on_construct(entt::registry& registry, entt::entity entity)
 void Points::on_construct(entt::registry& registry, entt::entity entity)
 {
 	registry.emplace<PointCount>(entity,
-		static_cast<uint32_t>(registry.get<Points>(entity).data.size()));
+		static_cast<std::uint32_t>(registry.get<Points>(entity).data.size()));
 }
 
 void PointCloudPlugin::require(Engine& engine)

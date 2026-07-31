@@ -18,27 +18,27 @@ namespace engine::radix
 namespace // anonymous
 {
 
-constexpr uint32_t SCAN_WORKGROUP_X = 16;
-constexpr uint32_t SCAN_WORKGROUP_Y = 16;
-constexpr uint32_t SCAN_THREADS_PER_WORKGROUP =
+constexpr std::uint32_t SCAN_WORKGROUP_X = 16;
+constexpr std::uint32_t SCAN_WORKGROUP_Y = 16;
+constexpr std::uint32_t SCAN_THREADS_PER_WORKGROUP =
 	SCAN_WORKGROUP_X * SCAN_WORKGROUP_Y;
 // The scan handles 2 elements per thread.
-constexpr uint32_t SCAN_ELEMENTS_PER_WORKGROUP =
+constexpr std::uint32_t SCAN_ELEMENTS_PER_WORKGROUP =
 	2 * SCAN_THREADS_PER_WORKGROUP;
 
-constexpr uint32_t SORT_WORKGROUP_X = 16;
-constexpr uint32_t SORT_WORKGROUP_Y = 16;
-constexpr uint32_t SORT_THREADS_PER_WORKGROUP =
+constexpr std::uint32_t SORT_WORKGROUP_X = 16;
+constexpr std::uint32_t SORT_WORKGROUP_Y = 16;
+constexpr std::uint32_t SORT_THREADS_PER_WORKGROUP =
 	SORT_WORKGROUP_X * SORT_WORKGROUP_Y;
 // Histogram and scatter handle 8 elements per thread (a throughput choice,
 // unlike the scan's 2 which the pairwise tree dictates).
-constexpr uint32_t SORT_ELEMENTS_PER_THREAD = 8;
-constexpr uint32_t SORT_ELEMENTS_PER_WORKGROUP =
+constexpr std::uint32_t SORT_ELEMENTS_PER_THREAD = 8;
+constexpr std::uint32_t SORT_ELEMENTS_PER_WORKGROUP =
 	SORT_THREADS_PER_WORKGROUP * SORT_ELEMENTS_PER_THREAD;
 // 4-bit digits: 16 buckets per workgroup in blockSums.
-constexpr uint32_t SORT_BUCKET_COUNT = 16;
+constexpr std::uint32_t SORT_BUCKET_COUNT = 16;
 
-constexpr uint32_t ceil_div(uint32_t value, uint32_t divisor)
+constexpr std::uint32_t ceil_div(std::uint32_t value, std::uint32_t divisor)
 {
 	return (value + divisor - 1) / divisor;
 }
@@ -105,7 +105,7 @@ graphics::ComputePipelineKeyDescriptor specialize_add_block_sums_pipeline(
 }
 
 graphics::ComputePipelineKeyDescriptor specialize_histogram_pipeline(
-	core::Assets<graphics::ShaderLoader>& shaders, uint32_t currentBit)
+	core::Assets<graphics::ShaderLoader>& shaders, std::uint32_t currentBit)
 {
 	const graphics::ShaderModuleKey shaderModule{
 		.shader = shaders.loadPersistent(
@@ -144,7 +144,7 @@ graphics::ComputePipelineKeyDescriptor specialize_histogram_pipeline(
 }
 
 graphics::ComputePipelineKeyDescriptor specialize_scatter_pipeline(
-	core::Assets<graphics::ShaderLoader>& shaders, uint32_t currentBit,
+	core::Assets<graphics::ShaderLoader>& shaders, std::uint32_t currentBit,
 	bool isFirstPass, bool isLastPass)
 {
 	const graphics::ShaderModuleKey shaderModule{
@@ -196,11 +196,11 @@ graphics::ComputePipelineKeyDescriptor specialize_scatter_pipeline(
 } // anonymous namespace
 
 void prepare_buffers(graphics::Device& device,
-	RadixSortResources& resources, uint32_t capacity)
+	RadixSortResources& resources, std::uint32_t capacity)
 {
 	OP_CHECK(capacity > 0 && "Need a non-zero capacity");
 
-	const uint32_t sortWorkgroupCount =
+	const std::uint32_t sortWorkgroupCount =
 		ceil_div(capacity, SORT_ELEMENTS_PER_WORKGROUP);
 
 	bool reallocated = false;
@@ -232,7 +232,7 @@ void prepare_buffers(graphics::Device& device,
 	if (reallocated || resources.scanLevels.empty())
 	{
 		resources.scanLevels.clear();
-		uint32_t levelCount = SORT_BUCKET_COUNT * sortWorkgroupCount;
+		std::uint32_t levelCount = SORT_BUCKET_COUNT * sortWorkgroupCount;
 		while (true)
 		{
 			RadixSortScanLevel& level =
@@ -324,7 +324,7 @@ void prepare_bind_groups(graphics::Device& device,
 		static_cast<wgpu::Buffer>(resources.tmpValues),
 		static_cast<wgpu::Buffer>(resources.values)) };
 
-	for (size_t i = 0; i < resources.scanLevels.size(); i++)
+	for (std::size_t i = 0; i < resources.scanLevels.size(); i++)
 	{
 		RadixSortScanLevel& level = resources.scanLevels[i];
 
@@ -352,7 +352,7 @@ void prepare_bind_groups(graphics::Device& device,
 void sort(DrawContext& draw,
 	graphics::PipelineCache& pipelineCache,
 	core::Assets<graphics::ShaderLoader>& shaders,
-	const RadixSortResources& resources, uint32_t bitCount)
+	const RadixSortResources& resources, std::uint32_t bitCount)
 {
 	OP_CHECK(resources.capacity > 0 &&
 		"RadixSortResources not prepared");
@@ -368,10 +368,10 @@ void sort(DrawContext& draw,
 	// Passes of 4-bit digits, least significant first; each pass counts,
 	// scans the counts into offsets, then scatters keys and values to their
 	// sorted positions, ping-ponging between the key/value pairs.
-	const uint32_t passCount = bitCount / 4;
-	for (uint32_t pass = 0; pass < passCount; pass++)
+	const std::uint32_t passCount = bitCount / 4;
+	for (std::uint32_t pass = 0; pass < passCount; pass++)
 	{
-		const uint32_t currentBit = pass * 4;
+		const std::uint32_t currentBit = pass * 4;
 		const bool even = pass % 2 == 0;
 
 		passEncoder.SetPipeline(*pipelineCache.load(
@@ -394,7 +394,7 @@ void sort(DrawContext& draw,
 		passEncoder.SetPipeline(*pipelineCache.load(
 			specialize_add_block_sums_pipeline(shaders)));
 		// NOTE: "-- >" is known as the goes-to operator.
-		for (size_t i = resources.scanLevels.size() - 1; i-- > 0;)
+		for (std::size_t i = resources.scanLevels.size() - 1; i-- > 0;)
 		{
 			const RadixSortScanLevel& scanLevel = resources.scanLevels[i];
 			passEncoder.SetBindGroup(0, scanLevel.bindGroup);

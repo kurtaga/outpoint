@@ -7,7 +7,7 @@
 namespace engine
 {
 
-static constexpr size_t MAX_RENDER_LAYERS = 32;
+static constexpr std::size_t MAX_RENDER_LAYERS = 32;
 
 struct RenderLayers
 {
@@ -15,9 +15,9 @@ struct RenderLayers
 
 	RenderLayers() = default;
 
-	RenderLayers(std::initializer_list<size_t> layers);
+	RenderLayers(std::initializer_list<std::size_t> layers);
 
-	RenderLayers with(size_t index) const;
+	RenderLayers with(std::size_t index) const;
 
 	bool anyOf(const RenderLayers& other) const;
 

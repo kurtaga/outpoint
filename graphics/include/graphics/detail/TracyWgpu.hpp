@@ -12,13 +12,13 @@ namespace graphics
 class TracyWgpu
 {
 public:
-	void ensureContext(int64_t firstGpuNs);
+	void ensureContext(std::int64_t firstGpuNs);
 
-	void emitZone(std::string_view label, int64_t beginNs, int64_t endNs);
+	void emitZone(std::string_view label, std::int64_t beginNs, std::int64_t endNs);
 
 private:
-	uint8_t contextId_ = 0;
-	uint16_t nextQueryId_ = 0;
+	std::uint8_t contextId_ = 0;
+	std::uint16_t nextQueryId_ = 0;
 	bool created_ = false;
 };
 

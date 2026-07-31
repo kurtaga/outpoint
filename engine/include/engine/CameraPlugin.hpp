@@ -16,7 +16,7 @@ class Engine;
 struct Camera
 {
 	// Integer to allow negative values for ordering.
-	int32_t order = 0;
+	std::int32_t order = 0;
 
 	// Normalized viewport.
 	math::Rect viewport{ 0.0f, 0.0f, 1.0f, 1.0f };
@@ -52,7 +52,7 @@ struct PerspectiveProjection
 
 struct ExtractedCamera
 {
-	int32_t order = 0;
+	std::int32_t order = 0;
 };
 
 struct CameraPlugin

@@ -51,7 +51,7 @@ struct BlitBindGroup
 		},
 	};
 
-	size_t currentCachedTextureId = 0;
+	std::size_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 };
 

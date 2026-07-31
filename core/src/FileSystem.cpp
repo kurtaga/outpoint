@@ -45,7 +45,7 @@ std::optional<std::vector<std::byte>> FileSystem::readBytes(
         return std::nullopt;
     }
 
-    std::vector<std::byte> bytes(static_cast<size_t>(size));
+    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
     file.seekg(0);
     if (size > 0 && !file.read(reinterpret_cast<char*>(bytes.data()), size))
     {
@@ -59,7 +59,7 @@ std::optional<std::vector<std::byte>> FileSystem::readBytes(
 std::optional<std::filesystem::path> FileSystem::resolvePath(
 	std::string_view virtualPath) const
 {
-	const size_t separatorPos = virtualPath.find(SEPARATOR);
+	const std::size_t separatorPos = virtualPath.find(SEPARATOR);
 	if (separatorPos == std::string_view::npos)
 	{
 		return std::filesystem::path(virtualPath);

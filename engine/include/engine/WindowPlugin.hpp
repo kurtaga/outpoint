@@ -15,8 +15,8 @@ struct WindowResizedEvent
 {
 	entt::entity entity = entt::null;
 
-	uint32_t width = 0;
-	uint32_t height = 0;
+	std::uint32_t width = 0;
+	std::uint32_t height = 0;
 };
 
 struct WindowFocusedEvent
@@ -87,8 +87,8 @@ struct PrimaryWindow
 
 struct WindowDescriptor
 {
-	uint32_t width = 1280;
-	uint32_t height = 720;
+	std::uint32_t width = 1280;
+	std::uint32_t height = 720;
 
 	std::string title = "Outpoint";
 

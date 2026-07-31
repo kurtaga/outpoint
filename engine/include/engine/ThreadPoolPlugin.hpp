@@ -9,7 +9,7 @@ class Engine;
 
 struct ThreadPoolPlugin
 {
-	size_t threadCount = std::thread::hardware_concurrency();
+	std::size_t threadCount = std::thread::hardware_concurrency();
 
 	void require(Engine& engine);
 

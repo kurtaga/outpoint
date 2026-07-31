@@ -36,8 +36,8 @@ struct Settings
 	std::string title = appName + " " + appVersion;
 
 	// Window settings.
-	uint32_t windowWidth = 1'920;
-	uint32_t windowHeight = 1'080;
+	std::uint32_t windowWidth = 1'920;
+	std::uint32_t windowHeight = 1'080;
 	bool windowResizable = true;
 
 	// Camera settings.
@@ -47,7 +47,7 @@ struct Settings
 	// Add one here if we ever want to support a finite far plane.
 
 	// Thread pool settings.
-	size_t threadPoolThreadCount = 4; // number of worker threads in thread pool
+	std::size_t threadPoolThreadCount = 4; // number of worker threads in thread pool
 };
 
 } // namespace app

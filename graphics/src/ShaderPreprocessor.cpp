@@ -86,7 +86,7 @@ std::vector<std::string> tokenize(std::string_view line)
 {
 	std::vector<std::string> tokens;
 
-	size_t i = 0;
+	std::size_t i = 0;
 	while (i < line.size())
 	{
 		while (i < line.size() &&
@@ -95,7 +95,7 @@ std::vector<std::string> tokenize(std::string_view line)
 			i++; // skip whitespace
 		}
 
-		const size_t start = i;
+		const std::size_t start = i;
 		while (i < line.size() &&
 			!std::isspace(static_cast<unsigned char>(line[i])))
 		{
@@ -112,7 +112,7 @@ std::vector<std::string> tokenize(std::string_view line)
 }
 
 const std::string& token(const std::vector<std::string>& tokens,
-	  size_t index)
+	  std::size_t index)
 {
 	OP_CHECK(index < tokens.size() && "Token does not exist");
 
@@ -159,8 +159,8 @@ std::string include_path(const std::string& token)
 std::string preprocess_impl(const core::Asset<Shader>& shader,
 	core::Assets<ShaderLoader>& assets,
 	const std::unordered_set<std::string>& defines,
-	std::unordered_set<size_t>& activeShaderIds,
-	std::unordered_set<size_t>& includedShaderIds)
+	std::unordered_set<std::size_t>& activeShaderIds,
+	std::unordered_set<std::size_t>& includedShaderIds)
 {
 	OP_CHECK(!activeShaderIds.contains(shader.id) &&
 		"Circular preprocessor include detected");
@@ -254,8 +254,8 @@ std::string preprocess(const core::Asset<Shader>& shader,
 	core::Assets<ShaderLoader>& assets,
 	const std::unordered_set<std::string>& defines)
 {
-	std::unordered_set<size_t> activeShaderIds;
-	std::unordered_set<size_t> includedShaderIds;
+	std::unordered_set<std::size_t> activeShaderIds;
+	std::unordered_set<std::size_t> includedShaderIds;
 
 	return preprocess_impl(shader, assets, defines, activeShaderIds,
 		includedShaderIds);

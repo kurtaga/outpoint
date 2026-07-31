@@ -21,9 +21,9 @@ namespace // anonymous
 
 struct ObjectFreeIndices
 {
-	std::vector<uint32_t> indices;
+	std::vector<std::uint32_t> indices;
 
-	operator std::vector<uint32_t>&() { return indices; }
+	operator std::vector<std::uint32_t>&() { return indices; }
 };
 
 void on_object_construct(entt::registry& mainRegistry, entt::entity entity)
@@ -79,7 +79,7 @@ void prepare_object_buffers(entt::registry& registry)
 		}
 
 		// New object.
-		uint32_t index;
+		std::uint32_t index;
 		if (!freeIndices.indices.empty())
 		{
 			// Recycle the index.

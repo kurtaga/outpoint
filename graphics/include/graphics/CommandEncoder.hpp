@@ -39,14 +39,14 @@ public:
 	[[nodiscard]] wgpu::ComputePassEncoder beginComputePass(
 		const ComputePassDescriptor& descriptor);
 
-	void copyBuffer(wgpu::Buffer source, uint64_t sourceOffsetBytes,
-		wgpu::Buffer destination, uint64_t destinationOffsetBytes,
-		uint64_t sizeBytes) const;
+	void copyBuffer(wgpu::Buffer source, std::uint64_t sourceOffsetBytes,
+		wgpu::Buffer destination, std::uint64_t destinationOffsetBytes,
+		std::uint64_t sizeBytes) const;
 
 	void resolveQuerySet(const wgpu::QuerySet& querySet,
-		uint32_t firstQuery, uint32_t queryCount,
+		std::uint32_t firstQuery, std::uint32_t queryCount,
 		const wgpu::Buffer& destination,
-		uint64_t destinationOffsetBytes = 0) const;
+		std::uint64_t destinationOffsetBytes = 0) const;
 
 	[[nodiscard]] wgpu::CommandBuffer finish(
 		const wgpu::CommandBufferDescriptor& descriptor);

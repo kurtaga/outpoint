@@ -21,7 +21,7 @@ struct DrawContext
 	// NOTE: to begin an unprofiled pass, reach into encoder.
 	graphics::CommandEncoder encoder;
 	graphics::GpuProfiler* profiler = nullptr;
-	uint64_t frameIndex = 0;
+	std::uint64_t frameIndex = 0;
 
 	wgpu::RenderPassEncoder beginProfiledRenderPass(
 		graphics::RenderPassDescriptor descriptor);

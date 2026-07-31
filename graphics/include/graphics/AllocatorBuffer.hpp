@@ -21,7 +21,7 @@ namespace graphics
 struct AllocatorBufferDescriptor
 {
 	std::string_view label = {};
-	uint32_t maxSize = 0;
+	std::uint32_t maxSize = 0;
 	wgpu::BufferUsage usage =
 		wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst;
 };
@@ -29,9 +29,9 @@ struct AllocatorBufferDescriptor
 struct BufferAllocation
 {
 	OffsetAllocator::Allocation offsetAllocation;
-	uint32_t count = 0;
+	std::uint32_t count = 0;
 
-	[[nodiscard]] uint32_t offset() const { return offsetAllocation.offset; }
+	[[nodiscard]] std::uint32_t offset() const { return offsetAllocation.offset; }
 };
 
 template<typename ValueType>
@@ -51,10 +51,10 @@ public:
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
 
-	[[nodiscard]] uint32_t capacity() const { return capacity_; }
+	[[nodiscard]] std::uint32_t capacity() const { return capacity_; }
 
 	[[nodiscard]] std::optional<BufferAllocation> allocate(Device& device,
-		uint32_t count)
+		std::uint32_t count)
 	{
 		OP_CHECK(count > 0);
 
@@ -79,7 +79,7 @@ public:
 		OP_CHECK(data.size() <= allocation.count);
 
 		device.writeBuffer(buffer_,
-			static_cast<uint64_t>(allocation.offset()) * sizeof(ValueType),
+			static_cast<std::uint64_t>(allocation.offset()) * sizeof(ValueType),
 			std::as_bytes(data));
 	}
 
@@ -89,14 +89,14 @@ public:
 	}
 
 private:
-	void ensureCapacity(Device& device, uint32_t capacity)
+	void ensureCapacity(Device& device, std::uint32_t capacity)
 	{
 		if (capacity <= capacity_)
 		{
 			return;
 		}
 
-		const uint32_t newCapacity = std::min(
+		const std::uint32_t newCapacity = std::min(
 			std::max(capacity_ + capacity_ / 2, capacity),
 			maxSize_
 			);
@@ -104,7 +104,7 @@ private:
 		wgpu::Buffer newBuffer = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
-			.size = static_cast<uint64_t>(newCapacity) * sizeof(ValueType),
+			.size = static_cast<std::uint64_t>(newCapacity) * sizeof(ValueType),
 		});
 
 		if (buffer_)
@@ -114,7 +114,7 @@ private:
 			});
 
 			encoder.copyBuffer(buffer_, 0, newBuffer, 0,
-				static_cast<uint64_t>(capacity_) * sizeof(ValueType));
+				static_cast<std::uint64_t>(capacity_) * sizeof(ValueType));
 
 			const wgpu::CommandBuffer commands = encoder.finish({});
 
@@ -127,8 +127,8 @@ private:
 
 	OffsetAllocator::Allocator allocator_;
 
-	uint32_t maxSize_ = 0; // max addressable elements
-	uint32_t capacity_ = 0; // physical buffer capacity
+	std::uint32_t maxSize_ = 0; // max addressable elements
+	std::uint32_t capacity_ = 0; // physical buffer capacity
 
 	wgpu::BufferUsage usage_;
 	std::string label_;

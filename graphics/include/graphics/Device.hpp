@@ -77,7 +77,7 @@ public:
 	[[nodiscard]] CommandEncoder createCommandEncoder(
 		wgpu::CommandEncoderDescriptor descriptor) const;
 
-	void writeBuffer(wgpu::Buffer destination, uint64_t offsetBytes,
+	void writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
 		std::span<const std::byte> data);
 
 	// Submit recorded command buffers to the GPU queue for execution.

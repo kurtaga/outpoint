@@ -35,7 +35,7 @@ public:
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
 	
-	bool reserve(Device& device, uint32_t capacity)
+	bool reserve(Device& device, std::uint32_t capacity)
 	{
 		staging_.reserve(capacity);
 
@@ -48,20 +48,20 @@ public:
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
-			.size = static_cast<uint64_t>(capacity_) * sizeof(ValueType),
+			.size = static_cast<std::uint64_t>(capacity_) * sizeof(ValueType),
 		});
 
 		return true;
 	}
 
-	uint32_t push(const ValueType& value)
+	std::uint32_t push(const ValueType& value)
 	{
 		staging_.emplace_back(value);
 
-		return static_cast<uint32_t>(staging_.size() - 1);
+		return static_cast<std::uint32_t>(staging_.size() - 1);
 	}
 
-	void set(uint32_t index, const ValueType& value)
+	void set(std::uint32_t index, const ValueType& value)
 	{
 		OP_CHECK(index < staging_.size());
 
@@ -89,12 +89,12 @@ public:
 		staging_.clear();
 	}
 
-	[[nodiscard]] uint32_t size() const
+	[[nodiscard]] std::uint32_t size() const
 	{
-		return static_cast<uint32_t>(staging_.size());
+		return static_cast<std::uint32_t>(staging_.size());
 	}
 
-	[[nodiscard]] uint32_t capacity() const { return capacity_; }
+	[[nodiscard]] std::uint32_t capacity() const { return capacity_; }
 
 	[[nodiscard]] bool empty() const { return staging_.empty(); }
 
@@ -102,7 +102,7 @@ private:
 	std::string label_{};
 	wgpu::BufferUsage usage_;
 
-	uint32_t capacity_ = 0; // elements the GPU buffer can hold
+	std::uint32_t capacity_ = 0; // elements the GPU buffer can hold
 	wgpu::Buffer buffer_;
 
 	std::vector<ValueType> staging_;

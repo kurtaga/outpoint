@@ -23,9 +23,9 @@ struct BindGroupDescriptor
 namespace entry
 {
 
-[[nodiscard]] inline wgpu::BindGroupEntry buffer(uint32_t binding,
-	const wgpu::Buffer& buffer, uint64_t size = wgpu::kWholeSize,
-	uint64_t offset = 0)
+[[nodiscard]] inline wgpu::BindGroupEntry buffer(std::uint32_t binding,
+	const wgpu::Buffer& buffer, std::uint64_t size = wgpu::kWholeSize,
+	std::uint64_t offset = 0)
 {
 	return wgpu::BindGroupEntry{
 		.binding = binding,
@@ -46,7 +46,7 @@ struct BindGroupLayoutDescriptor
 namespace layout_entry
 {
 
-[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry storage(uint32_t binding,
+[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry storage(std::uint32_t binding,
 	wgpu::ShaderStage visibility, bool isReadOnly = false)
 {
 	return wgpu::BindGroupLayoutEntry{
@@ -60,8 +60,8 @@ namespace layout_entry
 	};
 }
 
-[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry uniform(uint32_t binding,
-	wgpu::ShaderStage visibility, uint64_t minBindingSize = 0,
+[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry uniform(std::uint32_t binding,
+	wgpu::ShaderStage visibility, std::uint64_t minBindingSize = 0,
 	bool hasDynamicOffset = false)
 {
 	return wgpu::BindGroupLayoutEntry{
@@ -99,7 +99,7 @@ struct ColorTargetState
 struct VertexBufferLayout
 {
 	wgpu::VertexStepMode stepMode = wgpu::VertexStepMode::Vertex;
-	uint64_t arrayStride = 0;
+	std::uint64_t arrayStride = 0;
 	std::vector<wgpu::VertexAttribute> attributes;
 };
 
@@ -136,7 +136,7 @@ struct BasicRenderPipelineDescriptor
 	wgpu::FrontFace frontFace = wgpu::FrontFace::CCW;
 	std::optional<wgpu::DepthStencilState> depthStencilState;
 
-	uint32_t sampleCount = 1;
+	std::uint32_t sampleCount = 1;
 };
 
 template<typename LayoutType, typename ShaderType>

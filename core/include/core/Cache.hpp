@@ -15,7 +15,7 @@ namespace core
 template<typename ResourceType>
 struct Cached
 {
-	size_t id = 0;
+	std::size_t id = 0;
 	ResourceType resource; // this is stored inside the cache.
 
 	const ResourceType& operator*()  const { return resource; }
@@ -52,7 +52,7 @@ public:
 private:
 	LoaderType loader_;
 
-	size_t nextId_ = 0;
+	std::size_t nextId_ = 0;
 
 	std::unordered_map<std::uint64_t, Cached<resource_type>> map_;
 };

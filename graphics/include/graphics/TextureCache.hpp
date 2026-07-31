@@ -17,7 +17,7 @@ namespace graphics
 struct CachedTexture
 {
 	// Invalid CachedTexture has id 0.
-	size_t id = 0;
+	std::size_t id = 0;
 	wgpu::Texture texture;
 	wgpu::TextureView view; // default view
 };
@@ -33,16 +33,16 @@ struct TextureKey
 	std::string_view label;
 	wgpu::TextureUsage usage = wgpu::TextureUsage::None;
 	wgpu::TextureDimension dimension = wgpu::TextureDimension::e2D;
-	uint32_t width = 0;
-	uint32_t height = 0;
-	uint32_t depthOrArrayLayers = 0;
+	std::uint32_t width = 0;
+	std::uint32_t height = 0;
+	std::uint32_t depthOrArrayLayers = 0;
 	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
-	uint32_t mipLevels = 1;
-	uint32_t sampleCount = 1;
+	std::uint32_t mipLevels = 1;
+	std::uint32_t sampleCount = 1;
 
-	// TODO: instead of storing size_t in caches use the key directly,
+	// TODO: instead of storing std::size_t in caches use the key directly,
 	// to avoid/resolve hash collisions, when two hashes map to the same
-	// size_t.
+	// std::size_t.
 	// This also has to be done in PipelineCache.
 	bool operator==(const TextureKey& key) const = default;
 };
@@ -87,11 +87,11 @@ private:
 		CachedTexture cachedTexture;
 		bool isInUse = false;
 		// TODO: possibly keep alive for a few frames.
-		// uint32_t framesUnused = 0;
+		// std::uint32_t framesUnused = 0;
 	};
 
 	Device& device_;
-	size_t nextId_ = 1;
+	std::size_t nextId_ = 1;
 	// std::uint64_t collapses to std::size_t (which could be 32-bit
 	// on some targets, like WASM) in std::unordered_map.
 	// But it doesn't matter, since TextureKey has operator== defined

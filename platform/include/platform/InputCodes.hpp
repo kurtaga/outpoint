@@ -10,7 +10,7 @@ namespace platform
 // as ui module might want to use it without depending on platform.
 
 // NOTE: physical keyboard key, which is layout-independent.
-enum class Key : uint16_t
+enum class Key : std::uint16_t
 {
     Unknown = 0,
 
@@ -42,9 +42,9 @@ enum class Key : uint16_t
     Count
 };
 
-inline constexpr size_t KeyCount = static_cast<size_t>(Key::Count);
+inline constexpr std::size_t KeyCount = static_cast<std::size_t>(Key::Count);
 
-enum class MouseButton : uint8_t
+enum class MouseButton : std::uint8_t
 {
     Unknown = 0,
     Left,
@@ -56,9 +56,9 @@ enum class MouseButton : uint8_t
     Count
 };
 
-inline constexpr size_t MouseButtonCount = static_cast<size_t>(MouseButton::Count);
+inline constexpr std::size_t MouseButtonCount = static_cast<std::size_t>(MouseButton::Count);
 
-enum class Action : uint8_t
+enum class Action : std::uint8_t
 {
     Unknown = 0,
     Release,

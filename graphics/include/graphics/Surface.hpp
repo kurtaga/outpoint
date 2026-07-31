@@ -21,8 +21,8 @@ struct SurfaceWindowHandle
 // Input to the Surface::configure method.
 struct SurfaceConfig
 {
-	uint32_t width = 0;
-	uint32_t height = 0;
+	std::uint32_t width = 0;
+	std::uint32_t height = 0;
 	// TODO: query surface capabilities and pick the supported format.
 	wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
 	// TODO: query surface-supported present modes rather than hard-coding

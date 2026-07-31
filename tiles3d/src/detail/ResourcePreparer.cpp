@@ -194,7 +194,7 @@ void ResourcePreparer::freeRaster(
 
 void ResourcePreparer::attachRasterInMainThread(
 	const Cesium3DTilesSelection::Tile& /*tile*/,
-	int32_t /*overlayTextureCoordinateID*/,
+	std::int32_t /*overlayTextureCoordinateID*/,
 	const CesiumRasterOverlays::RasterOverlayTile& /*rasterTile*/,
 	void* /*pMainThreadRendererResources*/, const glm::dvec2& /*translation*/,
 	const glm::dvec2& /*scale*/)
@@ -203,7 +203,7 @@ void ResourcePreparer::attachRasterInMainThread(
 
 void ResourcePreparer::detachRasterInMainThread(
 	const Cesium3DTilesSelection::Tile& /*tile*/,
-	int32_t /*overlayTextureCoordinateID*/,
+	std::int32_t /*overlayTextureCoordinateID*/,
 	const CesiumRasterOverlays::RasterOverlayTile& /*rasterTile*/,
 	void* /*pMainThreadRendererResources*/) noexcept
 {

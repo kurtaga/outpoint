@@ -35,9 +35,9 @@ math::Aabb read_aabb(const CesiumGltf::Model& model,
 		return {};
 	}
 
-	const int32_t accessorIndex = it->second;
+	const std::int32_t accessorIndex = it->second;
 	if (accessorIndex < 0 ||
-		accessorIndex >= static_cast<int32_t>(model.accessors.size()))
+		accessorIndex >= static_cast<std::int32_t>(model.accessors.size()))
 	{
 		return {};
 	}
@@ -60,16 +60,16 @@ engine::Points load_points(const CesiumGltf::Model& model,
 	// TODO: better understand Gltf and cesium-native accessors.
 	const CesiumGltf::PositionAccessorType positionView =
 		CesiumGltf::getPositionAccessorView(model, primitive);
-	const int64_t count = std::visit(
-		[](const auto& view) -> int64_t { return view.size(); }, positionView);
+	const std::int64_t count = std::visit(
+		[](const auto& view) -> std::int64_t { return view.size(); }, positionView);
 
 	const CesiumGltf::ColorAccessorType colorView =
 		CesiumGltf::getColorAccessorView(model, primitive, 0);
 
 	// TODO: think about directly uploading the Gltf buffer data.
 	engine::Points points;
-	points.data.reserve(static_cast<size_t>(std::max<int64_t>(count, 0)));
-	for (int64_t i = 0; i < count; i++)
+	points.data.reserve(static_cast<std::size_t>(std::max<std::int64_t>(count, 0)));
+	for (std::int64_t i = 0; i < count; i++)
 	{
 		const std::optional<glm::dvec3> position =
 			std::visit(CesiumGltf::PositionFromAccessor{ i }, positionView);
@@ -101,21 +101,21 @@ engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
 	// (sigmoid, already applied).
 	const CesiumGltf::PositionAccessorType positionView =
 		CesiumGltf::getPositionAccessorView(model, primitive);
-	const int64_t count = std::visit(
-		[](const auto& view) -> int64_t { return view.size(); }, positionView);
+	const std::int64_t count = std::visit(
+		[](const auto& view) -> std::int64_t { return view.size(); }, positionView);
 
 	const auto attributeIndex = [&](const char* semantic)
-		-> std::optional<int32_t>
+		-> std::optional<std::int32_t>
 	{
 		const auto it = primitive.attributes.find(semantic);
 		return it != primitive.attributes.end()
-			? std::optional<int32_t>{ it->second }
+			? std::optional<std::int32_t>{ it->second }
 			: std::nullopt;
 	};
 
-	const std::optional<int32_t> scaleIndex =
+	const std::optional<std::int32_t> scaleIndex =
 		attributeIndex("KHR_gaussian_splatting:SCALE");
-	const std::optional<int32_t> rotationIndex =
+	const std::optional<std::int32_t> rotationIndex =
 		attributeIndex("KHR_gaussian_splatting:ROTATION");
 
 	if (!scaleIndex || !rotationIndex)
@@ -135,15 +135,15 @@ engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
 		CesiumGltf::getColorAccessorView(model, primitive, 0);
 
 	if (scaleView.status() != CesiumGltf::AccessorViewStatus::Valid ||
-		static_cast<int64_t>(scaleView.size()) < count)
+		static_cast<std::int64_t>(scaleView.size()) < count)
 	{
 		OP_LOG_WARN("KHR_gaussian_splatting scale accessor invalid; skipping");
 		return {};
 	}
 
 	engine::Gaussians gaussians;
-	gaussians.data.reserve(static_cast<size_t>(std::max<int64_t>(count, 0)));
-	for (int64_t i = 0; i < count; i++)
+	gaussians.data.reserve(static_cast<std::size_t>(std::max<std::int64_t>(count, 0)));
+	for (std::int64_t i = 0; i < count; i++)
 	{
 		const std::optional<glm::dvec3> position =
 			std::visit(CesiumGltf::PositionFromAccessor{ i }, positionView);
@@ -204,10 +204,10 @@ std::optional<LoadedGltfPrimitive> load_primitive(
 }
 
 // Cache of loaded meshes, keyed by mesh index.
-using LoadedGltfMeshCache = std::unordered_map<int32_t, LoadedGltfMesh>;
+using LoadedGltfMeshCache = std::unordered_map<std::int32_t, LoadedGltfMesh>;
 
 const LoadedGltfMesh& load_mesh(const CesiumGltf::Model& model,
-	int32_t meshIndex, LoadedGltfMeshCache& cache)
+	std::int32_t meshIndex, LoadedGltfMeshCache& cache)
 {
 	if (const auto it = cache.find(meshIndex); it != cache.end())
 	{
@@ -258,22 +258,22 @@ glm::dmat4 read_transform(const CesiumGltf::Node& node)
 }
 
 LoadedGltfNode load_node(const CesiumGltf::Model& model,
-	int32_t nodeIndex, LoadedGltfMeshCache& cache)
+	std::int32_t nodeIndex, LoadedGltfMeshCache& cache)
 {
 	const CesiumGltf::Node& node = model.nodes[nodeIndex];
 
 	LoadedGltfNode loadedNode;
 	loadedNode.transform = read_transform(node);
 
-	if (node.mesh >= 0 && node.mesh < static_cast<int32_t>(model.meshes.size()))
+	if (node.mesh >= 0 && node.mesh < static_cast<std::int32_t>(model.meshes.size()))
 	{
 		loadedNode.mesh = load_mesh(model, node.mesh, cache);
 	}
 
-	for (const int32_t childIndex : node.children)
+	for (const std::int32_t childIndex : node.children)
 	{
 		if (childIndex >= 0 &&
-			childIndex < static_cast<int32_t>(model.nodes.size()))
+			childIndex < static_cast<std::int32_t>(model.nodes.size()))
 		{
 			loadedNode.children.push_back(load_node(model, childIndex, cache));
 		}
@@ -295,15 +295,15 @@ LoadedGltfModel load_model(const CesiumGltf::Model& model)
 	}
 
 	// Default scene, falling back to the first.
-	const int32_t sceneIndex = (model.scene >= 0 &&
-		model.scene < static_cast<int32_t>(model.scenes.size()))
+	const std::int32_t sceneIndex = (model.scene >= 0 &&
+		model.scene < static_cast<std::int32_t>(model.scenes.size()))
 		? model.scene
 		: 0;
 
-	for (const int32_t rootIndex : model.scenes[sceneIndex].nodes)
+	for (const std::int32_t rootIndex : model.scenes[sceneIndex].nodes)
 	{
 		if (rootIndex >= 0 &&
-			rootIndex < static_cast<int32_t>(model.nodes.size()))
+			rootIndex < static_cast<std::int32_t>(model.nodes.size()))
 		{
 			loadedRootNodes.push_back(load_node(model, rootIndex, cache));
 		}

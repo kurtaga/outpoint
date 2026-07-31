@@ -27,7 +27,7 @@ struct GaussianGpu
 	// TODO: support all spherical harmonics.
 	// "Dc" stands for direct current, term borrowed from signal processing.
 	// It just implies the non-varying component of a signal.
-	uint32_t shDc;
+	std::uint32_t shDc;
 	float opacity;
 	float _pad2[2];
 };

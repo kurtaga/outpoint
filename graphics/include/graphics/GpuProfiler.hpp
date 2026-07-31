@@ -27,9 +27,9 @@ struct PassTiming
 class GpuProfiler
 {
 public:
-	static constexpr uint32_t QUERIES_PER_PASS = 2;
+	static constexpr std::uint32_t QUERIES_PER_PASS = 2;
 
-	static constexpr uint32_t MAX_TIMESTAMP_QUERIES = 128;
+	static constexpr std::uint32_t MAX_TIMESTAMP_QUERIES = 128;
 
 	using TimingsCallback = std::function<void(std::span<const PassTiming>)>;
 
@@ -56,7 +56,7 @@ private:
 	wgpu::Buffer currentReadbackBuffer_;
 
 	std::vector<std::string_view> labels_;
-	uint32_t cursor_ = 0;
+	std::uint32_t cursor_ = 0;
 
 	TracyWgpu tracyWgpu_;
 };

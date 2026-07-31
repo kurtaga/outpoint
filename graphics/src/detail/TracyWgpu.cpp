@@ -13,7 +13,7 @@ namespace graphics
 {
 
 // TODO: understand better.
-void TracyWgpu::ensureContext(int64_t firstGpuNs)
+void TracyWgpu::ensureContext(std::int64_t firstGpuNs)
 {
 	if (created_)
 	{
@@ -27,7 +27,7 @@ void TracyWgpu::ensureContext(int64_t firstGpuNs)
 	tracy::MemWrite(&item->hdr.type, tracy::QueueType::GpuNewContext);
 	tracy::MemWrite(&item->gpuNewContext.cpuTime, tracy::Profiler::GetTime());
 	tracy::MemWrite(&item->gpuNewContext.gpuTime, firstGpuNs);
-	tracy::MemWrite(&item->gpuNewContext.thread, static_cast<uint32_t>(0));
+	tracy::MemWrite(&item->gpuNewContext.thread, static_cast<std::uint32_t>(0));
 	tracy::MemWrite(&item->gpuNewContext.period, 1.0f); // ns/tick
 	tracy::MemWrite(&item->gpuNewContext.context, contextId_);
 	tracy::MemWrite(&item->gpuNewContext.flags, tracy::GpuContextFlags(0));
@@ -35,7 +35,7 @@ void TracyWgpu::ensureContext(int64_t firstGpuNs)
 	tracy::Profiler::QueueSerialFinish();
 
 	static constexpr char name[] = "Wgpu";
-	constexpr uint16_t nameLen = sizeof(name) - 1;
+	constexpr std::uint16_t nameLen = sizeof(name) - 1;
 	char* namePtr = static_cast<char*>(tracy::tracy_malloc(nameLen));
 	std::memcpy(namePtr, name, nameLen);
 
@@ -43,7 +43,7 @@ void TracyWgpu::ensureContext(int64_t firstGpuNs)
 	tracy::MemWrite(&nameItem->hdr.type, tracy::QueueType::GpuContextName);
 	tracy::MemWrite(&nameItem->gpuContextNameFat.context, contextId_);
 	tracy::MemWrite(&nameItem->gpuContextNameFat.ptr,
-		reinterpret_cast<uint64_t>(namePtr));
+		reinterpret_cast<std::uint64_t>(namePtr));
 	tracy::MemWrite(&nameItem->gpuContextNameFat.size, nameLen);
 	tracy::Profiler::QueueSerialFinish();
 
@@ -51,20 +51,20 @@ void TracyWgpu::ensureContext(int64_t firstGpuNs)
 }
 
 void TracyWgpu::emitZone(std::string_view label,
-	int64_t beginNs, int64_t endNs)
+	std::int64_t beginNs, std::int64_t endNs)
 {
 	if (!created_)
 	{
 		return;
 	}
 
-	const uint16_t queryBegin = nextQueryId_++;
-	const uint16_t queryEnd = nextQueryId_++;
+	const std::uint16_t queryBegin = nextQueryId_++;
+	const std::uint16_t queryEnd = nextQueryId_++;
 
-	const uint64_t srcloc = tracy::Profiler::AllocSourceLocation(
+	const std::uint64_t srcloc = tracy::Profiler::AllocSourceLocation(
 		__LINE__, __FILE__, __FUNCTION__, label.data(), label.size());
 
-	const auto emitGpuTime = [this](int64_t gpuNs, uint16_t queryId)
+	const auto emitGpuTime = [this](std::int64_t gpuNs, std::uint16_t queryId)
 	{
 		auto* item = tracy::Profiler::QueueSerial();
 		tracy::MemWrite(&item->hdr.type, tracy::QueueType::GpuTime);
@@ -102,9 +102,9 @@ void TracyWgpu::emitZone(std::string_view label,
 namespace graphics
 {
 
-void TracyWgpu::ensureContext(int64_t) {} // no-op
+void TracyWgpu::ensureContext(std::int64_t) {} // no-op
 
-void TracyWgpu::emitZone(std::string_view, int64_t, int64_t) {} // no-op
+void TracyWgpu::emitZone(std::string_view, std::int64_t, std::int64_t) {} // no-op
 
 } // namespace graphics
 

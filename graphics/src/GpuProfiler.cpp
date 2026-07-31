@@ -31,7 +31,7 @@ GpuProfiler::GpuProfiler(Device& device)
 	resolveBuffer_ = device_.createBuffer(wgpu::BufferDescriptor{
 		.label = "gpu_profiler_resolve",
 		.usage = wgpu::BufferUsage::QueryResolve | wgpu::BufferUsage::CopySrc,
-		.size = MAX_TIMESTAMP_QUERIES * sizeof(uint64_t),
+		.size = MAX_TIMESTAMP_QUERIES * sizeof(std::uint64_t),
 	});
 }
 
@@ -57,7 +57,7 @@ std::optional<wgpu::PassTimestampWrites> GpuProfiler::profilePass(
 		return std::nullopt;
 	}
 
-	const uint32_t begin = cursor_;
+	const std::uint32_t begin = cursor_;
 	cursor_ += QUERIES_PER_PASS;
 
 	labels_.push_back(label);
@@ -82,7 +82,7 @@ void GpuProfiler::resolveTimestamps(CommandEncoder& encoder)
 	encoder.copyBuffer(
 		resolveBuffer_, 0,
 		currentReadbackBuffer_, 0,
-		cursor_ * sizeof(uint64_t));
+		cursor_ * sizeof(std::uint64_t));
 }
 
 void GpuProfiler::finishFrame(TimingsCallback onTimings)
@@ -93,8 +93,8 @@ void GpuProfiler::finishFrame(TimingsCallback onTimings)
 	}
 
 	const wgpu::Buffer buffer = currentReadbackBuffer_;
-	const uint64_t byteSize =
-		labels_.size() * QUERIES_PER_PASS * sizeof(uint64_t);
+	const std::uint64_t byteSize =
+		labels_.size() * QUERIES_PER_PASS * sizeof(std::uint64_t);
 
 	buffer.MapAsync(wgpu::MapMode::Read, 0, byteSize,
 		wgpu::CallbackMode::AllowProcessEvents,
@@ -104,31 +104,31 @@ void GpuProfiler::finishFrame(TimingsCallback onTimings)
 		{
 			if (status == wgpu::MapAsyncStatus::Success)
 			{
-				const auto* timestampsNs = static_cast<const uint64_t*>(
+				const auto* timestampsNs = static_cast<const std::uint64_t*>(
 					buffer.GetConstMappedRange(0, byteSize));
 				OP_CHECK(timestampsNs && "GetConstMappedRange returned null");
 
 				std::vector<PassTiming> timings;
 				timings.reserve(labels.size());
-				for (size_t pass = 0; pass < labels.size(); ++pass)
+				for (std::size_t pass = 0; pass < labels.size(); ++pass)
 				{
-					const uint64_t begin =
+					const std::uint64_t begin =
 						timestampsNs[pass * QUERIES_PER_PASS];
-					const uint64_t end =
+					const std::uint64_t end =
 						timestampsNs[pass * QUERIES_PER_PASS + 1];
 
 					// GPUs occasionally report end < begin.
 					// Clamp so the unsigned subtraction can't underflow
 					// into a huge value.
-					const uint64_t deltaNs = end > begin ? end - begin : 0;
+					const std::uint64_t deltaNs = end > begin ? end - begin : 0;
 
 					// Mirror the timestamps onto Tracy's timeline.
-					tracyWgpu_.ensureContext(static_cast<int64_t>(begin));
+					tracyWgpu_.ensureContext(static_cast<std::int64_t>(begin));
 					if (end >= begin)
 					{
 						tracyWgpu_.emitZone(labels[pass],
-							static_cast<int64_t>(begin),
-							static_cast<int64_t>(end));
+							static_cast<std::int64_t>(begin),
+							static_cast<std::int64_t>(end));
 					}
 
 					// Wgpu timestamps are in nanoseconds.
@@ -160,7 +160,7 @@ wgpu::Buffer GpuProfiler::takeAvailableReadbackBuffer()
 	return device_.createBuffer(wgpu::BufferDescriptor{
 		.label = "gpu_profiler_readback",
 		.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead,
-		.size = MAX_TIMESTAMP_QUERIES * sizeof(uint64_t),
+		.size = MAX_TIMESTAMP_QUERIES * sizeof(std::uint64_t),
 	});
 }
 

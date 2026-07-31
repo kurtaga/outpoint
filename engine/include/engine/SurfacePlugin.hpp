@@ -17,8 +17,8 @@ struct ExtractedWindow
 {
 	graphics::SurfaceWindowHandle agnosticHandle;
 
-	uint32_t width = 0;
-	uint32_t height = 0;
+	std::uint32_t width = 0;
+	std::uint32_t height = 0;
 
 	bool isPrimary = false;
 	bool isMinimized = false;

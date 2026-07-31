@@ -36,8 +36,8 @@ struct DrawContext;
 
 struct RadixSortCountsGpu
 {
-	uint32_t workgroupCount = 0;
-	uint32_t elementCount = 0;
+	std::uint32_t workgroupCount = 0;
+	std::uint32_t elementCount = 0;
 };
 
 // TODO: think about making a macro for this repetitive bind group structs.
@@ -105,7 +105,7 @@ struct RadixSortScatterBindGroup
 
 struct RadixSortScanLevel
 {
-	graphics::UninitBuffer<uint32_t> blockSums{
+	graphics::UninitBuffer<std::uint32_t> blockSums{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_scan_block_sums",
 			.usage = wgpu::BufferUsage::Storage |
@@ -119,34 +119,34 @@ struct RadixSortScanLevel
 	};
 	RadixSortScanBindGroup bindGroup;
 
-	uint32_t elementCount = 0;
-	uint32_t workgroupCount = 0;
+	std::uint32_t elementCount = 0;
+	std::uint32_t workgroupCount = 0;
 };
 
 struct RadixSortResources
 {
-	graphics::UninitBuffer<uint32_t> keys{
+	graphics::UninitBuffer<std::uint32_t> keys{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_keys",
 		}
 	};
-	graphics::UninitBuffer<uint32_t> values{
+	graphics::UninitBuffer<std::uint32_t> values{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_values",
 			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopySrc,
 		}
 	};
-	graphics::UninitBuffer<uint32_t> tmpKeys{
+	graphics::UninitBuffer<std::uint32_t> tmpKeys{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_tmp_keys",
 		}
 	};
-	graphics::UninitBuffer<uint32_t> tmpValues{
+	graphics::UninitBuffer<std::uint32_t> tmpValues{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_tmp_values",
 		}
 	};
-	graphics::UninitBuffer<uint32_t> blockSums{
+	graphics::UninitBuffer<std::uint32_t> blockSums{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_block_sums",
 			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopySrc,
@@ -157,7 +157,7 @@ struct RadixSortResources
 			.label = "radix_sort_counts",
 		}
 	};
-	graphics::UninitBuffer<uint32_t> elementCount{
+	graphics::UninitBuffer<std::uint32_t> elementCount{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_element_count",
 			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
@@ -173,15 +173,15 @@ struct RadixSortResources
 
 	bool areBindGroupsDirty = false;
 
-	uint32_t capacity = 0;
-	uint32_t workgroupCount = 0;
+	std::uint32_t capacity = 0;
+	std::uint32_t workgroupCount = 0;
 };
 
 namespace radix
 {
 
 void prepare_buffers(graphics::Device& device,
-	RadixSortResources& resources, uint32_t capacity);
+	RadixSortResources& resources, std::uint32_t capacity);
 
 void prepare_bind_groups(graphics::Device& device,
 	graphics::PipelineCache& pipelineCache, RadixSortResources& resources);
@@ -190,7 +190,7 @@ void sort(DrawContext& draw,
 	graphics::PipelineCache& pipelineCache,
 	core::Assets<graphics::ShaderLoader>& shaders,
 	const RadixSortResources& resources,
-	uint32_t bitCount = 32);
+	std::uint32_t bitCount = 32);
 
 } // namespace radix
 

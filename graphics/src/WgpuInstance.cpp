@@ -41,7 +41,7 @@ Surface WgpuInstance::createSurface(SurfaceWindowHandle handle)
 	const wgpu::SurfaceSourceXlibWindow src{
 		wgpu::SurfaceSourceXlibWindow::Init{
 			.display = handle.display,
-			.window = reinterpret_cast<uint64_t>(handle.window)
+			.window = reinterpret_cast<std::uint64_t>(handle.window)
 		}
 	};
 	

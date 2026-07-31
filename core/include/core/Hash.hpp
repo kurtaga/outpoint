@@ -35,7 +35,7 @@ namespace hash
 
 // The FNV-1a algorithm explained:
 // https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function.
-constexpr uint64_t fnv1a_64(const std::uint64_t hash, const std::uint8_t byte)
+constexpr std::uint64_t fnv1a_64(const std::uint64_t hash, const std::uint8_t byte)
 {
 	return (hash ^ byte) * FNV1A_64_PRIME;
 }

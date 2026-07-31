@@ -88,10 +88,10 @@ namespace // anonymous
 			(z / float(N - 1) - 0.5f) * 2.0f,
 		};
 
-		const uint32_t r = static_cast<uint32_t>(x * 255 / (N - 1));
-		const uint32_t g = static_cast<uint32_t>(y * 255 / (N - 1));
-		const uint32_t b = static_cast<uint32_t>(z * 255 / (N - 1));
-		const uint32_t rgba = r | (g << 8) | (b << 16) | (0xFFu << 24);
+		const std::uint32_t r = static_cast<std::uint32_t>(x * 255 / (N - 1));
+		const std::uint32_t g = static_cast<std::uint32_t>(y * 255 / (N - 1));
+		const std::uint32_t b = static_cast<std::uint32_t>(z * 255 / (N - 1));
+		const std::uint32_t rgba = r | (g << 8) | (b << 16) | (0xFFu << 24);
 
 		points.data.push_back(PointGpu{ position, rgba });
 	}

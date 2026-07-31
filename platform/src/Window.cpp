@@ -155,8 +155,8 @@ void Window::setupCallbacks()
             Window* window =
                 static_cast<Window*>(glfwGetWindowUserPointer(glfwWindow));
 
-            window->width_ = static_cast<uint32_t>(newWidth);
-            window->height_ = static_cast<uint32_t>(newHeight);
+            window->width_ = static_cast<std::uint32_t>(newWidth);
+            window->height_ = static_cast<std::uint32_t>(newHeight);
 
             window->events_.push_back(
                 ResizedEvent{ window->width_, window->height_ });

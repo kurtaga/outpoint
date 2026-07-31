@@ -12,7 +12,7 @@ namespace engine
 
 class Engine;
 
-enum class PointKernelShape : uint8_t
+enum class PointKernelShape : std::uint8_t
 {
 	Square,
 	Disk,
@@ -48,7 +48,7 @@ struct PointCloudSettings
 struct PointGpu
 {
 	glm::vec3 position;
-	uint32_t rgba;
+	std::uint32_t rgba;
 };
 
 struct Points
@@ -60,9 +60,9 @@ struct Points
 
 struct VisiblePointCount
 {
-	uint32_t value = 0;
+	std::uint32_t value = 0;
 
-	operator uint32_t() const { return value; }
+	operator std::uint32_t() const { return value; }
 };
 
 struct PointCloud

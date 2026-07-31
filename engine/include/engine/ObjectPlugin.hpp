@@ -42,14 +42,14 @@ static_assert(sizeof(ObjectGpu) % 256 == 0);
 
 struct ObjectIndex
 {
-	uint32_t index = 0;
+	std::uint32_t index = 0;
 
-	operator uint32_t() const { return index; }
+	operator std::uint32_t() const { return index; }
 
 	// TODO: check if offset is % 256 at compile time.
-	[[nodiscard]] constexpr uint32_t offset() const
+	[[nodiscard]] constexpr std::uint32_t offset() const
 	{
-		return index * static_cast<uint32_t>(sizeof(ObjectGpu));
+		return index * static_cast<std::uint32_t>(sizeof(ObjectGpu));
 	}
 };
 

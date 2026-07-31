@@ -30,7 +30,7 @@ class ThreadPool
 {
 public:
 	// By default, number of threads equals number of logical cores.
-	ThreadPool(size_t threadCount = std::thread::hardware_concurrency());
+	ThreadPool(std::size_t threadCount = std::thread::hardware_concurrency());
 
 	~ThreadPool();
 

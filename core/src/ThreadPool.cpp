@@ -9,9 +9,9 @@
 namespace core
 {
 
-ThreadPool::ThreadPool(size_t threadCount)
+ThreadPool::ThreadPool(std::size_t threadCount)
 {
-	for (size_t i = 0; i < threadCount; i++)
+	for (std::size_t i = 0; i < threadCount; i++)
 	{
 		// Make each worker thread in the pool run the lambda below.
 		// Each worker thread loops forever (while (true)).

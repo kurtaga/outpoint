@@ -205,7 +205,7 @@ CommandEncoder Device::createCommandEncoder(
 	return CommandEncoder{ device_.CreateCommandEncoder(&descriptor) };
 }
 
-void Device::writeBuffer(wgpu::Buffer destination, uint64_t offsetBytes,
+void Device::writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
 	std::span<const std::byte> data)
 {
 	// queue_.WriteBuffer() handles staging internally:

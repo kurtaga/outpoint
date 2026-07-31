@@ -22,7 +22,7 @@ struct Viewport
 
     // Create from normalized [0-1] coordinates.
     [[nodiscard]] static Viewport fromNormalized(float nx, float ny, float nw,
-    	float nh, uint32_t widthPixels, uint32_t heightPixels) noexcept
+    	float nh, std::uint32_t widthPixels, std::uint32_t heightPixels) noexcept
     {
         return {
         	nx * widthPixels,
@@ -33,8 +33,8 @@ struct Viewport
     }
 
     // Create full sized viewport.
-    [[nodiscard]] static Viewport fromFull(uint32_t widthPixels,
-        uint32_t heightPixels) noexcept
+    [[nodiscard]] static Viewport fromFull(std::uint32_t widthPixels,
+        std::uint32_t heightPixels) noexcept
     {
         return fromNormalized(0.0f, 0.0f, 1.0f, 1.0f,
         	widthPixels, heightPixels);
@@ -52,16 +52,16 @@ struct Viewport
     }
 
 	// TODO: rethink this and make better API or comments explaining,
-	// this float (continuous) vs uint32_t (pixels) distinction.
+	// this float (continuous) vs std::uint32_t (pixels) distinction.
     // Rounded integer dimensions (for sizing textures).
-    [[nodiscard]] uint32_t widthPixels() const noexcept
+    [[nodiscard]] std::uint32_t widthPixels() const noexcept
     {
-        return static_cast<uint32_t>(std::round(width));
+        return static_cast<std::uint32_t>(std::round(width));
     }
 
-    [[nodiscard]] uint32_t heightPixels() const noexcept
+    [[nodiscard]] std::uint32_t heightPixels() const noexcept
     {
-        return static_cast<uint32_t>(std::round(height));
+        return static_cast<std::uint32_t>(std::round(height));
     }
 
     [[nodiscard]] bool containsPixel(float px, float py) const noexcept

@@ -54,7 +54,7 @@ struct PointCloudPanel
 			return;
 		}
 
-		uint32_t visible = 0;
+		std::uint32_t visible = 0;
 		for (const entt::entity camera : renderedBy->sources)
 		{
 			if (const auto* count = registry.try_get<VisiblePointCount>(camera))
@@ -270,7 +270,7 @@ private:
 		return changed;
 	}
 
-	static std::string formatCount(uint32_t count)
+	static std::string formatCount(std::uint32_t count)
 	{
 		char buffer[32];
 		if (count >= 1'000'000)

@@ -30,7 +30,7 @@ namespace engine
 namespace // anonymous
 {
 
-constexpr uint32_t PROJECT_WORKGROUP_SIZE = 256;
+constexpr std::uint32_t PROJECT_WORKGROUP_SIZE = 256;
 constexpr float SPLAT_CUTOFF = 3.0f;
 constexpr float MAX_SPLAT_PIXEL_SIZE = 1024.0f;
 
@@ -60,7 +60,7 @@ struct GaussianSplatViewBindGroup
 struct GaussiansBuffer
 {
 	wgpu::Buffer buffer;
-	uint32_t count = 0;
+	std::uint32_t count = 0;
 };
 
 struct GaussiansBindGroup
@@ -82,10 +82,10 @@ struct GaussiansBindGroup
 // Tightly packed.
 struct SplatGpu
 {
-	uint32_t mean;
-	uint32_t v1;
-	uint32_t v2;
-	uint32_t rgba;
+	std::uint32_t mean;
+	std::uint32_t v1;
+	std::uint32_t v2;
+	std::uint32_t rgba;
 };
 
 struct SplatsBindGroup
@@ -99,7 +99,7 @@ struct SplatsBindGroup
 		},
 	};
 
-	uint32_t currentCapacity = 0;
+	std::uint32_t currentCapacity = 0;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -117,7 +117,7 @@ struct RenderBindGroup
 		},
 	};
 
-	uint32_t currentCapacity = 0;
+	std::uint32_t currentCapacity = 0;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -154,7 +154,7 @@ void upload_gaussians(entt::registry& registry)
 			});
 
 		registry.emplace_or_replace<GaussiansBuffer>(entity, std::move(buffer),
-			static_cast<uint32_t>(gaussians.data.size()));
+			static_cast<std::uint32_t>(gaussians.data.size()));
 		registry.emplace_or_replace<GaussiansBindGroup>(entity,
 			std::move(bindGroup));
 	}
@@ -180,7 +180,7 @@ void prepare_buffers(entt::registry& registry)
 		valueBuffer.flush(device);
 	}
 
-	uint32_t total = 0;
+	std::uint32_t total = 0;
 	for (auto [entity, gaussians] : registry.view<GaussiansBuffer>().each())
 	{
 		total += gaussians.count;
@@ -230,7 +230,7 @@ void prepare_bind_groups(entt::registry& registry)
 	{
 		radix::prepare_bind_groups(device, pipelineCache, sort);
 
-		const uint32_t capacity = splats.capacity();
+		const std::uint32_t capacity = splats.capacity();
 
 		if (!registry.all_of<GaussianSplatViewBindGroup>(entity))
 		{
@@ -408,7 +408,7 @@ void draw_splats(entt::registry& registry)
 				continue;
 			}
 
-			const uint32_t objectOffset =
+			const std::uint32_t objectOffset =
 				registry.get<ObjectIndex>(visibleEntity).offset();
 
 			projectPassEncoder.SetBindGroup(1,
@@ -416,7 +416,7 @@ void draw_splats(entt::registry& registry)
 			projectPassEncoder.SetBindGroup(2,
 				registry.get<GaussiansBindGroup>(visibleEntity));
 
-			const uint32_t workgroups =
+			const std::uint32_t workgroups =
 				(gaussians->count + PROJECT_WORKGROUP_SIZE - 1) /
 					PROJECT_WORKGROUP_SIZE;
 			projectPassEncoder.DispatchWorkgroups(workgroups, 1, 1);
@@ -427,7 +427,7 @@ void draw_splats(entt::registry& registry)
 		encoder.copyBuffer(static_cast<wgpu::Buffer>(drawArgs),
 			offsetof(graphics::DrawIndirectArgs, instanceCount),
 			static_cast<wgpu::Buffer>(sort.elementCount), 0,
-			sizeof(uint32_t));
+			sizeof(std::uint32_t));
 
 		// TODO: 16-bit depth keys in project.wgsl
 		// would turn this into 4 passes.

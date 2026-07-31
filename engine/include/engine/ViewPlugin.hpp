@@ -55,8 +55,8 @@ struct alignas(16) ViewGpu
 	float farPlane = 0.0f; // TODO: fix this (now using infinite far plane)
 	float _pad4[2] = { 0.0f };
 
-	uint32_t width = 1;
-	uint32_t height = 1;
+	std::uint32_t width = 1;
+	std::uint32_t height = 1;
 	float _pad5[2] = { 0.0f };
 
 	glm::vec2 focalLengthPixels{ 0.0f };

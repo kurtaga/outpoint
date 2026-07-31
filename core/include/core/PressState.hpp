@@ -6,7 +6,7 @@
 namespace core
 {
 
-template<typename InputType, size_t Count>
+template<typename InputType, std::size_t Count>
 class PressState
 {
 public:
@@ -42,7 +42,7 @@ public:
         { return justReleased_[index(input)]; }
 
 private:
-    static size_t index(InputType input) { return static_cast<size_t>(input); }
+    static std::size_t index(InputType input) { return static_cast<std::size_t>(input); }
 
     std::array<bool, Count> pressed_{};
     std::array<bool, Count> justPressed_{};

@@ -29,8 +29,8 @@ struct NativeWindowHandle
 };
 struct ResizedEvent
 {
-    uint32_t width;
-    uint32_t height;
+    std::uint32_t width;
+    std::uint32_t height;
 };
 
 struct FocusedEvent
@@ -78,8 +78,8 @@ using WindowEvent = std::variant<ResizedEvent, FocusedEvent, HoveredEvent,
 
 struct WindowDescriptor
 {
-    uint32_t width = 1280;
-    uint32_t height = 720;
+    std::uint32_t width = 1280;
+    std::uint32_t height = 720;
 
     std::string title = "";
 
@@ -125,11 +125,11 @@ public:
 	// Raw GLFW handle, e.g. for ImGui_ImplGlfw_InitForOther.
 
     // Getters.
-    [[nodiscard]] uint32_t width() const noexcept
+    [[nodiscard]] std::uint32_t width() const noexcept
         { return width_; }
-    [[nodiscard]] uint32_t height() const noexcept
+    [[nodiscard]] std::uint32_t height() const noexcept
         { return height_; }
-    [[nodiscard]] std::pair<uint32_t, uint32_t> size() const noexcept
+    [[nodiscard]] std::pair<std::uint32_t, std::uint32_t> size() const noexcept
         { return { width_, height_ }; }
     [[nodiscard]] const std::string& title() const noexcept
         { return title_; }
@@ -142,8 +142,8 @@ private:
     GLFWwindow* window_ = nullptr;
 
     // Actual runtime state (not descriptor).
-    uint32_t width_ = 1280;
-    uint32_t height_ = 720;
+    std::uint32_t width_ = 1280;
+    std::uint32_t height_ = 720;
     std::string title_;
 
     std::vector<WindowEvent> events_;

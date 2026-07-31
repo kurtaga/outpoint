@@ -19,7 +19,7 @@ struct CesiumIon
 {
 	static constexpr std::string_view API_URL = "https://api.cesium.com/";
 
-	int64_t assetId = 0;
+	std::int64_t assetId = 0;
 	std::string accessToken;
 };
 
@@ -29,7 +29,7 @@ struct Tileset
 	CesiumIon ion;
 
 	double maximumScreenSpaceError = 16.0;
-	int64_t maximumCachedBytes = 512LL * 1024 * 1024;
+	std::int64_t maximumCachedBytes = 512LL * 1024 * 1024;
 	bool enableLodTransitionPeriod = false;
 	float lodTransitionLength = 1.0f;
 

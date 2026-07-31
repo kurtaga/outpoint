@@ -31,7 +31,7 @@ public:
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
 
-	bool reserve(Device& device, uint32_t count)
+	bool reserve(Device& device, std::uint32_t count)
 	{
 		if (count <= capacity_)
 		{
@@ -43,18 +43,18 @@ public:
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
-			.size = static_cast<uint64_t>(capacity_) * sizeof(ValueType),
+			.size = static_cast<std::uint64_t>(capacity_) * sizeof(ValueType),
 		});
 
 		return true;
 	}
 
-	[[nodiscard]] uint32_t capacity() const { return capacity_; }
+	[[nodiscard]] std::uint32_t capacity() const { return capacity_; }
 
 private:
 	std::string label_;
 	wgpu::BufferUsage usage_;
-	uint32_t capacity_ = 0;
+	std::uint32_t capacity_ = 0;
 	wgpu::Buffer buffer_;
 };
 

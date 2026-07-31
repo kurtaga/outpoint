@@ -7,7 +7,7 @@
 namespace core
 {
 
-enum class LogLevel : uint8_t
+enum class LogLevel : std::uint8_t
 {
 	Trace,
 	Debug,
