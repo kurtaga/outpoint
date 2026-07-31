@@ -185,7 +185,7 @@ core::Cached<wgpu::ComputePipeline> PipelineCache::load(
 namespace // anonymous
 {
 
-void hash_constants(std::size_t& seed,
+void hash_constants(std::uint64_t& seed,
 	const std::vector<wgpu::ConstantEntry>& constants)
 {
 	for (const wgpu::ConstantEntry& constant : constants)
@@ -205,26 +205,29 @@ void hash_constants(std::size_t& seed,
 
 } // anonymous namespace
 
-std::size_t std::hash<graphics::ShaderModuleKey>::operator()(
+std::uint64_t core::Hasher<graphics::ShaderModuleKey>::operator()(
 	const graphics::ShaderModuleKey& key) const
 {
-	std::size_t seed = 0;
+	std::uint64_t seed = 0;
 
 	core::hash::field(seed, key.shader.id);
 
-	// XOR so the define set hashes order-independently.
+	// XOR so the define set hashes order-independently. Each define is hashed
+	// full-width (not std::hash<std::string>, which is size_t) to stay 64-bit.
 	for (const std::string& define : key.defines)
 	{
-		seed ^= std::hash<std::string>{}(define);
+		std::uint64_t defineHash = 0;
+		core::hash::field(defineHash, std::string_view{ define });
+		seed ^= defineHash;
 	}
 
 	return seed;
 }
 
-std::size_t std::hash<graphics::BindGroupLayoutDescriptor>::operator()(
+std::uint64_t core::Hasher<graphics::BindGroupLayoutDescriptor>::operator()(
 	const graphics::BindGroupLayoutDescriptor& descriptor) const
 {
-	std::size_t seed = 0;
+	std::uint64_t seed = 0;
 
 	for (const wgpu::BindGroupLayoutEntry& entry : descriptor.entries)
 	{
@@ -249,10 +252,10 @@ std::size_t std::hash<graphics::BindGroupLayoutDescriptor>::operator()(
 	return seed;
 }
 
-std::size_t std::hash<graphics::PipelineLayoutKey>::operator()(
+std::uint64_t core::Hasher<graphics::PipelineLayoutKey>::operator()(
 	const graphics::PipelineLayoutKey& key) const
 {
-	std::size_t seed = 0;
+	std::uint64_t seed = 0;
 
 	for (const core::Cached<wgpu::BindGroupLayout>& cached : key.cachedLayouts)
 	{
@@ -262,10 +265,10 @@ std::size_t std::hash<graphics::PipelineLayoutKey>::operator()(
 	return seed;
 }
 
-std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
+std::uint64_t core::Hasher<graphics::RenderPipelineKey>::operator()(
 	const graphics::RenderPipelineKey& key) const
 {
-	std::size_t seed = 0;
+	std::uint64_t seed = 0;
 
 	core::hash::field(seed, key.layout.id);
 
@@ -323,10 +326,10 @@ std::size_t std::hash<graphics::RenderPipelineKey>::operator()(
 	return seed;
 }
 
-std::size_t std::hash<graphics::ComputePipelineKey>::operator()(
+std::uint64_t core::Hasher<graphics::ComputePipelineKey>::operator()(
 	const graphics::ComputePipelineKey& key) const
 {
-	std::size_t seed = 0;
+	std::uint64_t seed = 0;
 
 	core::hash::field(seed, key.layout.id);
 	core::hash::field(seed, key.shader.id);

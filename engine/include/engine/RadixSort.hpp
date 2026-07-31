@@ -128,11 +128,6 @@ struct RadixSortResources
 	graphics::UninitBuffer<uint32_t> keys{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_keys",
-			// CopyDst so the GPU sort self-test can seed known keys via
-			// writeBuffer (the real path writes keys from the project compute);
-			// CopySrc so the test can read the sorted keys back.
-			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst |
-				wgpu::BufferUsage::CopySrc,
 		}
 	};
 	graphics::UninitBuffer<uint32_t> values{

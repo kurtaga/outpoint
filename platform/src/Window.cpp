@@ -1,10 +1,16 @@
 #include "platform/Window.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "core/Assert.hpp"
 
 #include <GLFW/glfw3.h>
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
+#endif
 
 #ifndef __EMSCRIPTEN__
 #ifdef _WIN32
@@ -50,6 +56,20 @@ Window::Window(const WindowDescriptor& descriptor)
 
     glfwSetWindowUserPointer(window_, this);
     setupCallbacks();
+
+#ifdef __EMSCRIPTEN__
+    // Fill the browser window rather than the fixed descriptor size, and keep
+    // tracking browser resizes through the same ResizedEvent path GLFW uses
+    // natively (framebuffer callback -> ResizedEvent -> surface reconfigure).
+    resizeToBrowser();
+    emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, this,
+        /*useCapture=*/false,
+        [](int, const EmscriptenUiEvent*, void* userData) -> EM_BOOL
+        {
+            static_cast<Window*>(userData)->resizeToBrowser();
+            return EM_TRUE;
+        });
+#endif
 }
 
 Window::~Window()
@@ -154,6 +174,31 @@ NativeWindowHandle Window::nativeHandle() const noexcept
     };
 #endif
 }
+
+#ifdef __EMSCRIPTEN__
+void Window::resizeToBrowser()
+{
+    const int width = std::max(1, EM_ASM_INT({ return window.innerWidth; }));
+    const int height = std::max(1, EM_ASM_INT({ return window.innerHeight; }));
+
+    // Resize THROUGH GLFW, not via emscripten_set_canvas_element_size: GLFW
+    // must know the real size or it scales mouse coordinates against its stale
+    // creation size and every UI click misses. glfwSetWindowSize updates GLFW's
+    // size + the canvas together and fires the framebuffer-size callback, which
+    // sets width_/height_ and emits ResizedEvent. Buffer stays 1:1 with the
+    // display (no dpr), so input coordinates line up.
+    glfwSetWindowSize(window_, width, height);
+
+    // Make the displayed size fill the window, overriding any inline pixel size
+    // the GLFW/emscripten port stamped on the canvas (beats the 100vw/100vh
+    // stylesheet rule otherwise).
+    EM_ASM({
+        var canvas = document.getElementById('canvas');
+        canvas.style.width = '100vw';
+        canvas.style.height = '100vh';
+    });
+}
+#endif // __EMSCRIPTEN__
 
 void Window::setupCallbacks()
 {

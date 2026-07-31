@@ -7,19 +7,25 @@
 namespace core::hash
 {
 
-void combine(std::size_t& seed, std::size_t hash)
+void combine(std::uint64_t& seed, std::uint64_t value)
 {
-	// Formula: seed ^= hash + 0x9e3779b9 + (seed << 6) + (seed >> 2)
-	// The magic constant is the golden ratio's fractional part * 2^32.
-	seed ^= hash + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+	// splitmix64 finalizer applied to (seed + golden ratio + value). Strong
+	// avalanche: every input bit affects the whole 64-bit result, so even
+	// narrowing the final hash to a 32-bit size_t (e.g. a wasm cache-map key)
+	// keeps distinct keys distinct. 0x9e3779b97f4a7c15 is the 64-bit golden
+	// ratio (the classic boost combine used the 32-bit 0x9e3779b9).
+	std::uint64_t x = seed + 0x9e3779b97f4a7c15ULL + value;
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+	x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+	seed = x ^ (x >> 31);
 }
 
-void field(std::size_t& seed, bool value)
+void field(std::uint64_t& seed, bool value)
 {
-	combine(seed, static_cast<std::size_t>(value));
+	combine(seed, static_cast<std::uint64_t>(value));
 }
 
-void field(std::size_t& seed, float value)
+void field(std::uint64_t& seed, float value)
 {
 	// Normalize -0.0f to 0.0f.
 	if (value == 0.0f)
@@ -31,14 +37,14 @@ void field(std::size_t& seed, float value)
 	if (std::isnan(value))
 	{
 		// Canonical quiet NaN.
-		combine(seed, static_cast<std::size_t>(0x7FC00000));
+		combine(seed, 0x7FC00000ULL);
 		return;
 	}
 
-	combine(seed, static_cast<std::size_t>(std::bit_cast<uint32_t>(value)));
+	combine(seed, std::bit_cast<std::uint32_t>(value));
 }
 
-void field(std::size_t& seed, double value)
+void field(std::uint64_t& seed, double value)
 {
 	// Normalize -0.0 to 0.0.
 	if (value == 0.0)
@@ -49,38 +55,23 @@ void field(std::size_t& seed, double value)
 	// Normalize all NaNs to a single bit pattern.
 	if (std::isnan(value))
 	{
-		combine(seed, static_cast<std::size_t>(0x7FC00000u));
+		combine(seed, 0x7FF8000000000000ULL);
 		return;
 	}
 
-	// Fold the 64-bit pattern into size_t rather than casting it. std::size_t is
-	// 32-bit on wasm32, so a plain static_cast<size_t> would DROP the high 32
-	// bits — catastrophic for small integer-valued doubles (0.0, 4.0, 8.0, ...),
-	// whose sign/exponent bits live entirely in the high half while the low half
-	// is all zero, so they would all hash identically. That collided every
-	// radix-sort CURRENT_BIT pipeline in the hash-keyed pipeline cache on the
-	// web (every pass got pass 0's pipeline), breaking the GPU sort in-browser
-	// while native (64-bit size_t) was unaffected.
-	const std::uint64_t bits = std::bit_cast<std::uint64_t>(value);
-	combine(seed, static_cast<std::size_t>(
-		static_cast<std::uint32_t>(bits) ^
-		static_cast<std::uint32_t>(bits >> 32)));
+	// The whole 64-bit pattern goes in — the accumulator is 64-bit, so nothing
+	// is truncated. (The old code cast to size_t here and dropped the high 32
+	// bits on wasm32, collapsing small integer doubles like the radix sort's
+	// CURRENT_BIT constants to the same hash and breaking the pipeline cache.)
+	combine(seed, std::bit_cast<std::uint64_t>(value));
 }
 
-void field(std::size_t& seed, std::string_view value)
+void field(std::uint64_t& seed, std::string_view value)
 {
 	for (char c : value)
 	{
 		core::hash::field(seed, c);
 	}
-}
-
-// Fold a 64-bit hash to 32-bit by XORing high and low halves.
-// Preserves more entropy than simple truncation.
-std::uint32_t fold_64_to_32(std::size_t hash)
-{
-	const auto x = static_cast<std::uint64_t>(hash);
-	return static_cast<std::uint32_t>(x) ^ static_cast<std::uint32_t>(x >> 32);
 }
 
 } // namespace core::hash

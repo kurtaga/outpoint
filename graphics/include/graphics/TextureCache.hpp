@@ -9,6 +9,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "core/Hash.hpp"
 #include "graphics/Device.hpp"
 
 namespace graphics
@@ -77,14 +78,19 @@ private:
 
 	Device& device_;
 	size_t nextId_ = 1;
-	std::unordered_map<size_t, std::vector<Entry>> map_;
+	std::unordered_map<std::uint64_t, std::vector<Entry>> map_;
 
 };
 
 } // namespace graphics
 
-template<>
-struct std::hash<graphics::TextureKey>
+namespace core
 {
-	std::size_t operator()(const graphics::TextureKey& key) const;
+
+template<>
+struct Hasher<graphics::TextureKey>
+{
+	std::uint64_t operator()(const graphics::TextureKey& key) const;
 };
+
+} // namespace core

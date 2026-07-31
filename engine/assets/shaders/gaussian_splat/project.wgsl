@@ -36,13 +36,6 @@ override SPLAT_DILATION: f32 = 0.3;
 @group(3) @binding(1) var<storage, read_write> depthKeys: array<u32>;
 @group(3) @binding(2) var<storage, read_write> drawArgs : DrawIndirectArgs;
 
-// Per-tile base slot, bound with a dynamic offset (one entry per visible tile).
-// Lives in group 3 (not its own group) to stay within the maxBindGroups=4 limit.
-struct SplatBase {
-    base: u32,
-}
-@group(3) @binding(3) var<storage, read> splatBase: SplatBase;
-
 fn quaternion_to_mat3x3f(q: vec4f) -> mat3x3f {
     let x = q.x;
     let y = q.y;
@@ -92,13 +85,6 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
         return;
     }
 
-    // Deterministic global slot for this splat: the tile's base plus the local
-    // index. Unlike an atomicAdd counter this is identical every frame, so the
-    // radix sort always sees the same data distribution and produces a stable
-    // order. (The old atomic slot was non-deterministic and flickered on some
-    // WebGPU backends, e.g. Chrome's Dawn.)
-    let slot = splatBase.base + index;
-
     let gaussian = gaussians[index];
 
     // Rebase the gaussian center into camera-relative world space (world axes,
@@ -113,17 +99,10 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
 
     let depth = -viewPosition.z;
 
-    // Cull: culled splats keep their deterministic slot but get a sentinel max
-    // key so they sort to the very back, past the survivor draw count. We must
-    // still write the key (never a bare early return), or the slot would keep a
-    // stale key from a previous frame. Near plane only (reversed-Z, infinite far).
+    // Cull first: culled splats consume no draw slot and skip the covariance
+    // work below. Near plane only (no far plane; reversed-Z, infinite far).
     if (depth < view.nearPlane)
     {
-        // Degenerate (zero-size, zero-alpha) splat so a culled slot renders
-        // nothing even if it ever lands inside the drawn range; sentinel key
-        // sorts it to the back. Never leave splats[slot] stale here.
-        splats[slot] = Splat(0u, 0u, 0u, 0u);
-        depthKeys[slot] = 0xFFFFFFFFu;
         return;
     }
 
@@ -136,8 +115,6 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
     if (clipPosition.x < -clipBound || clipPosition.x > clipBound ||
         clipPosition.y < -clipBound || clipPosition.y > clipBound)
     {
-        splats[slot] = Splat(0u, 0u, 0u, 0u); // degenerate: renders nothing
-        depthKeys[slot] = 0xFFFFFFFFu;         // sentinel: sorts to the back
         return;
     }
 
@@ -190,15 +167,13 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
 
     let rgba = vec4f(unpack4x8unorm(gaussian.shDc).rgb, gaussian.opacity);
 
-    // Only survivors reach here. The atomic is now just a survivor counter for
-    // the indirect draw (not the slot); the slot is the deterministic one above.
-    _ = atomicAdd(&drawArgs.instanceCount, 1u);
+    // Only survivors reach here, so the atomic compacts to a dense draw range.
+    let slot = atomicAdd(&drawArgs.instanceCount, 1u);
     splats[slot] = Splat(
         pack2x16float(mean),
         pack2x16float(v1),
         pack2x16float(v2),
         pack4x8unorm(rgba),
     );
-
     depthKeys[slot] = ~bitcast<u32>(depth);
 }

@@ -142,6 +142,13 @@ public:
 private:
     void setupCallbacks();
 
+#ifdef __EMSCRIPTEN__
+    // Size the canvas drawing buffer to fill the browser window (buffer = CSS
+    // size * devicePixelRatio for crispness) and emit a ResizedEvent. Called at
+    // startup and on every browser resize.
+    void resizeToBrowser();
+#endif
+
     GLFWwindow* window_ = nullptr;
 
     // Actual runtime state (not descriptor).

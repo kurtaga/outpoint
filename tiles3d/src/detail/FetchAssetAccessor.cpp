@@ -18,6 +18,7 @@ namespace tiles3d
 namespace // anonymous
 {
 
+
 class FetchResponse final : public CesiumAsync::IAssetResponse
 {
 public:

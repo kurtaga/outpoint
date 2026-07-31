@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1, user-scalable=no">
+    <title>Outpoint</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+        }
+        /* Fill the window. The app sets the drawing-buffer size to match
+           (css size * devicePixelRatio) via resizeToBrowser() in platform. */
+        #canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            outline: none; /* no focus ring; the canvas takes keyboard input */
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas" tabindex="0"
+        oncontextmenu="event.preventDefault()"></canvas>
+    <script>
+        // Minimal Emscripten module: point it at our canvas and route
+        // stdout/stderr to the console. No default status/progress/output UI.
+        var Module = {
+            canvas: document.getElementById('canvas'),
+            print: (text) => console.log(text),
+            printErr: (text) => console.error(text),
+        };
+        // Keep keyboard input working: focus the canvas on load and on click.
+        Module.canvas.focus();
+        Module.canvas.addEventListener('click', () => Module.canvas.focus());
+    </script>
+    {{{ SCRIPT }}}
+</body>
+</html>

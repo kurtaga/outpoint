@@ -6,7 +6,7 @@ namespace graphics
 
 CachedTexture TextureCache::acquire(TextureKey key)
 {
-	const size_t id = std::hash<TextureKey>{}(key);
+	const std::uint64_t id = core::Hasher<TextureKey>{}(key);
 
 	// operator[] inserts an empty vector for a new key,
 	// which is what we actually want in this case.
@@ -77,10 +77,10 @@ void TextureCache::sweep()
 
 } // namespace graphics
 
-std::size_t std::hash<graphics::TextureKey>::operator()(
+std::uint64_t core::Hasher<graphics::TextureKey>::operator()(
   const graphics::TextureKey& key) const
 {
-  std::size_t seed = 0;
+  std::uint64_t seed = 0;
 
   core::hash::field(seed, key.label);
   core::hash::field(seed, key.usage);

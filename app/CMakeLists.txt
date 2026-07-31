@@ -16,7 +16,10 @@ if(EMSCRIPTEN)
         -sPTHREAD_POOL_SIZE=8
         -sFETCH=1   # emscripten_fetch, used by tiles3d's FetchAssetAccessor
         "SHELL:--preload-file ${CMAKE_SOURCE_DIR}/engine/assets@/assets/engine"
-        "SHELL:--preload-file ${CMAKE_SOURCE_DIR}/ui/assets@/assets/ui")
+        "SHELL:--preload-file ${CMAKE_SOURCE_DIR}/ui/assets@/assets/ui"
+        # Minimal custom HTML shell (just a canvas) instead of emscripten's
+        # default page with its logo/status/progress/output boilerplate.
+        "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/shell.html")
 
     # Ninja only re-links when the linker's object/library inputs change, and it
     # does NOT track --preload-file assets. Without this, editing a shader/font
@@ -27,7 +30,9 @@ if(EMSCRIPTEN)
     file(GLOB_RECURSE OP_WEB_PRELOAD_ASSETS CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/engine/assets/*"
         "${CMAKE_SOURCE_DIR}/ui/assets/*")
-    set_target_properties(app PROPERTIES LINK_DEPENDS "${OP_WEB_PRELOAD_ASSETS}")
+    # Also relink when the HTML shell changes (emcc bakes it in at link time).
+    set_target_properties(app PROPERTIES LINK_DEPENDS
+        "${OP_WEB_PRELOAD_ASSETS};${CMAKE_CURRENT_SOURCE_DIR}/shell.html")
 
     # index.{html,js,wasm} so serving build/web/ opens it at the site root.
     set_target_properties(app PROPERTIES SUFFIX ".html" OUTPUT_NAME "index")
