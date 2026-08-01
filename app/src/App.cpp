@@ -21,7 +21,7 @@
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/PointCloudPanel.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
-#include "engine/BlitPlugin.hpp"
+#include "engine/CompositePlugin.hpp"
 #include "engine/UiPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
@@ -157,6 +157,8 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<PerspectiveProjection>(camera);
 	registry.emplace<Transform>(camera);
 	registry.emplace<Relation<RendersTo>>(camera, window);
+	registry.emplace<Composite>(camera, math::Rectangle<float>{
+		0.0f, 0.0f, 0.5f, 1.0f});
 	registry.emplace<GlobeCameraController>(camera);
 	registry.emplace<EdlSettings>(camera);
 	// Disk splats, interpolated (blended into a smooth surface).
@@ -172,19 +174,19 @@ void setup_scene(entt::registry& registry)
 	const entt::entity window2 = registry.create();
 	registry.emplace<WindowDescriptor>(window2,
 		WindowDescriptor{ .title = "Outpoint Point Cloud" });
-	registry.emplace<UiSettings>(window2,
-		UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
+	// registry.emplace<UiSettings>(window2,
+	// 	UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
 
 	// UI chrome on the window: a top menu bar and a right-edge properties
 	// sidebar. Panels are content widgets pushed into the sidebar (no floating
 	// windows); the per-type systems are registered in App::run.
-	registry.emplace<MenuBar>(window2);
-	auto& sidebar = registry.emplace<Sidebar>(window2);
-	sidebar.widgets.push_back(
-		[](entt::registry& registry, entt::entity window)
-		{
-			PointCloudPanel{}.build(registry, window);
-		});
+	// registry.emplace<MenuBar>(window2);
+	// auto& sidebar = registry.emplace<Sidebar>(window2);
+	// sidebar.widgets.push_back(
+	// 	[](entt::registry& registry, entt::entity window)
+	// 	{
+	// 		PointCloudPanel{}.build(registry, window);
+	// 	});
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2,
@@ -192,7 +194,9 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<ActiveCamera>(camera2);
 	registry.emplace<PerspectiveProjection>(camera2);
 	registry.emplace<Transform>(camera2);
-	registry.emplace<Relation<RendersTo>>(camera2, window2);
+	registry.emplace<Relation<RendersTo>>(camera2, window);
+	registry.emplace<Composite>(camera2, math::Rectangle<float>{
+		0.5f, 0.0f, 0.5f, 1.0f});
 	registry.emplace<GlobeCameraController>(camera2);
 	// Disk splats, simple pass.
 	registry.emplace<EdlSettings>(camera2);
@@ -255,15 +259,16 @@ void App::run()
 		.width = 1600,
 		.height = 800,
 		.title = "Outpoint Gaussian Splat",
+			.clearColor = math::Color::fromHex(0xFF0000)
 		}});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
 	engine.addPlugin(ExtractPlugin{});
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
-	engine.addPlugin(BlitPlugin{});
 	engine.addPlugin(UiPlugin{});
 	engine.addPlugin(CameraPlugin{});
+	engine.addPlugin(CompositePlugin{});
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});

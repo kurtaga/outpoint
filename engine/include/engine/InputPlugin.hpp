@@ -39,6 +39,22 @@ struct MouseScroll
 	}
 };
 
+// Is input already captured?
+// E.g. by UiPlugin.
+struct InputCaptured
+{
+	bool isMouseCaptured = false;
+	bool isKeyboardCaptured = false;
+};
+
+// TODO: currently we use these to avoid camera controller
+// moving the camera, when user interacts with UI.
+// Think about a possibly better solution.
+inline constexpr KeyState DEFAULT_KEY_STATE{};
+inline constexpr MouseButtonState DEFAULT_MOUSE_BUTTON_STATE{};
+inline constexpr MouseMotion DEFAULT_MOUSE_MOTION{};
+inline constexpr MouseScroll DEFAULT_MOUSE_SCROLL{};
+
 struct InputPlugin
 {
 	void require(Engine& engine);

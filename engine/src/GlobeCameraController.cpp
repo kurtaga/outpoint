@@ -7,7 +7,6 @@
 
 #include "math/Ellipsoid.hpp"
 #include "math/Ray.hpp"
-#include "graphics/Viewport.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/CameraControllerPlugin.hpp"
 
@@ -29,13 +28,17 @@ glm::dvec3 ndc_to_view(const glm::dmat4& clipToView, const glm::dvec3& ndc)
 	return glm::dvec3(view) / view.w; // homogeneous divide!
 }
 
-math::Ray make_ray(const graphics::Viewport& viewport,
+math::Ray make_ray(const math::Rectangle<std::uint32_t>& pixelViewport,
 	const glm::mat4& viewToClip, float px, float py)
 {
 	const glm::dmat4 clipToView = glm::inverse(glm::dmat4(viewToClip));
 
-	const glm::vec2 normalizedPixel =
-		viewport.toNormalizedPixel(px, py);
+	const glm::vec2 normalizedPixel{
+		(px - static_cast<float>(pixelViewport.x)) /
+			static_cast<float>(pixelViewport.width),
+		(py - static_cast<float>(pixelViewport.y)) /
+			static_cast<float>(pixelViewport.height),
+	};
 
 	const glm::dvec2 ndc2d{ 2.0 * normalizedPixel.x - 1.0,
 		1.0 - 2.0 * normalizedPixel.y };
@@ -58,10 +61,10 @@ Transform GlobeCameraController::update(const Transform& transform,
 {
 	// If target is at ellipsoid's center, math::Ellipsoid::normalAt's
 	// glm::normalize will return NaN.
-	if (distance <= 0.0 || target == glm::dvec3{ 0.0 })
-	{
-		return transform;
-	}
+	// if (distance <= 0.0 || target == glm::dvec3{ 0.0 })
+	// {
+	// 	return transform;
+	// }
 
 	// Pan.
 	// Rotate the target so the point under the cursor
@@ -75,12 +78,10 @@ Transform GlobeCameraController::update(const Transform& transform,
 		const float previousY =
 			currentY - static_cast<float>(input.mouseMotion.deltaY);
 
-		const math::Ray currentRay =
-			make_ray(input.viewport, input.viewToClip, currentX, currentY)
-				.transform(transform.matrix);
-		const math::Ray previousRay =
-			make_ray(input.viewport, input.viewToClip, previousX, previousY)
-				.transform(transform.matrix);
+		const math::Ray currentRay = make_ray(input.pixelViewport,
+			input.viewToClip, currentX, currentY).transform(transform.matrix);
+		const math::Ray previousRay = make_ray(input.pixelViewport,
+			input.viewToClip, previousX, previousY).transform(transform.matrix);
 
 		// TODO: once GPU picking is implemented,
 		// possibly pick the actual rendered surface (depth buffer)

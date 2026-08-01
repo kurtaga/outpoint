@@ -45,11 +45,11 @@ void prepare_view_buffers(entt::registry& registry)
 			.forward = view.viewRotationToWorld[2] * -1.0f,
 			.up = view.viewRotationToWorld[1],
 			.nearPlane = view.nearPlane,
-			.width = view.viewport.widthPixels(),
-			.height = view.viewport.heightPixels(),
+			.width = view.pixelViewport.width,
+			.height = view.pixelViewport.height,
 			.focalLengthPixels = {
-				view.viewToClip[0][0] * view.viewport.width * 0.5f,
-				view.viewToClip[1][1] * view.viewport.height * 0.5f,
+				view.viewToClip[0][0] * view.pixelViewport.width * 0.5f,
+				view.viewToClip[1][1] * view.pixelViewport.height * 0.5f,
 			},
 		});
 
@@ -69,46 +69,12 @@ void prepare_view_buffers(entt::registry& registry)
 	}
 }
 
-// void prepare_view_bind_groups(entt::registry& registry)
-// {
-// 	auto& device = registry.ctx().get<graphics::Device>();
-// 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-//
-// 	for (auto [entity, valueBuffer] :
-// 		registry.view<graphics::ValueBuffer<ViewGpu>>().each())
-// 	{
-// 		if (registry.all_of<ViewBindGroup>(entity))
-// 		{
-// 			continue;
-// 		}
-//
-// 		registry.emplace<ViewBindGroup>(entity,
-// 			device.createBindGroup(graphics::BindGroupDescriptor{
-// 				.label = type::label<ViewBindGroup>(),
-// 				.layout = *pipelineCache.load(ViewBindGroup::LAYOUT),
-// 				.entries = std::array{
-// 					wgpu::BindGroupEntry{
-// 						.binding = 0,
-// 						.buffer = static_cast<wgpu::Buffer>(valueBuffer),
-// 						.offset = 0,
-// 						.size = sizeof(ViewGpu),
-// 					}
-// 				},
-// 			}));
-// 	}
-// }
-
 void prepare_view_targets(entt::registry& registry)
 {
 	auto& textureCache = registry.ctx().get<graphics::TextureCache>();
 
 	for (auto [entity, view] : registry.view<View>().each())
 	{
-		if (view.viewport.isEmpty())
-		{
-			continue;
-		}
-
 		auto& colorTargets = registry.get_or_emplace<ViewColorTargets>(entity);
 
 		colorTargets.clearColor = view.clearColor;
@@ -117,8 +83,8 @@ void prepare_view_targets(entt::registry& registry)
 		graphics::TextureKey colorKey{
 			.usage = wgpu::TextureUsage::RenderAttachment |
 				wgpu::TextureUsage::TextureBinding,
-			.width = view.viewport.widthPixels(),
-			.height = view.viewport.heightPixels(),
+			.width = view.pixelViewport.width,
+			.height = view.pixelViewport.height,
 			.depthOrArrayLayers = 1,
 			.format = ViewColorTargets::FORMAT,
 		};
@@ -136,8 +102,8 @@ void prepare_view_targets(entt::registry& registry)
 				.label = "view_depth_target",
 				.usage = wgpu::TextureUsage::RenderAttachment |
 					wgpu::TextureUsage::TextureBinding,
-				.width = view.viewport.widthPixels(),
-				.height = view.viewport.heightPixels(),
+				.width = view.pixelViewport.width,
+				.height = view.pixelViewport.height,
 				.depthOrArrayLayers = 1,
 				.format = ViewDepthTarget::FORMAT,
 			}),

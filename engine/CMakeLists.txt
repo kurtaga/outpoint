@@ -24,7 +24,7 @@ add_library(engine STATIC
     src/PointCloudPlugin.cpp
     src/RadixSort.cpp
     src/GaussianSplatPlugin.cpp
-    src/BlitPlugin.cpp
+src/CompositePlugin.cpp
     src/EdlPlugin.cpp
     src/UiPlugin.cpp
 )

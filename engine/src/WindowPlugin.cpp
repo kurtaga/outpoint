@@ -116,8 +116,11 @@ void WindowDescriptor::on_construct(entt::registry& registry,
 	const WindowDescriptor& descriptor = registry.get<WindowDescriptor>(entity);
 
 	registry.emplace<Window>(entity, Window{
-		.platform = platform::Window{ { descriptor.width, descriptor.height,
-			descriptor.title, descriptor.resizable } }
+		.platform = platform::Window{ platform::WindowDescriptor{
+			descriptor.width, descriptor.height, descriptor.title,
+			descriptor.isResizable
+			} },
+		.clearColor = descriptor.clearColor
 		});
 }
 

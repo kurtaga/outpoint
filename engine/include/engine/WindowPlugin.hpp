@@ -4,6 +4,7 @@
 
 #include <entt/entt.hpp>
 
+#include "math/Color.hpp"
 #include "platform/Window.hpp"
 
 namespace engine
@@ -30,7 +31,7 @@ struct WindowHoveredEvent
 {
 	entt::entity entity = entt::null;
 
-	bool hovered = true;
+	bool isHover = true;
 };
 
 struct WindowCloseRequestedEvent
@@ -76,6 +77,8 @@ struct Window
 
 	platform::Window platform;
 
+	math::Color clearColor{};
+
 	bool isFocused = false;
 	bool isHovered = false;
 };
@@ -92,7 +95,10 @@ struct WindowDescriptor
 
 	std::string title = "Outpoint";
 
-	bool resizable = true;
+	bool isResizable = true;
+	// TODO: bool isDecorated = true;
+
+	math::Color clearColor{};
 
 	static void on_construct(entt::registry& registry,
 		entt::entity entity);

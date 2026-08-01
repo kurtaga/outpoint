@@ -4,7 +4,6 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
-#include "graphics/Viewport.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -25,7 +24,7 @@ void sync_camera(entt::registry& mainRegistry, entt::entity entity)
 }
 
 // TODO: understand projection math better.
-glm::mat4 infiniteReverseZPerspective(float verticalFov, float aspectRatio,
+glm::mat4 infinite_reverse_z_perspective(float verticalFov, float aspectRatio,
 	float nearPlane)
 {
 	const float verticalFocalLengthNdc = 1.0f / std::tan(verticalFov * 0.5f);
@@ -43,63 +42,33 @@ void extract_cameras(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	// Synced active cameras (RenderEntity = they've been mirrored to render).
-	for (auto [mainEntity, camera, rendersTo, projection, transform, renderEntity] :
-		mainRegistry.view<ActiveCamera, Camera, Relation<RendersTo>,
-			PerspectiveProjection, GlobalTransform, RenderEntity>().each())
+	renderRegistry.clear<View>();
+
+	for (auto [mainEntity, camera, projection, transform, renderEntity] :
+		mainRegistry.view<ActiveCamera, Camera, PerspectiveProjection,
+			GlobalTransform, RenderEntity>().each())
 	{
-		// The window the camera renders to must be synced too.
-		const auto* targetRender =
-			mainRegistry.try_get<RenderEntity>(rendersTo.target);
-		if (!targetRender)
-		{
-			continue;
-		}
 
-		const entt::entity cameraRender = renderEntity.entity;
-		const entt::entity windowRender = targetRender->entity;
-
-		if (!renderRegistry.all_of<Relation<RendersTo>>(cameraRender))
-		{
-			renderRegistry
-				.emplace<Relation<RendersTo>>(cameraRender, windowRender);
-		}
-
-		renderRegistry.emplace_or_replace<ExtractedCamera>(cameraRender,
+		renderRegistry.emplace_or_replace<ExtractedCamera>(renderEntity,
 			ExtractedCamera{ .order = camera.order });
-
-		// Need the target window's pixel size for the viewport / aspect.
-		const auto* extractedWindow =
-			renderRegistry.try_get<ExtractedWindow>(windowRender);
-		if (!extractedWindow)
-		{
-			continue;
-		}
-
-		const graphics::Viewport pixelsViewport =
-			graphics::Viewport::fromNormalized(
-				camera.viewport.x,
-				camera.viewport.y,
-				camera.viewport.width,
-				camera.viewport.height,
-				extractedWindow->width,
-				extractedWindow->height
-				);
 
 		const glm::dvec3 position = glm::dvec3(transform.matrix[3]);
 		const glm::mat3 rotationMatrix = glm::mat3(transform.matrix);
 
-		const glm::mat4 viewToClipMatrix =
-			projection.toMatrix(pixelsViewport.aspectRatio());
+		if (!camera.pixelViewport.isEmpty())
+		{
+			const glm::mat4 viewToClipMatrix =
+				projection.toMatrix(*camera.pixelViewport.aspectRatio());
 
-		renderRegistry.emplace_or_replace<View>(cameraRender, View{
-			.position = position,
-			.viewRotationToWorld = rotationMatrix,
-			.viewToClip = viewToClipMatrix,
-			.nearPlane = projection.nearPlane,
-			.viewport = pixelsViewport,
-			.clearColor = camera.clearColor,
-		});
+			renderRegistry.emplace_or_replace<View>(renderEntity, View{
+				.position = position,
+				.viewRotationToWorld = rotationMatrix,
+				.viewToClip = viewToClipMatrix,
+				.nearPlane = projection.nearPlane,
+				.pixelViewport = camera.pixelViewport,
+				.clearColor = camera.clearColor,
+			});
+		}
 	}
 }
 
@@ -107,7 +76,7 @@ void extract_cameras(entt::registry& renderRegistry)
 
 glm::mat4 PerspectiveProjection::toMatrix(float aspectRatio) const
 {
-	return infiniteReverseZPerspective(verticalFov, aspectRatio, nearPlane);
+	return infinite_reverse_z_perspective(verticalFov, aspectRatio, nearPlane);
 }
 
 void CameraPlugin::require(Engine& engine)
@@ -122,6 +91,7 @@ void CameraPlugin::build(Engine& engine)
 	engine.registry<Main>().on_construct<Camera>()
 		.connect<&sync_camera>();
 
+	OP_ADD_SYSTEM(Render, Extract, extract::relation<RendersTo>);
 	OP_ADD_SYSTEM(Render, Extract, extract_cameras);
 }
 

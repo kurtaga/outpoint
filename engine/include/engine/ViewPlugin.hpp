@@ -5,12 +5,12 @@
 
 #include <glm/glm.hpp>
 
+#include "math/Color.hpp"
+#include "math/Rectangle.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/Viewport.hpp"
 #include "graphics/Descriptors.hpp"
 #include "graphics/TextureCache.hpp"
 #include "engine/Type.hpp"
-#include "math/Color.hpp"
 
 namespace engine
 {
@@ -26,7 +26,7 @@ struct View
 
 	float nearPlane = 0.1f;
 
-	graphics::Viewport viewport;
+	math::Rectangle<uint32_t> pixelViewport;
 
 	math::Color clearColor{};
 };

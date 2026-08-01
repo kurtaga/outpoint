@@ -206,7 +206,7 @@ void prepare_buffers_and_textures(entt::registry& registry)
 	for (auto [entity, view, settings] :
 		registry.view<View, PointCloudSettings>().each())
 	{
-		if (view.viewport.isEmpty() || !settings.interpolation.has_value())
+		if (view.pixelViewport.isEmpty() || !settings.interpolation.has_value())
 		{
 			continue;
 		}
@@ -216,8 +216,8 @@ void prepare_buffers_and_textures(entt::registry& registry)
 				.label = "point_cloud_accumulate_target",
 				.usage = wgpu::TextureUsage::RenderAttachment |
 					wgpu::TextureUsage::TextureBinding,
-				.width = view.viewport.widthPixels(),
-				.height = view.viewport.heightPixels(),
+				.width = view.pixelViewport.width,
+				.height = view.pixelViewport.height,
 				.depthOrArrayLayers = 1,
 				.format = AccumulateTarget::FORMAT,
 			}),

@@ -5,6 +5,7 @@
 
 #include <entt/entt.hpp>
 
+#include "math/Color.hpp"
 #include "platform/Window.hpp"
 #include "graphics/Surface.hpp"
 
@@ -22,6 +23,8 @@ struct ExtractedWindow
 
 	bool isPrimary = false;
 	bool isMinimized = false;
+
+	math::Color clearColor{};
 };
 
 struct WindowSurface

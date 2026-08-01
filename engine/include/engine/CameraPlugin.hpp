@@ -3,7 +3,7 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include "math/Rect.hpp"
+#include "math/Rectangle.hpp"
 #include "math/Color.hpp"
 #include "engine/Relation.hpp"
 #include "engine/ViewPlugin.hpp"
@@ -18,10 +18,12 @@ struct Camera
 	// Integer to allow negative values for ordering.
 	std::int32_t order = 0;
 
-	// Normalized viewport.
-	math::Rect viewport{ 0.0f, 0.0f, 1.0f, 1.0f };
-
 	math::Color clearColor{};
+
+	// Resolved viewport, in pixels.
+	// Written by CompositePlugin or UiPlugin.
+	// NOTE: should not be set by the user.
+	math::Rectangle<std::uint32_t> pixelViewport{};
 };
 
 struct ActiveCamera
@@ -43,7 +45,7 @@ struct PerspectiveProjection
 {
 	float verticalFov = glm::radians(60.0f);
 
-	float nearPlane = 0.1f; 
+	float nearPlane = 0.1f;
 	// TODO: the projection is infinite reverse-Z, so there is no far plane.
 	// Add a finite far plane here if a pass ever needs far culling.
 
