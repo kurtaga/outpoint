@@ -20,9 +20,9 @@ struct Camera
 
 	math::Color clearColor{};
 
+	// NOTE: should not be set by the user.
 	// Resolved viewport, in pixels.
 	// Written by CompositePlugin or UiPlugin.
-	// NOTE: should not be set by the user.
 	math::Rectangle<std::uint32_t> pixelViewport{};
 };
 

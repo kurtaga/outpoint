@@ -4,7 +4,7 @@
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
-#include "engine/GlfwPlugin.hpp"
+#include "engine/PlatformPlugin.hpp"
 
 namespace engine
 {
@@ -14,9 +14,14 @@ namespace // anonymous
 
 void spawn_primary_window(entt::registry& registry)
 {
+	const auto* descriptor = registry.ctx().find<WindowDescriptor>();
+	if (!descriptor)
+	{
+		return; // headless: no primary window requested
+	}
+
 	entt::entity entity = registry.create();
-	registry.emplace<WindowDescriptor>(entity,
-		registry.ctx().get<WindowDescriptor>());
+	registry.emplace<WindowDescriptor>(entity, *descriptor);
 	registry.emplace<PrimaryWindow>(entity);
 }
 
@@ -99,13 +104,29 @@ void on_window_close(entt::registry& registry,
 	}
 }
 
-void check_primary_window_closed(entt::registry& registry)
+void engine_exit_on_primary_window_closed(entt::registry& registry)
 {
 	if (registry.view<PrimaryWindow>().size() == 0)
 	{
 		registry.ctx().get<entt::dispatcher>()
 			.trigger<EngineStopEvent>(); // trigger fires immediately
 	}
+}
+
+void engine_exit_on_all_windows_closed(entt::registry& registry)
+{
+	// Window is in_place_delete, so view().size() also counts tombstoned
+	// slots; iterate for a genuinely live window instead of comparing size().
+	for (const entt::entity window : registry.view<Window>())
+	{
+		if (registry.valid(window))
+		{
+			return; // a window is still open
+		}
+	}
+
+	registry.ctx().get<entt::dispatcher>()
+		.trigger<EngineStopEvent>(); // trigger fires immediately
 }
 
 } // anonymous namespace
@@ -127,7 +148,7 @@ void WindowDescriptor::on_construct(entt::registry& registry,
 void WindowPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(WindowPlugin, MainPlugin);
-	OP_REQUIRE_PLUGIN(WindowPlugin, GlfwPlugin);
+	OP_REQUIRE_PLUGIN(WindowPlugin, PlatformPlugin);
 }
 
 void WindowPlugin::build(Engine& engine)
@@ -137,13 +158,29 @@ void WindowPlugin::build(Engine& engine)
 	registry.ctx().get<entt::dispatcher>().sink<WindowCloseRequestedEvent>()
 		.connect<&on_window_close>(registry);
 
-	// If WindowDesc is in registry's context, it's to spawn primary window.
-	registry.ctx().emplace<WindowDescriptor>(*primaryWindowDescriptor);
+	if (primaryWindowDescriptor)
+	{
+		// A WindowDescriptor in the context tells
+		// spawn_primary_window to create a primary window.
+		registry.ctx().emplace<WindowDescriptor>(*primaryWindowDescriptor);
+	}
 
 	OP_ADD_SYSTEM(Main, Startup, spawn_primary_window);
 	OP_ADD_SYSTEM(Main, PreUpdate, flush_platform_events);
 	OP_ADD_SYSTEM(Main, PostUpdate, dispatch_window_close);
-	OP_ADD_SYSTEM(Main, PostUpdate, check_primary_window_closed);
+
+	switch (engineExitPolicy)
+	{
+		case EngineExitPolicy::AllWindowsClosed:
+			OP_ADD_SYSTEM(Main, PostUpdate, engine_exit_on_all_windows_closed);
+			break;
+		case EngineExitPolicy::PrimaryWindowClosed:
+			OP_ADD_SYSTEM(Main, PostUpdate, engine_exit_on_primary_window_closed);
+			break;
+		case EngineExitPolicy::DontExit:
+			break;
+	}
+
 }
 
 } // namespace engine

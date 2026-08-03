@@ -56,15 +56,17 @@ math::Ray make_ray(const math::Rectangle<std::uint32_t>& pixelViewport,
 
 } // anonymous namespace
 
-Transform GlobeCameraController::update(const Transform& transform,
+LocalTransform GlobeCameraController::update(const LocalTransform& transform,
 	const CameraControllerInput& input)
 {
 	// If target is at ellipsoid's center, math::Ellipsoid::normalAt's
-	// glm::normalize will return NaN.
-	// if (distance <= 0.0 || target == glm::dvec3{ 0.0 })
-	// {
-	// 	return transform;
-	// }
+	// glm::normalize will return NaN (poisoning the whole camera basis, which
+	// later trips cesium's "normal must be normalized"). Skip until a real
+	// target is set (e.g. by frame_camera_on_tileset once the tileset loads).
+	if (distance <= 0.0 || target == glm::dvec3{ 0.0 })
+	{
+		return transform;
+	}
 
 	// Pan.
 	// Rotate the target so the point under the cursor
@@ -173,7 +175,7 @@ Transform GlobeCameraController::update(const Transform& transform,
 	const glm::dvec3 cameraRight = glm::normalize(glm::cross(compass, up));
 	const glm::dvec3 cameraUp = glm::cross(cameraRight, cameraForward);
 
-	return Transform{ glm::dmat4{
+	return LocalTransform{ glm::dmat4{
 		glm::dvec4{ cameraRight, 0.0 },
 		glm::dvec4{ cameraUp, 0.0 },
 		glm::dvec4{ -cameraForward, 0.0 },

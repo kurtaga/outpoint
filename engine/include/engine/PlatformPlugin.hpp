@@ -5,7 +5,7 @@ namespace engine
 
 class Engine;
 
-struct GlfwPlugin
+struct PlatformPlugin
 {
 	void build(Engine& engine);
 };

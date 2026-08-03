@@ -35,6 +35,10 @@ struct CustomVisibilityCheck
 {
 };
 
+struct Hidden
+{
+};
+
 struct VisibilitySet
 {
 };

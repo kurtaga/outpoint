@@ -5,7 +5,7 @@
 namespace engine
 {
 
-struct Transform;
+struct LocalTransform;
 struct CameraControllerInput;
 
 struct FlyCameraControllerControls
@@ -34,7 +34,7 @@ struct FlyCameraController
 
 	// TODO: smooth (lerp) movement.
 
-	Transform update(const Transform& current,
+	LocalTransform update(const LocalTransform& current,
 		const CameraControllerInput& input);
 };
 

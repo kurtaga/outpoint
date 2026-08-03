@@ -40,7 +40,7 @@ struct MouseScroll
 };
 
 // Is input already captured?
-// E.g. by UiPlugin.
+// E.g. by ui::UiPlugin.
 struct InputCaptured
 {
 	bool isMouseCaptured = false;

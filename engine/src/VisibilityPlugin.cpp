@@ -6,6 +6,7 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/RenderLayers.hpp"
+#include "engine/HierarchyPlugin.hpp"
 
 namespace engine
 {
@@ -18,6 +19,24 @@ RenderLayers layers_of(entt::registry& registry, entt::entity entity)
 	const auto* layers = registry.try_get<RenderLayers>(entity);
 
 	return layers ? *layers : RenderLayers{};
+}
+
+// Hidden is inherited: an entity is hidden if it or any ancestor up the
+// ChildOf chain carries the tag. Lets a Tileset/Tile hide all its content.
+bool is_hidden(entt::registry& registry, entt::entity entity)
+{
+	for (entt::entity current = entity; current != entt::null; )
+	{
+		if (registry.all_of<Hidden>(current))
+		{
+			return true;
+		}
+
+		const auto* parent = registry.try_get<Relation<ChildOf>>(current);
+		current = parent ? parent->target : entt::null;
+	}
+
+	return false;
 }
 
 } // namespace visibility
@@ -81,6 +100,14 @@ void extract_visibility(entt::registry& renderRegistry)
 		{
 			for (const entt::entity mainEntity : mainEntities)
 			{
+				// Choke point for hiding: every visible entity (from
+				// check_visibility or a custom culler like tiles3d) funnels
+				// through here. Inherited so hiding a Tileset hides its tiles.
+				if (visibility::is_hidden(mainRegistry, mainEntity))
+				{
+					continue;
+				}
+
 				if (const auto* visibleRenderEntity =
 					mainRegistry.try_get<RenderEntity>(mainEntity))
 				{

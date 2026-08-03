@@ -17,8 +17,8 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 		return false;
 	}
 
-	wgpu::SurfaceConfiguration wgpuConfig{
-		.device = static_cast<wgpu::Device>(device),
+	const wgpu::SurfaceConfiguration wgpuConfig{
+		.device = device.wgpu().Get(),
 		.format = config.format,
 		.usage = wgpu::TextureUsage::RenderAttachment,
 		.width = config.width,
@@ -40,7 +40,7 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 	return true;
 }
 
-wgpu::Texture Surface::currentTexture()
+wgpu::Texture Surface::currentTexture() const
 {
 	OP_CHECK(isConfigured_ && "Surface not configured");
 
@@ -71,7 +71,7 @@ wgpu::Texture Surface::currentTexture()
 	return surfaceTexture.texture;
 }
 
-void Surface::present()
+void Surface::present() const
 {
 	OP_CHECK(isConfigured_ && "Surface not configured");
 

@@ -10,7 +10,7 @@ namespace engine
 // TODO: this should be a shared constexpr somewhere central.
 constexpr glm::dvec3 WORLD_UP{ 0.0, 0.0, 1.0 };
 
-Transform FlyCameraController::update(const Transform& current,
+LocalTransform FlyCameraController::update(const LocalTransform& current,
 	const CameraControllerInput& input)
 {
 	if (input.mouseButtonState.isPressed(controls.lookButton))
@@ -67,7 +67,7 @@ Transform FlyCameraController::update(const Transform& current,
 		position += glm::normalize(direction) * (input.dtSec * controls.moveSpeed);
 	}
 
-	return Transform{ glm::dmat4{
+	return LocalTransform{ glm::dmat4{
 		glm::dvec4{ right, 0.0 },
 		glm::dvec4{ up, 0.0 },
 		glm::dvec4{ -forward, 0.0 },

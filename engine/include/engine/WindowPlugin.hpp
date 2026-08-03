@@ -88,6 +88,17 @@ struct PrimaryWindow
 {
 };
 
+// When the engine should stop based on which windows close.
+enum class EngineExitPolicy : std::uint8_t
+{
+	// TODO: currently closing windows causes all sorts of bugs.
+	// In general windows closing and engine shutdown state
+	// should be worked on.
+	PrimaryWindowClosed,
+	AllWindowsClosed,
+	DontExit,
+};
+
 struct WindowDescriptor
 {
 	std::uint32_t width = 1280;
@@ -104,11 +115,16 @@ struct WindowDescriptor
 		entt::entity entity);
 };
 
+// TODO: most likely remove the primary window idea
+// and make all windows equal.
 struct WindowPlugin
 {
 	// Default to default window descriptor.
+	// User should set std::nullopt to not spawn a primary window.
 	std::optional<WindowDescriptor> primaryWindowDescriptor =
 		WindowDescriptor{};
+
+	EngineExitPolicy engineExitPolicy = EngineExitPolicy::AllWindowsClosed;
 
 	void require(Engine& engine);
 

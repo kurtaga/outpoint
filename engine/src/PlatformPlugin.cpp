@@ -1,4 +1,4 @@
-#include "engine/GlfwPlugin.hpp"
+#include "engine/PlatformPlugin.hpp"
 
 #include "platform/Glfw.hpp"
 #include "engine/Engine.hpp"
@@ -18,7 +18,7 @@ void poll_glfw_events(entt::registry& registry)
 } // anonymous namespace
 
 
-void GlfwPlugin::build(Engine& engine)
+void PlatformPlugin::build(Engine& engine)
 {
 	OP_ADD_SYSTEM(Main, PreUpdate, poll_glfw_events);
 }

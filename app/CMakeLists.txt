@@ -5,7 +5,7 @@ add_executable(app
 
 target_include_directories(app PRIVATE include)
 
-target_link_libraries(app PRIVATE engine tiles3d)
+target_link_libraries(app PRIVATE engine tiles3d ui)
 
 # Escaped quotes so the macro is a C++ string literal.
 target_compile_definitions(app PRIVATE

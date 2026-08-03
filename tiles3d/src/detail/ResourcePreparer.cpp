@@ -68,8 +68,8 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 		static_cast<LoadedTile*>(pLoadThreadResult);
 
 	const entt::entity tileEntity = registry_.create();
-	registry_.emplace<engine::Transform>(tileEntity,
-		engine::Transform{ loadThreadResult->transform });
+	registry_.emplace<engine::LocalTransform>(tileEntity,
+		engine::LocalTransform{ loadThreadResult->transform });
 	registry_.emplace<engine::Relation<engine::ChildOf>>(tileEntity,
 		tilesetEntity_);
 	registry_.emplace<Tile>(tileEntity,
@@ -101,8 +101,8 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 				// Make this entity opt out of the engine's culling.
 				registry_.emplace<engine::CustomVisibilityCheck>(
 					primitiveEntity);
-				registry_.emplace<engine::Transform>(primitiveEntity,
-					engine::Transform{ nodeTransform });
+				registry_.emplace<engine::LocalTransform>(primitiveEntity,
+					engine::LocalTransform{ nodeTransform });
 				registry_.emplace<engine::Relation<engine::ChildOf>>(
 					primitiveEntity, tileEntity);
 

@@ -100,8 +100,6 @@ public:
     Window(Window&& other) noexcept;
     Window& operator=(Window&& other) noexcept;
 
-	operator GLFWwindow*() const noexcept { return window_; }
-
     // Check if window should close.
     [[nodiscard]] bool shouldClose() const noexcept;
 
@@ -121,9 +119,6 @@ public:
 
 	[[nodiscard]] NativeWindowHandle nativeHandle() const noexcept;
 
-	// TODO: remove/redo.
-	// Raw GLFW handle, e.g. for ImGui_ImplGlfw_InitForOther.
-
     // Getters.
     [[nodiscard]] std::uint32_t width() const noexcept
         { return width_; }
@@ -135,7 +130,8 @@ public:
         { return title_; }
     [[nodiscard]] std::span<const WindowEvent> events() const noexcept
         { return events_; }
-   
+    [[nodiscard]] GLFWwindow* glfw() const { return window_;};
+
 private:
     void setupCallbacks();
 

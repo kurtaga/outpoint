@@ -30,7 +30,7 @@ void propagate_to_children(entt::registry& registry,
 
 	for (auto child : children->sources)
 	{
-		auto* transform = registry.try_get<Transform>(child);
+		auto* transform = registry.try_get<LocalTransform>(child);
 		if (!transform)
 		{
 			continue;
@@ -65,7 +65,7 @@ void update_global_transforms(entt::registry& registry)
 
 	for (auto root : roots)
 	{
-		auto& transform = registry.get<Transform>(root);
+		auto& transform = registry.get<LocalTransform>(root);
 		auto& global = registry.get<GlobalTransform>(root);
 		global.matrix = transform.matrix;
 
@@ -75,7 +75,7 @@ void update_global_transforms(entt::registry& registry)
 
 } // anonymous namespace
 
-void Transform::on_construct(entt::registry& registry,
+void LocalTransform::on_construct(entt::registry& registry,
 	const entt::entity entity)
 {
 	registry.emplace<GlobalTransform>(entity);
@@ -91,8 +91,8 @@ void TransformPlugin::build(Engine& engine)
 	auto& registry = engine.registry<Main>();
 
 	registry.storage<entt::reactive>(TRANSFORM_CHANGED)
-		.on_construct<Transform>()
-		.on_update<Transform>();
+		.on_construct<LocalTransform>()
+		.on_update<LocalTransform>();
 
 	OP_ADD_SYSTEM(Main, PostUpdate, update_global_transforms);
 }

@@ -8,7 +8,7 @@
 #include "engine/TimePlugin.hpp"
 #include "engine/HierarchyPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
-#include "engine/GlfwPlugin.hpp"
+#include "engine/PlatformPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 #include "engine/InputPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -19,16 +19,18 @@
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
-#include "engine/PointCloudPanel.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
-#include "engine/UiPlugin.hpp"
 #include "engine/EdlPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/Relation.hpp"
-
 #include "tiles3d/TilesPlugin.hpp"
+#include "ui/UiPlugin.hpp"
+#include "ui/DockingPlugin.hpp"
+#include "ui/ViewerPlugin.hpp"
+#include "ui/MenuBar.hpp"
+#include "ui/Scene.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -144,6 +146,10 @@ void setup_scene(entt::registry& registry)
 {
 	// WindowPlugin already spawned the primary window; use it for the main view.
 	const entt::entity window = registry.view<PrimaryWindow>().front();
+	registry.emplace<ui::UiSettings>(window);
+	registry.emplace<ui::MenuBar>(window);
+	registry.emplace<ui::Dockspace>(window);
+	registry.emplace<ui::Scene>(window);
 	
 	// Frame the cameras on the tileset once its bounds are published.
 	registry.ctx().get<entt::dispatcher>()
@@ -152,13 +158,14 @@ void setup_scene(entt::registry& registry)
 
 	const entt::entity camera = registry.create();
 	registry.emplace<Camera>(camera,
-		Camera{ .clearColor = math::Color::fromHex(0x0c0c0d) });
+		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
 	registry.emplace<ActiveCamera>(camera);
 	registry.emplace<PerspectiveProjection>(camera);
-	registry.emplace<Transform>(camera);
+	registry.emplace<LocalTransform>(camera);
 	registry.emplace<Relation<RendersTo>>(camera, window);
-	registry.emplace<Composite>(camera, math::Rectangle<float>{
-		0.0f, 0.0f, 0.5f, 1.0f});
+	registry.emplace<ui::Viewer>(camera, ui::Viewer{ .title = "Camera 0" });
+	// registry.emplace<Composite>(camera, math::Rectangle<float>{
+		// 0.0f, 0.0f, 0.5f, 1.0f});
 	registry.emplace<GlobeCameraController>(camera);
 	registry.emplace<EdlSettings>(camera);
 	// Disk splats, interpolated (blended into a smooth surface).
@@ -171,9 +178,9 @@ void setup_scene(entt::registry& registry)
 		});
 	registry.emplace<GaussianSplatSettings>(camera);
 
-	const entt::entity window2 = registry.create();
-	registry.emplace<WindowDescriptor>(window2,
-		WindowDescriptor{ .title = "Outpoint Point Cloud" });
+	// const entt::entity window2 = registry.create();
+	// registry.emplace<WindowDescriptor>(window2,
+	// 	WindowDescriptor{ .title = "Outpoint Point Cloud" });
 	// registry.emplace<UiSettings>(window2,
 	// 	UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
 
@@ -190,13 +197,14 @@ void setup_scene(entt::registry& registry)
 
 	const entt::entity camera2 = registry.create();
 	registry.emplace<Camera>(camera2,
-		Camera{ .clearColor = math::Color::fromHex(0x0c0c0d) });
+		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
 	registry.emplace<ActiveCamera>(camera2);
 	registry.emplace<PerspectiveProjection>(camera2);
-	registry.emplace<Transform>(camera2);
+	registry.emplace<LocalTransform>(camera2);
 	registry.emplace<Relation<RendersTo>>(camera2, window);
-	registry.emplace<Composite>(camera2, math::Rectangle<float>{
-		0.5f, 0.0f, 0.5f, 1.0f});
+	registry.emplace<ui::Viewer>(camera2, ui::Viewer{ .title = "Camera 1" });
+	// registry.emplace<Composite>(camera2, math::Rectangle<float>{
+		// 0.5f, 0.0f, 0.5f, 1.0f});
 	registry.emplace<GlobeCameraController>(camera2);
 	// Disk splats, simple pass.
 	registry.emplace<EdlSettings>(camera2);
@@ -210,7 +218,7 @@ void setup_scene(entt::registry& registry)
 		});
 
 	const entt::entity tileset = registry.create();
-	registry.emplace<Transform>(tileset);
+	registry.emplace<LocalTransform>(tileset);
 	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
 		.ion = tiles3d::CesiumIon{
 			// .assetId = 4513857, // stadium
@@ -223,7 +231,7 @@ void setup_scene(entt::registry& registry)
 	});
 
 	const entt::entity tileset2 = registry.create();
-	registry.emplace<Transform>(tileset2);
+	registry.emplace<LocalTransform>(tileset2);
 	registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
 		.ion = tiles3d::CesiumIon{
 			.assetId = 4513857, // stadium (point cloud)
@@ -253,20 +261,21 @@ void App::run()
 		}});
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
-	engine.addPlugin(GlfwPlugin{});
+	engine.addPlugin(PlatformPlugin{});
 	engine.addPlugin(WindowPlugin{
 		.primaryWindowDescriptor = WindowDescriptor{
-		.width = 1600,
-		.height = 800,
-		.title = "Outpoint Gaussian Splat",
-			.clearColor = math::Color::fromHex(0xFF0000)
-		}});
+			.width = 1600,
+			.height = 800,
+			.title = "Outpoint Gaussian Splat",
+			.clearColor = math::Color::fromHex(0x0A0A0B) // ui dark black
+		},
+		.engineExitPolicy = EngineExitPolicy::AllWindowsClosed
+	});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{});
 	engine.addPlugin(ExtractPlugin{});
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
-	engine.addPlugin(UiPlugin{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(CompositePlugin{});
 	engine.addPlugin(CameraControllerPlugin{});
@@ -276,11 +285,15 @@ void App::run()
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
+	engine.addPlugin(ui::UiPlugin{});
+	engine.addPlugin(ui::DockingPlugin{});
+	engine.addPlugin(ui::ViewerPlugin{});
 
-	// MenuBar before Sidebar so the sidebar's fixed height accounts for the
-	// menu bar (it reads the viewport work area the menu bar reserves).
-	panels::add<MenuBar>(engine);
-	panels::add<Sidebar>(engine);
+	// Compose this app's UI features: a floating menu bar and a docked Scene
+	// panel. (Camera viewers are handled by ViewerPlugin via the Viewer
+	// component on each camera.)
+	ui::window::build<ui::MenuBar>(engine);
+	ui::window::build_docked<ui::Scene>(engine);
 
 	OP_ADD_SYSTEM(Main, Startup, setup_scene);
 

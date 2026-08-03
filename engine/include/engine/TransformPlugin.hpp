@@ -8,13 +8,13 @@ namespace engine
 
 class Engine;
 
-struct Transform
+struct LocalTransform
 {
 	glm::dmat4 matrix{ 1.0 };
 
 	[[nodiscard]] glm::dvec3 position() const
 	{
-		return glm::dvec3(matrix[3]);
+		return glm::dvec3{ matrix[3] };
 	}
 
 	void setPosition(const glm::dvec3& position)

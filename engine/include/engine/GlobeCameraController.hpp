@@ -7,7 +7,7 @@
 namespace engine
 {
 
-struct Transform;
+struct LocalTransform;
 struct CameraControllerInput;
 
 struct GlobeCameraControllerControls
@@ -19,6 +19,8 @@ struct GlobeCameraControllerControls
 	float orbitSensitivity = 0.25f;
 };
 
+// TODO: separate state (component) from
+// the update function (its a system) or make it static?
 struct GlobeCameraController
 {
 	GlobeCameraControllerControls controls{};
@@ -30,7 +32,7 @@ struct GlobeCameraController
 
 	// TODO: smooth (lerp) movement.
 
-	Transform update(const Transform& transform,
+	LocalTransform update(const LocalTransform& transform,
 		const CameraControllerInput& input);
 };
 

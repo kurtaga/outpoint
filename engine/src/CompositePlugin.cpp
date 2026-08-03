@@ -177,8 +177,8 @@ void draw_blit(entt::registry& registry)
 		passEncoder.End();
 	}
 
-	for (auto [entity, view, blitBindGroup, rendersTo] :
-		registry.view<View, BlitBindGroup,
+	for (auto [entity, view, blitBindGroup, composite, rendersTo] :
+		registry.view<View, BlitBindGroup, Composite,
 			Relation<RendersTo>>().each())
 	{
 		const auto* surfaceTarget = registry.try_get<SurfaceTarget>(rendersTo);
@@ -240,6 +240,10 @@ void CompositePlugin::build(Engine& engine)
 
 	OP_ADD_SYSTEM(Main, PreUpdate, resolve_pixel_viewport);
 
+	// Extract, so that draw_blit can query only
+	// views with Composite component.
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<Composite>);
+
 	OP_ADD_SYSTEM(Render, Prepare, prepare_blit_bind_groups);
 }
 
@@ -247,7 +251,7 @@ void CompositePlugin::finish(Engine& engine)
 {
 	// NOTE: this is a "hack" to add blit post-process after
 	// all the other draw systems, as it needs to run last.
-	OP_ADD_SYSTEM(Render, Draw, draw_blit);
+	OP_ADD_SYSTEM(Render, Draw, draw_blit).in<CompositeSet>();
 }
 
 } // namespace engine

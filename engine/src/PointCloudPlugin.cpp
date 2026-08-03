@@ -206,7 +206,7 @@ void prepare_buffers_and_textures(entt::registry& registry)
 	for (auto [entity, view, settings] :
 		registry.view<View, PointCloudSettings>().each())
 	{
-		if (view.pixelViewport.isEmpty() || !settings.interpolation.has_value())
+		if (!settings.interpolation.has_value())
 		{
 			continue;
 		}

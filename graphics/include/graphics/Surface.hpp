@@ -47,10 +47,10 @@ public:
 
 	// Get ready for rendering texture for the current frame.
 	// Call Surface::present after rendering to it.
-	[[nodiscard]] wgpu::Texture currentTexture();
+	[[nodiscard]] wgpu::Texture currentTexture() const;
 
 	// Present the current frame to the window.
-	void present();
+	void present() const;
 
 	// Getters.
 	[[nodiscard]] bool isConfigured() const { return isConfigured_; }

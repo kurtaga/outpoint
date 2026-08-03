@@ -34,9 +34,10 @@ struct CameraControllerInput
 
 template<typename Type>
 concept CameraController = requires(Type& controller,
-	const Transform& current, const CameraControllerInput& input)
+	const LocalTransform& current, const CameraControllerInput& input)
 {
-	{ controller.update(current, input) } -> std::convertible_to<Transform>;
+	{ controller.update(current, input) } ->
+		std::convertible_to<LocalTransform>;
 };
 
 template<CameraController ControllerType>
@@ -57,7 +58,7 @@ void update_camera_controllers(entt::registry& registry)
 	for (auto&& [entity, controller, camera, projection,
 		transform, rendersTo] :
 		registry.view<ControllerType, Camera, PerspectiveProjection,
-			Transform, Relation<RendersTo>>().each())
+			LocalTransform, Relation<RendersTo>>().each())
 	{
 		const Window& window = registry.get<Window>(rendersTo);
 		if (!window.isFocused)
@@ -98,7 +99,7 @@ void update_camera_controllers(entt::registry& registry)
 			viewToClip,
 		};
 
-		registry.replace<Transform>(entity,
+		registry.replace<LocalTransform>(entity,
 			controller.update(transform, input));
 	}
 }

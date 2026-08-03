@@ -4,7 +4,7 @@ add_library(engine STATIC
     src/ThreadPoolPlugin.cpp
     src/TimePlugin.cpp
     src/FileSystemPlugin.cpp
-    src/GlfwPlugin.cpp
+src/PlatformPlugin.cpp
     src/WindowPlugin.cpp
     src/InputPlugin.cpp
     src/HierarchyPlugin.cpp
@@ -26,12 +26,11 @@ add_library(engine STATIC
     src/GaussianSplatPlugin.cpp
 src/CompositePlugin.cpp
     src/EdlPlugin.cpp
-    src/UiPlugin.cpp
 )
 
 target_include_directories(engine PUBLIC include)
 
-target_link_libraries(engine PUBLIC core math graphics platform ui EnTT::EnTT)
+target_link_libraries(engine PUBLIC core math graphics platform EnTT::EnTT)
 
 # Escaped quotes so the macro is a C++ string literal.
 target_compile_definitions(engine PRIVATE
