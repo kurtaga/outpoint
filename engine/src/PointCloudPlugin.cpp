@@ -60,16 +60,10 @@ struct PointCloudViewBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
-struct PointCount
-{
-	std::uint32_t value = 0;
-
-	operator std::uint32_t() const { return value; }
-};
-
 struct PointsBuffer
 {
 	wgpu::Buffer buffer;
+	std::uint32_t count = 0;
 };
 
 struct AccumulateTarget
@@ -137,11 +131,7 @@ void count_visible_points(entt::registry& registry)
 		for (const entt::entity visibleEntity :
 			visible[entt::type_hash<PointCloud>::value()])
 		{
-			if (const auto* count =
-				registry.try_get<PointCount>(visibleEntity))
-			{
-				total += *count;
-			}
+			total += registry.get<PointCloud>(visibleEntity).count;
 		}
 
 		registry.emplace_or_replace<VisiblePointCount>(cameraEntity, total);
@@ -168,7 +158,8 @@ void upload_points(entt::registry& registry)
 		device.writeBuffer(buffer, 0,
 			std::as_bytes(std::span{ points.data }));
 
-		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer));
+		registry.emplace_or_replace<PointsBuffer>(entity, std::move(buffer),
+			static_cast<std::uint32_t>(points.data.size()));
 	}
 
 	registry.clear<Points>();
@@ -328,7 +319,7 @@ const graphics::VertexBufferLayout VERTEX_BUFFER_LAYOUT{
 		},
 		wgpu::VertexAttribute{
 			.format = wgpu::VertexFormat::Uint32,
-			.offset = offsetof(PointGpu, rgba),
+			.offset = offsetof(PointGpu, packedColor),
 			.shaderLocation = 1,
 		},
 	},
@@ -485,22 +476,21 @@ void draw_points(entt::registry& registry,
 	for (const entt::entity visibleEntity :
 		visibleEntities[entt::type_hash<PointCloud>::value()])
 	{
-		const auto* buffer = registry.try_get<PointsBuffer>(visibleEntity);
-		const auto* pointCount = registry.try_get<PointCount>(visibleEntity);
-		if (!buffer || !pointCount)
+		const auto* points = registry.try_get<PointsBuffer>(visibleEntity);
+		const auto* objectIndex = registry.try_get<ObjectIndex>(visibleEntity);
+		if (!points || !objectIndex)
 		{
 			continue;
 		}
 
-		const std::uint32_t objectOffset =
-			registry.get<ObjectIndex>(visibleEntity).offset();
+		const std::uint32_t objectOffset = objectIndex->offset();
 
-		passEncoder.SetVertexBuffer(0, buffer->buffer, 0,
-			*pointCount * sizeof(PointGpu));
+		passEncoder.SetVertexBuffer(0, points->buffer, 0,
+			points->count * sizeof(PointGpu));
 		passEncoder.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
 			1, &objectOffset);
 
-		passEncoder.Draw(6, *pointCount);
+		passEncoder.Draw(6, points->count);
 	}
 }
 
@@ -627,12 +617,6 @@ void PointCloud::on_construct(entt::registry& registry, entt::entity entity)
 		VisibilityClass{ entt::type_hash<PointCloud>::value() });
 }
 
-void Points::on_construct(entt::registry& registry, entt::entity entity)
-{
-	registry.emplace<PointCount>(entity,
-		static_cast<std::uint32_t>(registry.get<Points>(entity).data.size()));
-}
-
 void PointCloudPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(PointCloudPlugin, ObjectPlugin);
@@ -645,7 +629,6 @@ void PointCloudPlugin::build(Engine& engine)
 		.after<VisibilitySet>();
 
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Points>);
-	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCount>);
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCloudSettings>);
 
 	OP_ADD_SYSTEM(Render, Prepare, upload_points);

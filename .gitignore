@@ -1,9 +1,9 @@
 # Outpoint
-data/
-# Ignore everything under assets
-assets/*
-# But keep the shaders folder
-!assets/shaders/
+# Ignore the contents of any assets/ directory, at any depth...
+**/assets/*
+# ...except the re-allowed subfolders below.
+!**/assets/shaders/
+!**/assets/fonts/
 
 # Claude
 .claude/

@@ -26,6 +26,13 @@ struct DrawSet
 {
 };
 
+// The currently selected entity, driven by the Outliner and read by the
+// Inspector. Lives as a context resource on the main registry.
+struct Selection
+{
+	entt::entity entity = entt::null;
+};
+
 template<typename Type>
 concept UiWindow = requires(Type& component, entt::registry& registry,
 	entt::entity windowEntity)
@@ -95,7 +102,7 @@ struct Fonts
 		else
 		{
 			OP_LOG_WARN("Font not found");
-			
+
 			return nullptr;
 		}
 	}
@@ -105,7 +112,7 @@ struct FontDescriptor
 {
 	std::string id; // lookup key for Fonts::get (not a debug label)
 	std::string uri;
-	float size = 16.0f;
+	float size = 18.0f;
 };
 
 struct Palette
@@ -129,7 +136,7 @@ struct UiSettings
 		},
 		{
 			.id = "bold",
-			.uri = "ui://fonts/Inter_18pt-Bold.ttf",
+			.uri = "ui://fonts/Inter_18pt-SemiBold.ttf",
 		},
 	};
 };

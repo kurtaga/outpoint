@@ -13,13 +13,13 @@ namespace core
 // Generic asset loader.
 struct BytesLoader
 {
-	using result_type = std::vector<std::byte>;
+	using Result = std::vector<std::byte>;
 
 	FileSystem* fileSystem;
 
-	result_type operator()(std::string_view uri) const
+	Result operator()(std::string_view uri) const
 	{
-		std::optional<result_type> bytes = fileSystem->readBytes(uri);
+		std::optional<Result> bytes = fileSystem->readBytes(uri);
 
 		OP_CHECK(bytes.has_value() && "asset not found");
 

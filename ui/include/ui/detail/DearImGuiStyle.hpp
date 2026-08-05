@@ -33,9 +33,9 @@ inline void apply(const Palette& palette)
 	style.ChildRounding = 0.0f;
 	style.FrameRounding = 0.0f;
 	style.PopupRounding = 0.0f;
-	style.GrabRounding = 0.0f;
+	style.GrabRounding = 5.0f;
 	style.TabRounding = 0.0f;
-	style.ScrollbarRounding = 0.0f;
+	style.ScrollbarRounding = 5.0f;
 	style.WindowPadding = ImVec2(12, 12);
 	style.FramePadding = ImVec2(8, 5);
 	style.ItemSpacing = ImVec2(9, 7);
@@ -48,7 +48,7 @@ inline void apply(const Palette& palette)
 
 	// Text.
 	colors[ImGuiCol_Text] = text;
-	colors[ImGuiCol_TextDisabled] = text;
+	colors[ImGuiCol_TextDisabled] = muted;
 	colors[ImGuiCol_TextLink] = text;
 	colors[ImGuiCol_TextSelectedBg] = text;
 
@@ -67,7 +67,7 @@ inline void apply(const Palette& palette)
 	colors[ImGuiCol_BorderShadow] = window;
 
 	// Inputs.
-	colors[ImGuiCol_FrameBg] = input;
+	colors[ImGuiCol_FrameBg] = input;        // black drag/input fields
 	colors[ImGuiCol_FrameBgHovered] = input;
 	colors[ImGuiCol_FrameBgActive] = input;
 	colors[ImGuiCol_CheckMark] = text;
@@ -85,9 +85,9 @@ inline void apply(const Palette& palette)
 	colors[ImGuiCol_ButtonActive] = window;
 
 	// Headers.
-	colors[ImGuiCol_Header] = window;
-	colors[ImGuiCol_HeaderHovered] = background;
-	colors[ImGuiCol_HeaderActive] = window;
+	colors[ImGuiCol_Header] = input; // selected row
+	colors[ImGuiCol_HeaderHovered] = transparent; // no row hover effect
+	colors[ImGuiCol_HeaderActive] = input;
 
 	// Separators.
 	colors[ImGuiCol_Separator] = background;

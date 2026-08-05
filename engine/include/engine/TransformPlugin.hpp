@@ -10,26 +10,27 @@ class Engine;
 
 struct LocalTransform
 {
-	glm::dmat4 matrix{ 1.0 };
+	// Into parent space, or world space, if entity has no parent.
+	glm::dmat4 localToParent{ 1.0 };
 
 	[[nodiscard]] glm::dvec3 position() const
 	{
-		return glm::dvec3{ matrix[3] };
+		return glm::dvec3{ localToParent[3] };
 	}
 
 	void setPosition(const glm::dvec3& position)
 	{
-		matrix[3] = glm::dvec4(position, 1.0);
+		localToParent[3] = glm::dvec4(position, 1.0);
 	}
-
-	static void on_construct(entt::registry& registry,
-		const entt::entity entity);
 };
 
-struct GlobalTransform
+struct WorldTransform
 {
-	glm::dmat4 matrix{ 1.0 };
+	glm::dmat4 localToWorld{ 1.0 };
 };
+
+using namespace entt::literals;
+constexpr entt::id_type WORLD_TRANSFORM_CHANGED = "world_transform_changed"_hs;
 
 struct TransformPlugin
 {

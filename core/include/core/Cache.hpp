@@ -29,19 +29,20 @@ class Cache
 public:
 	// "typename" keyword says "trust me, it's a type".
 	// TODO: understand better when exactly we need it when using templates.
-	using resource_type = typename LoaderType::result_type;
+	// using Key = typename LoaderType::Key;
+	using Resource = typename LoaderType::Result;
 
-	template<Hashable KeyType, typename... Args>
-	[[nodiscard]] const Cached<resource_type>& load(const KeyType& key,
+	template<Hashable Key, typename... Args>
+	[[nodiscard]] const Cached<Resource>& load(const Key& key,
 		Args&&... args)
 	{
-		const std::uint64_t hash = Hasher<KeyType>{}(key);
+		const std::uint64_t hash = Hasher<Key>{}(key);
 
 		auto it = map_.find(hash);
 		if (it == map_.end())
 		{
 			it = map_.emplace(hash,
-				Cached<resource_type>{
+				Cached<Resource>{
 					nextId_++,
 					loader_(key, std::forward<Args>(args)...)
 				}).first;
@@ -54,7 +55,7 @@ private:
 
 	std::size_t nextId_ = 0;
 
-	std::unordered_map<std::uint64_t, Cached<resource_type>> map_;
+	std::unordered_map<std::uint64_t, Cached<Resource>> map_;
 };
 
 } // namespace core

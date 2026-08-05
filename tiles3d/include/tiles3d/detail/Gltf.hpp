@@ -1,6 +1,5 @@
 #pragma once
 
-#include <memory>
 #include <optional>
 #include <variant>
 #include <vector>
@@ -30,18 +29,18 @@ using LoadedGltfContent = std::variant<engine::Points, engine::Gaussians>;
 
 struct LoadedGltfPrimitive
 {
-	math::Aabb aabb;
 	LoadedGltfContent content;
+	math::Aabb<float> aabb;
 };
 
 struct LoadedGltfMesh
 {
-	std::vector<std::shared_ptr<LoadedGltfPrimitive>> primitives;
+	std::vector<LoadedGltfPrimitive> primitives;
 };
 
 struct LoadedGltfNode
 {
-	glm::dmat4 transform;
+	glm::dmat4 localToParent;
 	std::vector<LoadedGltfNode> children;
 	std::optional<LoadedGltfMesh> mesh;
 };

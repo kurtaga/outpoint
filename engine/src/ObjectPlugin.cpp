@@ -42,11 +42,11 @@ void extract_objects(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	for (auto [mainEntity, transform, renderEntity] :
-		mainRegistry.view<Object, GlobalTransform, RenderEntity>().each())
+	for (auto [mainEntity, worldTransform, renderEntity] :
+		mainRegistry.view<Object, WorldTransform, RenderEntity>().each())
 	{
 		renderRegistry.emplace_or_replace<ExtractedObject>(renderEntity,
-			transform.matrix);
+			worldTransform.localToWorld);
 	}
 }
 
@@ -62,7 +62,10 @@ void prepare_object_buffers(entt::registry& registry)
 		const math::DoubleFloat<3> position{ glm::dvec3(
 			exObject.localToWorld[3]) };
 
-		glm::mat4 rotationScale = glm::mat4(exObject.localToWorld);
+		// Safe to cast (translation encoded in position).
+		glm::mat4 rotationScale =
+			static_cast<glm::mat4>(exObject.localToWorld);
+
 		rotationScale[3] =
 			glm::vec4(0.0f, 0.0f, 0.0f, 1.0f); // cancel in-matrix position
 

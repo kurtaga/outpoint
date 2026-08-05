@@ -15,7 +15,7 @@ namespace tiles3d
 struct LoadedTile
 {
 	LoadedGltfModel model;
-	glm::dmat4 transform;
+	glm::dmat4 transform{};
 };
 
 struct SpawnedTile
@@ -45,7 +45,7 @@ public:
 	void free(Cesium3DTilesSelection::Tile& tile,
 		void* pLoadThreadResult, void* pMainThreadResult) noexcept override;
 
-	// Unused below.
+	// Not supported yet below.
 
 	void* prepareRasterInLoadThread(CesiumImage::ImageAsset& image,
 		const std::any& rendererOptions) override;

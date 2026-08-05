@@ -56,7 +56,11 @@ math::Ray make_ray(const math::Rectangle<std::uint32_t>& pixelViewport,
 
 } // anonymous namespace
 
-LocalTransform GlobeCameraController::update(const LocalTransform& transform,
+// FIXME: this controller thinks in world space, yet it
+// reads and writes localToParent. That only holds while
+// the camera is parentless (then localToParent == localToWorld).
+LocalTransform GlobeCameraController::update(
+	const LocalTransform& localTransform,
 	const CameraControllerInput& input)
 {
 	// If target is at ellipsoid's center, math::Ellipsoid::normalAt's
@@ -65,7 +69,7 @@ LocalTransform GlobeCameraController::update(const LocalTransform& transform,
 	// target is set (e.g. by frame_camera_on_tileset once the tileset loads).
 	if (distance <= 0.0 || target == glm::dvec3{ 0.0 })
 	{
-		return transform;
+		return localTransform;
 	}
 
 	// Pan.
@@ -81,9 +85,11 @@ LocalTransform GlobeCameraController::update(const LocalTransform& transform,
 			currentY - static_cast<float>(input.mouseMotion.deltaY);
 
 		const math::Ray currentRay = make_ray(input.pixelViewport,
-			input.viewToClip, currentX, currentY).transform(transform.matrix);
+			input.viewToClip, currentX, currentY)
+				.transform(localTransform.localToParent);
 		const math::Ray previousRay = make_ray(input.pixelViewport,
-			input.viewToClip, previousX, previousY).transform(transform.matrix);
+			input.viewToClip, previousX, previousY)
+				.transform(localTransform.localToParent);
 
 		// TODO: once GPU picking is implemented,
 		// possibly pick the actual rendered surface (depth buffer)

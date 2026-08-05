@@ -5,7 +5,7 @@
 #include "platform/Window.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
-#include "engine/TimePlugin.hpp"
+#include "engine/FramePlugin.hpp"
 #include "engine/HierarchyPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/PlatformPlugin.hpp"
@@ -22,6 +22,7 @@
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
 #include "engine/EdlPlugin.hpp"
+#include "engine/LinesPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/Relation.hpp"
@@ -30,7 +31,7 @@
 #include "ui/DockingPlugin.hpp"
 #include "ui/ViewerPlugin.hpp"
 #include "ui/MenuBar.hpp"
-#include "ui/Scene.hpp"
+#include "ui/EntitiesWindow.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -57,6 +58,8 @@
 #include <vector>
 
 #include "core/Hash.hpp"
+#include "ui/ComponentsWindow.hpp"
+#include "ui/FrameWindow.hpp"
 
 namespace app
 {
@@ -93,9 +96,9 @@ namespace // anonymous
 		const std::uint32_t r = static_cast<std::uint32_t>(x * 255 / (N - 1));
 		const std::uint32_t g = static_cast<std::uint32_t>(y * 255 / (N - 1));
 		const std::uint32_t b = static_cast<std::uint32_t>(z * 255 / (N - 1));
-		const std::uint32_t rgba = r | (g << 8) | (b << 16) | (0xFFu << 24);
+		const std::uint32_t packedColor = r | (g << 8) | (b << 16) | (0xFFu << 24);
 
-		points.data.push_back(PointGpu{ position, rgba });
+		points.data.push_back(PointGpu{ position, packedColor });
 	}
 
 	return points;
@@ -110,21 +113,19 @@ struct FramesTileset
 // Frame the camera(s) bound to a tileset once its bounds are published, so the
 // controller centres on it (and pan works around it).
 void frame_camera_on_tileset(entt::registry& registry,
-	const tiles3d::TilesetLoadedEvent& event)
+	const tiles3d::RootTileLoadedEvent& event)
 {
-	const auto& bounds = registry.get<tiles3d::TilesetBounds>(event.entity);
-	const auto& tilesetTransform = registry.get<GlobalTransform>(event.entity);
+	// The root tile's volume, already world space (ECEF), so it is used as is.
+	const math::Obb<double>& bounds = event.obb;
 
-	// Bounds are in the tileset's own space; lift the centre to world.
-	const glm::dvec3 center =
-		glm::dvec3(tilesetTransform.matrix * glm::dvec4(bounds.center, 1.0));
-	const double radius = bounds.radius;
+	const glm::dvec3 center = bounds.center;
+	const double radius = bounds.circumradius();
 
 	for (auto [camera, projection, globe, frames] :
 		registry.view<ActiveCamera, PerspectiveProjection,
 			GlobeCameraController, FramesTileset>().each())
 	{
-		if (frames.tileset != event.entity)
+		if (frames.tileset != event.tileset)
 		{
 			continue; // this camera frames a different tileset
 		}
@@ -149,11 +150,13 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<ui::UiSettings>(window);
 	registry.emplace<ui::MenuBar>(window);
 	registry.emplace<ui::Dockspace>(window);
-	registry.emplace<ui::Scene>(window);
-	
+	registry.emplace<ui::EntitiesWindow>(window);
+	registry.emplace<ui::ComponentsWindow>(window);
+	registry.emplace<ui::FrameWindow>(window);
+
 	// Frame the cameras on the tileset once its bounds are published.
 	registry.ctx().get<entt::dispatcher>()
-		.sink<tiles3d::TilesetLoadedEvent>()
+		.sink<tiles3d::RootTileLoadedEvent>()
 		.connect<&frame_camera_on_tileset>(registry);
 
 	const entt::entity camera = registry.create();
@@ -217,12 +220,36 @@ void setup_scene(entt::registry& registry)
 			.interpolation = SurfaceInterpolation{}
 		});
 
+	// A camera to look at rather than through. No ActiveCamera, so extract_cameras
+	// skips it: no View, no render targets, and cesium never sees it as a view
+	// state. Child of camera2 so it rides along, sitting ahead of it and yawed
+	// across, which puts its frustum side on in camera2's view. Select it in
+	// Entities to see the wireframe.
+	const entt::entity camera3 = registry.create();
+	registry.emplace<Camera>(camera3,
+		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	registry.emplace<ActiveCamera>(camera3);
+	registry.emplace<PerspectiveProjection>(camera3);
+	registry.emplace<LocalTransform>(camera3);
+	registry.emplace<Relation<RendersTo>>(camera3, window);
+	registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
+	registry.emplace<GlobeCameraController>(camera3);
+	registry.emplace<EdlSettings>(camera3);
+	registry.emplace<PointCloudSettings>(camera3,
+		PointCloudSettings{
+			.kernel = {
+				.shape = PointKernelShape::Square
+			},
+			.interpolation = SurfaceInterpolation{}
+		});
+
 	const entt::entity tileset = registry.create();
 	registry.emplace<LocalTransform>(tileset);
 	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
 		.ion = tiles3d::CesiumIon{
 			// .assetId = 4513857, // stadium
 			// .accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+			// .assetId = 4547222, // public
 			.assetId = 4770876, // splat bridge
 			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
 		},
@@ -231,7 +258,13 @@ void setup_scene(entt::registry& registry)
 	});
 
 	const entt::entity tileset2 = registry.create();
+	// TEMP: offset to see what a non-identity tileset transform breaks. Geometry
+	// moves, but the bounds and cesium's LOD/culling are all still in the
+	// tileset's own ECEF space, so they stay behind.
 	registry.emplace<LocalTransform>(tileset2);
+	// registry.emplace<LocalTransform>(tileset2,
+	// 	LocalTransform{ glm::translate(glm::dmat4{ 1.0 },
+	// 		glm::dvec3{ 1000.0, 0.0, 0.0 }) });
 	registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
 		.ion = tiles3d::CesiumIon{
 			.assetId = 4513857, // stadium (point cloud)
@@ -241,9 +274,11 @@ void setup_scene(entt::registry& registry)
 		.maximumScreenSpaceError = 8.0,
 	});
 
-	// Each camera frames its own tileset: primary → splats, secondary → points.
+	// Each camera frames its own tileset: primary → splats, the other two →
+	// points, so one can be orbited away to look at the other's frustum.
 	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
 	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
+	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
 }
 
 } // anonymous namespace
@@ -254,7 +289,7 @@ void App::run()
 
 	engine.addPlugin(MainPlugin{});
 	engine.addPlugin(ThreadPoolPlugin{ 4 });
-	engine.addPlugin(TimePlugin{});
+	engine.addPlugin(FramePlugin{});
 	engine.addPlugin(FileSystemPlugin{
 		{
 			std::pair{"app", OP_APP_ASSETS_DIRECTORY}
@@ -284,16 +319,20 @@ void App::run()
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
+	// After EdlPlugin so gizmos overlay the shaded result instead of feeding it.
+	engine.addPlugin(LinesPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
 	engine.addPlugin(ui::UiPlugin{});
 	engine.addPlugin(ui::DockingPlugin{});
 	engine.addPlugin(ui::ViewerPlugin{});
 
-	// Compose this app's UI features: a floating menu bar and a docked Scene
-	// panel. (Camera viewers are handled by ViewerPlugin via the Viewer
-	// component on each camera.)
+	// Compose this app's UI features: a floating menu bar and a docked
+	// Outliner panel. (Camera viewers are handled by ViewerPlugin via the
+	// Viewer component on each camera.)
 	ui::window::build<ui::MenuBar>(engine);
-	ui::window::build_docked<ui::Scene>(engine);
+	ui::window::build_docked<ui::EntitiesWindow>(engine);
+	ui::window::build_docked<ui::ComponentsWindow>(engine);
+	ui::window::build_docked<ui::FrameWindow>(engine);
 
 	OP_ADD_SYSTEM(Main, Startup, setup_scene);
 

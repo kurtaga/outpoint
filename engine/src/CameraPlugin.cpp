@@ -44,16 +44,16 @@ void extract_cameras(entt::registry& renderRegistry)
 
 	renderRegistry.clear<View>();
 
-	for (auto [mainEntity, camera, projection, transform, renderEntity] :
+	for (auto [mainEntity, camera, projection, worldTransform, renderEntity] :
 		mainRegistry.view<ActiveCamera, Camera, PerspectiveProjection,
-			GlobalTransform, RenderEntity>().each())
+			WorldTransform, RenderEntity>().each())
 	{
 
 		renderRegistry.emplace_or_replace<ExtractedCamera>(renderEntity,
 			ExtractedCamera{ .order = camera.order });
 
-		const glm::dvec3 position = glm::dvec3(transform.matrix[3]);
-		const glm::mat3 rotationMatrix = glm::mat3(transform.matrix);
+		const glm::dvec3 position = glm::dvec3(worldTransform.localToWorld[3]);
+		const glm::mat3 rotationMatrix = glm::mat3(worldTransform.localToWorld);
 
 		if (!camera.pixelViewport.isEmpty())
 		{

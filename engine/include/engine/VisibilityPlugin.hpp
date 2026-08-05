@@ -1,10 +1,12 @@
 #pragma once
 
+#include <variant>
 #include <vector>
 
 #include <entt/entt.hpp>
 
 #include "math/Aabb.hpp"
+#include "math/Obb.hpp"
 #include "engine/RenderLayers.hpp"
 
 namespace engine
@@ -12,16 +14,29 @@ namespace engine
 
 class Engine;
 
-struct Bounds
+struct LocalBounds
 {
-	math::Aabb aabb;
+	// TODO: since we are planet-scale, we can not safely store
+	// bounds in only floats. For example a 3D tile's OBB might
+	// bound something planet-scale. But since OBB is double,
+	// the variant is already big enough to store double AABB,
+	// so making it float would just lose precision with
+	// no memory gains. But we do it anyway for ergonomics at call site?
+	std::variant<math::Aabb<float>, math::Obb<double>> volume;
 };
 
-// TODO: bounds hierarchy propagation.
-struct GlobalBounds
+struct WorldBounds
 {
-	math::Aabb aabb;
+	// TODO: better understand why in world bounds AABB makes no sense,
+	// in mathematical sense (we transform it, so it becomes oriented...?).
+	// Just nail it mathematically because I think it is important to
+	// understand.
+	// I believe it is also performant reasons,
+	// transforming AABB's 8 corners is more work.
+	math::Obb<double> volume;
 };
+
+// struct WorldBounds
 
 struct VisibilityClass
 {
@@ -35,6 +50,7 @@ struct CustomVisibilityCheck
 {
 };
 
+// TODO: properly propagate visibility or make it an opt-in.
 struct Hidden
 {
 };
@@ -69,6 +85,8 @@ namespace visibility
 {
 
 RenderLayers layers_of(entt::registry& registry, entt::entity entity);
+
+bool is_hidden(entt::registry& registry, entt::entity entity);
 
 } // namespace visibility
 

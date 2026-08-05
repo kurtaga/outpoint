@@ -3,7 +3,9 @@ add_library(ui STATIC
     src/DockingPlugin.cpp
     src/MenuBar.cpp
     src/ViewerPlugin.cpp
-    src/Scene.cpp
+    src/EntitiesWindow.cpp
+    src/ComponentsWindow.cpp
+    src/FrameWindow.cpp
 )
 
 target_include_directories(ui PUBLIC include)

@@ -1,6 +1,6 @@
 struct Splat {
-    mean: u32,
-    v1: u32,
-    v2: u32,
-    rgba: u32,
+    packedMean: u32,
+    packedV1: u32,
+    packedV2: u32,
+    packedColor: u32,
 }

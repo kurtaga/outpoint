@@ -57,8 +57,9 @@ void update_camera_controllers(entt::registry& registry)
 	// Then use "if constexpr (std::is_empty_v<ControllerType>)".
 	for (auto&& [entity, controller, camera, projection,
 		transform, rendersTo] :
-		registry.view<ControllerType, Camera, PerspectiveProjection,
-			LocalTransform, Relation<RendersTo>>().each())
+		registry.view<ControllerType, ActiveCamera, Camera,
+			PerspectiveProjection, LocalTransform,
+			Relation<RendersTo>>().each())
 	{
 		const Window& window = registry.get<Window>(rendersTo);
 		if (!window.isFocused)

@@ -5,8 +5,10 @@
 namespace ui
 {
 
-struct Scene
+struct EntitiesWindow
 {
+	bool isOpen = true;
+
 	void build(entt::registry& registry, entt::entity window);
 };
 

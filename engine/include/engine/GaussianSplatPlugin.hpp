@@ -27,7 +27,7 @@ struct GaussianGpu
 	// TODO: support all spherical harmonics.
 	// "Dc" stands for direct current, term borrowed from signal processing.
 	// It just implies the non-varying component of a signal.
-	std::uint32_t shDc;
+	std::uint32_t packedShDc;
 	float opacity;
 	float _pad2[2];
 };
@@ -39,10 +39,18 @@ struct Gaussians
 	std::vector<GaussianGpu> data;
 };
 
+struct VisibleGaussianCount
+{
+	std::uint32_t value = 0;
+
+	operator std::uint32_t() const { return value; }
+};
+
 struct GaussianSplat
 {
-	static void on_construct(entt::registry& registry,
-		entt::entity entity);
+	std::uint32_t count = 0;
+
+	static void on_construct(entt::registry& registry, entt::entity entity);
 };
 
 struct GaussianSplatPlugin

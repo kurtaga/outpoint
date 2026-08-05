@@ -4,7 +4,6 @@
 
 #include "graphics/WgpuInstance.hpp"
 #include "graphics/Device.hpp"
-// #include "graphics/ShaderModule.hpp"
 #include "core/Assets.hpp"
 #include "core/FileSystem.hpp"
 #include "engine/Engine.hpp"
@@ -33,7 +32,7 @@ void begin_draw(entt::registry& registry)
 	draw.encoder = registry.ctx().get<graphics::Device>()
 		.createCommandEncoder({ .label = "draw" });
 	draw.profiler = registry.ctx().find<graphics::GpuProfiler>();
-	draw.frameIndex++;
+	draw.drawFrameCount++;
 
 	if (draw.profiler)
 	{

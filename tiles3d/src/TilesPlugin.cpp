@@ -22,16 +22,19 @@
 #include <CesiumCurl/CurlAssetAccessor.h>
 #include <CesiumGeometry/OrientedBoundingBox.h>
 
+#include "core/Assert.hpp"
 #include "core/Log.hpp"
 #include "core/ThreadPool.hpp"
 #include "core/Time.hpp"
 #include "engine/Type.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/Engine.hpp"
+#include "engine/HierarchyPlugin.hpp"
 #include "engine/MainPlugin.hpp"
+#include "engine/Relation.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
-#include "engine/TimePlugin.hpp"
+#include "engine/FramePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
@@ -58,7 +61,7 @@ struct CesiumTileset
 
 std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
 	entt::registry& registry, const engine::PerspectiveProjection& projection,
-	const engine::GlobalTransform& transform,
+	const engine::WorldTransform& worldTransform,
 	const engine::Relation<engine::RendersTo>& rendersTo)
 {
 	const engine::Window* window =
@@ -75,50 +78,18 @@ std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
 		return std::nullopt; // skip, window most likely minimized
 	}
 
-	const glm::dmat3 rotation = glm::dmat3(transform.matrix);
+	const glm::dmat3 rotation = glm::dmat3(worldTransform.localToWorld);
 	const double horizontalFov = 2.0 *
 		std::atan(std::tan(projection.verticalFov * 0.5) * (width / height));
 
 	return Cesium3DTilesSelection::ViewState{
-		glm::dvec3(transform.matrix[3]), // position
+		glm::dvec3(worldTransform.localToWorld[3]), // position
 		-glm::dvec3(rotation[2]), // direction
 		glm::dvec3(rotation[1]), // up
 		glm::dvec2(width, height),
 		horizontalFov,
 		projection.verticalFov
 	};
-}
-
-void add_tileset_bounds(entt::registry& registry)
-{
-	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
-
-	for (const auto [entity, cesiumTileset] :
-		registry.view<CesiumTileset>(entt::exclude<TilesetBounds>).each())
-	{
-		const Cesium3DTilesSelection::Tile* root =
-			cesiumTileset.tileset->getRootTile();
-		if (!root)
-		{
-			continue; // JSON not parsed yet
-		}
-
-		const CesiumGeometry::BoundingSphere sphere =
-			Cesium3DTilesSelection::getOrientedBoundingBoxFromBoundingVolume(
-				root->getBoundingVolume()).toSphere();
-
-		registry.emplace<TilesetBounds>(entity,
-			TilesetBounds{
-				.center = sphere.getCenter(),
-				.radius = sphere.getRadius(),
-			});
-
-		// Enqueue now.
-		dispatcher.enqueue<TilesetLoadedEvent>({ entity });
-	}
-
-	// Dispatch after the loop.
-	dispatcher.update<TilesetLoadedEvent>();
 }
 
 void update_tilesets(entt::registry& registry)
@@ -128,15 +99,17 @@ void update_tilesets(entt::registry& registry)
 	// TODO: possibly make each view its own view group.
 	// However this has some trade offs, has to be researched more.
 
+	// TODO: as Tilesets can have their own LocalTrnsform we should
+	// not gather all view states, but manage them separately.
 	// Gather all view states from all cameras.
 	std::vector<Cesium3DTilesSelection::ViewState> allViewStates;
-	for (const auto [cameraEntity, projection, transform, rendersTo] :
+	for (const auto [cameraEntity, projection, worldTransform, rendersTo] :
 		registry.view<engine::ActiveCamera, engine::PerspectiveProjection,
-			engine::GlobalTransform, engine::Relation<engine::RendersTo>>()
+			engine::WorldTransform, engine::Relation<engine::RendersTo>>()
 				.each())
 	{
 		if (const std::optional<Cesium3DTilesSelection::ViewState> viewState =
-			to_view_state(registry, projection, transform, rendersTo))
+			to_view_state(registry, projection, worldTransform, rendersTo))
 		{
 			allViewStates.push_back(*viewState);
 		}
@@ -166,28 +139,33 @@ void update_tilesets(entt::registry& registry)
 		const auto add_to_all_visible_entities =
 			[&](const Cesium3DTilesSelection::Tile& tile, bool fadingIn)
 		{
+			if (tile.getState() != Cesium3DTilesSelection::TileLoadState::Done)
+			{
+				return; // ResourcePreparer::prepareInMainThread not done yet
+			}
+
 			const auto* renderContent = tile.getContent().getRenderContent();
 			if (!renderContent)
 			{
-				return;
+				return; // contentless tile
 			}
 
 			const auto* spawned = static_cast<const SpawnedTile*>(
 				renderContent->getRenderResources());
-			if (!spawned)
-			{
-				return;
-			}
+
+			OP_CHECK(spawned && "ResourcePreparer::prepareInMainThread"
+				   " didn't return SpawnedTile for some reason");
 
 			const float percentage =
 				renderContent->getLodTransitionFadePercentage();
-			float opacity = fadingIn ? percentage : 1.0f - percentage;
+
+			registry.get<Tile>(spawned->tileEntity).opacity =
+				!tileset.getOptions().enableLodTransitionPeriod
+				? 1.0f
+				: (fadingIn ? percentage : 1.0f - percentage);
 
 			for (const entt::entity primitive : spawned->primitiveEntities)
 			{
-				// TODO: research and possibly use this TileOpacity,
-				// as it's currently unused component in practice.
-				registry.emplace_or_replace<TileOpacity>(primitive, opacity);
 				allVisibleEntities.push_back(primitive);
 			}
 		};
@@ -233,8 +211,8 @@ void update_tilesets(entt::registry& registry)
 
 void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 {
-	const Tileset& tileset = registry.get<Tileset>(entity);
-	CesiumTilesetServices& services = registry.ctx().get<CesiumTilesetServices>();
+	const auto& tileset = registry.get<Tileset>(entity);
+	auto& services = registry.ctx().get<CesiumTilesetServices>();
 
 	OP_LOG_INFO("tiles3d: Tileset::on_construct fired (ion asset {})",
 		tileset.ion.assetId);
@@ -260,14 +238,44 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 				options, std::string(CesiumIon::API_URL)),
 		});
 
-	OP_LOG_INFO("tiles3d: cesium tileset created (ion asset {})",
+	registry.get<CesiumTileset>(entity).tileset->getRootTileAvailableEvent()
+		.thenInMainThread([&registry, entity]()
+			{
+				if (!registry.valid(entity))
+				{
+					return; // tileset entity destroyed while loading
+				}
+
+				const Cesium3DTilesSelection::Tile* root =
+					registry.get<CesiumTileset>(entity).tileset->getRootTile();
+
+				OP_CHECK(root && "Tileset root failed to load");
+
+				// Generalize whichever volume kind the JSON used
+				// to an OBB.
+				const CesiumGeometry::OrientedBoundingBox obb =
+					Cesium3DTilesSelection::
+						getOrientedBoundingBoxFromBoundingVolume(
+							root->getBoundingVolume());
+
+				registry.ctx().get<entt::dispatcher>()
+					.trigger(RootTileLoadedEvent{
+						.tileset = entity,
+						.obb = math::Obb<double>{
+							.center = obb.getCenter(),
+							.halfAxesBasis = obb.getHalfAxes(),
+						},
+					});
+			});
+
+	OP_LOG_INFO("Tileset created from ion asset {}",
 		tileset.ion.assetId);
 }
 
 void TilesPlugin::require(engine::Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(TilesPlugin, engine::ThreadPoolPlugin);
-	OP_REQUIRE_PLUGIN(TilesPlugin, engine::TimePlugin);
+	OP_REQUIRE_PLUGIN(TilesPlugin, engine::FramePlugin);
 	// TODO: optionally depend on point cloud and gaussian splat plugin.
 	// Change behaviour based on if they are present.
 	// It is a run-time, not a compile-time dependency.
@@ -283,7 +291,7 @@ void TilesPlugin::build(engine::Engine& engine)
 
 	entt::registry& registry = engine.registry<engine::Main>();
 
-	core::ThreadPool& threadPool = registry.ctx().get<core::ThreadPool>();
+	auto& threadPool = registry.ctx().get<core::ThreadPool>();
 
 	registry.ctx().emplace<CesiumTilesetServices>(
 		CesiumTilesetServices{
@@ -296,7 +304,6 @@ void TilesPlugin::build(engine::Engine& engine)
 
 	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets)
 		.in<engine::VisibilitySet>();
-	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, add_tileset_bounds);
 }
 
 } // namespace tiles3d

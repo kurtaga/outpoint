@@ -32,7 +32,7 @@ struct GlobeCameraController
 
 	// TODO: smooth (lerp) movement.
 
-	LocalTransform update(const LocalTransform& transform,
+	LocalTransform update(const LocalTransform& localTransform,
 		const CameraControllerInput& input);
 };
 

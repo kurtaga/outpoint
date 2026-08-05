@@ -1,4 +1,4 @@
-#include "engine/TimePlugin.hpp"
+#include "engine/FramePlugin.hpp"
 
 #include "core/Assert.hpp"
 #include "core/Time.hpp"
@@ -14,18 +14,20 @@ namespace // anonymous
 void tick(entt::registry& registry)
 {
 	registry.ctx().get<core::Time>().tick();
+	registry.ctx().get<FrameCount>().value++;
 }
 
 } // anonymous namespace
 
-void TimePlugin::require(Engine& engine)
+void FramePlugin::require(Engine& engine)
 {
-	OP_REQUIRE_PLUGIN(TimePlugin, MainPlugin);
+	OP_REQUIRE_PLUGIN(FramePlugin, MainPlugin);
 }
 
-void TimePlugin::build(Engine& engine)
+void FramePlugin::build(Engine& engine)
 {
 	engine.registry<Main>().ctx().emplace<core::Time>();
+	engine.registry<Main>().ctx().emplace<FrameCount>();
 
 	OP_ADD_SYSTEM(Main, PreUpdate, tick);
 }

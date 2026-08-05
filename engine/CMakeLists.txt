@@ -2,7 +2,7 @@ add_library(engine STATIC
     src/Schedule.cpp
     src/MainPlugin.cpp
     src/ThreadPoolPlugin.cpp
-    src/TimePlugin.cpp
+    src/FramePlugin.cpp
     src/FileSystemPlugin.cpp
 src/PlatformPlugin.cpp
     src/WindowPlugin.cpp
@@ -26,6 +26,7 @@ src/PlatformPlugin.cpp
     src/GaussianSplatPlugin.cpp
 src/CompositePlugin.cpp
     src/EdlPlugin.cpp
+src/LinesPlugin.cpp
 )
 
 target_include_directories(engine PUBLIC include)

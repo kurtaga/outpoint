@@ -48,14 +48,16 @@ struct PointCloudSettings
 struct PointGpu
 {
 	glm::vec3 position;
-	std::uint32_t rgba;
+	std::uint32_t packedColor;
 };
 
+// TODO: remove this and Gaussians component.
+// Geometry should be centralized somewhere with ids (assets or cache).
+// For example, we might spawn 10 point clouds with the same points.
+// Right now that means creating 10 same vectors holding all that points.
 struct Points
 {
 	std::vector<PointGpu> data;
-
-	static void on_construct(entt::registry& registry, entt::entity entity);
 };
 
 struct VisiblePointCount
@@ -67,8 +69,9 @@ struct VisiblePointCount
 
 struct PointCloud
 {
-	static void on_construct(entt::registry& registry,
-		entt::entity entity);
+	std::uint32_t count = 0;
+
+	static void on_construct(entt::registry& registry, entt::entity entity);
 };
 
 struct PointCloudPlugin

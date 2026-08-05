@@ -34,17 +34,17 @@ struct ShaderModuleKey
 
 struct ShaderModuleLoader
 {
-	using result_type = wgpu::ShaderModule;
+	using Result = wgpu::ShaderModule;
 
-	[[nodiscard]] result_type operator()(const ShaderModuleKey& key,
+	[[nodiscard]] Result operator()(const ShaderModuleKey& key,
 		Device& device, core::Assets<ShaderLoader>& assets) const;
 };
 
 struct BindGroupLayoutLoader
 {
-	using result_type = wgpu::BindGroupLayout;
+	using Result = wgpu::BindGroupLayout;
 
-	[[nodiscard]] result_type operator()(
+	[[nodiscard]] Result operator()(
 		const BindGroupLayoutDescriptor& descriptor, Device& device) const;
 };
 
@@ -55,9 +55,9 @@ struct PipelineLayoutKey
 
 struct PipelineLayoutLoader
 {
-	using result_type = wgpu::PipelineLayout;
+	using Result = wgpu::PipelineLayout;
 
-	[[nodiscard]] result_type operator()(
+	[[nodiscard]] Result operator()(
 		const PipelineLayoutKey& key, Device& device) const;
 };
 
@@ -71,9 +71,9 @@ using RenderPipelineKey = BasicRenderPipelineDescriptor<
 
 struct RenderPipelineLoader
 {
-	using result_type = wgpu::RenderPipeline;
+	using Result = wgpu::RenderPipeline;
 
-	[[nodiscard]] result_type operator()(
+	[[nodiscard]] Result operator()(
 		const RenderPipelineKey& key, Device& device) const;
 };
 
@@ -87,9 +87,9 @@ using ComputePipelineKey = BasicComputePipelineDescriptor<
 
 struct ComputePipelineLoader
 {
-	using result_type = wgpu::ComputePipeline;
+	using Result = wgpu::ComputePipeline;
 
-	[[nodiscard]] result_type operator()(
+	[[nodiscard]] Result operator()(
 		const ComputePipelineKey& key, Device& device) const;
 };
 

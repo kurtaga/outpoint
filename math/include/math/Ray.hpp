@@ -15,10 +15,9 @@ struct Ray
 	{
 		return Ray{
 			// The origin is a point, so it gets the full transform.
-			glm::dvec3(matrix * glm::dvec4(origin, 1.0)), // affine transform
+			glm::dvec3{ matrix * glm::dvec4(origin, 1.0) }, // affine transform
 			// The direction is a displacement, so it should not be translated.
-			glm::dvec3(matrix * glm::dvec4(direction, 0.0)), // linear transform
-
+			glm::dvec3{ matrix * glm::dvec4(direction, 0.0) }, // linear transform
 		};
 	}
 };

@@ -1,5 +1,4 @@
 add_library(math STATIC
-    src/Aabb.cpp
     src/Ellipsoid.cpp
 )
 

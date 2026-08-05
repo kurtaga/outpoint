@@ -45,9 +45,22 @@ void setup_dockspace(entt::registry& registry)
 		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + margin);
 
 		dockspace.id = ImGui::GetID("Dockspace");
+
+		// Bold tab titles: DockSpace() builds the tab bar synchronously
+		// (DockNodeUpdateTabBar) using the current font, so push bold for it.
+		const Fonts* fonts = registry.try_get<Fonts>(window);
+		ImFont* bold = fonts != nullptr ? fonts->get("bold") : nullptr;
+		if (bold != nullptr)
+		{
+			ImGui::PushFont(bold, 0.0f);
+		}
 		ImGui::DockSpace(dockspace.id, ImVec2(0.0f, 0.0f),
 			ImGuiDockNodeFlags_NoWindowMenuButton |
 			ImGuiDockNodeFlags_NoCloseButton);
+		if (bold != nullptr)
+		{
+			ImGui::PopFont();
+		}
 
 		ImGui::End();
 		ImGui::PopStyleColor();

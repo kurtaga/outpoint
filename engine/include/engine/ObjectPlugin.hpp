@@ -14,7 +14,7 @@ namespace engine
 
 class Engine;
 
-// Entity with this tag component will get its global transform
+// Entity with this tag component will get its world transform
 // automatically extracted.
 struct Object
 {

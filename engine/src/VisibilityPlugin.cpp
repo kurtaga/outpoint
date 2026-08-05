@@ -1,5 +1,9 @@
 #include "engine/VisibilityPlugin.hpp"
 
+#include <variant>
+
+#include <entt/entt.hpp>
+
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -7,42 +11,57 @@
 #include "engine/ExtractPlugin.hpp"
 #include "engine/RenderLayers.hpp"
 #include "engine/HierarchyPlugin.hpp"
+#include "engine/TransformPlugin.hpp"
 
 namespace engine
 {
 
-namespace visibility
-{
-
-RenderLayers layers_of(entt::registry& registry, entt::entity entity)
-{
-	const auto* layers = registry.try_get<RenderLayers>(entity);
-
-	return layers ? *layers : RenderLayers{};
-}
-
-// Hidden is inherited: an entity is hidden if it or any ancestor up the
-// ChildOf chain carries the tag. Lets a Tileset/Tile hide all its content.
-bool is_hidden(entt::registry& registry, entt::entity entity)
-{
-	for (entt::entity current = entity; current != entt::null; )
-	{
-		if (registry.all_of<Hidden>(current))
-		{
-			return true;
-		}
-
-		const auto* parent = registry.try_get<Relation<ChildOf>>(current);
-		current = parent ? parent->target : entt::null;
-	}
-
-	return false;
-}
-
-} // namespace visibility
-
 namespace // anonymous
 {
+
+using namespace  entt::literals;
+
+constexpr entt::id_type LOCAL_BOUNDS_CHANGED = "local_bounds_changed"_hs;
+
+void compute_world_bounds(entt::registry& registry)
+{
+	const auto compute = [&registry](const entt::entity entity)
+	{
+		const auto* localBounds = registry.try_get<LocalBounds>(entity);
+		const auto* worldTransform = registry.try_get<WorldTransform>(entity);
+		if (!localBounds || !worldTransform)
+		{
+			return;
+		}
+		
+		const auto& volume = localBounds->volume;
+		const math::Obb<double> localObb =
+			std::holds_alternative<math::Aabb<float>>(volume)
+				? math::Obb<double>::fromAabb(
+					std::get<math::Aabb<float>>(volume))
+				: std::get<math::Obb<double>>(volume);
+
+		registry.emplace_or_replace<WorldBounds>(entity,
+			WorldBounds{
+				.volume = localObb.transform(worldTransform->localToWorld) });
+	};
+
+	for (const entt::entity entity :
+		registry.storage<entt::reactive>(WORLD_TRANSFORM_CHANGED))
+	{
+		compute(entity);
+	}
+
+	auto& localBoundsChanged =
+		registry.storage<entt::reactive>(LOCAL_BOUNDS_CHANGED);
+	for (const entt::entity entity : localBoundsChanged)
+	{
+		compute(entity);
+	}
+
+	// worldTransformChanged cleared in TransformPlugin.
+	localBoundsChanged.clear();
+}
 
 void reset_visibility(entt::registry& registry)
 {
@@ -100,9 +119,6 @@ void extract_visibility(entt::registry& renderRegistry)
 		{
 			for (const entt::entity mainEntity : mainEntities)
 			{
-				// Choke point for hiding: every visible entity (from
-				// check_visibility or a custom culler like tiles3d) funnels
-				// through here. Inherited so hiding a Tileset hides its tiles.
 				if (visibility::is_hidden(mainRegistry, mainEntity))
 				{
 					continue;
@@ -121,6 +137,34 @@ void extract_visibility(entt::registry& renderRegistry)
 
 } // anonymous namespace
 
+namespace visibility
+{
+
+RenderLayers layers_of(entt::registry& registry, entt::entity entity)
+{
+	const auto* layers = registry.try_get<RenderLayers>(entity);
+
+	return layers ? *layers : RenderLayers{};
+}
+
+bool is_hidden(entt::registry& registry, entt::entity entity)
+{
+	for (entt::entity current = entity; current != entt::null; )
+	{
+		if (registry.all_of<Hidden>(current))
+		{
+			return true;
+		}
+
+		const auto* parent = registry.try_get<Relation<ChildOf>>(current);
+		current = parent ? parent->target : entt::null;
+	}
+
+	return false;
+}
+
+} // namespace visibility
+
 void VisibilityPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(VisibilityPlugin, CameraPlugin);
@@ -128,6 +172,11 @@ void VisibilityPlugin::require(Engine& engine)
 
 void VisibilityPlugin::build(Engine& engine)
 {
+	engine.registry<Main>().storage<entt::reactive>(LOCAL_BOUNDS_CHANGED)
+		.on_construct<LocalBounds>()
+		.on_update<LocalBounds>();
+
+	OP_ADD_SYSTEM(Main, PostUpdate, compute_world_bounds);
 	OP_ADD_SYSTEM(Main, PostUpdate, reset_visibility).before<VisibilitySet>();
 	OP_ADD_SYSTEM(Main, PostUpdate, check_visibility).in<VisibilitySet>();
 

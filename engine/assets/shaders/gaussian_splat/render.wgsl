@@ -9,7 +9,7 @@ override SPLAT_FALLOFF: f32 = 0.5 * SPLAT_CUTOFF * SPLAT_CUTOFF;
 struct VertexOutput {
     @builtin(position) position: vec4f,
     @location(0) uv: vec2f, // quad-local corner, [-1, 1]
-    @location(1) rgba: vec4f,
+    @location(1) color: vec4f,
 }
 
 // Renormalized 2D gaussian: 1 at the center, exactly 0 at the cutoff edge
@@ -34,10 +34,10 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32,
     let corner = QUAD[vertexIndex % 6u];
     let splat = splats[order[instanceIndex]];
 
-    let mean = unpack2x16float(splat.mean);
-    let v1 = unpack2x16float(splat.v1);
-    let v2 = unpack2x16float(splat.v2);
-    let rgba = unpack4x8unorm(splat.rgba);
+    let mean = unpack2x16float(splat.packedMean);
+    let v1 = unpack2x16float(splat.packedV1);
+    let v2 = unpack2x16float(splat.packedV2);
+    let color = unpack4x8unorm(splat.packedColor);
 
     // The axes already carry the SPLAT_CUTOFF extent (baked in project.wgsl), so
     // the [-1, 1] corner reaches exactly the cutoff at the quad edge.
@@ -46,7 +46,7 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32,
     var out: VertexOutput;
     out.position = vec4f(ndc, 0.0, 1.0);
     out.uv = corner;
-    out.rgba = rgba;
+    out.color = color;
 
     return out;
 }
@@ -60,9 +60,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4f {
         discard;
     }
 
-    let alpha = in.rgba.a * norm_exp(a);
+    let alpha = in.color.a * norm_exp(a);
 
     // Premultiplied output; the pass blends back-to-front (sorted order) with
     // src = One, dst = OneMinusSrcAlpha.
-    return vec4f(in.rgba.rgb * alpha, alpha);
+    return vec4f(in.color.rgb * alpha, alpha);
 }

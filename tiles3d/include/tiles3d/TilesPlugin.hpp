@@ -7,10 +7,22 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
+#include "math/Obb.hpp"
+
+// Forward declarations.
 namespace engine
 {
+
 class Engine;
-}
+
+} // namespace engine
+
+namespace Cesium3DTilesSelection
+{
+
+class Tile;
+
+} // namespace Cesium3DTilesSelection
 
 namespace tiles3d
 {
@@ -33,36 +45,24 @@ struct Tileset
 	bool enableLodTransitionPeriod = false;
 	float lodTransitionLength = 1.0f;
 
-	static void on_construct(entt::registry& registry,
-		entt::entity entity);
-};
-
-// Root bounding sphere in the tileset's own space,
-// attached once the root loads.
-// In practice, should be combined with the entity's GlobalTransform.
-struct TilesetBounds
-{
-	glm::dvec3 center{ 0.0 };
-	double radius = 0.0;
-};
-
-// Fired once when a tileset's root has loaded
-// and its TilesetBounds are also available.
-struct TilesetLoadedEvent
-{
-	entt::entity entity = entt::null;
+	static void on_construct(entt::registry& registry, entt::entity entity);
 };
 
 struct Tile
 {
 	double geometricError = 0.0;
+	float opacity = 1.0f; // TODO: currently unused.
+
+	// For internal use only.
+	const Cesium3DTilesSelection::Tile* cesium = nullptr;
 };
 
-struct TileOpacity
+struct RootTileLoadedEvent
 {
-	float percentage = 1.0;
-};
+	entt::entity tileset = entt::null;
 
+	math::Obb<double> obb;
+};
 
 struct TilesPlugin
 {

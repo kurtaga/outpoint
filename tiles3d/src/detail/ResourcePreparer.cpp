@@ -6,8 +6,11 @@
 #include <vector>
 
 #include <entt/entt.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
+#include <Cesium3DTilesSelection/BoundingVolume.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileLoadResult.h>
+#include <CesiumGeometry/OrientedBoundingBox.h>
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumGltf/Model.h>
 #include <CesiumGltfContent/GltfUtilities.h>
@@ -64,8 +67,11 @@ ResourcePreparer::prepareInLoadThread(
 void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	void* pLoadThreadResult)
 {
-	auto* loadThreadResult =
-		static_cast<LoadedTile*>(pLoadThreadResult);
+	auto* loadThreadResult = static_cast<LoadedTile*>(pLoadThreadResult);
+
+	const CesiumGeometry::OrientedBoundingBox tileObb =
+		Cesium3DTilesSelection::getOrientedBoundingBoxFromBoundingVolume(
+			tile.getBoundingVolume());
 
 	const entt::entity tileEntity = registry_.create();
 	registry_.emplace<engine::LocalTransform>(tileEntity,
@@ -73,14 +79,31 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	registry_.emplace<engine::Relation<engine::ChildOf>>(tileEntity,
 		tilesetEntity_);
 	registry_.emplace<Tile>(tileEntity,
-		Tile{ .geometricError = tile.getGeometricError() });
+		Tile{
+			.geometricError = tile.getGeometricError(),
+			.cesium = &tile,
+		});
+
+	// cesium-native bakes the tile transform into the bounding volume.
+	// So undo it here and let compute_world_bounds put it back
+	// through correctly propagated WorldTransform.
+	// I believe cesium-unreal does the same inverse, see
+	// https://github.com/CesiumGS/cesium-unreal/blob/main/Source/CesiumRuntime/Private/CalcBounds.h.
+	registry_.emplace<engine::LocalBounds>(tileEntity,
+		engine::LocalBounds{
+			math::Obb<double>{
+				.center = tileObb.getCenter(),
+				.halfAxesBasis = tileObb.getHalfAxes(),
+				// glm::affineInverse is optimized inverse for affine
+				// matrices.
+			}.transform(glm::affineInverse(loadThreadResult->transform)) });
 
 	std::vector<entt::entity> primitiveEntities;
 
-	// A stack with a pair of a node and its parent's transform.
-	std::vector<std::pair<const LoadedGltfNode*, glm::dmat4>> nodeStack;
+	// A stack with a pair of a node and its parent's localToParent.
+	std::vector<std::pair<LoadedGltfNode*, glm::dmat4>> nodeStack;
 	nodeStack.reserve(loadThreadResult->model.rootNodes.size());
-	for (const LoadedGltfNode& rootNode : loadThreadResult->model.rootNodes)
+	for (LoadedGltfNode& rootNode : loadThreadResult->model.rootNodes)
 	{
 		nodeStack.emplace_back(&rootNode, glm::dmat4{ 1.0 });
 	}
@@ -90,11 +113,11 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 		const auto [node, parentTransform] = nodeStack.back();
 		nodeStack.pop_back();
 
-		const glm::dmat4 nodeTransform = parentTransform * node->transform;
+		const glm::dmat4 nodeTransform = parentTransform * node->localToParent;
 
 		if (node->mesh)
 		{
-			for (const auto& primitive : node->mesh->primitives)
+			for (LoadedGltfPrimitive& primitive : node->mesh->primitives)
 			{
 				const entt::entity primitiveEntity = registry_.create();
 				// Cesium owns tile visibility.
@@ -105,6 +128,8 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 					engine::LocalTransform{ nodeTransform });
 				registry_.emplace<engine::Relation<engine::ChildOf>>(
 					primitiveEntity, tileEntity);
+				registry_.emplace<engine::LocalBounds>(primitiveEntity,
+						engine::LocalBounds{ primitive.aabb });
 
 				std::visit(
 					[&]<typename T>(T&& content)
@@ -113,17 +138,19 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 						if constexpr (std::is_same_v<Content, engine::Points>)
 						{
 							registry_.emplace<engine::PointCloud>(
-								primitiveEntity);
+								primitiveEntity,
+								static_cast<uint32_t>(content.data.size())								);
 							registry_.emplace<engine::Points>(
-								primitiveEntity, content);
+								primitiveEntity, std::forward<T>(content));
 						}
 						else if constexpr (
 							std::is_same_v<Content, engine::Gaussians>)
 						{
 							registry_.emplace<engine::GaussianSplat>(
-								primitiveEntity);
+								primitiveEntity,
+								static_cast<uint32_t>(content.data.size()));
 							registry_.emplace<engine::Gaussians>(
-								primitiveEntity, content);
+								primitiveEntity, std::forward<T>(content));
 						}
 						else
 						{
@@ -131,13 +158,13 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 								"Unhandled LoadedGltfContent type");
 						}
 					},
-					primitive->content);
+					std::move(primitive.content));
 
 				primitiveEntities.push_back(primitiveEntity);
 			}
 		}
 
-		for (const LoadedGltfNode& child : node->children)
+		for (LoadedGltfNode& child : node->children)
 		{
 			nodeStack.emplace_back(&child, nodeTransform);
 		}
@@ -160,8 +187,7 @@ void ResourcePreparer::free(Cesium3DTilesSelection::Tile& /*tile*/,
 	// Main-thread result: destroy the tile's entities.
 	if (pMainThreadResult)
 	{
-		auto* spawned =
-			static_cast<SpawnedTile*>(pMainThreadResult);
+		auto* spawned = static_cast<SpawnedTile*>(pMainThreadResult);
 		for (const entt::entity primitiveEntity : spawned->primitiveEntities)
 		{
 			registry_.destroy(primitiveEntity);

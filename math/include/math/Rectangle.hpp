@@ -29,22 +29,22 @@ struct Rectangle
 		return y + height;
 	}
 
+	[[nodiscard]] constexpr ArithmeticType area() const noexcept
+	{
+		return width * height;
+	}
+
 	// Templated on the point type so comparing for example
 	// a double point against a uint32_t rectangle is done
 	// in the point's double domain.
-	template<Arithmetic PointType>
-	[[nodiscard]] constexpr bool contains(PointType px,
-		PointType py) const noexcept
+	template<Arithmetic PointArithmeticType>
+	[[nodiscard]] constexpr bool contains(PointArithmeticType px,
+		PointArithmeticType py) const noexcept
 	{
-		return px >= static_cast<PointType>(x)
-			&& px < static_cast<PointType>(maxX())
-			&& py >= static_cast<PointType>(y)
-			&& py < static_cast<PointType>(maxY());
-	}
-
-	[[nodiscard]] constexpr float area() const noexcept
-	{
-		return width * height;
+		return px >= static_cast<PointArithmeticType>(x)
+			&& px < static_cast<PointArithmeticType>(maxX())
+			&& py >= static_cast<PointArithmeticType>(y)
+			&& py < static_cast<PointArithmeticType>(maxY());
 	}
 
 	[[nodiscard]] constexpr bool isEmpty() const noexcept

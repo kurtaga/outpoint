@@ -13,7 +13,7 @@ struct Gaussian {
     position: vec3f,
     scale: vec3f,
     rotation: vec4f, // quaternion (x, y, z, w), matching glm's default layout
-    shDc: u32,
+    packedShDc: u32,
     opacity: f32
 }
 
@@ -165,7 +165,7 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
 
     let mean = clipPosition.xy / clipPosition.w;
 
-    let rgba = vec4f(unpack4x8unorm(gaussian.shDc).rgb, gaussian.opacity);
+    let color = vec4f(unpack4x8unorm(gaussian.packedShDc).rgb, gaussian.opacity);
 
     // Only survivors reach here, so the atomic compacts to a dense draw range.
     let slot = atomicAdd(&drawArgs.instanceCount, 1u);
@@ -173,7 +173,7 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
         pack2x16float(mean),
         pack2x16float(v1),
         pack2x16float(v2),
-        pack4x8unorm(rgba),
+        pack4x8unorm(color),
     );
     depthKeys[slot] = ~bitcast<u32>(depth);
 }

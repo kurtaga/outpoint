@@ -20,11 +20,11 @@ struct Shader
 
 struct ShaderLoader
 {
-	using result_type = Shader;
+	using Result = Shader;
 
 	const core::FileSystem& fileSystem;
 
-	result_type operator()(std::string_view uri) const
+	Result operator()(std::string_view uri) const
 	{
 		OP_LOG_DEBUG("reading shader source '{}'", uri);
 

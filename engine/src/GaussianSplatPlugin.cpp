@@ -15,6 +15,7 @@
 #include "graphics/UninitBuffer.hpp"
 #include "graphics/ValueBuffer.hpp"
 #include "engine/Engine.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/RadixSort.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
@@ -82,10 +83,10 @@ struct GaussiansBindGroup
 // Tightly packed.
 struct SplatGpu
 {
-	std::uint32_t mean;
-	std::uint32_t v1;
-	std::uint32_t v2;
-	std::uint32_t rgba;
+	std::uint32_t packedMean;
+	std::uint32_t packedV1;
+	std::uint32_t packedV2;
+	std::uint32_t packedColor;
 };
 
 struct SplatsBindGroup
@@ -122,6 +123,23 @@ struct RenderBindGroup
 
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
+
+void count_visible_gaussians(entt::registry& registry)
+{
+	for (auto [cameraEntity, visible] :
+		registry.view<VisibleEntities>().each())
+	{
+		std::uint32_t total = 0;
+		for (const entt::entity visibleEntity :
+			visible[entt::type_hash<GaussianSplat>::value()])
+		{
+			total += registry.get<GaussianSplat>(visibleEntity).count;
+		}
+
+		registry.emplace_or_replace<VisibleGaussianCount>(cameraEntity, total);
+	}
+}
+
 
 void upload_gaussians(entt::registry& registry)
 {
@@ -403,13 +421,14 @@ void draw_splats(entt::registry& registry)
 		{
 			const auto* gaussians =
 				registry.try_get<GaussiansBuffer>(visibleEntity);
-			if (!gaussians)
+			const auto* objectIndex =
+				registry.try_get<ObjectIndex>(visibleEntity);
+			if (!gaussians || !objectIndex)
 			{
 				continue;
 			}
 
-			const std::uint32_t objectOffset =
-				registry.get<ObjectIndex>(visibleEntity).offset();
+			const std::uint32_t objectOffset = objectIndex->offset();
 
 			projectPassEncoder.SetBindGroup(1,
 				registry.ctx().get<ObjectBindGroup>(), 1, &objectOffset);
@@ -470,6 +489,9 @@ void GaussianSplatPlugin::require(Engine& engine)
 
 void GaussianSplatPlugin::build(Engine& engine)
 {
+	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_gaussians)
+		.after<VisibilitySet>();
+
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Gaussians>);
 	OP_ADD_SYSTEM(Render, Extract,
 		extract::copy<GaussianSplatSettings>);
