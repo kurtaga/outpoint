@@ -26,7 +26,8 @@ src/PlatformPlugin.cpp
     src/GaussianSplatPlugin.cpp
 src/CompositePlugin.cpp
     src/EdlPlugin.cpp
-src/LinesPlugin.cpp
+src/LinePlugin.cpp
+    src/Wireframe.cpp
 )
 
 target_include_directories(engine PUBLIC include)

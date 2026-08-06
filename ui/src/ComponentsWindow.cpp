@@ -197,7 +197,7 @@ void ComponentsWindow::build(entt::registry& registry, entt::entity window)
 
 		if (selected == entt::null || !registry.valid(selected))
 		{
-			ImGui::TextDisabled("Select an entity in the Entities panel.");
+			ImGui::TextDisabled("Select an entity.");
 		}
 		else if (registry.all_of<engine::Camera>(selected))
 		{

@@ -22,7 +22,7 @@
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
 #include "engine/EdlPlugin.hpp"
-#include "engine/LinesPlugin.hpp"
+#include "engine/LinePlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/Relation.hpp"
@@ -320,7 +320,7 @@ void App::run()
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
 	// After EdlPlugin so gizmos overlay the shaded result instead of feeding it.
-	engine.addPlugin(LinesPlugin{});
+	engine.addPlugin(LinePlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
 	engine.addPlugin(ui::UiPlugin{});
 	engine.addPlugin(ui::DockingPlugin{});

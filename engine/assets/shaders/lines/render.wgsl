@@ -1,21 +1,18 @@
 #include "engine://shaders/common/view.wgsl"
 #include "engine://shaders/common/utils.wgsl"
 
-struct LinesSettings {
-    lineWidthPixels: f32,
-    // NOTE: separate floats, not a vec3f. A vec3f aligns to 16, so it would
-    // land at offset 16 and make the struct 32 bytes instead of 16.
+struct LineSettings {
+    opacity: f32,
+    // NOTE: separate floats, not a vec3f.
+    // A vec3f aligns to 16, so it would start at offset 16.
     _pad0: f32,
     _pad1: f32,
     _pad2: f32,
 }
 
 @group(0) @binding(0) var<uniform> view: View;
-@group(0) @binding(1) var<uniform> settings: LinesSettings;
+@group(0) @binding(1) var<uniform> settings: LineSettings;
 
-// One instance is one world-space segment. Endpoints are absolute positions
-// split into two floats each (see math::DoubleFloat), so the buffer is
-// view independent and can be shared by every camera.
 struct VertexInput {
     @builtin(vertex_index) vertexIndex: u32,
     @location(0) startHigh: vec3f,
@@ -23,6 +20,7 @@ struct VertexInput {
     @location(2) endHigh: vec3f,
     @location(3) endLow: vec3f,
     @location(4) packedColor: u32,
+    @location(5) width: f32,
 }
 
 struct VertexOutput {
@@ -83,9 +81,10 @@ fn vertex(in: VertexInput) -> VertexOutput {
 
     var out: VertexOutput;
     out.color = unpack4x8unorm(in.packedColor);
+    out.color.a *= settings.opacity;
 
     if (startClip.w <= 0.0 || endClip.w <= 0.0) {
-        out.position = vec4f(0.0); // degenerate, rasterizes to nothing
+        out.position = vec4f(0.0);
         return out;
     }
 
@@ -107,7 +106,7 @@ fn vertex(in: VertexInput) -> VertexOutput {
 
     // Scale by w so the offset survives the perspective divide unchanged.
     let offset = normal * segmentVertex.y *
-        (0.5 * settings.lineWidthPixels) / halfViewport;
+        (0.5 * in.width) / halfViewport;
 
     out.position = vec4f(clip.xy + offset * clip.w, clip.z, clip.w);
 

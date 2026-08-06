@@ -103,7 +103,7 @@ std::string entity_detail(const entt::registry& registry, entt::entity entity)
 	{
 		// Metres of error introduced by not rendering this tile, so it shrinks
 		// with refinement and reaches zero at a leaf.
-		char buffer[32];
+		char buffer[24];
 		std::snprintf(buffer, sizeof(buffer), "%.1f m error",
 			tile->geometricError);
 
@@ -272,7 +272,7 @@ void EntitiesWindow::build(entt::registry& registry, entt::entity window)
 			ImGui::TableSetupColumn("name",
 				ImGuiTableColumnFlags_WidthStretch, 1.0f);
 			ImGui::TableSetupColumn("detail",
-				ImGuiTableColumnFlags_WidthStretch, 0.4f);
+				ImGuiTableColumnFlags_WidthStretch, 0.8f);
 			ImGui::TableSetupColumn("action", ImGuiTableColumnFlags_WidthFixed);
 
 			// Collect roots (no ChildOf parent), then order by kind so
