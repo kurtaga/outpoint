@@ -12,9 +12,8 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "core/Cache.hpp"
-#include "core/Assets.hpp"
 #include "graphics/Descriptors.hpp"
-#include "graphics/ShaderLoader.hpp"
+#include "graphics/ShaderSource.hpp"
 
 namespace graphics
 {
@@ -28,7 +27,7 @@ class Device;
 
 struct ShaderModuleKey
 {
-	core::Asset<Shader> shader;
+	std::string uri;
 	std::unordered_set<std::string> defines;
 };
 
@@ -37,7 +36,7 @@ struct ShaderModuleLoader
 	using Result = wgpu::ShaderModule;
 
 	[[nodiscard]] Result operator()(const ShaderModuleKey& key,
-		Device& device, core::Assets<ShaderLoader>& assets) const;
+		Device& device, const ShaderSources& shaderSources) const;
 };
 
 struct BindGroupLayoutLoader
@@ -101,7 +100,19 @@ struct ComputePipelineLoader
 class PipelineCache
 {
 public:
-	PipelineCache(Device& device, core::Assets<ShaderLoader>& shaderAssets);
+	PipelineCache(Device& device);
+
+	// Add or replace existing shader source for given uri.
+	// All sources should be just read from the disk beforehand,
+	// but not preprocessed. Loading a ShaderModule does preprocessing.
+	// Take shader source by value, as we store it.
+	// TODO: stick to one convention about sink parameters and stick to it, see:
+	// https://stackoverflow.com/questions/61597860/taking-sink-parameters-by-rvalue-reference-instead-of-by-value-to-enforce-perfor
+	// and
+	// https://dzone.com/articles/c-sink-parameter-passing.
+	void setShaderSource(std::string uri, ShaderSource shaderSource);
+
+	// TODO: void removeShaderSource();
 
 	[[nodiscard]] const core::Cached<wgpu::BindGroupLayout>& load(
 		const BindGroupLayoutDescriptor& descriptor);
@@ -121,7 +132,7 @@ private:
 
 	Device& device_;
 
-	core::Assets<ShaderLoader>& shaderAssets_;
+	ShaderSources shaderSources_;
 	core::Cache<ShaderModuleLoader> shaderModuleCache_;
 	core::Cache<BindGroupLayoutLoader> bindGroupLayoutCache_;
 	core::Cache<PipelineLayoutLoader> pipelineLayoutCache_;

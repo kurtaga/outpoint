@@ -130,8 +130,7 @@ graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
 	entt::registry& registry, wgpu::TextureFormat colorFormat)
 {
 	const graphics::ShaderModuleKey shader{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent("engine://shaders/post_process/blit.wgsl") };
+		.uri = "engine://shaders/post_process/blit.wgsl" };
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "blit",
@@ -226,6 +225,9 @@ void CompositePlugin::require(Engine& engine)
 
 void CompositePlugin::build(Engine& engine)
 {
+	shader_source::load(engine.registry<Main>(),
+		"engine://shaders/post_process/blit.wgsl");
+
 	entt::registry& registry = engine.registry<Render>();
 	auto& device = registry.ctx().get<graphics::Device>();
 

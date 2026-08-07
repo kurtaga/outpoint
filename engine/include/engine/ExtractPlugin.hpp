@@ -12,6 +12,11 @@
 namespace engine
 {
 
+// Schedule tag.
+struct Extract
+{
+};
+
 struct SyncToRender
 {
 };

@@ -21,7 +21,6 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
-#include "engine/LinesPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "tiles3d/TilesPlugin.hpp"
@@ -208,56 +207,6 @@ void draw_ui(entt::registry& renderRegistry)
 	}
 }
 
-// Outlines the entity selected in Entities, so picking a row shows its extent.
-// Immediate mode, so this re-submits the box every frame.
-void draw_selection_bounds(entt::registry& registry)
-{
-	const entt::entity selected = registry.ctx().get<Selection>().entity;
-	if (selected == entt::null || !registry.valid(selected))
-	{
-		return;
-	}
-
-	constexpr math::Color color = math::Color::fromHex(0xFFFFFF);
-
-	const auto* worldTransform =
-		registry.try_get<engine::WorldTransform>(selected);
-
-	// A camera has no extent, so show what it can see instead.
-	const auto* projection =
-		registry.try_get<engine::PerspectiveProjection>(selected);
-	if (projection != nullptr && worldTransform != nullptr)
-	{
-		// The frustum is unbounded, so this is only how far to draw it. A camera
-		// that never renders has an empty viewport, hence the fallback.
-		constexpr double DRAWN_DEPTH_METRES = 500.0;
-		constexpr double FALLBACK_ASPECT_RATIO = 16.0 / 9.0;
-
-		const auto* camera = registry.try_get<engine::Camera>(selected);
-		const double aspectRatio = camera != nullptr
-			? camera->pixelViewport.aspectRatio().value_or(
-				FALLBACK_ASPECT_RATIO)
-			: FALLBACK_ASPECT_RATIO;
-
-		registry.ctx().get<engine::Lines>().add(engine::wireframe::frustum(
-			worldTransform->localToWorld, projection->verticalFov, aspectRatio,
-			projection->nearPlane, DRAWN_DEPTH_METRES, color));
-
-		return;
-	}
-
-	// TODO: tile entities carry no LocalBounds yet, so they get no box until
-	// LocalBounds can hold an oriented volume.
-	const auto* worldBounds = registry.try_get<engine::WorldBounds>(selected);
-	if (!worldBounds)
-	{
-		return; // nothing with an extent, e.g. a window
-	}
-
-	registry.ctx().get<engine::Lines>().add(
-		engine::wireframe::obb(worldBounds->volume, color));
-}
-
 } // anonymous namespace
 
 void UiPlugin::require(engine::Engine& engine)
@@ -276,8 +225,6 @@ void UiPlugin::build(engine::Engine& engine)
 
 	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, create_imgui_contexts);
 
-	// PostUpdate, so the selected entity's WorldTransform is this frame's.
-	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, draw_selection_bounds);
 
 	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, begin_ui_frame)
 		.before<BuildSet>();

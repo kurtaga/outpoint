@@ -329,8 +329,7 @@ graphics::RenderPipelineKeyDescriptor specialize_nearest_pipeline(
 	entt::registry& registry, const PointKernel& kernel)
 {
 	const graphics::ShaderModuleKey shader{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent("engine://shaders/point_cloud/nearest.wgsl"),
+		.uri = "engine://shaders/point_cloud/nearest.wgsl",
 		.defines = kernel_defines(kernel) };
 
 	return graphics::RenderPipelineKeyDescriptor{
@@ -363,8 +362,7 @@ graphics::RenderPipelineKeyDescriptor specialize_depth_pipeline(
 	entt::registry& registry, const PointKernel& kernel)
 {
 	const graphics::ShaderModuleKey shader{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent("engine://shaders/point_cloud/interpolated/depth.wgsl"),
+		.uri = "engine://shaders/point_cloud/interpolated/depth.wgsl",
 		.defines = kernel_defines(kernel) };
 
 	return graphics::RenderPipelineKeyDescriptor{
@@ -404,9 +402,7 @@ graphics::RenderPipelineKeyDescriptor specialize_accumulate_pipeline(
 	entt::registry& registry, const PointKernel& kernel)
 {
 	const graphics::ShaderModuleKey shader{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent(
-				"engine://shaders/point_cloud/interpolated/accumulate.wgsl"),
+		.uri = "engine://shaders/point_cloud/interpolated/accumulate.wgsl",
 		.defines = kernel_defines(kernel) };
 
 	return graphics::RenderPipelineKeyDescriptor{
@@ -446,9 +442,7 @@ graphics::RenderPipelineKeyDescriptor specialize_normalize_pipeline(
 	entt::registry& registry)
 {
 	const graphics::ShaderModuleKey shader{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent(
-				"engine://shaders/point_cloud/interpolated/normalize.wgsl") };
+		.uri = "engine://shaders/point_cloud/interpolated/normalize.wgsl" };
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_cloud_normalize",
@@ -625,6 +619,16 @@ void PointCloudPlugin::require(Engine& engine)
 
 void PointCloudPlugin::build(Engine& engine)
 {
+	entt::registry& mainRegistry = engine.registry<Main>();
+	shader_source::load(mainRegistry,
+		"engine://shaders/point_cloud/nearest.wgsl");
+	shader_source::load(mainRegistry,
+		"engine://shaders/point_cloud/interpolated/depth.wgsl");
+	shader_source::load(mainRegistry,
+		"engine://shaders/point_cloud/interpolated/accumulate.wgsl");
+	shader_source::load(mainRegistry,
+		"engine://shaders/point_cloud/interpolated/normalize.wgsl");
+
 	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_points)
 		.after<VisibilitySet>();
 

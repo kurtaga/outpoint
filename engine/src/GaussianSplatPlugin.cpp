@@ -320,8 +320,7 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 			SplatsBindGroup::LAYOUT,
 		},
 		.shader = graphics::ShaderModuleKey{
-			.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-				.loadPersistent("engine://shaders/gaussian_splat/project.wgsl"),
+			.uri = "engine://shaders/gaussian_splat/project.wgsl",
 		},
 		.entryPoint = "compute",
 		.constants = {
@@ -345,8 +344,7 @@ graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
 	entt::registry& registry)
 {
 	const graphics::ShaderModuleKey shaderModule{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent("engine://shaders/gaussian_splat/render.wgsl") };
+		.uri = "engine://shaders/gaussian_splat/render.wgsl" };
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "gaussian_splat_render",
@@ -390,8 +388,6 @@ void draw_splats(entt::registry& registry)
 	auto& draw = registry.ctx().get<DrawContext>();
 	auto& encoder = draw.encoder;
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-	auto& shaders =
-		registry.ctx().get<core::Assets<graphics::ShaderLoader>>();
 
 	for (auto [entity, viewBindGroup, splatsBindGroup, renderBindGroup, splats,
 		drawArgs, sort, visibleEntities, colorTargets] :
@@ -450,8 +446,7 @@ void draw_splats(entt::registry& registry)
 
 		// TODO: 16-bit depth keys in project.wgsl
 		// would turn this into 4 passes.
-		radix::sort(draw, pipelineCache, shaders,
-			sort, /*bitCount=*/32);
+		radix::sort(draw, pipelineCache, sort, /*bitCount=*/32);
 
 		wgpu::RenderPassEncoder renderPassEncoder =
 			draw.beginProfiledRenderPass({
@@ -489,6 +484,15 @@ void GaussianSplatPlugin::require(Engine& engine)
 
 void GaussianSplatPlugin::build(Engine& engine)
 {
+	entt::registry& mainRegistry = engine.registry<Main>();
+	shader_source::load(mainRegistry,
+		"engine://shaders/gaussian_splat/project.wgsl");
+	shader_source::load(mainRegistry,
+		"engine://shaders/gaussian_splat/render.wgsl");
+	
+	// RadixSort owns its own shaders.
+	radix::load_shader_sources(mainRegistry);
+
 	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_gaussians)
 		.after<VisibilitySet>();
 

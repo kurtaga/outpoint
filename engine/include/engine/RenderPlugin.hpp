@@ -33,9 +33,8 @@ struct Render
 };
 
 // Frame schedule tags.
-struct Extract
-{
-};
+
+// Extract schedule tag in ExtractPlugin.hpp
 
 struct Prepare
 {
@@ -52,6 +51,16 @@ struct Draw
 struct PostDraw
 {
 };
+
+namespace shader_source
+{
+
+// Load this shader source into assets, and recursively walk
+// all its includes to add them as well.
+void load(entt::registry& registry, const std::string& uri);
+
+} // namespace shader_source
+
 
 struct RenderPlugin
 {

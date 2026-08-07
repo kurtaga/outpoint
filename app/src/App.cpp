@@ -22,7 +22,6 @@
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
 #include "engine/EdlPlugin.hpp"
-#include "engine/LinesPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/Relation.hpp"
@@ -49,7 +48,7 @@
 #include "core/Assets.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
-#include "graphics/ShaderLoader.hpp"
+#include "graphics/ShaderSource.hpp"
 #include "graphics/WgpuInstance.hpp"
 
 #include <array>
@@ -307,8 +306,7 @@ void App::run()
 		.engineExitPolicy = EngineExitPolicy::AllWindowsClosed
 	});
 	engine.addPlugin(InputPlugin{});
-	engine.addPlugin(RenderPlugin{});
-	engine.addPlugin(ExtractPlugin{});
+	engine.addPlugin(RenderPlugin{}); // adds ExtractPlugin
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
 	engine.addPlugin(CameraPlugin{});
@@ -319,8 +317,6 @@ void App::run()
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});
-	// After EdlPlugin so gizmos overlay the shaded result instead of feeding it.
-	engine.addPlugin(LinesPlugin{});
 	engine.addPlugin(tiles3d::TilesPlugin{});
 	engine.addPlugin(ui::UiPlugin{});
 	engine.addPlugin(ui::DockingPlugin{});

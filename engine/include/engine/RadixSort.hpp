@@ -4,6 +4,7 @@
 #include <vector>
 
 #include <webgpu/webgpu_cpp.h>
+#include <entt/entt.hpp>
 
 #include "graphics/Descriptors.hpp"
 #include "graphics/UninitBuffer.hpp"
@@ -11,21 +12,12 @@
 #include "engine/Type.hpp"
 
 // Forward declarations.
-namespace core
-{
-
-template <typename AssetLoaderType>
-class Assets;
-
-} // namespace core
-
 namespace graphics
 {
 
 class CommandEncoder;
 class GpuProfiler;
 class PipelineCache;
-struct ShaderLoader;
 
 } // namespace graphics
 
@@ -180,6 +172,9 @@ struct RadixSortResources
 namespace radix
 {
 
+// Actually loads the shader sources only once (due to Assets::loadPersistent).
+void load_shader_sources(entt::registry& registry);
+
 void prepare_buffers(graphics::Device& device,
 	RadixSortResources& resources, std::uint32_t capacity);
 
@@ -188,7 +183,6 @@ void prepare_bind_groups(graphics::Device& device,
 
 void sort(DrawContext& draw,
 	graphics::PipelineCache& pipelineCache,
-	core::Assets<graphics::ShaderLoader>& shaders,
 	const RadixSortResources& resources,
 	std::uint32_t bitCount = 32);
 

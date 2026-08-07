@@ -1,7 +1,8 @@
-#include "graphics/ShaderPreprocessor.hpp"
+#include "graphics/ShaderSourcePreprocessor.hpp"
 
 #include <cctype>
 #include <cstddef>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -10,7 +11,7 @@
 
 #include "core/Assert.hpp"
 
-namespace graphics::shader
+namespace graphics::shader_source
 {
 
 namespace // anonymous
@@ -31,7 +32,7 @@ struct Conditional
 class ConditionalStack
 {
 public:
-	bool skipping() const
+	[[nodiscard]] bool skipping() const
 	{
 		return !stack_.empty() && stack_.back().isSkipping();
 	}
@@ -73,7 +74,7 @@ public:
 		stack_.pop_back();
 	}
 
-	bool isBalanced() const
+	[[nodiscard]] bool isBalanced() const
 	{
 		return stack_.empty();
 	}
@@ -153,27 +154,71 @@ std::string include_path(const std::string& token)
 	return token.substr(1, token.size() - 2);
 }
 
-// Inlines the shader's #includes recursively (each resolved via "assets").
-// "activeShaderIds" are in-progress shader ids (for cycle detection).
-// "includedShaderIds" are all included shader ids (for deduplication).
-std::string preprocess_impl(const core::Asset<Shader>& shader,
-	core::Assets<ShaderLoader>& assets,
-	const std::unordered_set<std::string>& defines,
-	std::unordered_set<std::size_t>& activeShaderIds,
-	std::unordered_set<std::size_t>& includedShaderIds)
+// Every #include target, one level deep.
+// It is conservative, it collects every #include regardless of #if,
+// since defines are not known at this stage.
+std::vector<std::string> scan_includes(std::string_view code)
 {
-	OP_CHECK(!activeShaderIds.contains(shader.id) &&
+	std::vector<std::string> includes;
+
+	std::stringstream input{ std::string{ code } };
+
+	std::string line;
+	while (std::getline(input, line))
+	{
+		const std::vector<std::string> tokens = tokenize(line);
+
+		if (!tokens.empty() && tokens.front() == "#include")
+		{
+			includes.push_back(include_path(token(tokens, 1)));
+		}
+	}
+
+	return includes;
+}
+
+void walk_includes_impl(const std::string& uri,
+	const std::function<std::string_view(const std::string&)>& readFn,
+	std::unordered_set<std::string>& visited)
+{
+	// Deduplicate shared includes and stop include cycles
+	// from recursing forever.
+	if (!visited.insert(uri).second)
+	{
+		return;
+	}
+
+	for (const std::string& include : scan_includes(readFn(uri)))
+	{
+		walk_includes_impl(include, readFn, visited);
+	}
+}
+
+// Inlines the shader's #includes recursively (each resolved via "shaderSources").
+// "activeUris" are in-progress shader uris (for cycle detection).
+// "includedUris" are all included shader uris (for deduplication).
+std::string preprocess_impl(const std::string& uri,
+	const ShaderSources& shaderSources,
+	const std::unordered_set<std::string>& defines,
+	std::unordered_set<std::string>& activeUris,
+	std::unordered_set<std::string>& includedUris)
+{
+	OP_CHECK(!activeUris.contains(uri) &&
 		"Circular preprocessor include detected");
 
-	if (includedShaderIds.contains(shader.id))
+	if (includedUris.contains(uri))
 	{
 		return {}; // skip, already included
 	}
 
-	activeShaderIds.insert(shader.id);
-	includedShaderIds.insert(shader.id);
+	// Every shader source must already be read.
+	const ShaderSource* source = shaderSources.find(uri);
+	OP_CHECK(source && "Shader #include source not loaded");
 
-	std::stringstream input{ shader->source };
+	activeUris.insert(uri);
+	includedUris.insert(uri);
+
+	std::stringstream input{ source->code };
 	std::stringstream output;
 
 	ConditionalStack conditionalStack;
@@ -220,9 +265,8 @@ std::string preprocess_impl(const core::Asset<Shader>& shader,
 				const std::string& includePath =
 					include_path(token(tokens, 1));
 
-				output << preprocess_impl(assets.loadPersistent(includePath),
-					assets, defines, activeShaderIds,
-					includedShaderIds) << "\n";
+				output << preprocess_impl(includePath, shaderSources,
+					defines, activeUris, includedUris) << "\n";
 			}
 		}
 		else if (directiveToken == "#error")
@@ -243,22 +287,31 @@ std::string preprocess_impl(const core::Asset<Shader>& shader,
 	OP_CHECK(conditionalStack.isBalanced() &&
 		"Missing #endif");
 
-	activeShaderIds.erase(shader.id);
+	activeUris.erase(uri);
 
 	return output.str();
 }
 
 } // anonymous namespace
 
-std::string preprocess(const core::Asset<Shader>& shader,
-	core::Assets<ShaderLoader>& assets,
+
+void walk_includes(const std::string& uri,
+	const std::function<std::string_view(const std::string&)>& readFn)
+{
+	std::unordered_set<std::string> visited;
+
+	walk_includes_impl(uri, readFn, visited);
+}
+
+std::string preprocess(const std::string& uri,
+	const ShaderSources& shaderSources,
 	const std::unordered_set<std::string>& defines)
 {
-	std::unordered_set<std::size_t> activeShaderIds;
-	std::unordered_set<std::size_t> includedShaderIds;
+	std::unordered_set<std::string> activeUris;
+	std::unordered_set<std::string> includedUris;
 
-	return preprocess_impl(shader, assets, defines, activeShaderIds,
-		includedShaderIds);
+	return preprocess_impl(uri, shaderSources, defines, activeUris,
+		includedUris);
 }
 
 } // namespace graphics::shader

@@ -4,11 +4,10 @@
 #include <span>
 
 #include "core/Assert.hpp"
-#include "core/Assets.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
-#include "graphics/ShaderLoader.hpp"
 #include "engine/DrawContext.hpp"
+#include "engine/RenderPlugin.hpp"
 
 namespace engine::radix
 {
@@ -43,15 +42,13 @@ constexpr std::uint32_t ceil_div(std::uint32_t value, std::uint32_t divisor)
 	return (value + divisor - 1) / divisor;
 }
 
-graphics::ComputePipelineKeyDescriptor specialize_reduce_downsweep_pipeline(
-	core::Assets<graphics::ShaderLoader>& shaders)
+graphics::ComputePipelineKeyDescriptor specialize_reduce_downsweep_pipeline()
 {
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "scan_reduce_downsweep",
 		.layout = { RadixSortScanBindGroup::LAYOUT },
 		.shader = graphics::ShaderModuleKey{
-			.shader = shaders.loadPersistent(
-				"engine://shaders/sort/radix/scan.wgsl")
+			.uri = "engine://shaders/sort/radix/scan.wgsl"
 		},
 		.entryPoint = "reduce_downsweep",
 		.constants = {
@@ -75,15 +72,13 @@ graphics::ComputePipelineKeyDescriptor specialize_reduce_downsweep_pipeline(
 	};
 }
 
-graphics::ComputePipelineKeyDescriptor specialize_add_block_sums_pipeline(
-	core::Assets<graphics::ShaderLoader>& shaders)
+graphics::ComputePipelineKeyDescriptor specialize_add_block_sums_pipeline()
 {
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "scan_add_block_sums",
 		.layout = { RadixSortScanBindGroup::LAYOUT },
 		.shader = graphics::ShaderModuleKey{
-			.shader = shaders.loadPersistent(
-				"engine://shaders/sort/radix/scan.wgsl")
+			.uri = "engine://shaders/sort/radix/scan.wgsl"
 		},
 		.entryPoint = "add_block_sums",
 		.constants = {
@@ -105,11 +100,10 @@ graphics::ComputePipelineKeyDescriptor specialize_add_block_sums_pipeline(
 }
 
 graphics::ComputePipelineKeyDescriptor specialize_histogram_pipeline(
-	core::Assets<graphics::ShaderLoader>& shaders, std::uint32_t currentBit)
+	std::uint32_t currentBit)
 {
 	const graphics::ShaderModuleKey shaderModule{
-		.shader = shaders.loadPersistent(
-			"engine://shaders/sort/radix/histogram.wgsl")
+		.uri = "engine://shaders/sort/radix/histogram.wgsl"
 	};
 	// ELEMENTS_PER_WORKGROUP derives itself in the shader; the digit position
 	// is baked per pipeline, one pipeline per 4-bit pass.
@@ -144,12 +138,10 @@ graphics::ComputePipelineKeyDescriptor specialize_histogram_pipeline(
 }
 
 graphics::ComputePipelineKeyDescriptor specialize_scatter_pipeline(
-	core::Assets<graphics::ShaderLoader>& shaders, std::uint32_t currentBit,
-	bool isFirstPass, bool isLastPass)
+	std::uint32_t currentBit, bool isFirstPass, bool isLastPass)
 {
 	const graphics::ShaderModuleKey shaderModule{
-		.shader = shaders.loadPersistent(
-			"engine://shaders/sort/radix/scatter.wgsl")
+		.uri = "engine://shaders/sort/radix/scatter.wgsl"
 	};
 	// ELEMENTS_PER_WORKGROUP and MASK_WORDS derive themselves in the shader.
 	// The first pass synthesizes values from GID instead of reading
@@ -194,6 +186,14 @@ graphics::ComputePipelineKeyDescriptor specialize_scatter_pipeline(
 }
 
 } // anonymous namespace
+
+void load_shader_sources(entt::registry& registry)
+{
+	shader_source::load(registry, "engine://shaders/sort/radix/scan.wgsl");
+	shader_source::load(registry,
+		"engine://shaders/sort/radix/histogram.wgsl");
+	shader_source::load(registry, "engine://shaders/sort/radix/scatter.wgsl");
+}
 
 void prepare_buffers(graphics::Device& device,
 	RadixSortResources& resources, std::uint32_t capacity)
@@ -351,7 +351,6 @@ void prepare_bind_groups(graphics::Device& device,
 
 void sort(DrawContext& draw,
 	graphics::PipelineCache& pipelineCache,
-	core::Assets<graphics::ShaderLoader>& shaders,
 	const RadixSortResources& resources, std::uint32_t bitCount)
 {
 	OP_CHECK(resources.capacity > 0 &&
@@ -375,7 +374,7 @@ void sort(DrawContext& draw,
 		const bool even = pass % 2 == 0;
 
 		passEncoder.SetPipeline(*pipelineCache.load(
-			specialize_histogram_pipeline(shaders, currentBit)));
+			specialize_histogram_pipeline(currentBit)));
 		passEncoder.SetBindGroup(0, even
 			? resources.histogramBindGroupA
 			: resources.histogramBindGroupB);
@@ -384,7 +383,7 @@ void sort(DrawContext& draw,
 		// Exclusive scan of blockSums in place: digit-major counts become
 		// each (digit, block)'s global start offset.
 		passEncoder.SetPipeline(*pipelineCache.load(
-			specialize_reduce_downsweep_pipeline(shaders)));
+			specialize_reduce_downsweep_pipeline()));
 		for (const RadixSortScanLevel& scanLevel : resources.scanLevels)
 		{
 			passEncoder.SetBindGroup(0, scanLevel.bindGroup);
@@ -392,7 +391,7 @@ void sort(DrawContext& draw,
 		}
 
 		passEncoder.SetPipeline(*pipelineCache.load(
-			specialize_add_block_sums_pipeline(shaders)));
+			specialize_add_block_sums_pipeline()));
 		// NOTE: "-- >" is known as the goes-to operator.
 		for (std::size_t i = resources.scanLevels.size() - 1; i-- > 0;)
 		{
@@ -405,7 +404,7 @@ void sort(DrawContext& draw,
 		// values are consumed downstream; kept off so the sorted keys can be
 		// verified.
 		passEncoder.SetPipeline(*pipelineCache.load(
-			specialize_scatter_pipeline(shaders, currentBit,
+			specialize_scatter_pipeline(currentBit,
 				/*isFirstPass=*/pass == 0, /*isLastPass=*/false)));
 		passEncoder.SetBindGroup(0, even
 			? resources.scatterBindGroupA

@@ -8,19 +8,18 @@
 
 #include "core/Hash.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/ShaderPreprocessor.hpp"
+#include "graphics/ShaderSourcePreprocessor.hpp"
 
 namespace graphics
 {
-
 wgpu::ShaderModule ShaderModuleLoader::operator()(const ShaderModuleKey& key,
-	Device& device, core::Assets<ShaderLoader>& assets) const
+	Device& device, const ShaderSources& shaderSources) const
 {
 	const std::string preprocessed =
-		shader::preprocess(key.shader, assets, key.defines);
+		shader_source::preprocess(key.uri, shaderSources, key.defines);
 
 	return device.createShaderModule(ShaderModuleDescriptor{
-		.label = key.shader->uri,
+		.label = key.uri,
 		.code = preprocessed,
 	});
 }
@@ -89,10 +88,16 @@ wgpu::ComputePipeline ComputePipelineLoader::operator()(
 	});
 }
 
-PipelineCache::PipelineCache(Device& device,
-	core::Assets<ShaderLoader>& shaderAssets)
-	: device_(device), shaderAssets_(shaderAssets)
+PipelineCache::PipelineCache(Device& device)
+	: device_(device)
 {
+}
+
+void PipelineCache::setShaderSource(std::string uri,
+	ShaderSource shaderSource)
+{
+	shaderSources_.byUri.insert_or_assign(std::move(uri),
+		std::move(shaderSource));
 }
 
 const core::Cached<wgpu::BindGroupLayout>& PipelineCache::load(
@@ -110,7 +115,7 @@ core::Cached<wgpu::PipelineLayout> PipelineCache::load(
 core::Cached<wgpu::ShaderModule> PipelineCache::load(
 	const ShaderModuleKey& key)
 {
-	return shaderModuleCache_.load(key, device_, shaderAssets_);
+	return shaderModuleCache_.load(key, device_, shaderSources_);
 }
 
 core::Cached<wgpu::RenderPipeline> PipelineCache::load(
@@ -214,7 +219,7 @@ std::uint64_t Hasher<graphics::ShaderModuleKey>::operator()(
 {
 	HashBuilder builder;
 
-	builder.combine(key.shader.id);
+	builder.combine(std::string_view{ key.uri });
 
 	// We need to sort, so that the define set hashes order-independently.
 	std::vector<std::string_view> defines{ key.defines.begin(),

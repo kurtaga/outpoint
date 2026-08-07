@@ -7,7 +7,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "engine/Engine.hpp"
-#include "core/Assets.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
@@ -123,8 +123,7 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 	entt::registry& registry)
 {
 	const graphics::ShaderModuleKey shader{
-		.shader = registry.ctx().get<core::Assets<graphics::ShaderLoader>>()
-			.loadPersistent("engine://shaders/post_process/edl.wgsl") };
+		.uri = "engine://shaders/post_process/edl.wgsl" };
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "edl",
@@ -199,6 +198,9 @@ void EdlPlugin::require(Engine& engine)
 
 void EdlPlugin::build(Engine& engine)
 {
+	shader_source::load(engine.registry<Main>(),
+		"engine://shaders/post_process/edl.wgsl");
+
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<EdlSettings>);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);

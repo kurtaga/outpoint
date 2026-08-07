@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "core/Assert.hpp"
@@ -12,15 +13,30 @@
 namespace graphics
 {
 
-struct Shader
+struct ShaderSource
 {
-	std::string uri;
-	std::string source;
+	std::string code;
 };
 
-struct ShaderLoader
+struct ShaderSources
 {
-	using Result = Shader;
+	std::unordered_map<std::string, ShaderSource> byUri;
+
+	// nullptr if not loaded.
+	// Lets the caller choose whether to assert or not.
+	[[nodiscard]] const ShaderSource* find(const std::string& uri) const
+	{
+		const auto it = byUri.find(uri);
+
+		return it != byUri.end() ? &it->second : nullptr;
+	}
+
+};
+
+// TODO: should probably be moved to a separate ShaderSourceLoader.hpp file.
+struct ShaderSourceLoader
+{
+	using Result = ShaderSource;
 
 	const core::FileSystem& fileSystem;
 
@@ -33,9 +49,8 @@ struct ShaderLoader
 
 		OP_CHECK(bytes.has_value() && "Failed to read shader source");
 
-		return Shader{
-			.uri = std::string(uri),
-			.source = std::string(
+		return ShaderSource{
+			.code = std::string(
 				reinterpret_cast<const char*>(bytes->data()), bytes->size()),
 		};
 	}

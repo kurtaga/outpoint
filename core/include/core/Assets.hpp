@@ -49,7 +49,7 @@ public:
 		// (string_view as parameter, then allocate actual string).
 		const std::string key{ uri };
 
-		if (auto it = assets_.find(key); it != assets_.end())
+		if (auto it = weakAssets_.find(key); it != weakAssets_.end())
 		{
 			// Found in cache, try to revive the weak pointer.
 			std::shared_ptr<Resource> asset = it->second.lock();
@@ -64,7 +64,7 @@ public:
 		std::shared_ptr<Resource> asset = std::make_shared<Resource>(
 			loader_(uri, std::forward<Args>(args)...));
 
-		assets_.insert_or_assign(key, std::weak_ptr<Resource>{ asset });
+		weakAssets_.insert_or_assign(key, std::weak_ptr<Resource>{ asset });
 
 		return Asset<Resource>{ .id = id(key), .resource = asset };
 	}
@@ -88,7 +88,7 @@ public:
 
 		Resource fresh = loader_(uri, std::forward<Args>(args)...);
 
-		if (auto it = assets_.find(key); it != assets_.end())
+		if (auto it = weakAssets_.find(key); it != weakAssets_.end())
 		{
 			std::shared_ptr<Resource> existing = it->second.lock();
 
@@ -104,9 +104,18 @@ public:
 		std::shared_ptr<Resource> resource =
 			std::make_shared<Resource>(std::move(fresh));
 
-		assets_.insert_or_assign(key, resource);
+		weakAssets_.insert_or_assign(key, resource);
 
 		return Asset<Resource>{ .id = id(key), .resource = resource };
+	}
+
+	// Access the map of persistently loaded assets.
+	// Weak assets make no sense to iterate, as they might already be dead.
+	[[nodiscard]] const
+		std::unordered_map<std::string, std::shared_ptr<Resource>>&
+		persistent() const
+	{
+		return persistentAssets_;
 	}
 
 private:
@@ -126,7 +135,7 @@ private:
 
 	std::size_t nextId_ = 0;
 	std::unordered_map<std::string, std::size_t> ids_;
-	std::unordered_map<std::string, std::weak_ptr<Resource>> assets_;
+	std::unordered_map<std::string, std::weak_ptr<Resource>> weakAssets_;
 	// TODO: how to format below nicely to multiple lines.
 	// Figure this out when you have code style refactoring.
 	std::unordered_map<std::string,
