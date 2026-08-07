@@ -8,6 +8,26 @@
 namespace core
 {
 
+namespace // anonymous
+{
+
+std::optional<std::pair<std::string_view, std::string_view>>
+splitMount(std::string_view uri)
+{
+	const std::size_t pos = uri.find(FileSystem::SEPARATOR);
+	if (pos == std::string_view::npos)
+	{
+		return std::nullopt;
+	}
+
+	return std::pair{
+		uri.substr(0, pos),
+		uri.substr(pos + FileSystem::SEPARATOR.size())
+	};
+}
+
+} // anonymous namespace
+
 // TODO: rework logs and error handling across the file.
 
 void FileSystem::mount(std::string mountPoint,
@@ -21,13 +41,20 @@ void FileSystem::unmount(std::string_view mountPoint)
     mounts_.erase(std::string(mountPoint));
 }
 
-std::optional<std::vector<std::byte>> FileSystem::readBytes(
-    std::string_view virtualPath) const
+bool FileSystem::hasMountFor(std::string_view uri) const
 {
-    const std::optional<std::filesystem::path> path = resolvePath(virtualPath);
+	const auto split = splitMount(uri);
+
+	return split && mounts_.contains(std::string(split->first));
+}
+
+std::optional<std::vector<std::byte>> FileSystem::readBytes(
+    std::string_view uri) const
+{
+    const std::optional<std::filesystem::path> path = resolveUri(uri);
     if (!path)
     {
-        OP_LOG_WARN("Failed to resolve path: {}", virtualPath);
+        OP_LOG_WARN("Failed to resolve path: {}", uri);
         return std::nullopt;
     }
 
@@ -56,27 +83,25 @@ std::optional<std::vector<std::byte>> FileSystem::readBytes(
     return bytes;
 }
 
-std::optional<std::filesystem::path> FileSystem::resolvePath(
-	std::string_view virtualPath) const
+std::optional<std::filesystem::path> FileSystem::resolveUri(
+	const std::string_view uri) const
 {
-	const std::size_t separatorPos = virtualPath.find(SEPARATOR);
-	if (separatorPos == std::string_view::npos)
+	const auto split = splitMount(uri);
+	if (!split)
 	{
-		return std::filesystem::path(virtualPath);
+		return std::filesystem::path(uri); // bare path
 	}
 
-	const std::string mountPoint(virtualPath.substr(0, separatorPos));
-	const std::string_view relative =
-		virtualPath.substr(separatorPos + SEPARATOR.size());
+	const auto [mountPoint, relative] = *split;
 
-	const auto it = mounts_.find(mountPoint);
+	const auto it = mounts_.find(std::string(mountPoint));
 	if (it == mounts_.end())
 	{
 		return std::nullopt;
 	}
 
 	const std::filesystem::path& source = it->second;
-	const std::filesystem::path resolvedPath =
+	std::filesystem::path resolvedPath =
 		(source / relative).lexically_normal();
 
 	// Reject paths that escape the mounted source (e.g. "app://../../secret").

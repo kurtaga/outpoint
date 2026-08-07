@@ -158,27 +158,27 @@ void setup_scene(entt::registry& registry)
 		.sink<tiles3d::RootTileLoadedEvent>()
 		.connect<&frame_camera_on_tileset>(registry);
 
-	const entt::entity camera = registry.create();
-	registry.emplace<Camera>(camera,
-		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
-	registry.emplace<ActiveCamera>(camera);
-	registry.emplace<PerspectiveProjection>(camera);
-	registry.emplace<LocalTransform>(camera);
-	registry.emplace<Relation<RendersTo>>(camera, window);
-	registry.emplace<ui::Viewer>(camera, ui::Viewer{ .title = "Camera 0" });
-	// registry.emplace<Composite>(camera, math::Rectangle<float>{
-		// 0.0f, 0.0f, 0.5f, 1.0f});
-	registry.emplace<GlobeCameraController>(camera);
-	registry.emplace<EdlSettings>(camera);
-	// Disk splats, interpolated (blended into a smooth surface).
-	registry.emplace<PointCloudSettings>(camera,
-		PointCloudSettings{
-			.kernel = {
-				.shape = PointKernelShape::Square
-			},
-			.interpolation = SurfaceInterpolation{}
-		});
-	registry.emplace<GaussianSplatSettings>(camera);
+	// const entt::entity camera = registry.create();
+	// registry.emplace<Camera>(camera,
+	// 	Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	// registry.emplace<ActiveCamera>(camera);
+	// registry.emplace<PerspectiveProjection>(camera);
+	// registry.emplace<LocalTransform>(camera);
+	// registry.emplace<Relation<RendersTo>>(camera, window);
+	// registry.emplace<ui::Viewer>(camera, ui::Viewer{ .title = "Camera 0" });
+	// // registry.emplace<Composite>(camera, math::Rectangle<float>{
+	// 	// 0.0f, 0.0f, 0.5f, 1.0f});
+	// registry.emplace<GlobeCameraController>(camera);
+	// registry.emplace<EdlSettings>(camera);
+	// // Disk splats, interpolated (blended into a smooth surface).
+	// registry.emplace<PointCloudSettings>(camera,
+	// 	PointCloudSettings{
+	// 		.kernel = {
+	// 			.shape = PointKernelShape::Square
+	// 		},
+	// 		.interpolation = SurfaceInterpolation{}
+	// 	});
+	// registry.emplace<GaussianSplatSettings>(camera);
 
 	// const entt::entity window2 = registry.create();
 	// registry.emplace<WindowDescriptor>(window2,
@@ -225,27 +225,27 @@ void setup_scene(entt::registry& registry)
 	// across, which puts its frustum side on in camera2's view. Select it in
 	// Entities to see the wireframe.
 	const entt::entity camera3 = registry.create();
-	registry.emplace<Camera>(camera3,
-		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
-	registry.emplace<ActiveCamera>(camera3);
-	registry.emplace<PerspectiveProjection>(camera3);
-	registry.emplace<LocalTransform>(camera3);
-	registry.emplace<Relation<RendersTo>>(camera3, window);
-	registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
-	registry.emplace<GlobeCameraController>(camera3);
-	registry.emplace<EdlSettings>(camera3);
-	registry.emplace<PointCloudSettings>(camera3,
-		PointCloudSettings{
-			.kernel = {
-				.shape = PointKernelShape::Square
-			},
-			.interpolation = SurfaceInterpolation{}
-		});
+	// registry.emplace<Camera>(camera3,
+	// 	Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	// registry.emplace<ActiveCamera>(camera3);
+	// registry.emplace<PerspectiveProjection>(camera3);
+	// registry.emplace<LocalTransform>(camera3);
+	// registry.emplace<Relation<RendersTo>>(camera3, window);
+	// registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
+	// registry.emplace<GlobeCameraController>(camera3);
+	// registry.emplace<EdlSettings>(camera3);
+	// registry.emplace<PointCloudSettings>(camera3,
+	// 	PointCloudSettings{
+	// 		.kernel = {
+	// 			.shape = PointKernelShape::Square
+	// 		},
+	// 		.interpolation = SurfaceInterpolation{}
+	// 	});
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<LocalTransform>(tileset);
 	registry.emplace<tiles3d::Tileset>(tileset, tiles3d::Tileset{
-		.ion = tiles3d::CesiumIon{
+		.source = tiles3d::CesiumIon{
 			// .assetId = 4513857, // stadium
 			// .accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
 			// .assetId = 4547222, // public
@@ -264,20 +264,26 @@ void setup_scene(entt::registry& registry)
 	// registry.emplace<LocalTransform>(tileset2,
 	// 	LocalTransform{ glm::translate(glm::dmat4{ 1.0 },
 	// 		glm::dvec3{ 1000.0, 0.0, 0.0 }) });
-	registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
-		.ion = tiles3d::CesiumIon{
-			.assetId = 4513857, // stadium (point cloud)
-			.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
-		},
-		// Aggressive refinement — load much finer detail (more points).
-		.maximumScreenSpaceError = 8.0,
+	// registry.emplace<tiles3d::Tileset>(tileset2, tiles3d::Tileset{
+	// 	.ion = tiles3d::CesiumIon{
+	// 		.assetId = 4513857, // stadium (point cloud)
+	// 		.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI1Y2JiMzJlNC0yY2EyLTQxZWYtYmZmMi01M2UzMzIwMTJkMDkiLCJpZCI6MjM5NDExLCJpYXQiOjE3MjU1NTU5NjZ9.4XmLbod17iM-322BjfgVF8SqbWlrkmloyrAmyD6bGUA",
+	// 	},
+	// 	// Aggressive refinement — load much finer detail (more points).
+	// 	.maximumScreenSpaceError = 8.0,
+	// });
+
+	registry.emplace<tiles3d::Tileset>(tileset2,
+	  tiles3d::Tileset{
+		.source = std::string{"tiles3d://ljubljana/tileset.json"},
 	});
+
 
 	// Each camera frames its own tileset: primary → splats, the other two →
 	// points, so one can be orbited away to look at the other's frustum.
-	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
+	// registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
 	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
-	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
+	// registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
 }
 
 } // anonymous namespace

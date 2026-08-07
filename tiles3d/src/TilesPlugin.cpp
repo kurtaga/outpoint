@@ -3,6 +3,9 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <type_traits>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include <entt/entt.hpp>
@@ -29,11 +32,11 @@
 #include "engine/Type.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/Engine.hpp"
-#include "engine/HierarchyPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/Relation.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/ThreadPoolPlugin.hpp"
+#include "engine/FileSystemPlugin.hpp"
 #include "engine/FramePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
@@ -41,6 +44,7 @@
 
 #include "tiles3d/detail/ResourcePreparer.hpp"
 #include "tiles3d/detail/TaskProcessor.hpp"
+#include "tiles3d/detail/FileSystemAssetAccessor.hpp"
 
 namespace tiles3d
 {
@@ -214,9 +218,6 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 	const auto& tileset = registry.get<Tileset>(entity);
 	auto& services = registry.ctx().get<CesiumTilesetServices>();
 
-	OP_LOG_INFO("tiles3d: Tileset::on_construct fired (ion asset {})",
-		tileset.ion.assetId);
-
 	Cesium3DTilesSelection::TilesetExternals externals{
 		.pAssetAccessor = services.assetAccessor,
 		.pPrepareRendererResources =
@@ -226,17 +227,37 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 
 	Cesium3DTilesSelection::TilesetOptions options{
 		.maximumScreenSpaceError = tileset.maximumScreenSpaceError,
+		.enableFogCulling = false,
 		.maximumCachedBytes = tileset.maximumCachedBytes,
 		.enableLodTransitionPeriod = tileset.enableLodTransitionPeriod,
 		.lodTransitionLength = tileset.lodTransitionLength,
 	};
 
+	auto cesiumTileset = std::visit(
+		[&]<typename Source>(const Source& source)
+			-> std::unique_ptr<Cesium3DTilesSelection::Tileset>
+		{
+			if constexpr (std::is_same_v<Source, CesiumIon>)
+			{
+				OP_LOG_INFO("Creating tileset from ion asset {}",
+					source.assetId);
+
+				return std::make_unique<Cesium3DTilesSelection::Tileset>(
+					externals, source.assetId, source.accessToken,
+					options, std::string{ CesiumIon::API_URL });
+			}
+			else
+			{
+				OP_LOG_INFO("Creating tileset from uri {}", source);
+
+				return std::make_unique<Cesium3DTilesSelection::Tileset>(
+					externals, source, options);
+			}
+		},
+		tileset.source);
+
 	registry.emplace<CesiumTileset>(entity,
-		CesiumTileset{
-			.tileset = std::make_unique<Cesium3DTilesSelection::Tileset>(
-				externals, tileset.ion.assetId, tileset.ion.accessToken,
-				options, std::string(CesiumIon::API_URL)),
-		});
+		CesiumTileset{ .tileset = std::move(cesiumTileset) });
 
 	registry.get<CesiumTileset>(entity).tileset->getRootTileAvailableEvent()
 		.thenInMainThread([&registry, entity]()
@@ -267,14 +288,12 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 						},
 					});
 			});
-
-	OP_LOG_INFO("Tileset created from ion asset {}",
-		tileset.ion.assetId);
 }
 
 void TilesPlugin::require(engine::Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(TilesPlugin, engine::ThreadPoolPlugin);
+	OP_REQUIRE_PLUGIN(TilesPlugin, engine::FileSystemPlugin);
 	OP_REQUIRE_PLUGIN(TilesPlugin, engine::FramePlugin);
 	// TODO: optionally depend on point cloud and gaussian splat plugin.
 	// Change behaviour based on if they are present.
@@ -292,6 +311,9 @@ void TilesPlugin::build(engine::Engine& engine)
 	entt::registry& registry = engine.registry<engine::Main>();
 
 	auto& threadPool = registry.ctx().get<core::ThreadPool>();
+	auto& fileSystem = registry.ctx().get<core::FileSystem>();
+
+	fileSystem.mount("tiles3d", "/home/kurta/tilesets");
 
 	registry.ctx().emplace<CesiumTilesetServices>(
 		CesiumTilesetServices{
@@ -299,7 +321,9 @@ void TilesPlugin::build(engine::Engine& engine)
 				std::make_shared<TaskProcessor>(threadPool)),
 			// TODO: understand gunzip accessor.
 			.assetAccessor = std::make_shared<CesiumAsync::GunzipAssetAccessor>(
-				std::make_shared<CesiumCurl::CurlAssetAccessor>()),
+				std::make_shared<FileSystemAssetAccessor>(
+					std::make_shared<CesiumCurl::CurlAssetAccessor>(),
+					fileSystem))
 		});
 
 	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets)

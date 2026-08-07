@@ -23,16 +23,18 @@ public:
 
     void unmount(std::string_view mountPoint);
 
+	[[nodiscard]] bool hasMountFor(std::string_view uri) const;
+
     [[nodiscard]] std::optional<std::vector<std::byte>> readBytes(
-        std::string_view virtualPath) const;
+        std::string_view uri) const;
 
 private:
 	// A bare path (no separator) is used directly.
 	// A "mountPoint://path" resolves against its mounted root,
 	// or std::nullopt if the mount point is unknown or
 	// the path escapes that root.
-	[[nodiscard]] std::optional<std::filesystem::path> resolvePath(
-		std::string_view virtualPath) const;
+	[[nodiscard]] std::optional<std::filesystem::path> resolveUri(
+		std::string_view uri) const;
 
     std::unordered_map<std::string, std::filesystem::path> mounts_;
 };

@@ -1,4 +1,5 @@
 add_library(tiles3d STATIC
+    src/detail/FileSystemAssetAccessor.cpp
     src/detail/Gltf.cpp
     src/detail/ResourcePreparer.cpp
     src/TilesPlugin.cpp

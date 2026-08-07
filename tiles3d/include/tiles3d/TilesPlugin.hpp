@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <variant>
 
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
@@ -37,11 +38,10 @@ struct CesiumIon
 
 struct Tileset
 {
-	// TODO: support local sources.
-	CesiumIon ion;
+	std::variant<std::string, CesiumIon> source;
 
 	double maximumScreenSpaceError = 16.0;
-	std::int64_t maximumCachedBytes = 512LL * 1024 * 1024;
+	std::int64_t maximumCachedBytes = 1512LL * 1024 * 1024;
 	bool enableLodTransitionPeriod = false;
 	float lodTransitionLength = 1.0f;
 
