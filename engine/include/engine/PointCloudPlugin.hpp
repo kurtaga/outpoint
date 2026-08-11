@@ -33,7 +33,7 @@ struct SurfaceInterpolation
 	// Fraction of linear depth within which points blend as one surface.
 	// 1% value is from Schütz's 2019 paper:
 	// https://ar5iv.labs.arxiv.org/html/1908.02681.
-	float depthThreshold = 0.05f;
+	float depthThreshold = 0.02f;
 	// TODO: research and better set this falloff default.
 	float falloff = 10.0f;
 };

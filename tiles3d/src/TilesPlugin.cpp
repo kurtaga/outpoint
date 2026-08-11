@@ -40,6 +40,7 @@
 #include "engine/FramePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
+#include "engine/VisibleObjectPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 
 #include "tiles3d/detail/ResourcePreparer.hpp"
@@ -129,6 +130,9 @@ void update_tilesets(entt::registry& registry)
 		static_cast<float>(registry.ctx().get<core::Time>().deltaSec());
 
 	std::vector<entt::entity> allVisibleEntities; // from all view states
+	// Transition per visible object, applied to every camera's VisibleObjects.
+	// Cesium fades per tile (one default view group), so it is view-independent.
+	entt::dense_map<entt::entity, engine::VisibilityTransition> transitions;
 	for (const auto [entity, cesiumTileset] :
 		registry.view<CesiumTileset>().each())
 	{
@@ -160,17 +164,21 @@ void update_tilesets(entt::registry& registry)
 			OP_CHECK(spawned && "ResourcePreparer::prepareInMainThread"
 				   " didn't return SpawnedTile for some reason");
 
-			const float percentage =
-				renderContent->getLodTransitionFadePercentage();
-
-			registry.get<Tile>(spawned->tileEntity).opacity =
-				!tileset.getOptions().enableLodTransitionPeriod
-				? 1.0f
-				: (fadingIn ? percentage : 1.0f - percentage);
+			// Defaults to engine::VisibilityTransitionState::None.
+			engine::VisibilityTransition transition;
+			if (tileset.getOptions().enableLodTransitionPeriod)
+			{
+				transition.state = fadingIn
+					? engine::VisibilityTransitionState::In
+					: engine::VisibilityTransitionState::Out;
+				transition.percentage =
+					renderContent->getLodTransitionFadePercentage();
+			}
 
 			for (const entt::entity primitive : spawned->primitiveEntities)
 			{
 				allVisibleEntities.push_back(primitive);
+				transitions[primitive] = transition;
 			}
 		};
 
@@ -195,6 +203,8 @@ void update_tilesets(entt::registry& registry)
 	{
 		engine::VisibleEntities& visible =
 			registry.get_or_emplace<engine::VisibleEntities>(cameraEntity);
+		engine::VisibleObjects& visibleObjects =
+			registry.get_or_emplace<engine::VisibleObjects>(cameraEntity);
 
 		for (const entt::entity visibleEntity : allVisibleEntities)
 		{
@@ -206,6 +216,9 @@ void update_tilesets(entt::registry& registry)
 				visible.entities[
 					registry.get<engine::VisibilityClass>(visibleEntity).id]
 					.push_back(visibleEntity);
+
+				visibleObjects.byEntity[visibleEntity] = engine::VisibleObject{
+					.transition = transitions[visibleEntity] };
 			}
 		}
 	}
@@ -227,6 +240,7 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 
 	Cesium3DTilesSelection::TilesetOptions options{
 		.maximumScreenSpaceError = tileset.maximumScreenSpaceError,
+		.forbidHoles = true,
 		.enableFogCulling = false,
 		.maximumCachedBytes = tileset.maximumCachedBytes,
 		.enableLodTransitionPeriod = tileset.enableLodTransitionPeriod,
@@ -295,6 +309,7 @@ void TilesPlugin::require(engine::Engine& engine)
 	OP_REQUIRE_PLUGIN(TilesPlugin, engine::ThreadPoolPlugin);
 	OP_REQUIRE_PLUGIN(TilesPlugin, engine::FileSystemPlugin);
 	OP_REQUIRE_PLUGIN(TilesPlugin, engine::FramePlugin);
+	OP_REQUIRE_PLUGIN(TilesPlugin, engine::VisibleObjectPlugin);
 	// TODO: optionally depend on point cloud and gaussian splat plugin.
 	// Change behaviour based on if they are present.
 	// It is a run-time, not a compile-time dependency.

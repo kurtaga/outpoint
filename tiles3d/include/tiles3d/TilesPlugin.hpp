@@ -41,9 +41,9 @@ struct Tileset
 	std::variant<std::string, CesiumIon> source;
 
 	double maximumScreenSpaceError = 16.0;
-	std::int64_t maximumCachedBytes = 1512LL * 1024 * 1024;
-	bool enableLodTransitionPeriod = false;
-	float lodTransitionLength = 1.0f;
+	std::int64_t maximumCachedBytes = 512LL * 1024 * 1024;
+	bool enableLodTransitionPeriod = true;
+	float lodTransitionLength = 0.5f;
 
 	static void on_construct(entt::registry& registry, entt::entity entity);
 };
@@ -51,7 +51,6 @@ struct Tileset
 struct Tile
 {
 	double geometricError = 0.0;
-	float opacity = 1.0f; // TODO: currently unused.
 
 	// For internal use only.
 	const Cesium3DTilesSelection::Tile* cesium = nullptr;

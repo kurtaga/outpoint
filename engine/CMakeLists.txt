@@ -21,6 +21,7 @@ src/PlatformPlugin.cpp
     src/RenderLayers.cpp
     src/VisibilityPlugin.cpp
     src/ObjectPlugin.cpp
+    src/VisibleObjectPlugin.cpp
     src/PointCloudPlugin.cpp
     src/RadixSort.cpp
     src/GaussianSplatPlugin.cpp

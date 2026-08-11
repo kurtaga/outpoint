@@ -98,6 +98,25 @@ void camera_components(entt::registry& registry, entt::entity camera,
 		{
 			if (begin_properties("pointcloud"))
 			{
+				property("Kernel shape");
+				const char* shapes[] = { "Square", "Disk" };
+				int shape = static_cast<int>(pointCloud->kernel.shape);
+				if (ImGui::Combo("##pc_shape", &shape, shapes,
+					IM_ARRAYSIZE(shapes)))
+				{
+					pointCloud->kernel.shape =
+						static_cast<engine::PointKernelShape>(shape);
+				}
+
+				property("Kernel size");
+				ImGui::DragFloat("##pc_size", &pointCloud->kernel.size,
+					0.001f, 0.0f, FLT_MAX, "%.3f");
+
+				property("Distance growth");
+				ImGui::DragFloat("##pc_growth",
+					&pointCloud->kernel.distanceSizeGrowth,
+					0.0001f, 0.0f, FLT_MAX, "%.4f");
+
 				property("Interpolation");
 				bool interpolate = pointCloud->interpolation.has_value();
 				if (ImGui::Checkbox("##pc_interp", &interpolate))
@@ -107,6 +126,21 @@ void camera_components(entt::registry& registry, entt::entity camera,
 							engine::SurfaceInterpolation{})
 						: std::nullopt;
 				}
+
+				// Interpolation's own settings, only when it is enabled.
+				if (pointCloud->interpolation)
+				{
+					property("Depth threshold");
+					ImGui::SliderFloat("##pc_depth",
+						&pointCloud->interpolation->depthThreshold,
+						0.0f, 1.0f, "%.3f");
+
+					property("Falloff");
+					ImGui::SliderFloat("##pc_falloff",
+						&pointCloud->interpolation->falloff,
+						0.0f, 50.0f, "%.1f");
+				}
+
 				ImGui::EndTable();
 			}
 			ImGui::EndTabItem();

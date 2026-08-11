@@ -18,6 +18,7 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
+#include "engine/VisibleObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
@@ -64,6 +65,7 @@ namespace app
 {
 
 using namespace engine;
+using namespace ui;
 
 App::App(Settings settings)
 	: settings_(std::move(settings))
@@ -183,18 +185,15 @@ void setup_scene(entt::registry& registry)
 	// const entt::entity window2 = registry.create();
 	// registry.emplace<WindowDescriptor>(window2,
 	// 	WindowDescriptor{ .title = "Outpoint Point Cloud" });
-	// registry.emplace<UiSettings>(window2,
-	// 	UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
-
-	// UI chrome on the window: a top menu bar and a right-edge properties
-	// sidebar. Panels are content widgets pushed into the sidebar (no floating
-	// windows); the per-type systems are registered in App::run.
+	// registry.emplace<ui::UiSettings>(window2,
+	//                                  ui::UiSettings{ .fontUri = "engine://fonts/Inter_18pt-Regular.ttf" });
+	//
 	// registry.emplace<MenuBar>(window2);
 	// auto& sidebar = registry.emplace<Sidebar>(window2);
 	// sidebar.widgets.push_back(
 	// 	[](entt::registry& registry, entt::entity window)
 	// 	{
-	// 		PointCloudPanel{}.build(registry, window);
+	// 		ui::PointCloudPanel{}.build(registry, window);
 	// 	});
 
 	const entt::entity camera2 = registry.create();
@@ -216,7 +215,7 @@ void setup_scene(entt::registry& registry)
 			.kernel = {
 				.shape = PointKernelShape::Square
 			},
-			.interpolation = SurfaceInterpolation{}
+			// .interpolation = SurfaceInterpolation{}
 		});
 
 	// A camera to look at rather than through. No ActiveCamera, so extract_cameras
@@ -225,22 +224,22 @@ void setup_scene(entt::registry& registry)
 	// across, which puts its frustum side on in camera2's view. Select it in
 	// Entities to see the wireframe.
 	const entt::entity camera3 = registry.create();
-	// registry.emplace<Camera>(camera3,
-	// 	Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
-	// registry.emplace<ActiveCamera>(camera3);
-	// registry.emplace<PerspectiveProjection>(camera3);
-	// registry.emplace<LocalTransform>(camera3);
-	// registry.emplace<Relation<RendersTo>>(camera3, window);
-	// registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
-	// registry.emplace<GlobeCameraController>(camera3);
-	// registry.emplace<EdlSettings>(camera3);
-	// registry.emplace<PointCloudSettings>(camera3,
-	// 	PointCloudSettings{
-	// 		.kernel = {
-	// 			.shape = PointKernelShape::Square
-	// 		},
-	// 		.interpolation = SurfaceInterpolation{}
-	// 	});
+	registry.emplace<Camera>(camera3,
+		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	registry.emplace<ActiveCamera>(camera3);
+	registry.emplace<PerspectiveProjection>(camera3);
+	registry.emplace<LocalTransform>(camera3);
+	registry.emplace<Relation<RendersTo>>(camera3, window);
+	registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
+	registry.emplace<GlobeCameraController>(camera3);
+	registry.emplace<EdlSettings>(camera3);
+	registry.emplace<PointCloudSettings>(camera3,
+		PointCloudSettings{
+			.kernel = {
+				.shape = PointKernelShape::Square
+			},
+			.interpolation = SurfaceInterpolation{}
+		});
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<LocalTransform>(tileset);
@@ -276,14 +275,23 @@ void setup_scene(entt::registry& registry)
 	registry.emplace<tiles3d::Tileset>(tileset2,
 	  tiles3d::Tileset{
 		.source = std::string{"tiles3d://ljubljana/tileset.json"},
+		.maximumScreenSpaceError = 8.0
 	});
+
+	// registry.emplace<tiles3d::Tileset>(tileset2,
+	//   tiles3d::Tileset{
+	// 	.source = tiles3d::CesiumIon{
+	// 		.assetId = 5118289, // ljubljana (point cloud)
+	// 	 	.accessToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiI4MjRiOWIyMS02NTkyLTRjMjgtOTg2ZC05NjBjY2E1NTQ3YzAiLCJpZCI6NDAwNjcxLCJpYXQiOjE3NzMwNDY2Njh9.cNpvKhQSWbGEM555n-a6FaEojSY-WNaZUFPKf9RIiFs"
+	// 	},
+	// });
 
 
 	// Each camera frames its own tileset: primary → splats, the other two →
 	// points, so one can be orbited away to look at the other's frustum.
 	// registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
 	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
-	// registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
+	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
 }
 
 } // anonymous namespace
@@ -320,6 +328,7 @@ void App::run()
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
+	engine.addPlugin(VisibleObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(GaussianSplatPlugin{});
 	engine.addPlugin(EdlPlugin{});

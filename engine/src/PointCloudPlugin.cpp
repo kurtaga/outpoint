@@ -21,6 +21,7 @@
 #include "engine/ViewPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
+#include "engine/VisibleObjectPlugin.hpp"
 
 namespace engine
 {
@@ -336,7 +337,7 @@ graphics::RenderPipelineKeyDescriptor specialize_nearest_pipeline(
 		.label = "point_cloud_nearest",
 		.layout = {
 			PointCloudViewBindGroup::LAYOUT,
-			ObjectBindGroup::LAYOUT,
+			VisibleObjectBindGroup::LAYOUT,
 		},
 		.vertex = {
 			.shader = shader,
@@ -492,11 +493,18 @@ void draw_nearest(entt::registry& registry)
 {
 	auto& draw = registry.ctx().get<DrawContext>();
 
+	const auto* visibleObjectBindGroup =
+		registry.ctx().find<VisibleObjectBindGroup>();
+	if (!visibleObjectBindGroup)
+	{
+		return; // nothing packed into the visible-object buffer yet
+	}
+
 	for (auto [entity, pointCloudViewBindGroup, colorTargets, depthTarget,
-		settings, visibleEntities] :
+		settings, visibleEntities, visibleObjects] :
 		registry.view<PointCloudViewBindGroup, ViewColorTargets,
 		ViewDepthTarget, PointCloudSettings,
-		RenderVisibleEntities>().each())
+		RenderVisibleEntities, RenderVisibleObjects>().each())
 	{
 		if (settings.interpolation.has_value())
 		{
@@ -523,7 +531,36 @@ void draw_nearest(entt::registry& registry)
 
 		passEncoder.SetBindGroup(0, pointCloudViewBindGroup);
 
-		draw_points(registry, passEncoder, visibleEntities);
+		// Bind the combined object + visible-object group per draw, addressing
+		// each object's slot in both buffers via dynamic offsets:
+		// binding 0 = ObjectGpu (ObjectIndex), binding 2 = VisibleObjectGpu.
+		for (const entt::entity visibleEntity :
+			visibleEntities[entt::type_hash<PointCloud>::value()])
+		{
+			const auto* points = registry.try_get<PointsBuffer>(visibleEntity);
+			const auto* objectIndex =
+				registry.try_get<ObjectIndex>(visibleEntity);
+			if (!points || !objectIndex)
+			{
+				continue;
+			}
+
+			const auto offsetIt = visibleObjects.offset.find(visibleEntity);
+			if (offsetIt == visibleObjects.offset.end())
+			{
+				continue; // no VisibleObjectGpu slot for this (view, object)
+			}
+
+			const std::array<std::uint32_t, 2> offsets = {
+				objectIndex->offset(), offsetIt->second };
+
+			passEncoder.SetVertexBuffer(0, points->buffer, 0,
+				points->count * sizeof(PointGpu));
+			passEncoder.SetBindGroup(1, *visibleObjectBindGroup,
+				static_cast<std::uint32_t>(offsets.size()), offsets.data());
+
+			passEncoder.Draw(6, points->count);
+		}
 
 		passEncoder.End();
 	}
@@ -541,6 +578,11 @@ void draw_interpolated(entt::registry& registry)
 		AccumulateTarget, AccumulateBindGroup, NormalizeBindGroup,
 		RenderVisibleEntities>().each())
 	{
+		if (!settings.interpolation.has_value())
+		{
+			continue;
+		}
+
 		// Depth pass.
 		wgpu::RenderPassEncoder depthPassEncoder = draw.beginProfiledRenderPass({
 			.label = "point_cloud_depth",
