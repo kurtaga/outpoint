@@ -1,14 +1,18 @@
 #include "tiles3d/detail/Gltf.hpp"
 
-#include <algorithm>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <ranges>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/packing.hpp>
 
 #include <CesiumGltf/Model.h>
 #include <CesiumGltf/Accessor.h>
@@ -25,223 +29,324 @@ namespace tiles3d::gltf
 namespace // anonymous
 {
 
-double normalized_scale(const std::int32_t componentType)
+std::optional<std::int32_t> accessor_index(
+	const CesiumGltf::MeshPrimitive& primitive,
+	std::string_view attribute)
 {
-	switch (componentType)
+	const auto it = primitive.attributes.find(std::string(attribute));
+
+	if (it == primitive.attributes.end() || it->second < 0)
 	{
-	case CesiumGltf::Accessor::ComponentType::BYTE:
-		return 1.0 / 127.0;
-	case CesiumGltf::Accessor::ComponentType::UNSIGNED_BYTE:
-		return 1.0 / 255.0;
-	case CesiumGltf::Accessor::ComponentType::SHORT:
-		return 1.0 / 32767.0;
-	case CesiumGltf::Accessor::ComponentType::UNSIGNED_SHORT:
-		return 1.0 / 65535.0;
-	default:
-		// FLOAT and UNSIGNED_INT are not allowed to be normalized.
-		return 1.0;
+		return std::nullopt;
 	}
+
+	return it->second;
 }
 
-std::optional<math::Aabb<float>> read_aabb(const CesiumGltf::Model& model,
+// A glTF accessor describes the data (its type, count, where it lives).
+// CesiumGltf::AccessorView is what actually reads elements out of it.
+// A missing attribute yields an invalid AccessorView,
+// so callers check status().
+template<typename T>
+CesiumGltf::AccessorView<T> accessor_view(
+	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive,
+	std::string_view attribute)
+{
+	const std::optional<std::int32_t> index =
+		accessor_index(primitive, attribute);
+
+	return index
+		? CesiumGltf::AccessorView<T>(model, *index)
+		: CesiumGltf::AccessorView<T>{};
+}
+
+std::int64_t accessor_size(const CesiumGltf::PositionAccessorType& view)
+{
+	return std::visit(
+		[](const auto& accessorView) -> std::int64_t
+		{
+			return accessorView.size();
+		}, view);
+}
+
+// TODO: currently unused as accessor's min and max don't account for
+// certain things like quantization.
+// GlTF exporters can also lie.
+// So we compute AABB manually, from all decoded positions (loop again).
+// I believe also other engines do this, however this needs to be studied more.
+// double normalized_scale(const std::int32_t componentType)
+// {
+// 	switch (componentType)
+// 	{
+// 	case CesiumGltf::Accessor::ComponentType::BYTE:
+// 		return 1.0 / 127.0;
+// 	case CesiumGltf::Accessor::ComponentType::UNSIGNED_BYTE:
+// 		return 1.0 / 255.0;
+// 	case CesiumGltf::Accessor::ComponentType::SHORT:
+// 		return 1.0 / 32767.0;
+// 	case CesiumGltf::Accessor::ComponentType::UNSIGNED_SHORT:
+// 		return 1.0 / 65535.0;
+// 	default:
+// 		// FLOAT and UNSIGNED_INT are not allowed to be normalized.
+// 		return 1.0;
+// 	}
+// }
+//
+// std::optional<math::Aabb<float>> read_aabb(const CesiumGltf::Model& model,
+// 	const CesiumGltf::MeshPrimitive& primitive)
+// {
+// 	const std::optional<std::int32_t> accessorIndex =
+// 		accessor_index(primitive, "POSITION");
+// 	if (!accessorIndex ||
+// 		*accessorIndex >= static_cast<std::int32_t>(model.accessors.size()))
+// 	{
+// 		return std::nullopt;
+// 	}
+//
+// 	const CesiumGltf::Accessor& accessor = model.accessors[*accessorIndex];
+// 	if (accessor.min.size() < 3 || accessor.max.size() < 3)
+// 	{
+// 		return std::nullopt;
+// 	}
+//
+// 	const double scale = accessor.normalized
+// 		? normalized_scale(accessor.componentType)
+// 		: 1.0;
+//
+// 	return math::Aabb<float>::fromMinMax(
+// 		glm::vec3(glm::dvec3(accessor.min[0], accessor.min[1],
+// 			accessor.min[2]) * scale),
+// 		glm::vec3(glm::dvec3(accessor.max[0], accessor.max[1],
+// 			accessor.max[2]) * scale));
+// }
+
+template<typename T, typename Projection>
+std::optional<math::Aabb<float>> compute_aabb(
+	const std::vector<T>& data, Projection projection)
+{
+	return math::Aabb<float>::fromPoints(
+		data | std::views::transform(projection));
+}
+
+// FIXME: currently discarding that accessors can return std::nullopt,
+// and just assuming they return the value in all these load_* functions.
+// We use .value() so that std::bad_optional_access is thrown.
+// Without .value() we would just get undefined behaviour.
+// Probably smart to check out how cesium-unreal handles this.
+engine::Points load_points(const CesiumGltf::Model& model,
 	const CesiumGltf::MeshPrimitive& primitive)
 {
-	const auto positionAttribute = primitive.attributes.find("POSITION");
-	if (positionAttribute == primitive.attributes.end())
-	{
-		return std::nullopt;
-	}
-
-	const std::int32_t accessorIndex = positionAttribute->second;
-	if (accessorIndex < 0 ||
-		accessorIndex >= static_cast<std::int32_t>(model.accessors.size()))
-	{
-		return std::nullopt;
-	}
-
-	const CesiumGltf::Accessor& accessor = model.accessors[accessorIndex];
-	if (accessor.min.size() < 3 || accessor.max.size() < 3)
-	{
-		return std::nullopt;
-	}
-
-	const double scale = accessor.normalized
-		? normalized_scale(accessor.componentType)
-		: 1.0;
-
-	return math::Aabb<float>::fromMinMax(
-		glm::vec3(glm::dvec3(accessor.min[0], accessor.min[1],
-			accessor.min[2]) * scale),
-		glm::vec3(glm::dvec3(accessor.max[0], accessor.max[1],
-			accessor.max[2]) * scale));
-}
-
-std::optional<LoadedGltfPrimitive> load_point_cloud(
-	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive)
-{
-	// TODO: better understand Gltf and cesium-native accessors.
 	const CesiumGltf::PositionAccessorType positionView =
 		CesiumGltf::getPositionAccessorView(model, primitive);
-	const std::int64_t count = std::visit(
-		[](const auto& view) -> std::int64_t
-		{
-			return view.size();
-		}, positionView);
+
+	const std::int64_t count = accessor_size(positionView);
 
 	const CesiumGltf::ColorAccessorType colorView =
 		CesiumGltf::getColorAccessorView(model, primitive, 0);
 
-	// TODO: think about directly uploading the Gltf buffer data.
 	engine::Points points;
-	points.data.reserve(
-		static_cast<std::size_t>(std::max<std::int64_t>(count, 0)));
+
+	points.data.reserve(static_cast<std::size_t>(count));
 	for (std::int64_t i = 0; i < count; i++)
 	{
 		const std::optional<glm::dvec3> position =
 			std::visit(CesiumGltf::PositionFromAccessor{ i }, positionView);
-		if (!position)
-		{
-			continue;
-		}
 
-		const std::optional<glm::dvec4> sampled =
+		const std::optional<glm::dvec4> color =
 			std::visit(CesiumGltf::ColorFromAccessor{ i }, colorView);
-		const glm::vec4 color = sampled ? glm::vec4(*sampled) : glm::vec4(1.0f);
+		const auto floatColor = static_cast<glm::vec4>(color.value());
 
 		points.data.push_back(engine::PointGpu{
-			.position = glm::vec3(*position),
-			.packedColor = math::Color{ color.x, color.y, color.z, color.w }.pack(),
+			.position = glm::vec3(position.value()),
+			.packedColor = math::Color{ .r = floatColor.x, .g = floatColor.y,
+				.b = floatColor.z, .a = floatColor.w }.pack(),
 		});
 	}
 
-	const std::optional<math::Aabb<float>> aabb = read_aabb(model, primitive);
-	if (!aabb)
-	{
-		return std::nullopt;
-	}
-
-	return LoadedGltfPrimitive{ .content = std::move(points), .aabb = *aabb };
+	return points;
 }
 
-// TODO: rework this function.
-std::optional<LoadedGltfPrimitive> load_gaussian_splat(
-	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive)
+engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
+	const CesiumGltf::MeshPrimitive& primitive)
 {
 	const CesiumGltf::PositionAccessorType positionView =
 		CesiumGltf::getPositionAccessorView(model, primitive);
-	const std::int64_t count = std::visit(
-		[](const auto& view) -> std::int64_t
-		{
-			return view.size();
-		}, positionView);
+	const std::int64_t count = accessor_size(positionView);
 
-	const auto attributeIndex =
-		[&](const char* semantic) -> std::optional<std::int32_t>
-	{
-		const auto it = primitive.attributes.find(semantic);
-		return it != primitive.attributes.end()
-			? std::optional<std::int32_t>{ it->second }
-			: std::nullopt;
-	};
+	const CesiumGltf::AccessorView<glm::vec3> scaleView =
+		accessor_view<glm::vec3>(model, primitive,
+			"KHR_gaussian_splatting:SCALE");
 
-	const std::optional<std::int32_t> scaleIndex =
-		attributeIndex("KHR_gaussian_splatting:SCALE");
 	const std::optional<std::int32_t> rotationIndex =
-		attributeIndex("KHR_gaussian_splatting:ROTATION");
-
-	if (!scaleIndex || !rotationIndex)
-	{
-		OP_LOG_WARN("KHR_gaussian_splatting primitive missing a required "
-			"attribute, skipping this primitive");
-		return std::nullopt;
-	}
-	
-	const CesiumGltf::AccessorView<glm::vec3> scaleView(model, *scaleIndex);
+		accessor_index(primitive, "KHR_gaussian_splatting:ROTATION");
 	const CesiumGltf::QuaternionAccessorType rotationView =
-		CesiumGltf::getQuaternionAccessorView(model, *rotationIndex);
+		CesiumGltf::getQuaternionAccessorView(model, rotationIndex.value());
+
 	const CesiumGltf::ColorAccessorType colorView =
 		CesiumGltf::getColorAccessorView(model, primitive, 0);
 
-	if (scaleView.status() != CesiumGltf::AccessorViewStatus::Valid ||
-		static_cast<std::int64_t>(scaleView.size()) < count)
-	{
-		OP_LOG_WARN("KHR_gaussian_splatting scale accessor invalid"
-			  ", skipping this primitive");
-		return std::nullopt;
-	}
-
 	engine::Gaussians gaussians;
-	gaussians.data.reserve(
-		static_cast<std::size_t>(std::max<std::int64_t>(count, 0)));
+
+	gaussians.data.reserve(static_cast<std::size_t>(count));
 	for (std::int64_t i = 0; i < count; i++)
 	{
 		const std::optional<glm::dvec3> position =
 			std::visit(CesiumGltf::PositionFromAccessor{ i }, positionView);
-		if (!position)
-		{
-			continue;
-		}
+
+		const std::optional<glm::vec3> scale =
+			scaleView.status() == CesiumGltf::AccessorViewStatus::Valid &&
+				i < scaleView.size()
+			? std::optional(scaleView[i])
+			: std::nullopt;
 
 		const std::optional<glm::dquat> rotation =
 			std::visit(CesiumGltf::QuaternionFromAccessor{ i }, rotationView);
-		const std::optional<glm::dvec4> sampled =
-			std::visit(CesiumGltf::ColorFromAccessor{ i }, colorView);
 
-		const glm::vec4 color = sampled ? glm::vec4(*sampled) : glm::vec4(1.0f);
-		const glm::quat rotationQuat = rotation
-			? glm::quat(*rotation)
-			: glm::quat(1.0f, 0.0f, 0.0f, 0.0f);
+		const std::optional<glm::dvec4> color =
+			std::visit(CesiumGltf::ColorFromAccessor{ i }, colorView);
+		const glm::vec4 floatColor = static_cast<glm::vec4>(color.value());
 
 		gaussians.data.push_back(engine::GaussianGpu{
-			.position = glm::vec3(*position),
-			.scale = scaleView[i],
-			.rotation = rotationQuat,
-			.packedShDc = math::Color{ color.x, color.y, color.z, 1.0f }.pack(),
-			.opacity = color.w,
+			.position = glm::vec3(position.value()),
+			.scale = scale.value(),
+			.rotation = glm::quat(rotation.value()),
+			.packedColor = math::Color{ .r = floatColor.x, .g = floatColor.y,
+				.b = floatColor.z, .a = 1.0f }.pack(),
+			.opacity = floatColor.w,
 		});
 	}
 
-	// TODO: use read_aabb once the datasets are fixed.
-	// Actually check if min and max POSITON accessors are even
-	// really meant to be written in the Gaussian splat primitive.
-	// I think it should be required by the GlTF standard?
-	// Measured on an Cesium Ion SPZ tileset: the POSITION accessor always
-	// claims min (-1, -1, -1) max (1, 1, 1).
-	// const std::optional<math::Aabb<float>> aabb =
-	//	  read_aabb(model, primitive);
-	const std::optional<math::Aabb<float>> aabb =
-		math::Aabb<float>::fromPoints(gaussians.data |
-			std::views::transform(&engine::GaussianGpu::position));
-	if (!aabb)
+	return gaussians;
+}
+
+// The glTF attribute name for one spherical harmonic coefficient
+// (e.g. "KHR_gaussian_splatting:SH_DEGREE_2_COEF_4").
+std::string spherical_harmonics_attribute(std::uint32_t degree,
+	std::uint32_t coefficient)
+{
+	return std::format("KHR_gaussian_splatting:SH_DEGREE_{}_COEF_{}",
+		degree, coefficient);
+}
+
+std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
+	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive,
+	const std::int64_t count)
+{
+	std::uint32_t degree = 0;
+	for (std::uint32_t d = 1; d <= 3; d++)
 	{
-		return std::nullopt; // no splats decoded, nothing to bound
+		if (primitive.attributes.contains(
+			spherical_harmonics_attribute(d, 0)))
+		{
+			degree = d;
+		}
 	}
 
-	return LoadedGltfPrimitive{ .content = std::move(gaussians),
-		.aabb = *aabb };
+	if (degree == 0)
+	{
+		// cesium-native already decodes 0-degree coefficient into color
+		// (see load_gaussians)-
+		// No higher degree spherical harmonics to load.
+		return std::nullopt;
+	}
+
+	std::vector<CesiumGltf::AccessorView<glm::vec3>> coefficientViews;
+	for (std::uint32_t d = 1; d <= degree; d++)
+	{
+		for (std::uint32_t coefficient = 0;
+			coefficient < engine::spherical_harmonics::coefficient_count(d);
+			coefficient++)
+		{
+			coefficientViews.push_back(accessor_view<glm::vec3>(
+				model, primitive,
+				spherical_harmonics_attribute(d, coefficient)));
+		}
+	}
+
+	engine::SphericalHarmonics sphericalHarmonics;
+	sphericalHarmonics.degree = degree;
+
+	sphericalHarmonics.packedDirectionalCoefficients.reserve(
+		static_cast<std::size_t>(count) * 2 *
+		engine::spherical_harmonics::cumulative_directional_coefficient_count(
+			degree));
+	for (std::int64_t i = 0; i < count; i++)
+	{
+		for (const CesiumGltf::AccessorView<glm::vec3>& coefficientView :
+			coefficientViews)
+		{
+			const std::optional<glm::vec3> coefficient =
+				coefficientView.status() ==
+					CesiumGltf::AccessorViewStatus::Valid &&
+						i < coefficientView.size()
+				? std::optional<glm::vec3>(coefficientView[i])
+				: std::nullopt;
+			const glm::vec3 coefficientValue = coefficient.value();
+
+			sphericalHarmonics.packedDirectionalCoefficients.push_back(
+				glm::packHalf2x16(glm::vec2(coefficientValue.x,
+					coefficientValue.y)));
+			sphericalHarmonics.packedDirectionalCoefficients.push_back(
+				glm::packHalf2x16(glm::vec2(coefficientValue.z, 0.0f)));
+		}
+	}
+
+	return sphericalHarmonics;
 }
 
 std::optional<LoadedGltfPrimitive> load_primitive(
 	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive)
 {
-	if (primitive.mode == CesiumGltf::MeshPrimitive::Mode::POINTS)
+	if (primitive.mode != CesiumGltf::MeshPrimitive::Mode::POINTS)
 	{
-		if (primitive.getExtension<CesiumGltf::ExtensionKhrGaussianSplatting>())
-		{
-			return load_gaussian_splat(model, primitive);
-		}
-		else
-		{
-			return load_point_cloud(model, primitive);
-		}
+		// Skip unsupported primitive modes (triangles, lines, ...)
+		// gracefully rather than asserting.
+		OP_LOG_WARN("glTF primitive unsupported mode {}",
+			static_cast<int>(primitive.mode));
+		return std::nullopt;
 	}
 
-	// Unsupported primitive modes (triangles, lines, ...) are common,
-	// so skip them gracefully rather than asserting.
-	OP_LOG_WARN("Gltf primitive with unsupported mode {}",
-		static_cast<int>(primitive.mode));
+	if (primitive.getExtension<CesiumGltf::ExtensionKhrGaussianSplatting>())
+	{
+		// Gaussian Splat primitive.
 
-	return std::nullopt;
+		engine::Gaussians gaussians = load_gaussians(model, primitive);
+
+		const std::optional<math::Aabb<float>> aabb =
+			compute_aabb(gaussians.data, &engine::GaussianGpu::position);
+		if (!aabb)
+		{
+			return std::nullopt;
+		}
+
+		std::optional<engine::SphericalHarmonics> sphericalHarmonics =
+			load_spherical_harmonics(model, primitive,
+				static_cast<std::int64_t>(gaussians.data.size()));
+
+		return LoadedGltfPrimitive{
+			.content = std::pair{
+				std::move(gaussians),
+				std::move(sphericalHarmonics)
+			},
+			.aabb = *aabb };
+	}
+	else
+	{
+		// Point cloud primitive.
+
+		engine::Points points = load_points(model, primitive);
+
+		const std::optional<math::Aabb<float>> aabb =
+			compute_aabb(points.data, &engine::PointGpu::position);
+		if (!aabb)
+		{
+			return std::nullopt;
+		}
+
+		return LoadedGltfPrimitive{
+			.content = std::move(points),
+			.aabb = *aabb };
+	}
 }
 
 LoadedGltfMesh load_mesh(const CesiumGltf::Model& model,
@@ -326,7 +431,7 @@ LoadedGltfModel load_model(const CesiumGltf::Model& model)
 		return {};
 	}
 
-	// Default scene, falling back to the first.
+	// Default scene index (falling back to the first if not set).
 	const std::int32_t sceneIndex = (model.scene >= 0 &&
 		model.scene < static_cast<std::int32_t>(model.scenes.size()))
 		? model.scene

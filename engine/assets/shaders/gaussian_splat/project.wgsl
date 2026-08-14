@@ -3,6 +3,9 @@
 #include "engine://shaders/common/indirect_args.wgsl"
 #include "engine://shaders/common/utils.wgsl"
 #include "engine://shaders/gaussian_splat/splat.wgsl"
+#if defined HAS_SPHERICAL_HARMONICS
+#include "engine://shaders/gaussian_splat/spherical_harmonics.wgsl"
+#endif
 
 struct GaussianSplatSettings {
     // Global multiplier on each gaussian's scale; 1.0 = original size.
@@ -13,7 +16,7 @@ struct Gaussian {
     position: vec3f,
     scale: vec3f,
     rotation: vec4f, // quaternion (x, y, z, w), matching glm's default layout
-    packedShDc: u32,
+    packedColor: u32,
     opacity: f32
 }
 
@@ -27,11 +30,17 @@ override MAX_SPLAT_PIXEL_SIZE: f32 = 1024.0;
 // EWA low-pass added to the covariance diagonal so sub-pixel splats don't
 // vanish/flicker.
 override SPLAT_DILATION: f32 = 0.3;
+#if defined HAS_SPHERICAL_HARMONICS
+override SPHERICAL_HARMONICS_DEGREE: u32 = 0;
+#endif
 
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> settings: GaussianSplatSettings;
 @group(1) @binding(0) var<storage> object: Object;
 @group(2) @binding(0) var<storage, read> gaussians: array<Gaussian>;
+#if defined HAS_SPHERICAL_HARMONICS
+@group(2) @binding(1) var<storage, read> sphericalHarmonics: array<u32>;
+#endif
 @group(3) @binding(0) var<storage, read_write> splats: array<Splat>;
 @group(3) @binding(1) var<storage, read_write> depthKeys: array<u32>;
 @group(3) @binding(2) var<storage, read_write> drawArgs : DrawIndirectArgs;
@@ -165,7 +174,15 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
 
     let mean = clipPosition.xy / clipPosition.w;
 
-    let color = vec4f(unpack4x8unorm(gaussian.packedShDc).rgb, gaussian.opacity);
+    var rgb = unpack4x8unorm(gaussian.packedColor).rgb;
+#if defined HAS_SPHERICAL_HARMONICS
+    // worldPosition is already relative to camera in world space.
+    // We transpose localToWorld to get worldToLocal.
+    let worldToLocal = transpose(localToWorld);
+    let direction = normalize(worldToLocal * worldPosition);
+    rgb = apply_directional_spherical_harmonics(index, direction, rgb);
+#endif
+    let color = vec4f(rgb, gaussian.opacity);
 
     // Only survivors reach here, so the atomic compacts to a dense draw range.
     let slot = atomicAdd(&drawArgs.instanceCount, 1u);

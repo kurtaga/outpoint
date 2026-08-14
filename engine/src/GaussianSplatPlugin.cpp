@@ -1,9 +1,12 @@
 #include "engine/GaussianSplatPlugin.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <string>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -38,6 +41,8 @@ constexpr float MAX_SPLAT_PIXEL_SIZE = 1024.0f;
 struct GaussianSplatSettingsGpu
 {
 	float splatScale = 1.0f;
+	// "maxSphericalHarmonicsDegree" is not passed in the uniform,
+	// bur rather utilized in override constants at shader compile-time.
 	float _pad0[3] = { 0.0f, 0.0f, 0.0f };
 };
 static_assert(sizeof(GaussianSplatSettingsGpu) % 16 == 0);
@@ -64,12 +69,29 @@ struct GaussiansBuffer
 	std::uint32_t count = 0;
 };
 
-struct GaussiansBindGroup
+struct SphericalHarmonicsBuffer
+{
+	wgpu::Buffer buffer;
+	std::uint32_t degree = 0;
+};
+
+struct GaussianSplatBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<GaussiansBindGroup>(),
+		.label = type::label<GaussianSplatBindGroup>(),
 		.entries = {
 			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
+				/*isReadOnly=*/true),
+		},
+	};
+
+	static inline const graphics::BindGroupLayoutDescriptor
+		SPHERICAL_HARMONICS_LAYOUT = {
+		.label = type::label<GaussianSplatBindGroup>(),
+		.entries = {
+			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
+				/*isReadOnly=*/true),
+			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute,
 				/*isReadOnly=*/true),
 		},
 	};
@@ -140,11 +162,38 @@ void count_visible_gaussians(entt::registry& registry)
 	}
 }
 
+void upload_spherical_harmonics(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+
+	for (auto [entity, harmonics] :
+		registry.view<SphericalHarmonics>().each())
+	{
+		if (harmonics.packedDirectionalCoefficients.empty())
+		{
+			continue;
+		}
+
+		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
+			.label = "spherical_harmonics",
+			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
+			.size = harmonics.packedDirectionalCoefficients.size() *
+				sizeof(std::uint32_t),
+		});
+
+		device.writeBuffer(buffer, 0, std::as_bytes(
+			std::span{ harmonics.packedDirectionalCoefficients }));
+
+		registry.emplace_or_replace<SphericalHarmonicsBuffer>(entity,
+			std::move(buffer), harmonics.degree);
+	}
+
+	registry.clear<SphericalHarmonics>();
+}
 
 void upload_gaussians(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	for (auto [entity, gaussians] : registry.view<Gaussians>().each())
 	{
@@ -162,22 +211,50 @@ void upload_gaussians(entt::registry& registry)
 		device.writeBuffer(buffer, 0,
 			std::as_bytes(std::span{ gaussians.data }));
 
-		wgpu::BindGroup bindGroup = device.createBindGroup(
-			graphics::BindGroupDescriptor{
-				.label = "gaussians",
-				.layout = *pipelineCache.load(GaussiansBindGroup::LAYOUT),
-				.entries = std::array{
-					graphics::entry::buffer(0, buffer),
-				},
-			});
-
 		registry.emplace_or_replace<GaussiansBuffer>(entity, std::move(buffer),
 			static_cast<std::uint32_t>(gaussians.data.size()));
-		registry.emplace_or_replace<GaussiansBindGroup>(entity,
-			std::move(bindGroup));
 	}
 
 	registry.clear<Gaussians>();
+}
+
+void create_gaussian_splat_bind_groups(entt::registry& registry)
+{
+	auto& device = registry.ctx().get<graphics::Device>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+
+	for (auto [entity, gaussians] : registry.view<GaussiansBuffer>(
+		entt::exclude<GaussianSplatBindGroup>).each())
+	{
+		const auto* sphericalHarmonics =
+			registry.try_get<SphericalHarmonicsBuffer>(entity);
+
+		wgpu::BindGroup bindGroup;
+		if (sphericalHarmonics)
+		{
+			bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = "gaussian_splat",
+				.layout = *pipelineCache.load(
+					GaussianSplatBindGroup::SPHERICAL_HARMONICS_LAYOUT),
+				.entries = std::array{
+					graphics::entry::buffer(0, gaussians.buffer),
+					graphics::entry::buffer(1, sphericalHarmonics->buffer),
+				},
+			});
+		}
+		else
+		{
+			bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
+				.label = "gaussian_splat",
+				.layout = *pipelineCache.load(GaussianSplatBindGroup::LAYOUT),
+				.entries = std::array{
+					graphics::entry::buffer(0, gaussians.buffer),
+				},
+			});
+		}
+
+		registry.emplace<GaussianSplatBindGroup>(entity, std::move(bindGroup));
+	}
 }
 
 void prepare_buffers(entt::registry& registry)
@@ -308,19 +385,32 @@ void prepare_bind_groups(entt::registry& registry)
 	}
 }
 
+// std::nullopt means the Gaussian Splat genuinely has no
+// spherical harmonics and a value means it does.
+// 0 means spherical harmonics are present but,
+// but GaussianSplatSettings::maxSphericalHarmonicsDegree is set to 0.
+// This distinction is important as GaussianSplatBindGroup has 2 layouts,
+// one for when spherical harmonics genuinely are/aren't present.
 graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
-	entt::registry& registry)
+	const std::optional<std::uint32_t> degree)
 {
-	return graphics::ComputePipelineKeyDescriptor{
+	const bool hasSphericalHarmonics = degree.has_value();
+
+	graphics::ComputePipelineKeyDescriptor descriptor{
 		.label = "gaussian_splat_project",
 		.layout = {
 			GaussianSplatViewBindGroup::LAYOUT,
 			ObjectBindGroup::LAYOUT,
-			GaussiansBindGroup::LAYOUT,
+			hasSphericalHarmonics
+				? GaussianSplatBindGroup::SPHERICAL_HARMONICS_LAYOUT
+				: GaussianSplatBindGroup::LAYOUT,
 			SplatsBindGroup::LAYOUT,
 		},
 		.shader = graphics::ShaderModuleKey{
 			.uri = "engine://shaders/gaussian_splat/project.wgsl",
+			.defines = hasSphericalHarmonics
+				? std::unordered_set<std::string>{ "HAS_SPHERICAL_HARMONICS" }
+				: std::unordered_set<std::string>{},
 		},
 		.entryPoint = "compute",
 		.constants = {
@@ -338,6 +428,16 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 			},
 		},
 	};
+
+	if (hasSphericalHarmonics)
+	{
+		descriptor.constants.push_back(wgpu::ConstantEntry{
+			.key = "SPHERICAL_HARMONICS_DEGREE",
+			.value = static_cast<double>(*degree),
+		});
+	}
+
+	return descriptor;
 }
 
 graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
@@ -389,10 +489,11 @@ void draw_splats(entt::registry& registry)
 	auto& encoder = draw.encoder;
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, viewBindGroup, splatsBindGroup, renderBindGroup, splats,
-		drawArgs, sort, visibleEntities, colorTargets] :
-		registry.view<GaussianSplatViewBindGroup, SplatsBindGroup,
-			RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
+	for (auto [entity, settings, viewBindGroup, splatsBindGroup,
+		renderBindGroup, splats, drawArgs, sort, visibleEntities,
+		colorTargets] :
+		registry.view<GaussianSplatSettings, GaussianSplatViewBindGroup,
+			SplatsBindGroup, RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
 			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
 			RadixSortResources, RenderVisibleEntities,
 			ViewColorTargets>().each())
@@ -407,10 +508,7 @@ void draw_splats(entt::registry& registry)
 				.label = "gaussian_splat_project",
 			});
 
-		projectPassEncoder.SetPipeline(*pipelineCache.load(
-			specialize_project_pipeline(registry)));
 		projectPassEncoder.SetBindGroup(0, viewBindGroup);
-		projectPassEncoder.SetBindGroup(3, splatsBindGroup);
 
 		for (const entt::entity visibleEntity :
 			visibleEntities[entt::type_hash<GaussianSplat>::value()])
@@ -424,12 +522,26 @@ void draw_splats(entt::registry& registry)
 				continue;
 			}
 
+			// nullopt when the asset has no SH buffer (plain variant); otherwise
+			// the asset's degree clamped by the view's setting, mirroring the
+			// bind group so the pipeline layout matches.
+			const auto* sphericalHarmonics =
+				registry.try_get<SphericalHarmonicsBuffer>(visibleEntity);
+			const std::optional<std::uint32_t> effectiveDegree = sphericalHarmonics
+				? std::optional(std::min(sphericalHarmonics->degree,
+					settings.maxSphericalHarmonicsDegree))
+				: std::nullopt;
+
+			projectPassEncoder.SetPipeline(*pipelineCache.load(
+				specialize_project_pipeline(effectiveDegree)));
+
 			const std::uint32_t objectOffset = objectIndex->offset();
 
 			projectPassEncoder.SetBindGroup(1,
 				registry.ctx().get<ObjectBindGroup>(), 1, &objectOffset);
 			projectPassEncoder.SetBindGroup(2,
-				registry.get<GaussiansBindGroup>(visibleEntity));
+				registry.get<GaussianSplatBindGroup>(visibleEntity));
+			projectPassEncoder.SetBindGroup(3, splatsBindGroup);
 
 			const std::uint32_t workgroups =
 				(gaussians->count + PROJECT_WORKGROUP_SIZE - 1) /
@@ -497,10 +609,13 @@ void GaussianSplatPlugin::build(Engine& engine)
 		.after<VisibilitySet>();
 
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Gaussians>);
+	OP_ADD_SYSTEM(Render, Extract, extract::move<SphericalHarmonics>);
 	OP_ADD_SYSTEM(Render, Extract,
 		extract::copy<GaussianSplatSettings>);
 
+	OP_ADD_SYSTEM(Render, Prepare, upload_spherical_harmonics);
 	OP_ADD_SYSTEM(Render, Prepare, upload_gaussians);
+	OP_ADD_SYSTEM(Render, Prepare, create_gaussian_splat_bind_groups);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 

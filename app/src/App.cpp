@@ -218,6 +218,8 @@ void setup_scene(entt::registry& registry)
 			},
 			.interpolation = SurfaceInterpolation{}
 		});
+	registry.emplace<GaussianSplatSettings>(camera2);
+
 
 	// A camera to look at rather than through. No ActiveCamera, so extract_cameras
 	// skips it: no View, no render targets, and cesium never sees it as a view
@@ -225,22 +227,22 @@ void setup_scene(entt::registry& registry)
 	// across, which puts its frustum side on in camera2's view. Select it in
 	// Entities to see the wireframe.
 	const entt::entity camera3 = registry.create();
-	// registry.emplace<Camera>(camera3,
-	// 	Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
-	// registry.emplace<ActiveCamera>(camera3);
-	// registry.emplace<PerspectiveProjection>(camera3);
-	// registry.emplace<LocalTransform>(camera3);
-	// registry.emplace<Relation<RendersTo>>(camera3, window);
-	// registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
-	// registry.emplace<GlobeCameraController>(camera3);
-	// registry.emplace<EdlSettings>(camera3);
-	// registry.emplace<PointCloudSettings>(camera3,
-	// 	PointCloudSettings{
-	// 		.kernel = {
-	// 			.shape = PointKernelShape::Square
-	// 		},
-	// 		.interpolation = SurfaceInterpolation{}
-	// 	});
+	registry.emplace<Camera>(camera3,
+		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	registry.emplace<ActiveCamera>(camera3);
+	registry.emplace<PerspectiveProjection>(camera3);
+	registry.emplace<LocalTransform>(camera3);
+	registry.emplace<Relation<RendersTo>>(camera3, window);
+	registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
+	registry.emplace<GlobeCameraController>(camera3);
+	registry.emplace<EdlSettings>(camera3);
+	registry.emplace<PointCloudSettings>(camera3,
+		PointCloudSettings{
+			.kernel = {
+				.shape = PointKernelShape::Square
+			},
+			.interpolation = SurfaceInterpolation{}
+		});
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<LocalTransform>(tileset);
@@ -281,9 +283,9 @@ void setup_scene(entt::registry& registry)
 
 	// Each camera frames its own tileset: primary → splats, the other two →
 	// points, so one can be orbited away to look at the other's frustum.
-	// registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
-	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
-	// registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
+	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset });
+	// registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
+	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
 }
 
 } // anonymous namespace

@@ -123,6 +123,18 @@ void camera_components(entt::registry& registry, entt::entity camera,
 				property("Splat scale");
 				ImGui::SliderFloat("##gs_scale", &gaussian->splatScale,
 					0.0f, 10.0f, "%.2f");
+
+				// Caps the SH degree; 0 is off (DC color only). The render
+				// path clamps this to each asset's own degree.
+				property("Max SH degree");
+				int sphericalHarmonicsDegree = static_cast<int>(
+					gaussian->maxSphericalHarmonicsDegree);
+				if (ImGui::SliderInt("##gs_sh_degree",
+					&sphericalHarmonicsDegree, 0, 3))
+				{
+					gaussian->maxSphericalHarmonicsDegree =
+						static_cast<std::uint32_t>(sphericalHarmonicsDegree);
+				}
 				ImGui::EndTable();
 			}
 			ImGui::EndTabItem();

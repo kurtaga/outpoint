@@ -25,7 +25,10 @@ namespace tiles3d
 // TODO: could be nested as LoadedGltfPrimitive::Content.
 // However across the codebase we rarely nest structs.
 // Think about this convention.
-using LoadedGltfContent = std::variant<engine::Points, engine::Gaussians>;
+using LoadedGltfContent = std::variant<
+	engine::Points,
+	std::pair<engine::Gaussians, std::optional<engine::SphericalHarmonics>>
+>;
 
 struct LoadedGltfPrimitive
 {

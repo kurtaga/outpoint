@@ -139,19 +139,31 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 						{
 							registry_.emplace<engine::PointCloud>(
 								primitiveEntity,
-								static_cast<uint32_t>(content.data.size())								);
+								static_cast<uint32_t>(
+									content.data.size()));
 							registry_.emplace<engine::Points>(
 								primitiveEntity, std::forward<T>(content));
 						}
-						else if constexpr (
-							std::is_same_v<Content, engine::Gaussians>)
+						else if constexpr (std::is_same_v<Content, std::pair<
+							engine::Gaussians,
+							std::optional<engine::SphericalHarmonics>>>)
 						{
+							auto& [gaussians, sphericalHarmonics] = content;
+
 							registry_.emplace<engine::GaussianSplat>(
 								primitiveEntity,
-								static_cast<uint32_t>(content.data.size()));
+								static_cast<uint32_t>(gaussians.data.size()));
 							registry_.emplace<engine::Gaussians>(
-								primitiveEntity, std::forward<T>(content));
+								primitiveEntity, std::move(gaussians));
+
+							if (sphericalHarmonics)
+							{
+								registry_.emplace<engine::SphericalHarmonics>(
+									primitiveEntity,
+									std::move(*sphericalHarmonics));
+							}
 						}
+
 						else
 						{
 							OP_ASSERT(false &&

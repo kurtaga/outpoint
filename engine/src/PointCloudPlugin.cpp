@@ -541,6 +541,12 @@ void draw_interpolated(entt::registry& registry)
 		AccumulateTarget, AccumulateBindGroup, NormalizeBindGroup,
 		RenderVisibleEntities>().each())
 	{
+
+		if (!settings.interpolation.has_value())
+		{
+			continue;
+		}
+
 		// Depth pass.
 		wgpu::RenderPassEncoder depthPassEncoder = draw.beginProfiledRenderPass({
 			.label = "point_cloud_depth",
