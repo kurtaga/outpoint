@@ -1,7 +1,12 @@
 {
   "name": "outpoint",
+  "version": "0.0.1",
   "builtin-baseline": "d015e31e90838a4c9dfa3eed45979bc70d9357fc",
   "dependencies": [
+    {
+      "name": "ktx",
+      "default-features": false
+    },
     "spdlog",
     "glm",
     "entt",
@@ -11,10 +16,12 @@
     "offset-allocator",
     {
       "name": "tracy",
-      "features": [
-        "gui-tools",
-        "cli-tools"
-      ]
+      "features": [ "gui-tools", "cli-tools" ],
+      "platform": "!wasm32"
+    },
+    {
+      "name": "tracy",
+      "platform": "wasm32"
     },
     {
       "name": "imgui",

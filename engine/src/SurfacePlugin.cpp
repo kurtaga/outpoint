@@ -30,6 +30,8 @@ graphics::SurfaceWindowHandle native_to_agnostic_handle(
 #elif defined(__linux__)
 		.window = reinterpret_cast<void*>(native.window),
 		.display = native.display
+#elif defined(__EMSCRIPTEN__)
+		.canvasSelector = native.canvasSelector
 #else
 		// TODO: macOS support.
 #endif

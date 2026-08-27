@@ -1,8 +1,11 @@
+find_package(spdlog CONFIG REQUIRED)
+find_package(Tracy CONFIG REQUIRED)
+
 add_library(core STATIC
     src/Assert.cpp
     src/FileSystem.cpp
-src/Log.cpp
-src/MemoryProfiler.cpp
+    src/Log.cpp
+    src/MemoryProfiler.cpp
     src/ScopedTimer.cpp
     src/ThreadPool.cpp
     src/Time.cpp
@@ -19,7 +22,6 @@ if(OP_ENABLE_TRACY)
 
     target_compile_definitions(core PUBLIC OP_ENABLE_TRACY)
 else()
-
     # For temporary fix, always include Tracy headers.
     # TODO: understand this generator expression below.
     target_include_directories(core SYSTEM PUBLIC

@@ -19,7 +19,7 @@ struct FlyCameraControllerControls
 
 	platform::MouseButton lookButton = platform::MouseButton::Right;
 
-	float moveSpeed = 1.0f;
+	float moveSpeed = .50f;
 	float lookSensitivity = 0.1f;
 };
 

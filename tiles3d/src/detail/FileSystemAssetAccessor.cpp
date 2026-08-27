@@ -24,8 +24,8 @@ namespace // anonymous
 class FileSystemAssetResponse final : public CesiumAsync::IAssetResponse
 {
 public:
-	FileSystemAssetResponse(
-		std::uint16_t statusCode, std::vector<std::byte> data)
+	FileSystemAssetResponse(std::uint16_t statusCode,
+		std::vector<std::byte> data)
 		: statusCode_{ statusCode }, data_{ std::move(data) }
 	{
 	}

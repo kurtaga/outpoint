@@ -30,9 +30,15 @@ src/CompositePlugin.cpp
 
 target_include_directories(engine PUBLIC include)
 
+find_package(EnTT CONFIG REQUIRED)
+
 target_link_libraries(engine PUBLIC core math graphics platform EnTT::EnTT)
 
 # Escaped quotes so the macro is a C++ string literal.
-target_compile_definitions(engine PRIVATE
-    "OP_ENGINE_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
+if(EMSCRIPTEN)
+    target_compile_definitions(engine PRIVATE "OP_ENGINE_ASSETS_DIRECTORY=\"/assets/engine\"")
+else()
+    target_compile_definitions(engine PRIVATE
+        "OP_ENGINE_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
+endif()
 

@@ -55,31 +55,22 @@ void update_camera_controllers(entt::registry& registry)
 	// stored by entt (ETO optimization).
 	// Iterating by entity works whether ControllerType is empty or not.
 	// Then use "if constexpr (std::is_empty_v<ControllerType>)".
+	// IsInputFocused (in the view) restricts this to the one viewport that
+	// currently owns input — set by the frontend adapter (UiPlugin from ImGui
+	// hover, or CompositePlugin from a viewport hit test). The controller stays
+	// agnostic to how focus was decided.
 	for (auto&& [entity, controller, camera, projection,
 		transform, rendersTo] :
-		registry.view<ControllerType, ActiveCamera, Camera,
+		registry.view<ControllerType, ActiveCamera, IsInputFocused, Camera,
 			PerspectiveProjection, LocalTransform,
 			Relation<RendersTo>>().each())
 	{
-		const Window& window = registry.get<Window>(rendersTo);
-		if (!window.isFocused)
-		{
-			continue;
-		}
-
-		const auto* inputCaptured = registry.try_get<InputCaptured>(rendersTo);
+		const auto* inputCaptured =
+			registry.try_get<IsInputCaptured>(rendersTo);
 		const bool isMouseCaptured =
 			inputCaptured && inputCaptured->isMouseCaptured;
 		const bool isKeyboardCaptured =
 			inputCaptured && inputCaptured->isKeyboardCaptured;
-
-		// Only control the camera whose viewport is currently
-		// under the cursor.
-		// This supports split-screen camera controlling.
-		if (!camera.pixelViewport.contains(mouseMotion.x, mouseMotion.y))
-		{
-			continue;
-		}
 
 		OP_CHECK(!camera.pixelViewport.isEmpty() &&
 			"Pixel viewport is empty");

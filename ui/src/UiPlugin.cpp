@@ -97,7 +97,7 @@ void create_imgui_contexts(entt::registry& registry)
 		ImGuiIO& io = ImGui::GetIO();
 		// NOTE: keyboard nav deliberately off. With it on, ImGui reports
 		// WantCaptureKeyboard whenever any window is focused, which in a docked
-		// layout is always, so InputCaptured::isKeyboardCaptured would block
+		// layout is always, so IsInputCaptured::isKeyboardCaptured would block
 		// every keyboard control in the engine.
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 		io.IniFilename = nullptr; // no imgui.ini

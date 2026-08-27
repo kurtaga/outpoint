@@ -39,12 +39,19 @@ struct MouseScroll
 	}
 };
 
-// Is input already captured?
-// E.g. by ui::UiPlugin.
-struct InputCaptured
+// Is input already captured by something external?
+// E.g. captured by ui::UiPlugin.
+struct IsInputCaptured
 {
 	bool isMouseCaptured = false;
 	bool isKeyboardCaptured = false;
+};
+
+// TODO: think about better naming.
+// Is this entity supposed to act on input?
+// In other words is this camera's viewport focused.
+struct IsInputFocused
+{
 };
 
 // TODO: currently we use these to avoid camera controller

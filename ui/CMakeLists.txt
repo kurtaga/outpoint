@@ -1,3 +1,5 @@
+find_package(imgui CONFIG REQUIRED)
+
 add_library(ui STATIC
     src/UiPlugin.cpp
     src/DockingPlugin.cpp
@@ -10,14 +12,18 @@ add_library(ui STATIC
 
 target_include_directories(ui PUBLIC include)
 
-# TODO: understand better how GLFW and Dawn integrate here.
-# Basically how find_package (in root CMakeLists.txt) works.
-# Technically we could not explicitly specify Dawn and GLFW and it would
-# work due to transitive propagation.
 target_link_libraries(ui
     PUBLIC engine imgui::imgui dawn::webgpu_dawn
-    PRIVATE glfw tiles3d)
+    PRIVATE tiles3d)
 
-# Escaped quotes so the macro is a C++ string literal.
-target_compile_definitions(ui PRIVATE
-    "OP_UI_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
+if(NOT EMSCRIPTEN)
+    # On the web, GLFW (contrib.glfw3) propagates transitively from platform.
+    target_link_libraries(ui PRIVATE glfw)
+endif()
+
+if(EMSCRIPTEN)
+    target_compile_definitions(ui PRIVATE "OP_UI_ASSETS_DIRECTORY=\"/assets/ui\"")
+else()
+    target_compile_definitions(ui PRIVATE
+        "OP_UI_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
+endif()

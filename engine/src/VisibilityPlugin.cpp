@@ -83,7 +83,7 @@ void check_visibility(entt::registry& registry)
 
 		for (auto [entity, visibilityClass] :
 			registry.view<VisibilityClass>
-				(entt::exclude<CustomVisibilityCheck>).each())
+				(entt::exclude<HasCustomVisibilityCheck>).each())
 		{
 			if (cameraLayers.anyOf(visibility::layers_of(registry, entity)))
 			{
@@ -151,7 +151,7 @@ bool is_hidden(entt::registry& registry, entt::entity entity)
 {
 	for (entt::entity current = entity; current != entt::null; )
 	{
-		if (registry.all_of<Hidden>(current))
+		if (registry.all_of<IsHidden>(current))
 		{
 			return true;
 		}

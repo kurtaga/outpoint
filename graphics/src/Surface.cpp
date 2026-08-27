@@ -75,7 +75,11 @@ void Surface::present() const
 {
 	OP_CHECK(isConfigured_ && "Surface not configured");
 
+#if !defined(__EMSCRIPTEN__)
+	// Web browser presents the canvas automatically
+	// once control returns to the event loop.
 	surface_.Present();
+#endif
 }
 
 } // namespace graphics

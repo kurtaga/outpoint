@@ -29,8 +29,13 @@ LocalTransform FlyCameraController::update(const LocalTransform& current,
 	const double yawRad = glm::radians(yawDeg);
 	const double pitchRad = glm::radians(pitchDeg);
 
-	const glm::dvec3 right{ std::cos(yawRad), 0.0, std::sin(yawRad) };
-	const glm::dvec3 forwardFlat{ std::sin(yawRad), 0.0, -std::cos(yawRad) };
+	// Yaw sweeps the horizontal plane, which is XY in this Z-up world. Spanning
+	// XZ instead puts WORLD_UP inside the plane yaw turns in, which leaves the
+	// basis neither orthogonal nor unit-length once pitch is also non-zero -
+	// and ViewPlugin inverts this basis by transposing it, so it must be
+	// orthonormal.
+	const glm::dvec3 right{ std::cos(yawRad), std::sin(yawRad), 0.0 };
+	const glm::dvec3 forwardFlat{ -std::sin(yawRad), std::cos(yawRad), 0.0 };
 	const glm::dvec3 forward =
 		forwardFlat * std::cos(pitchRad) + WORLD_UP * std::sin(pitchRad);
 	const glm::dvec3 up = glm::cross(right, forward);

@@ -6,15 +6,17 @@
 
 #include <GLFW/glfw3.h>
 
-#ifdef _WIN32
+#if defined(__EMSCRIPTEN__)
+#include <GLFW/emscripten_glfw3.h>
+#elif defined(_WIN32)
 #define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
 #elif defined(__APPLE__)
 // TODO
 #elif defined(__linux__)
 #define GLFW_EXPOSE_NATIVE_X11
-#endif
-
 #include <GLFW/glfw3native.h>
+#endif
 
 #include "platform/detail/GlfwInputMappings.hpp"
 #include "platform/detail/GlfwLifetime.hpp"
@@ -33,6 +35,11 @@ Window::Window(const WindowDescriptor& descriptor)
     	? GLFW_TRUE
     	: GLFW_FALSE);
 
+#if defined(__EMSCRIPTEN__)
+    canvasSelector_ = descriptor.canvasSelector;
+    emscripten::glfw3::SetNextWindowCanvasSelector(canvasSelector_.c_str());
+#endif
+
     window_ = glfwCreateWindow(
         static_cast<int>(width_),
         static_cast<int>(height_),
@@ -45,6 +52,10 @@ Window::Window(const WindowDescriptor& descriptor)
 
     glfwSetWindowUserPointer(window_, this);
     setupCallbacks();
+
+#if defined(__EMSCRIPTEN__)
+    emscripten::glfw3::MakeCanvasResizable(window_, "window");
+#endif
 }
 
 Window::~Window()
@@ -60,6 +71,9 @@ Window::~Window()
 Window::Window(Window&& other) noexcept
     : window_(other.window_), width_(other.width_),
     height_(other.height_), title_(std::move(other.title_))
+#if defined(__EMSCRIPTEN__)
+    , canvasSelector_(std::move(other.canvasSelector_))
+#endif
 {
     other.window_ = nullptr;
 
@@ -83,6 +97,9 @@ Window& Window::operator=(Window&& other) noexcept
         width_ = other.width_;
         height_ = other.height_;
         title_ = std::move(other.title_);
+#if defined(__EMSCRIPTEN__)
+        canvasSelector_ = std::move(other.canvasSelector_);
+#endif
 
         other.window_ = nullptr;
 
@@ -139,6 +156,8 @@ NativeWindowHandle Window::nativeHandle() const noexcept
 #elif defined(__APPLE__)
     // TODO
     return NativeWindowHandle{};
+#elif defined(__EMSCRIPTEN__)
+    return NativeWindowHandle{ .canvasSelector = canvasSelector_.c_str() };
 #elif defined(__linux__)
     return NativeWindowHandle{
         .display = glfwGetX11Display(),

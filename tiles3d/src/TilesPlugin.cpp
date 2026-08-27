@@ -22,7 +22,11 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumAsync/GunzipAssetAccessor.h>
 #include <CesiumAsync/IAssetAccessor.h>
+#if defined(__EMSCRIPTEN__)
+#include "tiles3d/detail/FetchAssetAccessor.hpp"
+#else
 #include <CesiumCurl/CurlAssetAccessor.h>
+#endif
 #include <CesiumGeometry/OrientedBoundingBox.h>
 
 #include "core/Assert.hpp"
@@ -315,6 +319,13 @@ void TilesPlugin::build(engine::Engine& engine)
 
 	fileSystem.mount("tiles3d", "/home/kurta/tilesets");
 
+	// HTTP transport: libcurl natively, Emscripten Fetch on the web.
+#if defined(__EMSCRIPTEN__)
+	auto httpAccessor = std::make_shared<FetchAssetAccessor>();
+#else
+	auto httpAccessor = std::make_shared<CesiumCurl::CurlAssetAccessor>();
+#endif
+
 	registry.ctx().emplace<CesiumTilesetServices>(
 		CesiumTilesetServices{
 			.asyncSystem = CesiumAsync::AsyncSystem(
@@ -322,8 +333,7 @@ void TilesPlugin::build(engine::Engine& engine)
 			// TODO: understand gunzip accessor.
 			.assetAccessor = std::make_shared<CesiumAsync::GunzipAssetAccessor>(
 				std::make_shared<FileSystemAssetAccessor>(
-					std::make_shared<CesiumCurl::CurlAssetAccessor>(),
-					fileSystem))
+					httpAccessor, fileSystem))
 		});
 
 	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets)

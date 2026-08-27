@@ -46,12 +46,12 @@ struct VisibilityClass
 // TODO: possibly rename to CustomCulled and system to cull.
 // Tag for the entity to be excluded from the cull system.
 // For example cesium-native already does its own internal culling.
-struct CustomVisibilityCheck
+struct HasCustomVisibilityCheck
 {
 };
 
 // TODO: properly propagate visibility or make it an opt-in.
-struct Hidden
+struct IsHidden
 {
 };
 

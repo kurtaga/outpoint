@@ -1,3 +1,5 @@
+find_package(glm CONFIG REQUIRED)
+
 add_library(math STATIC
     src/Ellipsoid.cpp
 )

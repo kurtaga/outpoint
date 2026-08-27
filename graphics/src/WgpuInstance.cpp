@@ -32,20 +32,24 @@ Surface WgpuInstance::createSurface(SurfaceWindowHandle handle)
 {
 	wgpu::SurfaceDescriptor desc{};
 
-#ifdef _WIN32
-	wgpu::SurfaceSourceWindowsHWND src{};
-	src.hwnd = handle.window;
-	src.hinstance = handle.display;
-	desc.nextInChain = &src;
+#if defined(_WIN32)
+	wgpu::SurfaceSourceWindowsHWND surfaceSource{};
+	surfaceSource.hwnd = handle.window;
+	surfaceSource.hinstance = handle.display;
+	desc.nextInChain = &surfaceSource;
 #elif defined(__linux__)
-	const wgpu::SurfaceSourceXlibWindow src{
+	const wgpu::SurfaceSourceXlibWindow surfaceSource{
 		wgpu::SurfaceSourceXlibWindow::Init{
 			.display = handle.display,
 			.window = reinterpret_cast<std::uint64_t>(handle.window)
 		}
 	};
-	
-	desc.nextInChain = &src;
+
+	desc.nextInChain = &surfaceSource;
+#elif defined(__EMSCRIPTEN__)
+	wgpu::EmscriptenSurfaceSourceCanvasHTMLSelector surfaceSource{};
+	surfaceSource.selector = handle.canvasSelector;
+	desc.nextInChain = &surfaceSource;
 #else
 	OP_CHECK(false && "Unsupported platform");
 #endif
@@ -53,7 +57,7 @@ Surface WgpuInstance::createSurface(SurfaceWindowHandle handle)
 	wgpu::Surface surface = instance_.CreateSurface(&desc);
 	OP_CHECK(surface && "Failed to create Wgpu surface");
 
-	OP_LOG_INFO("created Wgpu surface for window ({})", handle.window);
+	OP_LOG_INFO("created Wgpu surface");
 
 	return Surface(std::move(surface));
 }
@@ -92,6 +96,10 @@ void WgpuInstance::await(wgpu::Future future) const
 	// NOTE: second parameter is timeout in nanoseconds (UINT64_MAX ~584 years).
 	// This non-zero timeout needs the wgpu::InstanceFeatureName::TimedWaitAny
 	// required feature, which may be unavailable on Emscripten/web builds.
+	// FIXME: for this to work with Emscripten we use Asyncify
+	// which apparently increases binary size by a lot.
+	// Also Asyncify requires new WASM exceptions to be disables
+	// but cesium-native requires them to be enabled.
 	wgpu::WaitStatus status = instance_.WaitAny(future, UINT64_MAX);
 
 	OP_CHECK(status == wgpu::WaitStatus::Success &&

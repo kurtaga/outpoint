@@ -21,10 +21,18 @@ vcpkg_from_github(
 # warning-as-error, but compiling with clang can produce a spew of
 # errors
 
+# cesium-native auto-detects wasm only when the toolchain file is literally
+# Emscripten.cmake; under vcpkg it's vcpkg.cmake, so we set it explicitly.
+set(CESIUM_WASM_OPTIONS "")
+if(VCPKG_TARGET_IS_EMSCRIPTEN)
+    set(CESIUM_WASM_OPTIONS -DCESIUM_TARGET_WASM=ON)
+endif()
+
 vcpkg_cmake_configure(
         SOURCE_PATH "${SOURCE_PATH}"
         OPTIONS
         -DCESIUM_USE_EZVCPKG=OFF
+        ${CESIUM_WASM_OPTIONS}
         --compile-no-warning-as-error
 )
 

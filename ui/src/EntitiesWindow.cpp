@@ -200,16 +200,16 @@ void render_entity_row(entt::registry& registry, entt::entity entity,
 	ImGui::TableNextColumn();
 	if (kind.hideable)
 	{
-		const bool hidden = registry.all_of<engine::Hidden>(entity);
+		const bool hidden = registry.all_of<engine::IsHidden>(entity);
 		if (icon_toggle("##vis", !hidden, ICON_LC_EYE))
 		{
 			if (hidden)
 			{
-				registry.remove<engine::Hidden>(entity);
+				registry.remove<engine::IsHidden>(entity);
 			}
 			else
 			{
-				registry.emplace<engine::Hidden>(entity);
+				registry.emplace<engine::IsHidden>(entity);
 			}
 		}
 	}

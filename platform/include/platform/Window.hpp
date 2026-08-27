@@ -25,6 +25,8 @@ struct NativeWindowHandle
 #elif defined(__linux__)
     void* display;
     unsigned long window;
+#elif defined(__EMSCRIPTEN__)
+	const char* canvasSelector;
 #endif
 };
 struct ResizedEvent
@@ -84,6 +86,10 @@ struct WindowDescriptor
     std::string title = "";
 
     bool isResizable = true;
+
+#if defined(__EMSCRIPTEN__)
+    std::string canvasSelector = "#canvas";
+#endif
 };
 
 class Window
@@ -141,6 +147,10 @@ private:
     std::uint32_t width_ = 1280;
     std::uint32_t height_ = 720;
     std::string title_;
+
+#if defined(__EMSCRIPTEN__)
+    std::string canvasSelector_;
+#endif
 
     std::vector<WindowEvent> events_;
 };

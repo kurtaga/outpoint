@@ -17,23 +17,21 @@
         "CMAKE_CXX_COMPILER": "clang++",
         "VCPKG_TARGET_TRIPLET": "x64-linux",
         "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "VCPKG_OVERLAY_PORTS": "${sourceDir}/vcpkg-overlays"
+        "OP_ENABLE_TRACY": "OFF"
       }
     },
     {
       "name": "linux-clang-debug",
       "inherits": "linux-clang-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "OP_ENABLE_TRACY": "OFF"
+        "CMAKE_BUILD_TYPE": "Debug"
       }
     },
     {
       "name": "linux-clang-release",
       "inherits": "linux-clang-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Release",
-        "OP_ENABLE_TRACY": "OFF"
+        "CMAKE_BUILD_TYPE": "Release"
       }
     },
     {
@@ -42,6 +40,31 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "OP_ENABLE_TRACY": "ON"
+      }
+    },
+    {
+      "name": "wasm-emscripten-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "VCPKG_TARGET_TRIPLET": "wasm32-emscripten-mt",
+        "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+        "VCPKG_INSTALL_OPTIONS": "--allow-unsupported",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "CMAKE_CXX_SCAN_FOR_MODULES": "OFF",
+        "CMAKE_C_FLAGS": "-pthread -msimd128 -mnontrapping-fptoint -mbulk-memory -fwasm-exceptions -sSUPPORT_LONGJMP=wasm",
+        "CMAKE_CXX_FLAGS": "-pthread -msimd128 -mnontrapping-fptoint -mbulk-memory -fwasm-exceptions -sSUPPORT_LONGJMP=wasm",
+        "CMAKE_EXE_LINKER_FLAGS": "-pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -sPTHREAD_POOL_SIZE=4 -sEXIT_RUNTIME=0 -sALLOW_MEMORY_GROWTH=1 -sASSERTIONS=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=65536",
+        "OP_ENABLE_TRACY": "OFF"
+      }
+    },
+    {
+      "name": "wasm-emscripten-debug",
+      "inherits": "wasm-emscripten-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
       }
     }
   ],
@@ -58,6 +81,10 @@
     {
       "name": "linux-clang-profile",
       "configurePreset": "linux-clang-profile"
+    },
+    {
+      "name": "wasm-emscripten-debug",
+      "configurePreset": "wasm-emscripten-debug"
     }
   ]
 }

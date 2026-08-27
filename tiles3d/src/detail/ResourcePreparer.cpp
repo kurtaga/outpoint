@@ -122,7 +122,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 				const entt::entity primitiveEntity = registry_.create();
 				// Cesium owns tile visibility.
 				// Make this entity opt out of the engine's culling.
-				registry_.emplace<engine::CustomVisibilityCheck>(
+				registry_.emplace<engine::HasCustomVisibilityCheck>(
 					primitiveEntity);
 				registry_.emplace<engine::LocalTransform>(primitiveEntity,
 					engine::LocalTransform{ nodeTransform });

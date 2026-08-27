@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -12,10 +13,14 @@ class Device;
 // Platform-agnostic window handle for surface creation.
 struct SurfaceWindowHandle
 {
+#if !defined(__EMSCRIPTEN__)
 	// HWND on Windows, NSWindow* on macOS, etc.
 	void* window = nullptr;
 	// HINSTANCE on Windows, nullptr on macOS.
 	void* display = nullptr;
+#else
+	const char* canvasSelector = nullptr;
+#endif
 };
 
 // Input to the Surface::configure method.
@@ -26,7 +31,7 @@ struct SurfaceConfig
 	// TODO: query surface capabilities and pick the supported format.
 	wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
 	// TODO: query surface-supported present modes rather than hard-coding
-	// (only Fifo is guaranteed available; prefer Mailbox when present).
+	// (only Fifo is guaranteed available, prefer Mailbox when present).
 	wgpu::PresentMode presentMode = wgpu::PresentMode::Fifo;
 
 	bool operator==(const SurfaceConfig&) const = default;
@@ -37,7 +42,7 @@ class Surface
 {
 public:
 	explicit Surface(wgpu::Surface surface)
-		: surface_(surface)
+		: surface_(std::move(surface))
 	{
 	}
 

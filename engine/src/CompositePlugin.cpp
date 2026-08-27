@@ -15,6 +15,7 @@
 #include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
+#include "engine/InputPlugin.hpp"
 #include "engine/Type.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/GpuProfiler.hpp"
@@ -88,6 +89,29 @@ void resolve_pixel_viewport(entt::registry& registry)
 				static_cast<float>(windowHeight) *
 				composite.normalizedViewport.height),
 		};
+	}
+}
+
+void resolve_focus(entt::registry& registry)
+{
+	const MouseMotion& mouseMotion = registry.ctx().get<MouseMotion>();
+
+	for (auto [entity, camera, composite, rendersTo] :
+		registry.view<Camera, Composite, Relation<RendersTo>>().each())
+	{
+		const auto* window = registry.try_get<Window>(rendersTo);
+
+		const bool isFocused = window != nullptr && window->isFocused &&
+			camera.pixelViewport.contains(mouseMotion.x, mouseMotion.y);
+
+		if (isFocused)
+		{
+			registry.emplace_or_replace<IsInputFocused>(entity);
+		}
+		else
+		{
+			registry.remove<IsInputFocused>(entity);
+		}
 	}
 }
 
@@ -241,6 +265,11 @@ void CompositePlugin::build(Engine& engine)
 	});
 
 	OP_ADD_SYSTEM(Main, PreUpdate, resolve_pixel_viewport);
+
+	if (engine.hasPlugin<InputPlugin>())
+	{
+		OP_ADD_SYSTEM(Main, PreUpdate, resolve_focus);
+	}
 
 	// Extract, so that draw_blit can query only
 	// views with Composite component.

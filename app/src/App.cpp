@@ -1,5 +1,9 @@
 #include "app/App.hpp"
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #include "core/Log.hpp"
 #include "core/Assert.hpp"
 #include "platform/Window.hpp"
@@ -275,24 +279,69 @@ void setup_scene(entt::registry& registry)
 	// 	.maximumScreenSpaceError = 8.0,
 	// });
 
+#if not defined(__EMSCRIPTEN__)
 	registry.emplace<tiles3d::Tileset>(tileset2,
 	  tiles3d::Tileset{
 		.source = std::string{"tiles3d://ljubljana/tileset.json"},
 	});
-
+#endif
 
 	// Each camera frames its own tileset: primary → splats, the other two →
 	// points, so one can be orbited away to look at the other's frustum.
 	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset });
 	// registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
 	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
+
+	// Second window: raw compositing, no UI. Two cameras stacked top/bottom via
+	// Composite viewports, so the CompositePlugin input-focus path
+	// (resolve_input_focus) can be tested — only the half under the cursor
+	// should drive its camera.
+	// const entt::entity splitWindow = registry.create();
+	// registry.emplace<WindowDescriptor>(splitWindow, WindowDescriptor{
+	// 	.width = 1280,
+	// 	.height = 800,
+	// 	.title = "Outpoint Splitscreen",
+	// 	.clearColor = math::Color::fromHex(0x0A0A0B),
+	// });
+	//
+	// const auto make_split_camera = [&](const math::Rectangle<float>& viewport,
+	// 	entt::entity framedTileset)
+	// {
+	// 	const entt::entity camera = registry.create();
+	// 	registry.emplace<Camera>(camera,
+	// 		Camera{ .clearColor = math::Color::fromHex(0x111113) });
+	// 	registry.emplace<ActiveCamera>(camera);
+	// 	registry.emplace<PerspectiveProjection>(camera);
+	// 	registry.emplace<LocalTransform>(camera);
+	// 	registry.emplace<Relation<RendersTo>>(camera, splitWindow);
+	// 	registry.emplace<Composite>(camera,
+	// 		Composite{ .normalizedViewport = viewport });
+	// 	registry.emplace<GlobeCameraController>(camera);
+	// 	registry.emplace<EdlSettings>(camera);
+	// 	registry.emplace<PointCloudSettings>(camera, PointCloudSettings{
+	// 		.kernel = { .shape = PointKernelShape::Square },
+	// 		.interpolation = SurfaceInterpolation{} });
+	// 	registry.emplace<GaussianSplatSettings>(camera);
+	// 	registry.emplace<FramesTileset>(camera, FramesTileset{ framedTileset });
+	// };
+	//
+	// // Top half frames the splats, bottom half the points.
+	// make_split_camera(math::Rectangle<float>{ 0.0f, 0.0f, 1.0f, 0.5f }, tileset);
+	// make_split_camera(math::Rectangle<float>{ 0.0f, 0.5f, 1.0f, 0.5f }, tileset2);
 }
 
 } // anonymous namespace
 
 void App::run()
 {
+#ifdef __EMSCRIPTEN__
+	// Heap-allocated so it outlives run(): on the web engine.run() hands the
+	// frame loop to the browser and unwinds this stack frame, so a stack-local
+	// Engine would be destroyed mid-loop. Process-lifetime; not deleted.
+	Engine& engine = *new Engine{};
+#else
 	Engine engine;
+#endif
 
 	engine.addPlugin(MainPlugin{});
 	engine.addPlugin(ThreadPoolPlugin{ 4 });
@@ -304,10 +353,22 @@ void App::run()
 	engine.addPlugin(HierarchyPlugin{});
 	engine.addPlugin(TransformPlugin{});
 	engine.addPlugin(PlatformPlugin{});
+#ifdef __EMSCRIPTEN__
+	// Size the window to the browser viewport so the canvas fills the page,
+	// and GLFW/the surface use matching dimensions (so input maps correctly).
+	const std::uint32_t windowWidth =
+		static_cast<std::uint32_t>(emscripten_run_script_int("window.innerWidth"));
+	const std::uint32_t windowHeight =
+		static_cast<std::uint32_t>(emscripten_run_script_int("window.innerHeight"));
+#else
+	const std::uint32_t windowWidth = 1600;
+	const std::uint32_t windowHeight = 800;
+#endif
+
 	engine.addPlugin(WindowPlugin{
 		.primaryWindowDescriptor = WindowDescriptor{
-			.width = 1600,
-			.height = 800,
+			.width = windowWidth,
+			.height = windowHeight,
 			.title = "Outpoint Gaussian Splat",
 			.clearColor = math::Color::fromHex(0x0A0A0B) // ui dark black
 		},

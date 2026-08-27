@@ -5,6 +5,10 @@
 #include <string>
 #include <tracy/Tracy.hpp>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
 #include "engine/World.hpp"
@@ -172,30 +176,44 @@ public:
 
 		isRunning_ = true;
 
-		// The first world added (Main) is the source
-		// other worlds extract from.
-		World& source = worlds_.at(worldOrder_.front());
-
-		// Main loop.
 		OP_LOG_DEBUG("main loop running");
+
+#ifdef __EMSCRIPTEN__
+		// TODO: understand better.
+		// Research if we need to swap last parameter to false.
+		emscripten_set_main_loop_arg(
+			[](void* self) { static_cast<Engine*>(self)->update(); },
+			this, 0, true);
+#else
 		while (isRunning_)
 		{
-			source.update();
-
-			for (std::size_t i = 1; i < worldOrder_.size(); i++)
-			{
-				World& target = worlds_.at(worldOrder_[i]);
-
-				target.update();
-			}
-
-			FrameMark; // Tracy
+			update();
 		}
+#endif
+	}
+
+	void update()
+	{
+		// The first world added (usually Main)
+		// is the source other worlds extract from.
+		worlds_.at(worldOrder_.front()).update();
+
+		for (std::size_t i = 1; i < worldOrder_.size(); i++)
+		{
+			worlds_.at(worldOrder_[i]).update();
+		}
+
+		FrameMark; // Tracy instrumenation
 	}
 
 	void stop()
 	{
 		isRunning_ = false;
+
+#ifdef __EMSCRIPTEN__
+		// The registered callback must be cancelled explicitly.
+		emscripten_cancel_main_loop();
+#endif
 
 		OP_LOG_DEBUG("main loop stopped");
 	}

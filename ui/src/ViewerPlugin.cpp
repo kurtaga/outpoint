@@ -53,9 +53,22 @@ void build_viewers(entt::registry& registry)
 			registry.view<Viewer, engine::Camera,
 				engine::Relation<engine::RendersTo>>().each())
 		{
-			if (rendersTo.target != window || !viewer.isOpen)
+			if (rendersTo.target != window)
 			{
-				continue; // another window's camera, or this viewer is closed
+				continue; // another window's camera
+			}
+			if (!viewer.isOpen)
+			{
+				// A closed viewer neither renders nor holds input focus.
+				registry.remove<engine::ActiveCamera>(entity);
+				registry.remove<engine::IsInputFocused>(entity);
+				continue;
+			}
+
+			// An open viewer renders its camera.
+			if (!registry.all_of<engine::ActiveCamera>(entity))
+			{
+				registry.emplace<engine::ActiveCamera>(entity);
 			}
 
 			const std::string name = ICON_LC_VIDEO " " + viewer.title +
@@ -73,6 +86,8 @@ void build_viewers(entt::registry& registry)
 				ImGuiWindowFlags_NoScrollWithMouse);
 			ImGui::PopStyleVar();
 
+			bool hovered = false;
+
 			const ImVec2 availableRegion = ImGui::GetContentRegionAvail();
 			const ImVec2 cursorPosition = ImGui::GetCursorScreenPos();
 			if (availableRegion.x > 0.0f && availableRegion.y > 0.0f)
@@ -89,15 +104,27 @@ void build_viewers(entt::registry& registry)
 				{
 					ImGui::Image(encode_viewer_texture(renderEntity->entity),
 						availableRegion);
-					overImage |= ImGui::IsItemHovered();
+					hovered = ImGui::IsItemHovered();
 				}
 			}
+
+			// The hovered viewport owns input this frame; controllers read
+			// engine::IsInputFocused, so only this viewer's camera responds.
+			if (hovered)
+			{
+				registry.emplace_or_replace<engine::IsInputFocused>(entity);
+			}
+			else
+			{
+				registry.remove<engine::IsInputFocused>(entity);
+			}
+			overImage |= hovered;
 
 			ImGui::End();
 		}
 
-		registry.emplace_or_replace<engine::InputCaptured>(window,
-			engine::InputCaptured{
+		registry.emplace_or_replace<engine::IsInputCaptured>(window,
+			engine::IsInputCaptured{
 				.isMouseCaptured = io.WantCaptureMouse && !overImage,
 				.isKeyboardCaptured = io.WantCaptureKeyboard,
 			});

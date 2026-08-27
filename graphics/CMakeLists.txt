@@ -1,4 +1,4 @@
-add_library(graphics STATIC
+  add_library(graphics STATIC
     src/WgpuInstance.cpp
     src/Surface.cpp
     src/Device.cpp
@@ -12,9 +12,8 @@ add_library(graphics STATIC
 
 target_include_directories(graphics PUBLIC include)
 
+find_package(Dawn CONFIG REQUIRED)
 find_package(offset-allocator CONFIG REQUIRED)
 
-# Explicitly also list core (even though it would propagate through math).
-# Don't rely on transitive propagation just because it "happens to work".
-target_link_libraries(graphics PUBLIC core math dawn::webgpu_dawn
+target_link_libraries(graphics PUBLIC core dawn::webgpu_dawn
  offset-allocator::offset-allocator)
