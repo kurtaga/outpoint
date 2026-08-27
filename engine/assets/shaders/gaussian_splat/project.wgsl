@@ -101,8 +101,7 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
     // it into view space. Mirrors the point cloud kernel.
     let worldPosition =
         (object.localToWorldLinear * vec4f(gaussian.position, 1.0)).xyz +
-        relative_translation(object.translationHigh, object.translationLow,
-            view.translationHigh, view.translationLow);
+        high_low_vec3_subtract(object.translation, view.translation);
     let viewPosition =
         (view.worldToViewLinear * vec4f(worldPosition, 1.0)).xyz;
 

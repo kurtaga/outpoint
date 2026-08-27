@@ -12,7 +12,6 @@
 #include "engine/Engine.hpp"
 #include "engine/Type.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "math/DoubleFloat.hpp"
 
 namespace engine
 {
@@ -30,16 +29,13 @@ void prepare_view_buffers(entt::registry& registry)
 			registry.get_or_emplace<graphics::ValueBuffer<ViewGpu>>(
 				entity, graphics::ValueBufferDescriptor{ .label = "view" });
 
-		const math::DoubleFloat<3> encodedPosition{ view.position };
-
 		const glm::mat3 inverseRotation =
 			glm::transpose(view.viewRotationToWorld);
 
 		glm::mat4 worldToViewLinearMatrix{ inverseRotation };
 
 		valueBuffer.set(ViewGpu{
-			.translationHigh = encodedPosition.high,
-			.translationLow = encodedPosition.low,
+			.translation = HighLowVec3Gpu{ view.position },
 			.worldToViewLinear = worldToViewLinearMatrix,
 			.viewToClip = view.viewToClip,
 			.forward = view.viewRotationToWorld[2] * -1.0f,

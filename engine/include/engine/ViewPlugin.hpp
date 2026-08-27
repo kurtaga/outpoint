@@ -11,6 +11,7 @@
 #include "graphics/Descriptors.hpp"
 #include "graphics/TextureCache.hpp"
 #include "engine/Type.hpp"
+#include "engine/HighLowVec3Gpu.hpp"
 
 namespace engine
 {
@@ -34,10 +35,7 @@ struct View
 // GPU uniform data for a view (std140 layout).
 struct alignas(16) ViewGpu
 {
-	glm::vec3 translationHigh{ 0.0f };
-	float _pad0 = 0.0f;
-	glm::vec3 translationLow{ 0.0f };
-	float _pad1 = 0.0f;
+	HighLowVec3Gpu translation;
 
 	// NOTE: glm::mat3's columns are 12-byte,
 	// but WGSL pads every vec3 to 16 bytes.

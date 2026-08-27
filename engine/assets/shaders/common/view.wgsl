@@ -1,8 +1,7 @@
-  struct View {
-    translationHigh: vec3f,
-    _pad0: f32,
-    translationLow: vec3f,
-    _pad1: f32,
+#include "engine://shaders/common/high_low_vec3.wgsl"
+
+struct View {
+    translation: HighLowVec3,
 
     worldToViewLinear: mat4x4f, // rotation only view matrix
     viewToClip: mat4x4f, // projection matrix

@@ -19,8 +19,7 @@ fn kernel_vertex_position(view: View, object: Object, localPosition: vec3f,
     kernelDistanceSizeGrowth: f32) -> vec4f {
     let centerPosition =
         (object.localToWorldLinear * vec4f(localPosition, 1.0)).xyz +
-        relative_translation(object.translationHigh, object.translationLow,
-            view.translationHigh, view.translationLow);
+        high_low_vec3_subtract(object.translation, view.translation);
 
     let kernelNormal = -view.forward;
     let kernelRight = normalize(cross(view.up, kernelNormal));
