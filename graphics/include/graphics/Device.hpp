@@ -22,6 +22,10 @@ struct DeviceDescriptor
 	std::vector<wgpu::FeatureName> requiredFeatures;
 	// Enabled only when the adapter supports them.
 	std::vector<wgpu::FeatureName> optionalFeatures;
+	// Internal Dawn toggles, unlike features,
+	// they are not part of the WebGPU specification.
+	std::vector<const char*> enabledDawnToggles;
+	std::vector<const char*> disabledDawnToggles;
 };
 
 class Device
@@ -72,8 +76,11 @@ public:
 
 	// Create encoder to record GPU commands.
 	// Call encoder.finish() to get CommandBuffer, then Device::submit.
+	// profiler (borrowed, may be null) is stamped into the encoder so its passes
+	// can place GPU zones on Tracy's timeline.
 	[[nodiscard]] CommandEncoder createCommandEncoder(
-		wgpu::CommandEncoderDescriptor descriptor) const;
+		wgpu::CommandEncoderDescriptor descriptor,
+		TracyWgpuProfiler* profiler = nullptr) const;
 
 	void writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
 		std::span<const std::byte> data);

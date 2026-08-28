@@ -200,9 +200,9 @@ wgpu::QuerySet Device::createQuerySet(
 }
 
 CommandEncoder Device::createCommandEncoder(
-	wgpu::CommandEncoderDescriptor descriptor) const
+	wgpu::CommandEncoderDescriptor descriptor, TracyWgpuProfiler* profiler) const
 {
-	return CommandEncoder{ device_.CreateCommandEncoder(&descriptor) };
+	return CommandEncoder{ device_.CreateCommandEncoder(&descriptor), profiler };
 }
 
 void Device::writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
@@ -269,7 +269,14 @@ void Device::requestDevice(WgpuInstance& instance,
 		}
 	}
 
+	wgpu::DawnTogglesDescriptor dawnToggles{};
+	dawnToggles.enabledToggleCount = descriptor.enabledDawnToggles.size();
+	dawnToggles.enabledToggles = descriptor.enabledDawnToggles.data();
+	dawnToggles.disabledToggleCount = descriptor.disabledDawnToggles.size();
+	dawnToggles.disabledToggles = descriptor.disabledDawnToggles.data();
+
 	wgpu::DeviceDescriptor wgpuDescriptor{ wgpu::DeviceDescriptor::Init{
+		.nextInChain = &dawnToggles,
 		.requiredFeatureCount = features.size(),
 		.requiredFeatures = features.data(),
 		.requiredLimits = &adapterLimits

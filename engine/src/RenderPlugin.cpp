@@ -10,7 +10,7 @@
 #include "graphics/TextureCache.hpp"
 #include "graphics/ShaderSource.hpp"
 #include "graphics/ShaderSourcePreprocessor.hpp"
-#include "graphics/GpuProfiler.hpp"
+#include "graphics/TracyWgpuProfiler.hpp"
 #include "engine/Engine.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/MainPlugin.hpp"
@@ -42,37 +42,24 @@ void process_wgpu_events(entt::registry& registry)
 
 void begin_draw(entt::registry& registry)
 {
-	auto& draw = registry.ctx().get<DrawContext>();
-
-	draw.encoder = registry.ctx().get<graphics::Device>()
-		.createCommandEncoder({ .label = "draw" });
-	draw.profiler = registry.ctx().find<graphics::GpuProfiler>();
-	draw.drawFrameCount++;
-
-	if (draw.profiler)
-	{
-		draw.profiler->beginFrame();
-	}
+	registry.ctx().get<graphics::CommandEncoder>() =
+		registry.ctx().get<graphics::Device>()
+			.createCommandEncoder({ .label = "frame" },
+				registry.ctx().find<graphics::TracyWgpuProfiler>());
+	registry.ctx().get<RenderFrameCount>().value++;
 }
 
 void end_draw(entt::registry& registry)
 {
-	auto& draw = registry.ctx().get<DrawContext>();
+	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 
-	// Resolve timestamps into the encoder before it is finished.
-	if (draw.profiler)
-	{
-		draw.profiler->resolveTimestamps(draw.encoder);
-	}
-
-	wgpu::CommandBuffer commands = draw.encoder.finish({ .label = "draw" });
+	wgpu::CommandBuffer commands = encoder.finish({ .label = "frame" });
 
 	registry.ctx().get<graphics::Device>().submit({ &commands, 1 });
 
-	if (draw.profiler)
+	if (auto* profiler = registry.ctx().find<graphics::TracyWgpuProfiler>())
 	{
-		draw.profiler->finishFrame(
-			[](std::span<const graphics::PassTiming>) {});
+		profiler->collect();
 	}
 }
 
@@ -129,15 +116,17 @@ void RenderPlugin::build(Engine& engine)
 	// while multi GPU environments could cause issues.
 	// TODO: each plugin should opt in the requirements it needs,
 	// instead of it being centralized and hardcoded like it is now.
-	// TODO: profiling requires quantization toggle off as well,
-	// which introduces security risks (but its profile-only-build anyway?).
+	graphics::DeviceDescriptor deviceDescriptor{
+		// Subgroups required by GaussianSplattingPlugin.
+		.requiredFeatures = { wgpu::FeatureName::Subgroups },
+	};
+
+#if defined OP_ENABLE_TRACY
+	graphics::TracyWgpuProfiler::configureDevice(deviceDescriptor);
+#endif
+
 	auto& device = engine.registry<Render>().ctx()
-		.emplace<graphics::Device>(wgpuInstance, graphics::DeviceDescriptor{
-			// Subgroups required by GaussianSplattingPlugin.
-			.requiredFeatures = { wgpu::FeatureName::Subgroups },
-			// TimestampQuery is used by GpuProfiler when GPU timing is driven.
-			.optionalFeatures = { wgpu::FeatureName::TimestampQuery },
-		});
+		.emplace<graphics::Device>(wgpuInstance, deviceDescriptor);
 
 	// NOTE: ShaderSource assets must live in Main world,
 	// as accessing core::FileSystem from both Main and Render world
@@ -157,11 +146,13 @@ void RenderPlugin::build(Engine& engine)
 
 	engine.registry<Render>().ctx().emplace<graphics::TextureCache>(device);
 
-#ifdef OP_ENABLE_TRACY
-		engine.registry<Render>().ctx().emplace<graphics::GpuProfiler>(device);
+#if defined OP_ENABLE_TRACY
+	engine.registry<Render>().ctx()
+		.emplace<graphics::TracyWgpuProfiler>(wgpuInstance, device);
 #endif
 
-	engine.registry<Render>().ctx().emplace<DrawContext>();
+	engine.registry<Render>().ctx().emplace<graphics::CommandEncoder>();
+	engine.registry<Render>().ctx().emplace<RenderFrameCount>();
 
 	OP_ADD_SYSTEM(Render, Extract, extract_shaders);
 

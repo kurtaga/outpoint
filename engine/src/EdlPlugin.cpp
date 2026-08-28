@@ -15,7 +15,6 @@
 #include "engine/ViewPlugin.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/ValueBuffer.hpp"
-#include "graphics/GpuProfiler.hpp"
 #include "graphics/PipelineCache.hpp"
 
 namespace engine
@@ -158,13 +157,13 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 
 void draw(entt::registry& registry)
 {
-	auto& draw = registry.ctx().get<DrawContext>();
+	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	for (auto [entity, colorTargets, edlViewBindGroup] :
 		registry.view<ViewColorTargets, EdlViewBindGroup>().each())
 	{
-		wgpu::RenderPassEncoder pass = draw.beginProfiledRenderPass({
+		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "edl",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
@@ -179,13 +178,13 @@ void draw(entt::registry& registry)
 		const wgpu::RenderPipeline pipeline =
 			*pipelineCache.load(specialize_edl_pipeline(registry));
 
-		pass.SetPipeline(pipeline);
+		pass.encoder.SetPipeline(pipeline);
 
-		pass.SetBindGroup(0, edlViewBindGroup.bindGroup);
+		pass.encoder.SetBindGroup(0, edlViewBindGroup.bindGroup);
 
-		pass.Draw(3);
+		pass.encoder.Draw(3);
 
-		pass.End();
+		pass.encoder.End();
 	}
 }
 

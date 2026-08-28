@@ -14,15 +14,7 @@
     "dawn",
     "cesium-native",
     "offset-allocator",
-    {
-      "name": "tracy",
-      "features": [ "gui-tools", "cli-tools" ],
-      "platform": "!wasm32"
-    },
-    {
-      "name": "tracy",
-      "platform": "wasm32"
-    },
+    "tracy",
     {
       "name": "imgui",
       "features": [

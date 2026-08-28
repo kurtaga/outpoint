@@ -6,7 +6,7 @@
 #include "core/Assert.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
-#include "engine/DrawContext.hpp"
+#include "graphics/CommandEncoder.hpp"
 #include "engine/RenderPlugin.hpp"
 
 namespace engine::radix
@@ -349,7 +349,7 @@ void prepare_bind_groups(graphics::Device& device,
 	}
 }
 
-void sort(DrawContext& draw,
+void sort(graphics::CommandEncoder& encoder,
 	graphics::PipelineCache& pipelineCache,
 	const RadixSortResources& resources, std::uint32_t bitCount)
 {
@@ -360,7 +360,7 @@ void sort(DrawContext& draw,
 	OP_CHECK(bitCount % 8 == 0 && bitCount > 0 && bitCount <= 32 &&
 		"bitCount must be 8, 16, 24 or 32");
 
-	wgpu::ComputePassEncoder passEncoder = draw.beginProfiledComputePass({
+	graphics::ComputePass sortPass = encoder.beginComputePass({
 		.label = "radix_sort",
 	});
 
@@ -373,46 +373,46 @@ void sort(DrawContext& draw,
 		const std::uint32_t currentBit = pass * 4;
 		const bool even = pass % 2 == 0;
 
-		passEncoder.SetPipeline(*pipelineCache.load(
+		sortPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_histogram_pipeline(currentBit)));
-		passEncoder.SetBindGroup(0, even
+		sortPass.encoder.SetBindGroup(0, even
 			? resources.histogramBindGroupA
 			: resources.histogramBindGroupB);
-		passEncoder.DispatchWorkgroups(resources.workgroupCount, 1, 1);
+		sortPass.encoder.DispatchWorkgroups(resources.workgroupCount, 1, 1);
 
 		// Exclusive scan of blockSums in place: digit-major counts become
 		// each (digit, block)'s global start offset.
-		passEncoder.SetPipeline(*pipelineCache.load(
+		sortPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_reduce_downsweep_pipeline()));
 		for (const RadixSortScanLevel& scanLevel : resources.scanLevels)
 		{
-			passEncoder.SetBindGroup(0, scanLevel.bindGroup);
-			passEncoder.DispatchWorkgroups(scanLevel.workgroupCount, 1, 1);
+			sortPass.encoder.SetBindGroup(0, scanLevel.bindGroup);
+			sortPass.encoder.DispatchWorkgroups(scanLevel.workgroupCount, 1, 1);
 		}
 
-		passEncoder.SetPipeline(*pipelineCache.load(
+		sortPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_add_block_sums_pipeline()));
 		// NOTE: "-- >" is known as the goes-to operator.
 		for (std::size_t i = resources.scanLevels.size() - 1; i-- > 0;)
 		{
 			const RadixSortScanLevel& scanLevel = resources.scanLevels[i];
-			passEncoder.SetBindGroup(0, scanLevel.bindGroup);
-			passEncoder.DispatchWorkgroups(scanLevel.workgroupCount, 1, 1);
+			sortPass.encoder.SetBindGroup(0, scanLevel.bindGroup);
+			sortPass.encoder.DispatchWorkgroups(scanLevel.workgroupCount, 1, 1);
 		}
 
 		// TODO: last pass could skip the key write (isLastPass) once only
 		// values are consumed downstream; kept off so the sorted keys can be
 		// verified.
-		passEncoder.SetPipeline(*pipelineCache.load(
+		sortPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_scatter_pipeline(currentBit,
 				/*isFirstPass=*/pass == 0, /*isLastPass=*/false)));
-		passEncoder.SetBindGroup(0, even
+		sortPass.encoder.SetBindGroup(0, even
 			? resources.scatterBindGroupA
 			: resources.scatterBindGroupB);
-		passEncoder.DispatchWorkgroups(resources.workgroupCount, 1, 1);
+		sortPass.encoder.DispatchWorkgroups(resources.workgroupCount, 1, 1);
 	}
 
-	passEncoder.End();
+	sortPass.encoder.End();
 }
 
 } // namespace engine::radix

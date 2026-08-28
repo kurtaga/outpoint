@@ -5,22 +5,39 @@
 #include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
+#include <tracy/TracyWebGPU.hpp>
 
 namespace graphics
 {
+
+class TracyWgpuProfiler;
 
 struct RenderPassDescriptor
 {
 	std::string_view label;
 	std::initializer_list<wgpu::RenderPassColorAttachment> colorAttachments;
 	std::optional<wgpu::RenderPassDepthStencilAttachment> depthAttachment;
-	std::optional<wgpu::PassTimestampWrites> timestampWrites;
+};
+
+struct RenderPass
+{
+#if defined OP_ENABLE_TRACY
+	tracy::WebGPUZoneScope zone;
+#endif
+	wgpu::RenderPassEncoder encoder;
 };
 
 struct ComputePassDescriptor
 {
 	std::string_view label;
-	std::optional<wgpu::PassTimestampWrites> timestampWrites;
+};
+
+struct ComputePass
+{
+#if defined OP_ENABLE_TRACY
+	tracy::WebGPUZoneScope zone;
+#endif
+	wgpu::ComputePassEncoder encoder;
 };
 
 class CommandEncoder
@@ -28,15 +45,16 @@ class CommandEncoder
 public:
 	CommandEncoder() = default;
 	
-	explicit CommandEncoder(wgpu::CommandEncoder commandEncoder);
+	explicit CommandEncoder(wgpu::CommandEncoder commandEncoder,
+		TracyWgpuProfiler* profiler = nullptr);
 
 	explicit operator wgpu::CommandEncoder&() noexcept
 		{ return commandEncoder_; }
 
-	[[nodiscard]] wgpu::RenderPassEncoder beginRenderPass(
+	[[nodiscard]] RenderPass beginRenderPass(
 		const RenderPassDescriptor& descriptor);
 
-	[[nodiscard]] wgpu::ComputePassEncoder beginComputePass(
+	[[nodiscard]] ComputePass beginComputePass(
 		const ComputePassDescriptor& descriptor);
 
 	void copyBuffer(wgpu::Buffer source, std::uint64_t sourceOffsetBytes,
@@ -53,6 +71,7 @@ public:
 
 private:
 	wgpu::CommandEncoder commandEncoder_;
+	TracyWgpuProfiler* profiler_ = nullptr;
 };
 
 } // namespace graphics

@@ -11,7 +11,6 @@
 
 #include "core/Assets.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/GpuProfiler.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/ValueBuffer.hpp"
 #include "engine/Engine.hpp"
@@ -490,7 +489,7 @@ void draw_points(entt::registry& registry,
 
 void draw_nearest(entt::registry& registry)
 {
-	auto& draw = registry.ctx().get<DrawContext>();
+	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 
 	for (auto [entity, pointCloudViewBindGroup, colorTargets, depthTarget,
 		settings, visibleEntities] :
@@ -503,7 +502,7 @@ void draw_nearest(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::RenderPassEncoder passEncoder = draw.beginProfiledRenderPass({
+		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "point_cloud_nearest",
 			.colorAttachments = {
 				colorTargets.colorAttachment(),
@@ -517,21 +516,21 @@ void draw_nearest(entt::registry& registry)
 		});
 
 		// TODO: could be stored, not specialized each frame.
-		passEncoder.SetPipeline(*registry.ctx().get<graphics::PipelineCache>()
+		pass.encoder.SetPipeline(*registry.ctx().get<graphics::PipelineCache>()
 			.load(specialize_nearest_pipeline(registry,
 				settings.kernel)));
 
-		passEncoder.SetBindGroup(0, pointCloudViewBindGroup);
+		pass.encoder.SetBindGroup(0, pointCloudViewBindGroup);
 
-		draw_points(registry, passEncoder, visibleEntities);
+		draw_points(registry, pass.encoder, visibleEntities);
 
-		passEncoder.End();
+		pass.encoder.End();
 	}
 }
 
 void draw_interpolated(entt::registry& registry)
 {
-	auto& draw = registry.ctx().get<DrawContext>();
+	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	for (auto [entity, pointCloudViewBindGroup, color, depth, settings,
@@ -548,7 +547,7 @@ void draw_interpolated(entt::registry& registry)
 		}
 
 		// Depth pass.
-		wgpu::RenderPassEncoder depthPassEncoder = draw.beginProfiledRenderPass({
+		graphics::RenderPass depthPass = encoder.beginRenderPass({
 			.label = "point_cloud_depth",
 			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
 				.view = depth.cachedTexture.view,
@@ -558,17 +557,17 @@ void draw_interpolated(entt::registry& registry)
 			},
 		});
 
-		depthPassEncoder.SetPipeline(*pipelineCache.load(
+		depthPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_depth_pipeline(registry, settings.kernel)));
-		depthPassEncoder.SetBindGroup(0, pointCloudViewBindGroup);
+		depthPass.encoder.SetBindGroup(0, pointCloudViewBindGroup);
 
-		draw_points(registry, depthPassEncoder, visibleEntities);
+		draw_points(registry, depthPass.encoder, visibleEntities);
 
-		depthPassEncoder.End();
+		depthPass.encoder.End();
 
 		// Accumulate pass.
-		wgpu::RenderPassEncoder accumulatePassEncoder =
-			draw.beginProfiledRenderPass({
+		graphics::RenderPass accumulatePass =
+			encoder.beginRenderPass({
 				.label = "point_cloud_accumulate",
 				.colorAttachments = {
 					wgpu::RenderPassColorAttachment{
@@ -580,31 +579,31 @@ void draw_interpolated(entt::registry& registry)
 				},
 			});
 
-		accumulatePassEncoder.SetPipeline(*pipelineCache.load(
+		accumulatePass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_accumulate_pipeline(registry, settings.kernel)));
-		accumulatePassEncoder.SetBindGroup(0, pointCloudViewBindGroup);
-		accumulatePassEncoder.SetBindGroup(2, accumulateBindGroup);
+		accumulatePass.encoder.SetBindGroup(0, pointCloudViewBindGroup);
+		accumulatePass.encoder.SetBindGroup(2, accumulateBindGroup);
 
-		draw_points(registry, accumulatePassEncoder, visibleEntities);
+		draw_points(registry, accumulatePass.encoder, visibleEntities);
 
-		accumulatePassEncoder.End();
+		accumulatePass.encoder.End();
 
 		// Normalize pass.
-		wgpu::RenderPassEncoder normalizePassEncoder =
-			draw.beginProfiledRenderPass({
+		graphics::RenderPass normalizePass =
+			encoder.beginRenderPass({
 				.label = "point_cloud_normalize",
 				.colorAttachments = {
 					color.colorAttachment(),
 				},
 			});
 
-		normalizePassEncoder.SetPipeline(*pipelineCache.load(
+		normalizePass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_normalize_pipeline(registry)));
-		normalizePassEncoder.SetBindGroup(0, normalizeBindGroup);
+		normalizePass.encoder.SetBindGroup(0, normalizeBindGroup);
 
-		normalizePassEncoder.Draw(3);
+		normalizePass.encoder.Draw(3);
 
-		normalizePassEncoder.End();
+		normalizePass.encoder.End();
 	}
 }
 

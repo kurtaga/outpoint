@@ -2,43 +2,52 @@
 
 #include <utility>
 
+#include "graphics/TracyWgpuProfiler.hpp"
+
 namespace graphics
 {
 
-CommandEncoder::CommandEncoder(wgpu::CommandEncoder commandEncoder)
-	: commandEncoder_(std::move(commandEncoder))
+CommandEncoder::CommandEncoder(wgpu::CommandEncoder commandEncoder,
+	TracyWgpuProfiler* profiler)
+	: commandEncoder_(std::move(commandEncoder)), profiler_(profiler)
 {
 }
 
-wgpu::RenderPassEncoder CommandEncoder::beginRenderPass(
+RenderPass CommandEncoder::beginRenderPass(
 	const RenderPassDescriptor& descriptor)
 {
-	const wgpu::RenderPassDescriptor wgpuDescriptor{
+	wgpu::RenderPassDescriptor wgpuDescriptor{
 		.label = descriptor.label,
 		.colorAttachmentCount = descriptor.colorAttachments.size(),
 		.colorAttachments = descriptor.colorAttachments.begin(),
 		.depthStencilAttachment = descriptor.depthAttachment
-		? &*descriptor.depthAttachment
-		: nullptr,
-		.timestampWrites = descriptor.timestampWrites
-		? &*descriptor.timestampWrites
-		: nullptr,
+			? &*descriptor.depthAttachment
+			: nullptr,
 	};
 
-	return commandEncoder_.BeginRenderPass(&wgpuDescriptor);
+	return RenderPass{
+#if defined OP_ENABLE_TRACY
+		.zone = profiler_->beginRenderZone(commandEncoder_.Get(),
+			wgpuDescriptor),
+#endif
+		.encoder = commandEncoder_.BeginRenderPass(&wgpuDescriptor)
+	};
 }
 
-wgpu::ComputePassEncoder CommandEncoder::beginComputePass(
+ComputePass CommandEncoder::beginComputePass(
 	const ComputePassDescriptor& descriptor)
 {
-	const wgpu::ComputePassDescriptor wgpuDescriptor{
+	wgpu::ComputePassDescriptor wgpuDescriptor{
 		.label = descriptor.label,
-		.timestampWrites = descriptor.timestampWrites ?
-			&*descriptor.timestampWrites :
-			     nullptr,
 	};
 
-	return commandEncoder_.BeginComputePass(&wgpuDescriptor);
+	return ComputePass{
+#if defined OP_ENABLE_TRACY
+		.zone = profiler_->beginComputeZone(commandEncoder_.Get(),
+			wgpuDescriptor),
+#endif
+		.encoder = commandEncoder_.BeginComputePass(&wgpuDescriptor)
+	};
 }
 
 void CommandEncoder::copyBuffer(wgpu::Buffer source,

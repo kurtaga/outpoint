@@ -16,15 +16,12 @@ namespace graphics
 {
 
 class CommandEncoder;
-class GpuProfiler;
 class PipelineCache;
 
 } // namespace graphics
 
 namespace engine
 {
-
-struct DrawContext;
 
 struct RadixSortCountsGpu
 {
@@ -181,7 +178,7 @@ void prepare_buffers(graphics::Device& device,
 void prepare_bind_groups(graphics::Device& device,
 	graphics::PipelineCache& pipelineCache, RadixSortResources& resources);
 
-void sort(DrawContext& draw,
+void sort(graphics::CommandEncoder& encoder,
 	graphics::PipelineCache& pipelineCache,
 	const RadixSortResources& resources,
 	std::uint32_t bitCount = 32);

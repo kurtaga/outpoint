@@ -5,7 +5,7 @@ add_library(core STATIC
     src/Assert.cpp
     src/FileSystem.cpp
     src/Log.cpp
-    src/MemoryProfiler.cpp
+src/TracyMemoryProfiler.cpp
     src/ScopedTimer.cpp
     src/ThreadPool.cpp
     src/Time.cpp

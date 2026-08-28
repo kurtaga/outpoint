@@ -5,8 +5,7 @@
     src/ShaderSourcePreprocessor.cpp
     src/PipelineCache.cpp
     src/CommandEncoder.cpp
-    src/GpuProfiler.cpp
-    src/detail/TracyWgpu.cpp
+  src/TracyWgpuProfiler.cpp
     src/TextureCache.cpp
 )
 

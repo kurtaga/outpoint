@@ -1,6 +1,6 @@
 // TODO: in the future probably make a complete custom memory allocator?
 
-#ifdef OP_ENABLE_TRACY
+#if defined OP_ENABLE_TRACY
 
 #include <cstddef>
 #include <cstdlib>
@@ -18,7 +18,7 @@ void* operator new(std::size_t size)
 		throw std::bad_alloc{};
 	}
 
-	TracySecureAlloc(ptr, size);
+	TracyAlloc(ptr, size);
 	return ptr;
 }
 
@@ -32,23 +32,23 @@ void* operator new(std::size_t size, std::align_val_t alignment)
 		throw std::bad_alloc{};
 	}
 
-	TracySecureAlloc(ptr, size);
+	TracyAlloc(ptr, size);
 
 	return ptr;
 }
 
 void operator delete(void* ptr) noexcept
 {
-	TracySecureFree(ptr);
+	TracyFree(ptr);
 	std::free(ptr);
 }
 
 void operator delete(void* ptr, std::align_val_t) noexcept
 {
 	// std::free handles aligned_alloc allocations too.
-	TracySecureFree(ptr);
+	TracyFree(ptr);
 
 	std::free(ptr);
 }
 
-#endif // OP_ENABLE_TRACY
+#endif // defined OP_ENABLE_TRACY

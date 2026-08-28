@@ -189,8 +189,8 @@ void draw_ui(entt::registry& renderRegistry)
 			continue; // UI not built (e.g. first frame)
 		}
 
-		const wgpu::RenderPassEncoder passEncoder = renderRegistry.ctx()
-			.get<engine::DrawContext>().encoder.beginRenderPass({
+		graphics::RenderPass pass = renderRegistry.ctx()
+			.get<graphics::CommandEncoder>().beginRenderPass({
 				.label = "ui",
 				.colorAttachments = {
 					wgpu::RenderPassColorAttachment{
@@ -201,9 +201,9 @@ void draw_ui(entt::registry& renderRegistry)
 					},
 				}});
 
-		ImGui_ImplWGPU_RenderDrawData(drawData, passEncoder.Get());
+		ImGui_ImplWGPU_RenderDrawData(drawData, pass.encoder.Get());
 
-		passEncoder.End();
+		pass.encoder.End();
 	}
 }
 

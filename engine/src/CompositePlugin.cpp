@@ -18,7 +18,6 @@
 #include "engine/InputPlugin.hpp"
 #include "engine/Type.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/GpuProfiler.hpp"
 #include "graphics/PipelineCache.hpp"
 
 namespace engine
@@ -175,7 +174,7 @@ graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
 
 void draw_blit(entt::registry& registry)
 {
-	auto& draw = registry.ctx().get<DrawContext>();
+	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	// Clear each surface once.
@@ -184,7 +183,7 @@ void draw_blit(entt::registry& registry)
 	{
 		const math::Color& clearColor = extractedWindow.clearColor;
 
-		wgpu::RenderPassEncoder passEncoder = draw.beginProfiledRenderPass({
+		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "clear_surface",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
@@ -197,7 +196,7 @@ void draw_blit(entt::registry& registry)
 			},
 		});
 
-		passEncoder.End();
+		pass.encoder.End();
 	}
 
 	for (auto [entity, view, blitBindGroup, composite, rendersTo] :
@@ -210,7 +209,7 @@ void draw_blit(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::RenderPassEncoder passEncoder = draw.beginProfiledRenderPass({
+		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "blit",
 			.colorAttachments = {
 				wgpu::RenderPassColorAttachment{
@@ -225,16 +224,16 @@ void draw_blit(entt::registry& registry)
 			specialize_blit_pipeline(registry,
 				surfaceTarget->texture.GetFormat()));
 
-		passEncoder.SetViewport(view.pixelViewport.x, view.pixelViewport.y,
+		pass.encoder.SetViewport(view.pixelViewport.x, view.pixelViewport.y,
 			view.pixelViewport.width, view.pixelViewport.height, 0.0f, 1.0f);
 
-		passEncoder.SetPipeline(pipeline);
+		pass.encoder.SetPipeline(pipeline);
 
-		passEncoder.SetBindGroup(0, blitBindGroup.bindGroup);
+		pass.encoder.SetBindGroup(0, blitBindGroup.bindGroup);
 
-		passEncoder.Draw(3);
+		pass.encoder.Draw(3);
 
-		passEncoder.End();
+		pass.encoder.End();
 	}
 }
 

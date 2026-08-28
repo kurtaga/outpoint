@@ -12,7 +12,6 @@
 
 #include "core/Assets.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/GpuProfiler.hpp"
 #include "graphics/IndirectArgs.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/UninitBuffer.hpp"
@@ -485,8 +484,7 @@ graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
 
 void draw_splats(entt::registry& registry)
 {
-	auto& draw = registry.ctx().get<DrawContext>();
-	auto& encoder = draw.encoder;
+	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	for (auto [entity, settings, viewBindGroup, splatsBindGroup,
@@ -503,12 +501,12 @@ void draw_splats(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::ComputePassEncoder projectPassEncoder =
-			draw.beginProfiledComputePass({
+		graphics::ComputePass projectPass =
+			encoder.beginComputePass({
 				.label = "gaussian_splat_project",
 			});
 
-		projectPassEncoder.SetBindGroup(0, viewBindGroup);
+		projectPass.encoder.SetBindGroup(0, viewBindGroup);
 
 		for (const entt::entity visibleEntity :
 			visibleEntities[entt::type_hash<GaussianSplat>::value()])
@@ -532,24 +530,24 @@ void draw_splats(entt::registry& registry)
 					settings.maxSphericalHarmonicsDegree))
 				: std::nullopt;
 
-			projectPassEncoder.SetPipeline(*pipelineCache.load(
+			projectPass.encoder.SetPipeline(*pipelineCache.load(
 				specialize_project_pipeline(effectiveDegree)));
 
 			const std::uint32_t objectOffset = objectIndex->offset();
 
-			projectPassEncoder.SetBindGroup(1,
+			projectPass.encoder.SetBindGroup(1,
 				registry.ctx().get<ObjectBindGroup>(), 1, &objectOffset);
-			projectPassEncoder.SetBindGroup(2,
+			projectPass.encoder.SetBindGroup(2,
 				registry.get<GaussianSplatBindGroup>(visibleEntity));
-			projectPassEncoder.SetBindGroup(3, splatsBindGroup);
+			projectPass.encoder.SetBindGroup(3, splatsBindGroup);
 
 			const std::uint32_t workgroups =
 				(gaussians->count + PROJECT_WORKGROUP_SIZE - 1) /
 					PROJECT_WORKGROUP_SIZE;
-			projectPassEncoder.DispatchWorkgroups(workgroups, 1, 1);
+			projectPass.encoder.DispatchWorkgroups(workgroups, 1, 1);
 		}
 
-		projectPassEncoder.End();
+		projectPass.encoder.End();
 
 		encoder.copyBuffer(static_cast<wgpu::Buffer>(drawArgs),
 			offsetof(graphics::DrawIndirectArgs, instanceCount),
@@ -558,24 +556,24 @@ void draw_splats(entt::registry& registry)
 
 		// TODO: 16-bit depth keys in project.wgsl
 		// would turn this into 4 passes.
-		radix::sort(draw, pipelineCache, sort, /*bitCount=*/32);
+		radix::sort(encoder, pipelineCache, sort, /*bitCount=*/32);
 
-		wgpu::RenderPassEncoder renderPassEncoder =
-			draw.beginProfiledRenderPass({
+		graphics::RenderPass renderPass =
+			encoder.beginRenderPass({
 				.label = "gaussian_splat_render",
 				.colorAttachments = {
 					colorTargets.colorAttachment(),
 				},
 			});
 
-		renderPassEncoder.SetPipeline(*pipelineCache.load(
+		renderPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_render_pipeline(registry)));
-		renderPassEncoder.SetBindGroup(0, renderBindGroup);
+		renderPass.encoder.SetBindGroup(0, renderBindGroup);
 
-		renderPassEncoder.DrawIndirect(static_cast<wgpu::Buffer>(drawArgs),
+		renderPass.encoder.DrawIndirect(static_cast<wgpu::Buffer>(drawArgs),
 			/*indirectOffset=*/0);
 
-		renderPassEncoder.End();
+		renderPass.encoder.End();
 	}
 }
 

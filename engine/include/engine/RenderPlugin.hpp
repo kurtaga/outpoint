@@ -12,7 +12,7 @@
 #include <entt/entt.hpp>
 
 #include "engine/StartupSchedules.hpp"
-#include "engine/DrawContext.hpp"
+#include "graphics/CommandEncoder.hpp"
 #include "graphics/PipelineCache.hpp"
 
 namespace core
@@ -50,6 +50,11 @@ struct Draw
 
 struct PostDraw
 {
+};
+
+struct RenderFrameCount
+{
+	std::uint64_t value = 0;
 };
 
 namespace shader_source
