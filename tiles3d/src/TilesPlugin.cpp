@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -65,30 +66,23 @@ struct CesiumTilesetServices
 struct CesiumTileset
 {
 	std::unique_ptr<Cesium3DTilesSelection::Tileset> tileset;
+
+	std::unordered_map<
+		entt::entity, Cesium3DTilesSelection::TilesetViewGroup> viewGroups;
 };
 
 std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
-	entt::registry& registry, const engine::PerspectiveProjection& projection,
-	const engine::WorldTransform& worldTransform,
-	const engine::Relation<engine::RendersTo>& rendersTo)
+	const engine::Camera& camera,
+	const engine::PerspectiveProjection& projection,
+	const engine::WorldTransform& worldTransform)
 {
-	const engine::Window* window =
-		registry.try_get<engine::Window>(rendersTo.target);
-	if (!window)
-	{
-		return std::nullopt; // skip, not rendering to any window
-	}
-
-	const double width = window->platform.width();
-	const double height = window->platform.height();
-	if (width <= 0.0 || height <= 0.0)
-	{
-		return std::nullopt; // skip, window most likely minimized
-	}
+	const double width = camera.pixelViewport.width;
+	const double height = camera.pixelViewport.height;
 
 	const glm::dmat3 rotation = glm::dmat3(worldTransform.localToWorld);
 	const double horizontalFov = 2.0 *
-		std::atan(std::tan(projection.verticalFov * 0.5) * (width / height));
+		std::atan(std::tan(projection.verticalFov * 0.5) * (
+			*camera.pixelViewport.aspectRatio()));
 
 	return Cesium3DTilesSelection::ViewState{
 		glm::dvec3(worldTransform.localToWorld[3]), // position
@@ -100,118 +94,143 @@ std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
 	};
 }
 
-void update_tilesets(entt::registry& registry)
+std::unordered_map<entt::entity, std::vector<Cesium3DTilesSelection::ViewState>>
+gather_visibility_group_view_states(entt::registry& registry)
 {
-	registry.ctx().get<CesiumTilesetServices>().asyncSystem.dispatchMainThreadTasks();
+	std::unordered_map<entt::entity,
+		std::vector<Cesium3DTilesSelection::ViewState>> groupViewStates;
 
-	// TODO: possibly make each view its own view group.
-	// However this has some trade offs, has to be researched more.
-
-	// TODO: as Tilesets can have their own LocalTrnsform we should
-	// not gather all view states, but manage them separately.
-	// Gather all view states from all cameras.
-	std::vector<Cesium3DTilesSelection::ViewState> allViewStates;
-	for (const auto [cameraEntity, projection, worldTransform, rendersTo] :
-		registry.view<engine::ActiveCamera, engine::PerspectiveProjection,
-			engine::WorldTransform, engine::Relation<engine::RendersTo>>()
-				.each())
+	for (const entt::entity groupEntity :
+		registry.view<engine::VisibilityGroup>())
 	{
-		if (const std::optional<Cesium3DTilesSelection::ViewState> viewState =
-			to_view_state(registry, projection, worldTransform, rendersTo))
+		const auto* cameras = registry.try_get<
+			engine::InverseRelation<engine::InVisibilityGroup>>(groupEntity);
+		if (!cameras)
 		{
-			allViewStates.push_back(*viewState);
+			continue; // no cameras observe this group
+		}
+
+		for (const entt::entity cameraEntity : cameras->sources)
+		{
+			const auto* camera =
+				registry.try_get<engine::Camera>(cameraEntity);
+			const auto* projection =
+				registry.try_get<engine::PerspectiveProjection>(cameraEntity);
+			const auto* worldTransform =
+				registry.try_get<engine::WorldTransform>(cameraEntity);
+			if (!registry.all_of<engine::ActiveCamera>(cameraEntity) ||
+				!camera || !projection || !worldTransform)
+			{
+				continue;
+			}
+
+			if (const auto viewState =
+				to_view_state(*camera, *projection, *worldTransform))
+			{
+				groupViewStates[groupEntity].push_back(*viewState);
+			}
 		}
 	}
 
-	if (allViewStates.empty())
+	return groupViewStates;
+}
+
+void update_tilesets(entt::registry& registry)
+{
+	registry.ctx().get<CesiumTilesetServices>().asyncSystem
+		.dispatchMainThreadTasks();
+
+	const auto groupViewStates = gather_visibility_group_view_states(registry);
+	if (groupViewStates.empty())
 	{
-		// No view states to update the tilesets with.
-		return;
+		return; // nothing observing the tilesets
 	}
 
 	const float deltaSec =
 		static_cast<float>(registry.ctx().get<core::Time>().deltaSec());
 
-	std::vector<entt::entity> allVisibleEntities; // from all view states
-	for (const auto [entity, cesiumTileset] :
-		registry.view<CesiumTileset>().each())
+	for (auto [entity, cesiumTileset] : registry.view<CesiumTileset>().each())
 	{
 		Cesium3DTilesSelection::Tileset& tileset = *cesiumTileset.tileset;
 
-		// Cull at once with all view states.
-		const auto& result = tileset.updateViewGroup(
-			tileset.getDefaultViewGroup(), allViewStates, deltaSec);
+		for (const auto& [groupEntity, viewStates] : groupViewStates)
+		{
+			Cesium3DTilesSelection::TilesetViewGroup& viewGroup =
+				cesiumTileset.viewGroups[groupEntity]; // [] creates lazily
+
+			const auto& result =
+				tileset.updateViewGroup(viewGroup, viewStates, deltaSec);
+
+			const engine::RenderLayers groupLayers =
+				engine::visibility::layers_of(registry, groupEntity);
+
+			engine::VisibleEntities& visibleEntities =
+				registry.get_or_emplace<engine::VisibleEntities>(groupEntity);
+
+			const auto add_to_visible_entities =
+				[&](const Cesium3DTilesSelection::Tile& tile, bool fadingIn)
+			{
+				if (tile.getState() !=
+					Cesium3DTilesSelection::TileLoadState::Done)
+				{
+					return; // ResourcePreparer::prepareInMainThread not done yet
+				}
+
+				const auto* renderContent =
+					tile.getContent().getRenderContent();
+				if (!renderContent)
+				{
+					return; // contentless tile
+				}
+
+				const auto* spawned = static_cast<const SpawnedTile*>(
+					renderContent->getRenderResources());
+
+				OP_CHECK(spawned && "ResourcePreparer::prepareInMainThread"
+					   " didn't return SpawnedTile for some reason");
+
+				const float percentage =
+					renderContent->getLodTransitionFadePercentage();
+
+				registry.get<Tile>(spawned->tileEntity).opacity =
+					!tileset.getOptions().enableLodTransitionPeriod
+					? 1.0f
+					: (fadingIn ? percentage : 1.0f - percentage);
+
+				for (const entt::entity primitive : spawned->primitiveEntities)
+				{
+					if (groupLayers.anyOf(
+						engine::visibility::layers_of(registry, primitive)))
+					{
+						visibleEntities.entities[registry.get<engine::VisibilityClass>(
+							primitive).id].push_back(primitive);
+					}
+				}
+			};
+
+			for (const auto& tile : result.tilesToRenderThisFrame)
+			{
+				add_to_visible_entities(*tile, /*fadingIn=*/true);
+			}
+
+			// TODO: research cesium-native LOD transition more.
+			if (tileset.getOptions().enableLodTransitionPeriod)
+			{
+				for (const auto& tile : result.tilesFadingOut)
+				{
+					add_to_visible_entities(*tile, /*fadingIn=*/false);
+				}
+			}
+		}
 
 		tileset.loadTiles();
 
-		const auto add_to_all_visible_entities =
-			[&](const Cesium3DTilesSelection::Tile& tile, bool fadingIn)
+		// Drop Cesium ViewGroup whose VisibilityGroup is gone.
+		std::erase_if(cesiumTileset.viewGroups, [&](const auto& entry)
 		{
-			if (tile.getState() != Cesium3DTilesSelection::TileLoadState::Done)
-			{
-				return; // ResourcePreparer::prepareInMainThread not done yet
-			}
-
-			const auto* renderContent = tile.getContent().getRenderContent();
-			if (!renderContent)
-			{
-				return; // contentless tile
-			}
-
-			const auto* spawned = static_cast<const SpawnedTile*>(
-				renderContent->getRenderResources());
-
-			OP_CHECK(spawned && "ResourcePreparer::prepareInMainThread"
-				   " didn't return SpawnedTile for some reason");
-
-			const float percentage =
-				renderContent->getLodTransitionFadePercentage();
-
-			registry.get<Tile>(spawned->tileEntity).opacity =
-				!tileset.getOptions().enableLodTransitionPeriod
-				? 1.0f
-				: (fadingIn ? percentage : 1.0f - percentage);
-
-			for (const entt::entity primitive : spawned->primitiveEntities)
-			{
-				allVisibleEntities.push_back(primitive);
-			}
-		};
-
-		for (const auto& tile : result.tilesToRenderThisFrame)
-		{
-			add_to_all_visible_entities(*tile, /*fadingIn=*/true);
-		}
-
-		// TODO: research cesium-native LOD transition more.
-		if (tileset.getOptions().enableLodTransitionPeriod)
-		{
-			for (const auto& tile : result.tilesFadingOut)
-			{
-				add_to_all_visible_entities(*tile, /*fadingIn=*/false);
-			}
-		}
-	}
-
-	// Actually populate per-camera VisibleEntities.
-	for (const entt::entity cameraEntity :
-		registry.view<engine::ActiveCamera>())
-	{
-		engine::VisibleEntities& visible =
-			registry.get_or_emplace<engine::VisibleEntities>(cameraEntity);
-
-		for (const entt::entity visibleEntity : allVisibleEntities)
-		{
-			if (engine::visibility::layers_of(registry, cameraEntity).anyOf(
-				engine::visibility::layers_of(registry, visibleEntity)))
-			{
-				// FIXME: expects VisibilityClass to be present on the entity.
-				// Think about if we should try_get instead.
-				visible.entities[
-					registry.get<engine::VisibilityClass>(visibleEntity).id]
-					.push_back(visibleEntity);
-			}
-		}
+			const entt::entity groupEntity = entry.first;
+			return !registry.valid(groupEntity);
+		});
 	}
 }
 

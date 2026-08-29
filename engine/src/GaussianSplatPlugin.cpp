@@ -3,12 +3,15 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 #include <unordered_set>
 #include <utility>
 #include <vector>
+
+#include <tracy/Tracy.hpp>
 
 #include "core/Assets.hpp"
 #include "graphics/Device.hpp"
@@ -145,9 +148,10 @@ struct RenderBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
+#if defined OP_ENABLE_TRACY
 void count_visible_gaussians(entt::registry& registry)
 {
-	for (auto [cameraEntity, visible] :
+	for (auto [groupEntity, visible] :
 		registry.view<VisibleEntities>().each())
 	{
 		std::uint32_t total = 0;
@@ -157,9 +161,22 @@ void count_visible_gaussians(entt::registry& registry)
 			total += registry.get<GaussianSplat>(visibleEntity).count;
 		}
 
-		registry.emplace_or_replace<VisibleGaussianCount>(cameraEntity, total);
+		registry.emplace_or_replace<VisibleGaussianCount>(groupEntity, total);
 	}
 }
+
+void tracy_plot_visible_gaussians(entt::registry& registry)
+{
+	std::int64_t totalGaussians = 0;
+	for (auto [groupEntity, count] :
+		registry.view<VisibleGaussianCount>().each())
+	{
+		totalGaussians += count.value;
+	}
+
+	TracyPlot("Visible gaussians", totalGaussians);
+}
+#endif // defined OP_ENABLE_TRACY
 
 void upload_spherical_harmonics(entt::registry& registry)
 {
@@ -493,7 +510,7 @@ void draw_splats(entt::registry& registry)
 		registry.view<GaussianSplatSettings, GaussianSplatViewBindGroup,
 			SplatsBindGroup, RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
 			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
-			RadixSortResources, RenderVisibleEntities,
+			RadixSortResources, ViewVisibleEntities,
 			ViewColorTargets>().each())
 	{
 		if (splats.capacity() == 0)
@@ -603,8 +620,12 @@ void GaussianSplatPlugin::build(Engine& engine)
 	// RadixSort owns its own shaders.
 	radix::load_shader_sources(mainRegistry);
 
+#if defined OP_ENABLE_TRACY
 	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_gaussians)
 		.after<VisibilitySet>();
+	OP_ADD_SYSTEM(Main, PostUpdate, tracy_plot_visible_gaussians)
+		.after<VisibilitySet>();
+#endif // defined OP_ENABLE_TRACY
 
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Gaussians>);
 	OP_ADD_SYSTEM(Render, Extract, extract::move<SphericalHarmonics>);

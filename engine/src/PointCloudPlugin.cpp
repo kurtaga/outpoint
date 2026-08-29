@@ -2,12 +2,15 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
 #include <unordered_set>
 #include <utility>
 #include <vector>
+
+#include <tracy/Tracy.hpp>
 
 #include "core/Assets.hpp"
 #include "graphics/Device.hpp"
@@ -117,13 +120,14 @@ struct NormalizeBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
-// TODO: counts the visible point count of all CPU cullum frusted point clouds
+// TODO: counts the visible point count of all CPU frustum culled point clouds
 // that go into the draw call. It is not the final point count
 // that is rendered on the screen. Research and think if this is the right call
 // and terminology.
+#if defined OP_ENABLE_TRACY
 void count_visible_points(entt::registry& registry)
 {
-	for (auto [cameraEntity, visible] :
+	for (auto [groupEntity, visible] :
 		registry.view<VisibleEntities>().each())
 	{
 		std::uint32_t total = 0;
@@ -133,9 +137,21 @@ void count_visible_points(entt::registry& registry)
 			total += registry.get<PointCloud>(visibleEntity).count;
 		}
 
-		registry.emplace_or_replace<VisiblePointCount>(cameraEntity, total);
+		registry.emplace_or_replace<VisiblePointCount>(groupEntity, total);
 	}
 }
+
+void tracy_plot_visible_points(entt::registry& registry)
+{
+	std::int64_t totalPoints = 0;
+	for (auto [groupEntity, count] : registry.view<VisiblePointCount>().each())
+	{
+		totalPoints += count.value;
+	}
+
+	TracyPlot("Visible points", totalPoints);
+}
+#endif // defined OP_ENABLE_TRACY
 
 void upload_points(entt::registry& registry)
 {
@@ -464,7 +480,7 @@ graphics::RenderPipelineKeyDescriptor specialize_normalize_pipeline(
 // as instanced quads into the given render pass encoder.
 void draw_points(entt::registry& registry,
 	const wgpu::RenderPassEncoder& passEncoder,
-	RenderVisibleEntities& visibleEntities)
+	ViewVisibleEntities& visibleEntities)
 {
 	for (const entt::entity visibleEntity :
 		visibleEntities[entt::type_hash<PointCloud>::value()])
@@ -495,7 +511,7 @@ void draw_nearest(entt::registry& registry)
 		settings, visibleEntities] :
 		registry.view<PointCloudViewBindGroup, ViewColorTargets,
 		ViewDepthTarget, PointCloudSettings,
-		RenderVisibleEntities>().each())
+		ViewVisibleEntities>().each())
 	{
 		if (settings.interpolation.has_value())
 		{
@@ -538,7 +554,7 @@ void draw_interpolated(entt::registry& registry)
 		registry.view<PointCloudViewBindGroup, ViewColorTargets,
 		ViewDepthTarget, PointCloudSettings,
 		AccumulateTarget, AccumulateBindGroup, NormalizeBindGroup,
-		RenderVisibleEntities>().each())
+		ViewVisibleEntities>().each())
 	{
 
 		if (!settings.interpolation.has_value())
@@ -634,8 +650,12 @@ void PointCloudPlugin::build(Engine& engine)
 	shader_source::load(mainRegistry,
 		"engine://shaders/point_cloud/interpolated/normalize.wgsl");
 
+#if defined OP_ENABLE_TRACY
 	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_points)
 		.after<VisibilitySet>();
+	OP_ADD_SYSTEM(Main, PostUpdate, tracy_plot_visible_points)
+		.after<VisibilitySet>();
+#endif // defined OP_ENABLE_TRACY
 
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Points>);
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCloudSettings>);

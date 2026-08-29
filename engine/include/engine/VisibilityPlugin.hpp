@@ -8,6 +8,7 @@
 #include "math/Aabb.hpp"
 #include "math/Obb.hpp"
 #include "engine/RenderLayers.hpp"
+#include "engine/Relation.hpp"
 
 namespace engine
 {
@@ -43,6 +44,23 @@ struct VisibilityClass
 	entt::id_type id = 0;
 };
 
+struct VisibilityGroup
+{
+};
+
+// Relation tag.
+struct InVisibilityGroup
+{
+};
+
+template<>
+struct RelationTraits<InVisibilityGroup>
+{
+	// One visibility group can reference many cameras (e.g. stereo eyes).
+	static constexpr bool multi_source = true;
+};
+
+
 // TODO: possibly rename to CustomCulled and system to cull.
 // Tag for the entity to be excluded from the cull system.
 // For example cesium-native already does its own internal culling.
@@ -70,7 +88,7 @@ struct VisibleEntities
 
 };
 
-struct RenderVisibleEntities
+struct ViewVisibleEntities
 {
 	entt::dense_map<entt::id_type, std::vector<entt::entity>> entities;
 

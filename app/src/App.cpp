@@ -225,6 +225,12 @@ void setup_scene(entt::registry& registry)
 		});
 	registry.emplace<GaussianSplatSettings>(camera2);
 
+	// Each active camera observes through its own visibility group, so cesium
+	// selects and culls per camera instead of unioning all cameras into one.
+	const entt::entity group2 = registry.create();
+	registry.emplace<VisibilityGroup>(group2);
+	registry.emplace<Relation<InVisibilityGroup>>(camera2, group2);
+
 
 	// A camera to look at rather than through. No ActiveCamera, so extract_cameras
 	// skips it: no View, no render targets, and cesium never sees it as a view
@@ -248,6 +254,10 @@ void setup_scene(entt::registry& registry)
 			},
 			.interpolation = SurfaceInterpolation{}
 		});
+
+	const entt::entity group3 = registry.create();
+	registry.emplace<VisibilityGroup>(group3);
+	registry.emplace<Relation<InVisibilityGroup>>(camera3, group3);
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<LocalTransform>(tileset);

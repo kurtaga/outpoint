@@ -7,6 +7,7 @@
 
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
+#include <Cesium3DTilesSelection/TilesetViewGroup.h>
 
 #include "math/Obb.hpp"
 

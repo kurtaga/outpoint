@@ -73,33 +73,32 @@ void reset_visibility(entt::registry& registry)
 
 void check_visibility(entt::registry& registry)
 {
-	for (const entt::entity cameraEntity :
-		registry.view<Camera, ActiveCamera>())
+	for (const entt::entity groupEntity : registry.view<VisibilityGroup>())
 	{
-		const RenderLayers cameraLayers =
-			visibility::layers_of(registry, cameraEntity);
+		const RenderLayers groupLayers =
+			visibility::layers_of(registry, groupEntity);
 
-		auto& visible = registry.get_or_emplace<VisibleEntities>(cameraEntity);
+		auto& visible = registry.get_or_emplace<VisibleEntities>(groupEntity);
 
 		for (auto [entity, visibilityClass] :
 			registry.view<VisibilityClass>
 				(entt::exclude<HasCustomVisibilityCheck>).each())
 		{
-			if (cameraLayers.anyOf(visibility::layers_of(registry, entity)))
+			if (groupLayers.anyOf(visibility::layers_of(registry, entity)))
 			{
-				// TODO: frustum culling.
+				// TODO: frustum culling against the group's camera frustums.
 				// Currently just making all entities without
-				// ExternalVisibility component visible.
+				// HasCustomVisibilityCheck visible.
 				visible.entities[visibilityClass.id].push_back(entity);
 			}
 		}
 	}
 }
 
-void reset_render_visibility(entt::registry& renderRegistry)
+void reset_view_visibility(entt::registry& renderRegistry)
 {
 	for (auto [entity, visible] :
-		renderRegistry.view<RenderVisibleEntities>().each())
+		renderRegistry.view<ViewVisibleEntities>().each())
 	{
 		visible.entities.clear();
 	}
@@ -109,13 +108,21 @@ void extract_visibility(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	for (auto [mainCamera, mainVisible, renderEntity] :
-		mainRegistry.view<VisibleEntities, RenderEntity>().each())
+	for (auto [mainCamera, renderEntity, inGroup] :
+		mainRegistry.view<ActiveCamera, RenderEntity,
+			Relation<InVisibilityGroup>>().each())
 	{
-		auto& renderVisible =
-			renderRegistry.get_or_emplace<RenderVisibleEntities>(renderEntity);
+		const auto* mainVisible =
+			mainRegistry.try_get<VisibleEntities>(inGroup.target);
+		if (!mainVisible)
+		{
+			continue; // visibility group has no visible entities yet
+		}
 
-		for (auto [classId, mainEntities] : mainVisible.entities)
+		auto& viewVisible =
+			renderRegistry.get_or_emplace<ViewVisibleEntities>(renderEntity);
+
+		for (auto [classId, mainEntities] : mainVisible->entities)
 		{
 			for (const entt::entity mainEntity : mainEntities)
 			{
@@ -127,7 +134,7 @@ void extract_visibility(entt::registry& renderRegistry)
 				if (const auto* visibleRenderEntity =
 					mainRegistry.try_get<RenderEntity>(mainEntity))
 				{
-					renderVisible.entities[classId]
+					viewVisible.entities[classId]
 						.push_back(*visibleRenderEntity);
 				}
 			}
@@ -180,7 +187,7 @@ void VisibilityPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Main, PostUpdate, reset_visibility).before<VisibilitySet>();
 	OP_ADD_SYSTEM(Main, PostUpdate, check_visibility).in<VisibilitySet>();
 
-	OP_ADD_SYSTEM(Render, Extract, reset_render_visibility);
+	OP_ADD_SYSTEM(Render, Extract, reset_view_visibility);
 	OP_ADD_SYSTEM(Render, Extract, extract_visibility);
 }
 
