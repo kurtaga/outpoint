@@ -128,6 +128,11 @@ struct UiSettings
 {
 	Palette palette{};
 
+	// Default docking layout (an ImGui .ini asset) loaded into each context at
+	// startup. Empty = start with no layout. Provided by the app, not the ui
+	// module: the default UI is the application's concern.
+	std::string defaultLayoutUri;
+
 	// NOTE: first descriptor is the default font.
 	std::vector<FontDescriptor> fontDescriptors{
 		FontDescriptor{

@@ -150,7 +150,8 @@ void setup_scene(entt::registry& registry)
 {
 	// WindowPlugin already spawned the primary window; use it for the main view.
 	const entt::entity window = registry.view<PrimaryWindow>().front();
-	registry.emplace<ui::UiSettings>(window);
+	registry.emplace<ui::UiSettings>(window,
+		ui::UiSettings{ .defaultLayoutUri = "app://ui/default_layout.ini" });
 	registry.emplace<ui::MenuBar>(window);
 	registry.emplace<ui::Dockspace>(window);
 	registry.emplace<ui::EntitiesWindow>(window);

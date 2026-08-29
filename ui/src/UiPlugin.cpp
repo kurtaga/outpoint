@@ -100,7 +100,15 @@ void create_imgui_contexts(entt::registry& registry)
 		// layout is always, so IsInputCaptured::isKeyboardCaptured would block
 		// every keyboard control in the engine.
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-		io.IniFilename = nullptr; // no imgui.ini
+		io.IniFilename = nullptr;
+
+		if (!settings.defaultLayoutUri.empty())
+		{
+			const core::Asset<std::vector<std::byte>> layout =
+				assets.loadPersistent(settings.defaultLayoutUri);
+			ImGui::LoadIniSettingsFromMemory(
+				reinterpret_cast<const char*>(layout->data()), layout->size());
+		}
 
 		Fonts fonts = load_fonts(assets, settings);
 
