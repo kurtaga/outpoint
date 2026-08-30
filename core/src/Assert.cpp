@@ -26,7 +26,7 @@ void assert_fail(const char* expr, const char* file,
 	__builtin_trap();
 #else
 	std::abort();
-#endif
+#endif // _MSC_VER
 
 }
 

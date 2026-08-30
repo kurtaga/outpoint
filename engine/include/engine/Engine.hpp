@@ -7,7 +7,7 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-#endif
+#endif // __EMSCRIPTEN__
 
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
@@ -184,12 +184,12 @@ public:
 		emscripten_set_main_loop_arg(
 			[](void* self) { static_cast<Engine*>(self)->update(); },
 			this, 0, true);
-#else
+#else // !__EMSCRIPTEN__
 		while (isRunning_)
 		{
 			update();
 		}
-#endif
+#endif // __EMSCRIPTEN__
 	}
 
 	void update()
@@ -213,7 +213,7 @@ public:
 #ifdef __EMSCRIPTEN__
 		// The registered callback must be cancelled explicitly.
 		emscripten_cancel_main_loop();
-#endif
+#endif // __EMSCRIPTEN__
 
 		OP_LOG_DEBUG("main loop stopped");
 	}

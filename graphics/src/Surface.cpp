@@ -79,7 +79,7 @@ void Surface::present() const
 	// Web browser presents the canvas automatically
 	// once control returns to the event loop.
 	surface_.Present();
-#endif
+#endif // !__EMSCRIPTEN__
 }
 
 } // namespace graphics

@@ -18,9 +18,9 @@ struct SurfaceWindowHandle
 	void* window = nullptr;
 	// HINSTANCE on Windows, nullptr on macOS.
 	void* display = nullptr;
-#else
+#else // __EMSCRIPTEN__
 	const char* canvasSelector = nullptr;
-#endif
+#endif // !__EMSCRIPTEN__
 };
 
 // Input to the Surface::configure method.

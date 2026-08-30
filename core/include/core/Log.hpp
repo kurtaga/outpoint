@@ -49,10 +49,10 @@ void log_message(LogLevel level, const char* file, int line,
 // Expand to no-op in release.
 #define OP_LOG_TRACE(...) ((void)0)
 #define OP_LOG_DEBUG(...) ((void)0)
-#else
+#else // !NDEBUG
 #define OP_LOG_TRACE(...) OP_LOG(::core::LogLevel::Trace, __VA_ARGS__)
 #define OP_LOG_DEBUG(...) OP_LOG(::core::LogLevel::Debug, __VA_ARGS__)
-#endif
+#endif // NDEBUG
 
 #define OP_LOG_INFO(...) OP_LOG(::core::LogLevel::Info, __VA_ARGS__)
 #define OP_LOG_WARN(...) OP_LOG(::core::LogLevel::Warn, __VA_ARGS__)

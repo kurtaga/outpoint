@@ -16,9 +16,6 @@ struct DeviceDescriptor;
 class TracyWgpuProfiler
 {
 public:
-	// The device settings GPU profiling needs: the TimestampQuery feature and
-	// the Dawn toggles for raw, unquantized timestamps. Apply to the descriptor
-	// before the device is created; the profiler itself is constructed after.
 	static void configureDevice(DeviceDescriptor& descriptor);
 
 	TracyWgpuProfiler(WgpuInstance& wgpuInstance, Device& device);
@@ -34,7 +31,7 @@ public:
 
 	[[nodiscard]] tracy::WebGPUZoneScope beginComputeZone(
 		WGPUCommandEncoder encoder, wgpu::ComputePassDescriptor& descriptor);
-#endif
+#endif // OP_ENABLE_TRACY
 
 	void collect();
 

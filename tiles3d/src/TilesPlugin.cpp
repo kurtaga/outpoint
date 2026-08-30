@@ -25,9 +25,9 @@
 #include <CesiumAsync/IAssetAccessor.h>
 #if defined(__EMSCRIPTEN__)
 #include "tiles3d/detail/FetchAssetAccessor.hpp"
-#else
+#else // !__EMSCRIPTEN__
 #include <CesiumCurl/CurlAssetAccessor.h>
-#endif
+#endif // __EMSCRIPTEN__
 #include <CesiumGeometry/OrientedBoundingBox.h>
 
 #include "core/Assert.hpp"
@@ -76,18 +76,24 @@ std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
 	const engine::PerspectiveProjection& projection,
 	const engine::WorldTransform& worldTransform)
 {
+	std::optional<float> aspectRatio = camera.pixelViewport.aspectRatio();
+
+	if (!aspectRatio)
+	{
+		return std::nullopt;
+	}
+
 	const double width = camera.pixelViewport.width;
 	const double height = camera.pixelViewport.height;
 
 	const glm::dmat3 rotation = glm::dmat3(worldTransform.localToWorld);
 	const double horizontalFov = 2.0 *
-		std::atan(std::tan(projection.verticalFov * 0.5) * (
-			*camera.pixelViewport.aspectRatio()));
+		std::atan(std::tan(projection.verticalFov * 0.5) * (*aspectRatio));
 
 	return Cesium3DTilesSelection::ViewState{
 		glm::dvec3(worldTransform.localToWorld[3]), // position
-		-glm::dvec3(rotation[2]), // direction
-		glm::dvec3(rotation[1]), // up
+		glm::normalize(-glm::dvec3(rotation[2])), // direction
+		glm::normalize(glm::dvec3(rotation[1])), // up
 		glm::dvec2(width, height),
 		horizontalFov,
 		projection.verticalFov
@@ -341,9 +347,9 @@ void TilesPlugin::build(engine::Engine& engine)
 	// HTTP transport: libcurl natively, Emscripten Fetch on the web.
 #if defined(__EMSCRIPTEN__)
 	auto httpAccessor = std::make_shared<FetchAssetAccessor>();
-#else
+#else // !__EMSCRIPTEN__
 	auto httpAccessor = std::make_shared<CesiumCurl::CurlAssetAccessor>();
-#endif
+#endif // __EMSCRIPTEN__
 
 	registry.ctx().emplace<CesiumTilesetServices>(
 		CesiumTilesetServices{

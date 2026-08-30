@@ -23,7 +23,7 @@ struct RenderPass
 {
 #if defined OP_ENABLE_TRACY
 	tracy::WebGPUZoneScope zone;
-#endif
+#endif // OP_ENABLE_TRACY
 	wgpu::RenderPassEncoder encoder;
 };
 
@@ -36,7 +36,7 @@ struct ComputePass
 {
 #if defined OP_ENABLE_TRACY
 	tracy::WebGPUZoneScope zone;
-#endif
+#endif // OP_ENABLE_TRACY
 	wgpu::ComputePassEncoder encoder;
 };
 

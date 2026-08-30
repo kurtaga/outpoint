@@ -2,7 +2,7 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-#endif
+#endif // __EMSCRIPTEN__
 
 #include "core/Log.hpp"
 #include "core/Assert.hpp"
@@ -295,7 +295,7 @@ void setup_scene(entt::registry& registry)
 	  tiles3d::Tileset{
 		.source = std::string{"tiles3d://ljubljana/tileset.json"},
 	});
-#endif
+#endif // !__EMSCRIPTEN__
 
 	// Each camera frames its own tileset: primary → splats, the other two →
 	// points, so one can be orbited away to look at the other's frustum.
@@ -350,9 +350,9 @@ void App::run()
 	// frame loop to the browser and unwinds this stack frame, so a stack-local
 	// Engine would be destroyed mid-loop. Process-lifetime; not deleted.
 	Engine& engine = *new Engine{};
-#else
+#else // !__EMSCRIPTEN__
 	Engine engine;
-#endif
+#endif // __EMSCRIPTEN__
 
 	engine.addPlugin(MainPlugin{});
 	engine.addPlugin(ThreadPoolPlugin{ 4 });
@@ -371,10 +371,10 @@ void App::run()
 		static_cast<std::uint32_t>(emscripten_run_script_int("window.innerWidth"));
 	const std::uint32_t windowHeight =
 		static_cast<std::uint32_t>(emscripten_run_script_int("window.innerHeight"));
-#else
+#else // !__EMSCRIPTEN__
 	const std::uint32_t windowWidth = 1600;
 	const std::uint32_t windowHeight = 800;
-#endif
+#endif // __EMSCRIPTEN__
 
 	engine.addPlugin(WindowPlugin{
 		.primaryWindowDescriptor = WindowDescriptor{

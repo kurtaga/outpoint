@@ -27,7 +27,7 @@ struct NativeWindowHandle
     unsigned long window;
 #elif defined(__EMSCRIPTEN__)
 	const char* canvasSelector;
-#endif
+#endif // _WIN32
 };
 struct ResizedEvent
 {
@@ -89,7 +89,7 @@ struct WindowDescriptor
 
 #if defined(__EMSCRIPTEN__)
     std::string canvasSelector = "#canvas";
-#endif
+#endif // __EMSCRIPTEN__
 };
 
 class Window
@@ -150,7 +150,7 @@ private:
 
 #if defined(__EMSCRIPTEN__)
     std::string canvasSelector_;
-#endif
+#endif // __EMSCRIPTEN__
 
     std::vector<WindowEvent> events_;
 };

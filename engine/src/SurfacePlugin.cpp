@@ -34,7 +34,7 @@ graphics::SurfaceWindowHandle native_to_agnostic_handle(
 		.canvasSelector = native.canvasSelector
 #else
 		// TODO: macOS support.
-#endif
+#endif // _WIN32
 	};
 }
 

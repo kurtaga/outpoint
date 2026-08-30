@@ -16,7 +16,7 @@
 #elif defined(__linux__)
 #define GLFW_EXPOSE_NATIVE_X11
 #include <GLFW/glfw3native.h>
-#endif
+#endif // __EMSCRIPTEN__
 
 #include "platform/detail/GlfwInputMappings.hpp"
 #include "platform/detail/GlfwLifetime.hpp"
@@ -38,7 +38,7 @@ Window::Window(const WindowDescriptor& descriptor)
 #if defined(__EMSCRIPTEN__)
     canvasSelector_ = descriptor.canvasSelector;
     emscripten::glfw3::SetNextWindowCanvasSelector(canvasSelector_.c_str());
-#endif
+#endif // __EMSCRIPTEN__
 
     window_ = glfwCreateWindow(
         static_cast<int>(width_),
@@ -55,7 +55,7 @@ Window::Window(const WindowDescriptor& descriptor)
 
 #if defined(__EMSCRIPTEN__)
     emscripten::glfw3::MakeCanvasResizable(window_, "window");
-#endif
+#endif // __EMSCRIPTEN__
 }
 
 Window::~Window()
@@ -73,7 +73,7 @@ Window::Window(Window&& other) noexcept
     height_(other.height_), title_(std::move(other.title_))
 #if defined(__EMSCRIPTEN__)
     , canvasSelector_(std::move(other.canvasSelector_))
-#endif
+#endif // __EMSCRIPTEN__
 {
     other.window_ = nullptr;
 
@@ -99,7 +99,7 @@ Window& Window::operator=(Window&& other) noexcept
         title_ = std::move(other.title_);
 #if defined(__EMSCRIPTEN__)
         canvasSelector_ = std::move(other.canvasSelector_);
-#endif
+#endif // __EMSCRIPTEN__
 
         other.window_ = nullptr;
 
@@ -163,7 +163,7 @@ NativeWindowHandle Window::nativeHandle() const noexcept
         .display = glfwGetX11Display(),
         .window = glfwGetX11Window(window_)
     };
-#endif
+#endif // _WIN32
 }
 
 void Window::setupCallbacks()

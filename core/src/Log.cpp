@@ -58,9 +58,9 @@ void log_init()
 
 #ifdef NDEBUG
 			logger->set_level(spdlog::level::info);
-#else
+#else // !NDEBUG
 			logger->set_level(spdlog::level::trace);
-#endif
+#endif // NDEBUG
 		});
 }
 

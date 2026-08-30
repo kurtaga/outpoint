@@ -52,7 +52,7 @@ Surface WgpuInstance::createSurface(SurfaceWindowHandle handle)
 	desc.nextInChain = &surfaceSource;
 #else
 	OP_CHECK(false && "Unsupported platform");
-#endif
+#endif // _WIN32
 
 	wgpu::Surface surface = instance_.CreateSurface(&desc);
 	OP_CHECK(surface && "Failed to create Wgpu surface");

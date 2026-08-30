@@ -176,7 +176,7 @@ void tracy_plot_visible_gaussians(entt::registry& registry)
 
 	TracyPlot("Visible gaussians", totalGaussians);
 }
-#endif // defined OP_ENABLE_TRACY
+#endif // OP_ENABLE_TRACY
 
 void upload_spherical_harmonics(entt::registry& registry)
 {
@@ -625,7 +625,7 @@ void GaussianSplatPlugin::build(Engine& engine)
 		.after<VisibilitySet>();
 	OP_ADD_SYSTEM(Main, PostUpdate, tracy_plot_visible_gaussians)
 		.after<VisibilitySet>();
-#endif // defined OP_ENABLE_TRACY
+#endif // OP_ENABLE_TRACY
 
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Gaussians>);
 	OP_ADD_SYSTEM(Render, Extract, extract::move<SphericalHarmonics>);

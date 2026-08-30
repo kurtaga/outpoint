@@ -68,7 +68,7 @@ tracy::WebGPUZoneScope TracyWgpuProfiler::beginComputeZone(
 		reinterpret_cast<WGPUComputePassDescriptor&>(descriptor),
 		/*active=*/context_ != nullptr };
 }
-#endif
+#endif // OP_ENABLE_TRACY
 
 void TracyWgpuProfiler::collect()
 {

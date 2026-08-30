@@ -123,7 +123,7 @@ void RenderPlugin::build(Engine& engine)
 
 #if defined OP_ENABLE_TRACY
 	graphics::TracyWgpuProfiler::configureDevice(deviceDescriptor);
-#endif
+#endif // OP_ENABLE_TRACY
 
 	auto& device = engine.registry<Render>().ctx()
 		.emplace<graphics::Device>(wgpuInstance, deviceDescriptor);
@@ -149,7 +149,7 @@ void RenderPlugin::build(Engine& engine)
 #if defined OP_ENABLE_TRACY
 	engine.registry<Render>().ctx()
 		.emplace<graphics::TracyWgpuProfiler>(wgpuInstance, device);
-#endif
+#endif // OP_ENABLE_TRACY
 
 	engine.registry<Render>().ctx().emplace<graphics::CommandEncoder>();
 	engine.registry<Render>().ctx().emplace<RenderFrameCount>();

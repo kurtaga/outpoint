@@ -23,7 +23,7 @@ ThreadPool::ThreadPool(std::size_t threadCount)
 #if defined(OP_ENABLE_TRACY)
 				tracy::SetThreadName(
 					("Thread pool thread " + std::to_string(i)).c_str());
-#endif
+#endif // OP_ENABLE_TRACY
 
 				while (true)
 				{

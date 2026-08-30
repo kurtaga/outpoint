@@ -29,7 +29,7 @@ RenderPass CommandEncoder::beginRenderPass(
 #if defined OP_ENABLE_TRACY
 		.zone = profiler_->beginRenderZone(commandEncoder_.Get(),
 			wgpuDescriptor),
-#endif
+#endif // OP_ENABLE_TRACY
 		.encoder = commandEncoder_.BeginRenderPass(&wgpuDescriptor)
 	};
 }
@@ -45,7 +45,7 @@ ComputePass CommandEncoder::beginComputePass(
 #if defined OP_ENABLE_TRACY
 		.zone = profiler_->beginComputeZone(commandEncoder_.Get(),
 			wgpuDescriptor),
-#endif
+#endif // OP_ENABLE_TRACY
 		.encoder = commandEncoder_.BeginComputePass(&wgpuDescriptor)
 	};
 }

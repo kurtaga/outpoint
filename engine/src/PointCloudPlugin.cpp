@@ -120,11 +120,11 @@ struct NormalizeBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
+#if defined OP_ENABLE_TRACY
 // TODO: counts the visible point count of all CPU frustum culled point clouds
 // that go into the draw call. It is not the final point count
 // that is rendered on the screen. Research and think if this is the right call
 // and terminology.
-#if defined OP_ENABLE_TRACY
 void count_visible_points(entt::registry& registry)
 {
 	for (auto [groupEntity, visible] :
@@ -151,7 +151,7 @@ void tracy_plot_visible_points(entt::registry& registry)
 
 	TracyPlot("Visible points", totalPoints);
 }
-#endif // defined OP_ENABLE_TRACY
+#endif // OP_ENABLE_TRACY
 
 void upload_points(entt::registry& registry)
 {
@@ -655,7 +655,7 @@ void PointCloudPlugin::build(Engine& engine)
 		.after<VisibilitySet>();
 	OP_ADD_SYSTEM(Main, PostUpdate, tracy_plot_visible_points)
 		.after<VisibilitySet>();
-#endif // defined OP_ENABLE_TRACY
+#endif // OP_ENABLE_TRACY
 
 	OP_ADD_SYSTEM(Render, Extract, extract::move<Points>);
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointCloudSettings>);
