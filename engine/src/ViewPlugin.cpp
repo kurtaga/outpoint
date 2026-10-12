@@ -55,7 +55,7 @@ void prepare_view_buffers(entt::registry& registry)
 		{
 			registry.emplace<ViewBindGroupEntry>(entity, ViewBindGroupEntry{
 				.bindGroupEntry = {
-					.binding = 0,
+					.binding = ViewBindGroupEntry::LAYOUT.binding,
 					.buffer = static_cast<wgpu::Buffer>(valueBuffer),
 					.offset = 0,
 					.size = sizeof(ViewGpu),

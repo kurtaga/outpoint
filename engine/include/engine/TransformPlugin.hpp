@@ -10,7 +10,8 @@ class Engine;
 
 struct LocalTransform
 {
-	// Into parent space, or world space, if entity has no parent.
+	// Multiplying by this matrix transforms into parent space or
+	// world space, if entity has no parent.
 	glm::dmat4 localToParent{ 1.0 };
 
 	[[nodiscard]] glm::dvec3 position() const

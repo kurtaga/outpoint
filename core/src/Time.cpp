@@ -6,18 +6,18 @@ namespace core
 {
 
 Time::Time()
-    : lastTick_(Clock::now())
+    : firstTick_(Clock::now()), lastTick_(firstTick_)
 {
 }
 
 double Time::tick()
 {
-    auto now = Clock::now();
+    const auto now = Clock::now();
 
-    std::chrono::duration<double> delta = now - lastTick_;
+    const std::chrono::duration<double> delta = now - lastTick_;
     lastTick_ = now;
 
-    double dt = delta.count();
+    const double dt = delta.count();
 
     // Store history.
     frameTimesSec_.push_back(dt);
@@ -48,6 +48,17 @@ double Time::deltaMs() const
     return deltaSec() * 1000.0;
 }
 
+double Time::elapsedSec() const
+{
+	const std::chrono::duration<double> elapsed = lastTick_ - firstTick_;
+	return elapsed.count();
+}
+
+double Time::elapsedMs() const
+{
+	return elapsedSec() * 1000.0;
+}
+
 double Time::averageFps(double historySec) const
 {
     double accumulatedTimeSec = 0.0;
@@ -56,7 +67,7 @@ double Time::averageFps(double historySec) const
 	OP_CHECK(historySec <= HISTORY_SEC &&
 		"Requested FPS history exceeds tracked history");
 
-    for (auto it = frameTimesSec_.rbegin(); it != frameTimesSec_.rend(); it++)
+    for (auto it = frameTimesSec_.rbegin(); it != frameTimesSec_.rend(); ++it)
     {
         accumulatedTimeSec += *it;
         accumulatedFrameCount++;

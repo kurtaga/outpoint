@@ -1,7 +1,9 @@
 #pragma once
 
+#include <optional>
 #include <glm/glm.hpp>
 
+#include "math/Ellipsoid.hpp"
 #include "platform/InputCodes.hpp"
 
 namespace engine
@@ -15,20 +17,43 @@ struct GlobeCameraControllerControls
 	platform::MouseButton panButton = platform::MouseButton::Left;
 	platform::MouseButton orbitButton = platform::MouseButton::Right;
 
-	float zoomSensitivity = 0.15f;
-	float orbitSensitivity = 0.25f;
+	float zoomSensitivity = 0.015f;
+	float orbitSensitivity = 0.0025f;
+	float panSensitivity = 1.0f;
+
+	// Closest the camera may get to the surface, in metres.
 };
+
+// Camera pose looking at `target` from `range` metres away, oriented in the
+// local East-North-Up frame there: `headingRad` is clockwise from north,
+// `elevationRad` is above the local horizon (pi/2 looks straight down).
+// Pure — write the result with registry.replace<LocalTransform> to move a
+// camera from code.
+[[nodiscard]] LocalTransform globe_look_at(const math::Ellipsoid& ellipsoid,
+	const glm::dvec3& target, double range, double headingRad,
+	double elevationRad);
 
 // TODO: separate state (component) from
 // the update function (its a system) or make it static?
 struct GlobeCameraController
 {
+	math::Ellipsoid ellipsoid = math::Ellipsoid::WGS84;
+
+	// TEMP: content sits this far above the ellipsoid at the test site. Picking
+	// a smooth surface that far below what is drawn throws pan, orbit and zoom
+	// off by the same amount. Replace with a pick against tile bounds.
+	double terrainHeight = 350.0;
+
 	GlobeCameraControllerControls controls{};
 
-	glm::dvec3 target { 0.0 };
-	double distance = 1.0;
-	float yawDeg = 0.0f; // around local-up
-	float pitchDeg = 0.0f;
+	std::optional<glm::dvec3> pivot = std::nullopt;
+
+	// Point on the globe's surface the camera orbits and pans across. Panning
+	// rotates it about the globe centre, so a target at the centre never moves.
+	// glm::dvec3 target { 0.0, 0.0, 1.0 };
+	// double distance = 5.0;
+	// float yawDeg = 0.0f; // around local-up
+	// float pitchDeg = 0.0f;
 
 	// TODO: smooth (lerp) movement.
 

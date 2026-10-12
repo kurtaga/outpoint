@@ -9,7 +9,9 @@ target_link_libraries(app PRIVATE engine tiles3d ui)
 
 if(EMSCRIPTEN)
     target_compile_definitions(app PRIVATE "OP_APP_ASSETS_DIRECTORY=\"/assets/app\"")
-    set_target_properties(app PROPERTIES SUFFIX ".html")
+    # Static hosts serve "/" from index.html, and the emitted .js/.wasm names
+    # are baked into the glue, so renaming after the fact breaks the loader.
+    set_target_properties(app PROPERTIES OUTPUT_NAME "index" SUFFIX ".html")
 
     # Package the asset trees into MEMFS at the virtual paths the mounts expect.
     # engine/assets carries shaders + demo splats; ui/assets carries fonts.

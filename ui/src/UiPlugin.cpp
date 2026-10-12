@@ -19,11 +19,9 @@
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "engine/CameraPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
-#include "tiles3d/TilesPlugin.hpp"
 #include "ui/detail/IconsLucide.hpp"
 #include "ui/detail/DearImGuiStyle.hpp"
 
@@ -50,8 +48,7 @@ Fonts load_fonts(core::Assets<core::BytesLoader>& assets,
 		const core::Asset<std::vector<std::byte>> bytes =
 			assets.loadPersistent(descriptor.uri);
 
-		static const ImWchar ICON_RANGE[] = {
-			ICON_MIN_LC, ICON_MAX_LC, 0 };
+		static const ImWchar ICON_RANGE[] = { ICON_MIN_LC, ICON_MAX_LC, 0 };
 
 		ImFontConfig cfg;
 		cfg.FontDataOwnedByAtlas = false;
@@ -147,7 +144,7 @@ void init_imgui_wgpu_backend(entt::registry& registry)
 	}
 }
 
-void begin_ui_frame(entt::registry& registry)
+void begin_ui_build(entt::registry& registry)
 {
 	for (auto [windowEntity, imguiContext] :
 		registry.view<ImGuiContext*>().each())
@@ -165,7 +162,7 @@ void begin_ui_frame(entt::registry& registry)
 	}
 }
 
-void end_ui_frame(entt::registry& registry)
+void end_ui_build(entt::registry& registry)
 {
 	for (auto [windowEntity, imguiContext] :
 		registry.view<ImGuiContext*>().each())
@@ -228,15 +225,11 @@ void UiPlugin::build(engine::Engine& engine)
 	engine.registry<engine::Main>().ctx().get<core::FileSystem>()
 		.mount("ui", OP_UI_ASSETS_DIRECTORY);
 
-	// Shared UI selection, written by the Outliner, read by the Inspector.
-	engine.registry<engine::Main>().ctx().emplace<Selection>();
-
 	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, create_imgui_contexts);
 
-
-	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, begin_ui_frame)
+	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, begin_ui_build)
 		.before<BuildSet>();
-	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, end_ui_frame)
+	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, end_ui_build)
 		.after<BuildSet>();
 
 	// TODO: should probably extract only draw data (pipelined rendering).

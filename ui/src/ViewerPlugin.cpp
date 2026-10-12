@@ -45,7 +45,7 @@ void build_viewers(entt::registry& registry)
 		}
 
 		// Optional dependency on DockingPlugin.
-		const Dockspace* dockspace = registry.try_get<Dockspace>(window);
+		const DockSpace* dockspace = registry.try_get<DockSpace>(window);
 
 		bool overImage = false;
 

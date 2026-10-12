@@ -45,7 +45,7 @@ bool FileSystem::hasMountFor(std::string_view uri) const
 {
 	const auto split = splitMount(uri);
 
-	return split && mounts_.contains(std::string(split->first));
+	return !split || mounts_.contains(std::string(split->first));
 }
 
 std::optional<std::vector<std::byte>> FileSystem::readBytes(

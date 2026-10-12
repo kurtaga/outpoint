@@ -56,6 +56,16 @@ Window::Window(const WindowDescriptor& descriptor)
 #if defined(__EMSCRIPTEN__)
     emscripten::glfw3::MakeCanvasResizable(window_, "window");
 #endif // __EMSCRIPTEN__
+
+    // width_/height_ are framebuffer pixels (the resize callback writes them
+    // from glfwSetFramebufferSizeCallback), but so far they held the requested
+    // size, which differs from the framebuffer under HiDPI. Query after the
+    // canvas has been sized, or this bakes in the pre-resize dimensions.
+    int framebufferWidth = 0;
+    int framebufferHeight = 0;
+    glfwGetFramebufferSize(window_, &framebufferWidth, &framebufferHeight);
+    width_ = static_cast<std::uint32_t>(framebufferWidth);
+    height_ = static_cast<std::uint32_t>(framebufferHeight);
 }
 
 Window::~Window()

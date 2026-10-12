@@ -4,6 +4,8 @@
 #include "core/Time.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
 
 namespace engine
 {
@@ -14,7 +16,7 @@ namespace // anonymous
 void tick(entt::registry& registry)
 {
 	registry.ctx().get<core::Time>().tick();
-	registry.ctx().get<FrameCount>().value++;
+	registry.ctx().get<Frame>().count++;
 }
 
 } // anonymous namespace
@@ -27,7 +29,7 @@ void FramePlugin::require(Engine& engine)
 void FramePlugin::build(Engine& engine)
 {
 	engine.registry<Main>().ctx().emplace<core::Time>();
-	engine.registry<Main>().ctx().emplace<FrameCount>();
+	engine.registry<Main>().ctx().emplace<Frame>();
 
 	OP_ADD_SYSTEM(Main, PreUpdate, tick);
 }

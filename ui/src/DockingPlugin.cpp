@@ -1,11 +1,11 @@
 #include "ui/DockingPlugin.hpp"
 
 #include <imgui.h>
-#include <imgui_internal.h> // NoWindowMenuButton / NoCloseButton dock node flags
+#include <imgui_internal.h>
 
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
-#include "ui/UiPlugin.hpp" // require(UiPlugin)
+#include "ui/UiPlugin.hpp"
 
 namespace ui
 {
@@ -13,10 +13,10 @@ namespace ui
 namespace // anonymous
 {
 
-void setup_dockspace(entt::registry& registry)
+void build_dockspace(entt::registry& registry)
 {
-	for (auto [window, imguiContext, dockspace] :
-		registry.view<ImGuiContext*, Dockspace>().each())
+	for (auto [window, imguiContext, dockSpace] :
+		registry.view<ImGuiContext*, DockSpace>().each())
 	{
 		ImGui::SetCurrentContext(imguiContext);
 		if (!ImGui::GetIO().BackendRendererUserData)
@@ -44,23 +44,23 @@ void setup_dockspace(entt::registry& registry)
 		// Top padding, matching docking separator (to the menu bar).
 		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + margin);
 
-		dockspace.id = ImGui::GetID("Dockspace");
+		dockSpace.id = ImGui::GetID("DockSpace");
 
 		// Bold tab titles: DockSpace() builds the tab bar synchronously
 		// (DockNodeUpdateTabBar) using the current font, so push bold for it.
-		const Fonts* fonts = registry.try_get<Fonts>(window);
-		ImFont* bold = fonts != nullptr ? fonts->get("bold") : nullptr;
-		if (bold != nullptr)
-		{
-			ImGui::PushFont(bold, 0.0f);
-		}
-		ImGui::DockSpace(dockspace.id, ImVec2(0.0f, 0.0f),
+		// const Fonts* fonts = registry.try_get<Fonts>(window);
+		// ImFont* bold = fonts != nullptr ? fonts->get("bold") : nullptr;
+		// if (bold != nullptr)
+		// {
+		// 	ImGui::PushFont(bold, 0.0f);
+		// }
+		ImGui::DockSpace(dockSpace.id, ImVec2(0.0f, 0.0f),
 			ImGuiDockNodeFlags_NoWindowMenuButton |
 			ImGuiDockNodeFlags_NoCloseButton);
-		if (bold != nullptr)
-		{
-			ImGui::PopFont();
-		}
+		// if (bold != nullptr)
+		// {
+		// 	ImGui::PopFont();
+		// }
 
 		ImGui::End();
 		ImGui::PopStyleColor();
@@ -76,7 +76,7 @@ void DockingPlugin::require(engine::Engine& engine)
 
 void DockingPlugin::build(engine::Engine& engine)
 {
-	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, setup_dockspace)
+	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, build_dockspace)
 		.in<BuildSet>().before<DockBuildSet>();
 }
 

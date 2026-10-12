@@ -269,18 +269,21 @@ void Device::requestDevice(WgpuInstance& instance,
 		}
 	}
 
+	wgpu::DeviceDescriptor wgpuDescriptor{ wgpu::DeviceDescriptor::Init{
+		.requiredFeatureCount = features.size(),
+		.requiredFeatures = features.data(),
+		.requiredLimits = &adapterLimits
+	} };
+
+#ifndef __EMSCRIPTEN__
 	wgpu::DawnTogglesDescriptor dawnToggles{};
 	dawnToggles.enabledToggleCount = descriptor.enabledDawnToggles.size();
 	dawnToggles.enabledToggles = descriptor.enabledDawnToggles.data();
 	dawnToggles.disabledToggleCount = descriptor.disabledDawnToggles.size();
 	dawnToggles.disabledToggles = descriptor.disabledDawnToggles.data();
 
-	wgpu::DeviceDescriptor wgpuDescriptor{ wgpu::DeviceDescriptor::Init{
-		.nextInChain = &dawnToggles,
-		.requiredFeatureCount = features.size(),
-		.requiredFeatures = features.data(),
-		.requiredLimits = &adapterLimits
-	} };
+	wgpuDescriptor.nextInChain = &dawnToggles;
+#endif
 
 	// Set up error callback.
 	wgpuDescriptor.SetUncapturedErrorCallback(

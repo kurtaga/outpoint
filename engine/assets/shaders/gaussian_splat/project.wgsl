@@ -34,8 +34,8 @@ override SPLAT_DILATION: f32 = 0.3;
 override SPHERICAL_HARMONICS_DEGREE: u32 = 0;
 #endif
 
-@group(0) @binding(0) var<uniform> view: View;
-@group(0) @binding(1) var<uniform> settings: GaussianSplatSettings;
+@group(0) @binding(1) var<uniform> view: View;
+@group(0) @binding(2) var<uniform> settings: GaussianSplatSettings;
 @group(1) @binding(0) var<storage> object: Object;
 @group(2) @binding(0) var<storage, read> gaussians: array<Gaussian>;
 #if defined HAS_SPHERICAL_HARMONICS

@@ -6,6 +6,7 @@
 #include "graphics/Device.hpp"
 #include "core/Assets.hpp"
 #include "core/FileSystem.hpp"
+#include "core/Time.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/TextureCache.hpp"
 #include "graphics/ShaderSource.hpp"
@@ -46,7 +47,7 @@ void begin_draw(entt::registry& registry)
 		registry.ctx().get<graphics::Device>()
 			.createCommandEncoder({ .label = "frame" },
 				registry.ctx().find<graphics::TracyWgpuProfiler>());
-	registry.ctx().get<RenderFrameCount>().value++;
+	// registry.ctx().get<RenderFrame>().count++;
 }
 
 void end_draw(entt::registry& registry)
@@ -118,7 +119,7 @@ void RenderPlugin::build(Engine& engine)
 	// instead of it being centralized and hardcoded like it is now.
 	graphics::DeviceDescriptor deviceDescriptor{
 		// Subgroups required by GaussianSplattingPlugin.
-		.requiredFeatures = { wgpu::FeatureName::Subgroups },
+		// .requiredFeatures = { wgpu::FeatureName::Subgroups },
 	};
 
 #if defined OP_ENABLE_TRACY
@@ -152,7 +153,6 @@ void RenderPlugin::build(Engine& engine)
 #endif // OP_ENABLE_TRACY
 
 	engine.registry<Render>().ctx().emplace<graphics::CommandEncoder>();
-	engine.registry<Render>().ctx().emplace<RenderFrameCount>();
 
 	OP_ADD_SYSTEM(Render, Extract, extract_shaders);
 

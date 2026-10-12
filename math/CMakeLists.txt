@@ -7,3 +7,5 @@ add_library(math STATIC
 target_include_directories(math PUBLIC include)
 
 target_link_libraries(math PUBLIC core glm::glm)
+
+target_compile_definitions(math PUBLIC GLM_ENABLE_EXPERIMENTAL)

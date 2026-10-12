@@ -49,6 +49,8 @@ struct PerspectiveProjection
 	// TODO: the projection is infinite reverse-Z, so there is no far plane.
 	// Add a finite far plane here if a pass ever needs far culling.
 
+	// Aspect ratio is property of the surface you're projecting onto,
+	// thus it is not a member field in here.
 	[[nodiscard]] glm::mat4 toMatrix(float aspectRatio) const;
 };
 

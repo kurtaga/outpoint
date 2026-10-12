@@ -33,8 +33,7 @@ public:
 	// produced type from the call. Instead we read the loader's
 	// declared Result (same as core/Cache.hpp).
 	// Thus research for options do to deduce automatically.
-	// using Result =
-	// std::invoke_result_t<AssetLoaderType, std::string_view>;
+	// using Result = std::invoke_result_t<AssetLoaderType, std::string_view>;
 	using Resource = typename AssetLoaderType::Result;
 
 	explicit Assets(AssetLoaderType loader)

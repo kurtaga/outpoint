@@ -10,6 +10,11 @@ struct Ray
 	glm::dvec3 origin{ 0.0 };
 	glm::dvec3 direction{ 0.0, 0.0, -1.0 };
 
+	[[nodiscard]] glm::dvec3 pointAt(double t) const
+	{
+		return origin + direction * t;
+	}
+
 	// Move the ray into another space.
 	[[nodiscard]] Ray transform(const glm::dmat4& matrix) const
 	{

@@ -1,13 +1,16 @@
 #include "ui/MenuBar.hpp"
 
+#include <cstdio>
+
 #include <imgui.h>
 
 #include "engine/MainPlugin.hpp"
+#include "ui/UiPlugin.hpp" // Fonts
 
 namespace ui
 {
 
-void MenuBar::build(entt::registry& registry, entt::entity /*window*/)
+void MenuBar::build(entt::registry& registry, entt::entity window)
 {
 	if (!ImGui::BeginMainMenuBar())
 	{
@@ -23,15 +26,29 @@ void MenuBar::build(entt::registry& registry, entt::entity /*window*/)
 
 		ImGui::EndMenu();
 	}
+	if (ImGui::BeginMenu("View"))
+	{
+		ImGui::EndMenu();
+	}
 
-	// const double avgFps = registry.ctx().get<core::Time>().averageFps();
-	// const double avgMspf = avgFps > 0.0 ? 1000.0 / avgFps : 0.0;
-	// const std::string stats =
-	// 	std::format("{:.0f} fps ({:.1f} ms)", avgFps, avgMspf);
-	// ImGui::SetCursorPosX(ImGui::GetWindowWidth() -
-	// 	ImGui::CalcTextSize(stats.c_str()).x -
-	// 	ImGui::GetStyle().FramePadding.x * 2.0f);
-	// ImGui::TextDisabled("%s", stats.c_str());
+	const float fps = ImGui::GetIO().Framerate;
+	const float ms = fps > 0.0f ? 1000.0f / fps : 0.0f;
+
+	const std::string fpsText = std::format("{:.0f} fps", fps);
+	const std::string msText = std::format("{:.1f} ms", ms);
+
+	constexpr float gap = 10.0f;
+
+	ImGui::SetCursorPosX(ImGui::GetWindowWidth() -
+		ImGui::CalcTextSize(fpsText.c_str()).x -
+		ImGui::CalcTextSize(msText.c_str()).x - gap -
+		ImGui::GetStyle().FramePadding.x * 2.0f);
+
+	ImGui::TextUnformatted(fpsText.c_str());
+
+
+	ImGui::SameLine(0.0f, gap);
+	ImGui::TextDisabled("%s", msText.c_str());
 
 	ImGui::EndMainMenuBar();
 }

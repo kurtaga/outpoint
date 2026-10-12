@@ -7,10 +7,12 @@ namespace engine
 
 class Engine;
 
-struct FrameCount
+struct Frame
 {
-	std::uint64_t value = 0;
+	std::uint64_t count = 0;
 };
+
+
 
 struct FramePlugin
 {

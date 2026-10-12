@@ -23,7 +23,7 @@ struct LocalBounds
 	// the variant is already big enough to store double AABB,
 	// so making it float would just lose precision with
 	// no memory gains. But we do it anyway for ergonomics at call site?
-	std::variant<math::Aabb<float>, math::Obb<double>> volume;
+	std::variant<math::Aabb<float>, math::Obb<double>> obb;
 };
 
 struct WorldBounds
@@ -34,7 +34,7 @@ struct WorldBounds
 	// understand.
 	// I believe it is also performant reasons,
 	// transforming AABB's 8 corners is more work.
-	math::Obb<double> volume;
+	math::Obb<double> obb;
 };
 
 // struct WorldBounds

@@ -34,7 +34,7 @@ void compute_world_bounds(entt::registry& registry)
 			return;
 		}
 		
-		const auto& volume = localBounds->volume;
+		const auto& volume = localBounds->obb;
 		const math::Obb<double> localObb =
 			std::holds_alternative<math::Aabb<float>>(volume)
 				? math::Obb<double>::fromAabb(
@@ -43,7 +43,7 @@ void compute_world_bounds(entt::registry& registry)
 
 		registry.emplace_or_replace<WorldBounds>(entity,
 			WorldBounds{
-				.volume = localObb.transform(worldTransform->localToWorld) });
+				.obb = localObb.transform(worldTransform->localToWorld) });
 	};
 
 	for (const entt::entity entity :

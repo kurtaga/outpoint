@@ -3,10 +3,14 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <limits>
+#include <optional>
+#include <utility>
 
 #include <glm/glm.hpp>
 
 #include "math/Aabb.hpp"
+#include "math/Ray.hpp"
 
 namespace math
 {
@@ -62,6 +66,63 @@ struct Obb
 			glm::length(halfAxesBasis[0]),
 			glm::min(glm::length(halfAxesBasis[1]),
 			glm::length(halfAxesBasis[2])));
+	}
+
+	// TODO: this is the slab method, write it completely yourself again.
+	// Read more: https://en.wikipedia.org/wiki/Slab_method.
+	[[nodiscard]] std::optional<double> intersect(const Ray& ray) const
+	{
+		// halfAxesBasis maps the unit cube onto the box,
+		// so its inverse maps the box onto the unit cube,
+		// where the box is axis aligned (AABB).
+		const glm::dmat3 toUnitCube = glm::inverse(glm::dmat3{ halfAxesBasis });
+		const glm::dvec3 origin =
+			toUnitCube * (ray.origin - glm::dvec3{ center });
+		const glm::dvec3 direction = toUnitCube * ray.direction;
+
+		// After converting back to axis aligned (AABB) we
+		// can do the slab method.
+		double tNear = -std::numeric_limits<double>::infinity();
+		double tFar = std::numeric_limits<double>::infinity();
+
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			if (direction[axis] == 0.0)
+			{
+				// Parallel to this pair of planes, so a miss unless the ray
+				// already lies between them.
+				if (origin[axis] < -1.0 || origin[axis] > 1.0)
+				{
+					return std::nullopt;
+				}
+
+				continue;
+			}
+
+			const double inverseDirection = 1.0 / direction[axis];
+			double enter = (-1.0 - origin[axis]) * inverseDirection;
+			double exit = (1.0 - origin[axis]) * inverseDirection;
+			if (enter > exit)
+			{
+				std::swap(enter, exit);
+			}
+
+			tNear = glm::max(tNear, enter);
+			tFar = glm::min(tFar, exit);
+
+			if (tNear > tFar)
+			{
+				return std::nullopt; // the slabs do not overlap
+			}
+		}
+
+		if (tFar < 0.0)
+		{
+			return std::nullopt; // the box is entirely behind the ray
+		}
+
+		// Starting inside the box means there is no entry, so report the exit.
+		return tNear >= 0.0 ? tNear : tFar;
 	}
 };
 

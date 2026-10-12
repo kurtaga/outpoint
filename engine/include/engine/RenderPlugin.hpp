@@ -52,11 +52,6 @@ struct PostDraw
 {
 };
 
-struct RenderFrameCount
-{
-	std::uint64_t value = 0;
-};
-
 namespace shader_source
 {
 

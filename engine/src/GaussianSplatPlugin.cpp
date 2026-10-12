@@ -55,7 +55,7 @@ struct GaussianSplatViewBindGroup
 		.label = type::label<GaussianSplatViewBindGroup>(),
 		.entries = {
 			ViewBindGroupEntry::LAYOUT,
-			graphics::layout_entry::uniform(1, wgpu::ShaderStage::Compute,
+			graphics::layout_entry::uniform(2, wgpu::ShaderStage::Compute,
 				sizeof(GaussianSplatSettingsGpu)),
 		},
 	};
@@ -353,7 +353,7 @@ void prepare_bind_groups(entt::registry& registry)
 					.entries = std::array{
 						static_cast<wgpu::BindGroupEntry>(viewEntry),
 						wgpu::BindGroupEntry{
-							.binding = 1,
+							.binding = 2,
 							.buffer = static_cast<wgpu::Buffer>(settingsBuffer),
 							.offset = 0,
 							.size = sizeof(GaussianSplatSettingsGpu),

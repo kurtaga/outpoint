@@ -76,5 +76,4 @@ void HierarchyPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Main, PostUpdate, flush_pending_destroys);
 }
 
-
 } // namespace engine

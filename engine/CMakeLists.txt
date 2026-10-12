@@ -4,7 +4,7 @@ add_library(engine STATIC
     src/ThreadPoolPlugin.cpp
     src/FramePlugin.cpp
     src/FileSystemPlugin.cpp
-src/PlatformPlugin.cpp
+    src/PlatformPlugin.cpp
     src/WindowPlugin.cpp
     src/InputPlugin.cpp
     src/HierarchyPlugin.cpp
@@ -18,12 +18,14 @@ src/PlatformPlugin.cpp
     src/FlyCameraController.cpp
     src/GlobeCameraController.cpp
     src/RenderLayers.cpp
+    src/RenderFramePlugin.cpp
     src/VisibilityPlugin.cpp
+    src/PickingPlugin.cpp
     src/ObjectPlugin.cpp
     src/PointCloudPlugin.cpp
     src/RadixSort.cpp
     src/GaussianSplatPlugin.cpp
-src/CompositePlugin.cpp
+    src/CompositePlugin.cpp
     src/EdlPlugin.cpp
 )
 

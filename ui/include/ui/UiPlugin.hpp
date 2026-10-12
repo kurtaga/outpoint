@@ -26,27 +26,20 @@ struct DrawSet
 {
 };
 
-// The currently selected entity, driven by the Outliner and read by the
-// Inspector. Lives as a context resource on the main registry.
-struct Selection
-{
-	entt::entity entity = entt::null;
-};
-
 template<typename Type>
-concept UiWindow = requires(Type& component, entt::registry& registry,
+concept Widget = requires(Type& component, entt::registry& registry,
 	entt::entity windowEntity)
 {
 	component.build(registry, windowEntity);
 };
 
-template<UiWindow WindowType>
+template<Widget WidgetType>
 void run_ui_window(entt::registry& registry)
 {
 	for (auto [windowEntity, imguiContext] :
 		registry.view<ImGuiContext*>().each())
 	{
-		if (!registry.all_of<WindowType>(windowEntity))
+		if (!registry.all_of<WidgetType>(windowEntity))
 		{
 			continue;
 		}
@@ -57,28 +50,29 @@ void run_ui_window(entt::registry& registry)
 			continue;
 		}
 
-		if constexpr (std::is_empty_v<WindowType>)
+		if constexpr (std::is_empty_v<WidgetType>)
 		{
-			WindowType{}.build(registry, windowEntity);
+			WidgetType{}.build(registry, windowEntity);
 		}
 		else
 		{
-			registry.get<WindowType>(windowEntity).build(registry,
+			registry.get<WidgetType>(windowEntity).build(registry,
 				windowEntity);
 		}
 	}
 }
 
-namespace window
+namespace widget
 {
 
-template<UiWindow Window>
+template<Widget WidgetType>
 void build(engine::Engine& engine)
 {
 	// Template args wouldn't survive OP_ADD_SYSTEM's stringify, so register
 	// manually and label with the component's type name.
-	engine.addSystem<engine::Main, engine::PreUpdate>(&run_ui_window<Window>)
-		.label(std::string(engine::type::label<Window>()))
+	engine.addSystem<engine::Main, engine::PreUpdate>(
+		&run_ui_window<WidgetType>)
+		.label(std::string(engine::type::label<WidgetType>()))
 		.template in<BuildSet>();
 }
 
@@ -101,9 +95,11 @@ struct Fonts
 		}
 		else
 		{
-			OP_LOG_WARN("Font not found");
+			// TODO: for now, assert
+			OP_ASSERT("Font not found");
+			// OP_LOG_WARN("Font not found");
 
-			return nullptr;
+			// return nullptr;
 		}
 	}
 };

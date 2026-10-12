@@ -1,5 +1,8 @@
 #include "app/App.hpp"
 
+#include "engine/FlyCameraController.hpp"
+#include "engine/RenderFramePlugin.hpp"
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif // __EMSCRIPTEN__
@@ -15,12 +18,14 @@
 #include "engine/PlatformPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 #include "engine/InputPlugin.hpp"
+#include "math/Ellipsoid.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/SurfacePlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
+#include "engine/PickingPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
@@ -34,7 +39,6 @@
 #include "ui/DockingPlugin.hpp"
 #include "ui/ViewerPlugin.hpp"
 #include "ui/MenuBar.hpp"
-#include "ui/EntitiesWindow.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -42,11 +46,14 @@
 #include <utility>
 
 #include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <entt/entt.hpp>
 
 #include "engine/CameraControllerPlugin.hpp"
 #include "engine/GlobeCameraController.hpp"
+
+#include <math.h>
 
 #include "engine/RadixSort.hpp"
 #include "core/Assets.hpp"
@@ -61,8 +68,6 @@
 #include <vector>
 
 #include "core/Hash.hpp"
-#include "ui/ComponentsWindow.hpp"
-#include "ui/FrameWindow.hpp"
 
 namespace app
 {
@@ -107,6 +112,32 @@ namespace // anonymous
 	return points;
 }
 
+Points sphere_points()
+{
+	constexpr int samples = 50;
+
+	Points points;
+	points.data.reserve(samples * samples);
+
+	for (int x = 0; x < samples; ++x)
+	{
+		for (int y = 0; y < samples; ++y)
+		{
+			double azimuth = static_cast<double>(x)/samples * 2 * M_PI;
+			double zenith = static_cast<double>(y)/samples * 2 * M_PI;
+			double px = cos(azimuth) * cos(zenith);
+			double py = sin(zenith);
+			double pz = sin(azimuth) * cos(zenith);
+			glm::vec3 position = glm::vec3(px, py, pz);
+			math::Color color = math::Color::fromRgb(255, 0, 0);
+
+			points.data.push_back(PointGpu{ position, color.pack()});
+		}
+	}
+
+	return points;
+}
+
 // Links a camera to the tileset it should frame.
 struct FramesTileset
 {
@@ -133,12 +164,14 @@ void frame_camera_on_tileset(entt::registry& registry,
 			continue; // this camera frames a different tileset
 		}
 
-		globe.target = center;
 		// Back off far enough to fit the bounding sphere, with a little margin.
-		globe.distance = 1.3 * radius /
+		const double range = 0.5 * radius /
 			glm::sin(0.5 * static_cast<double>(projection.verticalFov));
-		globe.yawDeg = 0.0f;    // face north
-		globe.pitchDeg = 90.0f; // straight-down (nadir) view
+
+		registry.replace<LocalTransform>(camera,
+			globe_look_at(globe.ellipsoid, center, range,
+				0.0,                      // heading: north
+				glm::half_pi<double>())); // elevation: straight down (nadir)
 
 		// Reverse-Z with an infinite far plane: keep the near plane small so
 		// flying close to the cloud doesn't clip it.
@@ -151,39 +184,62 @@ void setup_scene(entt::registry& registry)
 	// WindowPlugin already spawned the primary window; use it for the main view.
 	const entt::entity window = registry.view<PrimaryWindow>().front();
 	registry.emplace<ui::UiSettings>(window,
-		ui::UiSettings{ .defaultLayoutUri = "app://ui/default_layout.ini" });
+		ui::UiSettings{
+		// .defaultLayoutUri = "app://ui/default_layout.ini"
+	});
 	registry.emplace<ui::MenuBar>(window);
-	registry.emplace<ui::Dockspace>(window);
-	registry.emplace<ui::EntitiesWindow>(window);
-	registry.emplace<ui::ComponentsWindow>(window);
-	registry.emplace<ui::FrameWindow>(window);
+	registry.emplace<ui::DockSpace>(window);
 
 	// Frame the cameras on the tileset once its bounds are published.
 	registry.ctx().get<entt::dispatcher>()
 		.sink<tiles3d::RootTileLoadedEvent>()
 		.connect<&frame_camera_on_tileset>(registry);
 
-	// const entt::entity camera = registry.create();
-	// registry.emplace<Camera>(camera,
-	// 	Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
-	// registry.emplace<ActiveCamera>(camera);
-	// registry.emplace<PerspectiveProjection>(camera);
-	// registry.emplace<LocalTransform>(camera);
-	// registry.emplace<Relation<RendersTo>>(camera, window);
-	// registry.emplace<ui::Viewer>(camera, ui::Viewer{ .title = "Camera 0" });
-	// // registry.emplace<Composite>(camera, math::Rectangle<float>{
-	// 	// 0.0f, 0.0f, 0.5f, 1.0f});
-	// registry.emplace<GlobeCameraController>(camera);
-	// registry.emplace<EdlSettings>(camera);
-	// // Disk splats, interpolated (blended into a smooth surface).
-	// registry.emplace<PointCloudSettings>(camera,
-	// 	PointCloudSettings{
-	// 		.kernel = {
-	// 			.shape = PointKernelShape::Square
-	// 		},
-	// 		.interpolation = SurfaceInterpolation{}
-	// 	});
-	// registry.emplace<GaussianSplatSettings>(camera);
+	auto cameraGroup = registry.create();
+	registry.emplace<VisibilityGroup>(cameraGroup);
+
+	const entt::entity camera = registry.create();
+	registry.emplace<Relation<InVisibilityGroup>>(camera, cameraGroup);
+	registry.emplace<Camera>(camera,
+		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	registry.emplace<ActiveCamera>(camera);
+	registry.emplace<PerspectiveProjection>(camera);
+	// Default identity would put the camera at the ellipsoid centre, i.e.
+	// inside the planet, where every pick ray exits on the far side.
+	registry.emplace<LocalTransform>(camera,
+		globe_look_at(math::Ellipsoid::WGS84,
+			glm::dvec3{ math::Ellipsoid::WGS84.semiAxes.x, 0.0, 0.0 },
+			math::Ellipsoid::WGS84.semiAxes.x * 2.0, // whole-globe view
+			0.0,                                     // heading: north
+			glm::half_pi<double>()));                // elevation: nadir
+	registry.emplace<Relation<RendersTo>>(camera, window);
+	registry.emplace<ui::Viewer>(camera, ui::Viewer{ .title = "Camera 1" });
+	// registry.emplace<Composite>(camera, math::Rectangle<float>{
+		// 0.0f, 0.0f, 0.5f, 1.0f});
+	registry.emplace<GlobeCameraController>(camera);
+	registry.emplace<EdlSettings>(camera);
+	// Disk splats, interpolated (blended into a smooth surface).
+	registry.emplace<PointCloudSettings>(camera,
+		PointCloudSettings{
+			.kernel = {
+				.shape = PointKernelShape::Square
+			},
+			// .interpolation = SurfaceInterpolation{}
+		});
+	registry.emplace<GaussianSplatSettings>(camera);
+
+	Points points = sphere_points();
+
+	auto pcEntity = registry.create();
+	registry.emplace<PointCloud>(pcEntity, points.data.size());
+	registry.emplace<Points>(pcEntity, points);
+	registry.emplace<engine::LocalTransform>(pcEntity);
+	// registry.emplace<HasCustomVisibilityCheck>(pcEntity);
+	registry.emplace_or_replace<VisibilityClass>(pcEntity,
+	VisibilityClass{ entt::type_hash<PointCloud>::value() });
+	registry.emplace_or_replace<Object>(pcEntity);
+
+
 
 	// const entt::entity window2 = registry.create();
 	// registry.emplace<WindowDescriptor>(window2,
@@ -202,62 +258,67 @@ void setup_scene(entt::registry& registry)
 	// 		PointCloudPanel{}.build(registry, window);
 	// 	});
 
-	const entt::entity camera2 = registry.create();
-	registry.emplace<Camera>(camera2,
-		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
-	registry.emplace<ActiveCamera>(camera2);
-	registry.emplace<PerspectiveProjection>(camera2);
-	registry.emplace<LocalTransform>(camera2);
-	registry.emplace<Relation<RendersTo>>(camera2, window);
-	registry.emplace<ui::Viewer>(camera2, ui::Viewer{ .title = "Camera 1" });
-	// registry.emplace<Composite>(camera2, math::Rectangle<float>{
-		// 0.5f, 0.0f, 0.5f, 1.0f});
-	registry.emplace<GlobeCameraController>(camera2);
-	// Disk splats, simple pass.
-	registry.emplace<EdlSettings>(camera2);
-	// Disk splats, interpolated (blended into a smooth surface).
-	registry.emplace<PointCloudSettings>(camera2,
-		PointCloudSettings{
-			.kernel = {
-				.shape = PointKernelShape::Square
-			},
-			.interpolation = SurfaceInterpolation{}
-		});
-	registry.emplace<GaussianSplatSettings>(camera2);
+	// const entt::entity camera2 = registry.create();
+	// registry.emplace<Camera>(camera2,
+	// 	Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	// registry.emplace<ActiveCamera>(camera2);
+	// registry.emplace<PerspectiveProjection>(camera2);
+	// registry.emplace<LocalTransform>(camera2);
+	// registry.emplace<Relation<RendersTo>>(camera2, window);
+	// registry.emplace<ui::Viewer>(camera2, ui::Viewer{ .title = "Camera 1" });
+	// // registry.emplace<Composite>(camera2, math::Rectangle<float>{
+	// 	// 0.5f, 0.0f, 0.5f, 1.0f});
+	// registry.emplace<GlobeCameraController>(camera2);
+	// // Disk splats, simple pass.
+	// registry.emplace<EdlSettings>(camera2);
+	// // Disk splats, interpolated (blended into a smooth surface).
+	// registry.emplace<PointCloudSettings>(camera2,
+	// 	PointCloudSettings{
+	// 		.kernel = {
+	// 			.shape = PointKernelShape::Square
+	// 		},
+	// 		.interpolation = SurfaceInterpolation{}
+	// 	});
+	// registry.emplace<GaussianSplatSettings>(camera2);
+	//
+	// // Each active camera observes through its own visibility group, so cesium
+	// // selects and culls per camera instead of unioning all cameras into one.
+	// const entt::entity group2 = registry.create();
+	// registry.emplace<VisibilityGroup>(group2);
+	// registry.emplace<Relation<InVisibilityGroup>>(camera2, group2);
+	//
+	//
+	// // A camera to look at rather than through. No ActiveCamera, so extract_cameras
+	// // skips it: no View, no render targets, and cesium never sees it as a view
+	// // state. Child of camera2 so it rides along, sitting ahead of it and yawed
+	// // across, which puts its frustum side on in camera2's view. Select it in
+	// // Entities to see the wireframe.
+	// const entt::entity camera3 = registry.create();
+	// registry.emplace<Camera>(camera3,
+	// 	Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
+	// registry.emplace<ActiveCamera>(camera3);
+	// registry.emplace<PerspectiveProjection>(camera3);
+	// registry.emplace<LocalTransform>(camera3);
+	// registry.emplace<Relation<RendersTo>>(camera3, window);
+	// registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
+	// registry.emplace<GlobeCameraController>(camera3);
+	// registry.emplace<EdlSettings>(camera3);
+	// registry.emplace<PointCloudSettings>(camera3,
+	// 	PointCloudSettings{
+	// 		.kernel = {
+	// 			.shape = PointKernelShape::Square
+	// 		},
+	// 		.interpolation = SurfaceInterpolation{}
+	// 	});
+	//
+	// const entt::entity group3 = registry.create();
+	// registry.emplace<VisibilityGroup>(group3);
+	// registry.emplace<Relation<InVisibilityGroup>>(camera3, group3);
 
-	// Each active camera observes through its own visibility group, so cesium
-	// selects and culls per camera instead of unioning all cameras into one.
-	const entt::entity group2 = registry.create();
-	registry.emplace<VisibilityGroup>(group2);
-	registry.emplace<Relation<InVisibilityGroup>>(camera2, group2);
-
-
-	// A camera to look at rather than through. No ActiveCamera, so extract_cameras
-	// skips it: no View, no render targets, and cesium never sees it as a view
-	// state. Child of camera2 so it rides along, sitting ahead of it and yawed
-	// across, which puts its frustum side on in camera2's view. Select it in
-	// Entities to see the wireframe.
-	const entt::entity camera3 = registry.create();
-	registry.emplace<Camera>(camera3,
-		Camera{ .clearColor = math::Color::fromHex(0x111113) }); // UI LIGHT_BLACK
-	registry.emplace<ActiveCamera>(camera3);
-	registry.emplace<PerspectiveProjection>(camera3);
-	registry.emplace<LocalTransform>(camera3);
-	registry.emplace<Relation<RendersTo>>(camera3, window);
-	registry.emplace<ui::Viewer>(camera3, ui::Viewer{ .title = "Camera 2" });
-	registry.emplace<GlobeCameraController>(camera3);
-	registry.emplace<EdlSettings>(camera3);
-	registry.emplace<PointCloudSettings>(camera3,
-		PointCloudSettings{
-			.kernel = {
-				.shape = PointKernelShape::Square
-			},
-			.interpolation = SurfaceInterpolation{}
-		});
-
-	const entt::entity group3 = registry.create();
-	registry.emplace<VisibilityGroup>(group3);
-	registry.emplace<Relation<InVisibilityGroup>>(camera3, group3);
+	// The globe as an entity: one authoritative ellipsoid that picking
+	// intersects and anything else needing the planet's shape can read.
+	const entt::entity globe = registry.create();
+	registry.emplace<math::Ellipsoid>(globe, math::Ellipsoid::WGS84);
 
 	const entt::entity tileset = registry.create();
 	registry.emplace<LocalTransform>(tileset);
@@ -272,6 +333,8 @@ void setup_scene(entt::registry& registry)
 		// Aggressive refinement — load much finer detail (more points).
 		.maximumScreenSpaceError = 8.0,
 	});
+
+	// registry.emplace<FramesTileset>(camera, FramesTileset{ tileset });
 
 	const entt::entity tileset2 = registry.create();
 	// TEMP: offset to see what a non-identity tileset transform breaks. Geometry
@@ -289,19 +352,23 @@ void setup_scene(entt::registry& registry)
 	// 	// Aggressive refinement — load much finer detail (more points).
 	// 	.maximumScreenSpaceError = 8.0,
 	// });
-
+//
 #if not defined(__EMSCRIPTEN__)
 	registry.emplace<tiles3d::Tileset>(tileset2,
 	  tiles3d::Tileset{
-		.source = std::string{"tiles3d://ljubljana/tileset.json"},
+		.source = std::string{"/home/kurta/tilesets/ljubljana/tileset.json"},
 	});
-#endif // !__EMSCRIPTEN__
-
-	// Each camera frames its own tileset: primary → splats, the other two →
+// #else // !__EMSCRIPTEN__
+// 	registry.emplace<tiles3d::Tileset>(tileset2,
+// 	  tiles3d::Tileset{
+// 		.source = std::string{"https://data.kurta.dev/ljubljana/tileset.json"},
+// 	});
+#endif
+// 	// Each camera frames its own tileset: primary → splats, the other two →
 	// points, so one can be orbited away to look at the other's frustum.
-	registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset });
+	registry.emplace<FramesTileset>(camera, FramesTileset{ tileset2 });
 	// registry.emplace<FramesTileset>(camera2, FramesTileset{ tileset2 });
-	registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
+	// registry.emplace<FramesTileset>(camera3, FramesTileset{ tileset2 });
 
 	// Second window: raw compositing, no UI. Two cameras stacked top/bottom via
 	// Composite viewports, so the CompositePlugin input-focus path
@@ -380,19 +447,21 @@ void App::run()
 		.primaryWindowDescriptor = WindowDescriptor{
 			.width = windowWidth,
 			.height = windowHeight,
-			.title = "Outpoint Gaussian Splat",
+			.title = "Outpoint",
 			.clearColor = math::Color::fromHex(0x0A0A0B) // ui dark black
 		},
 		.engineExitPolicy = EngineExitPolicy::AllWindowsClosed
 	});
 	engine.addPlugin(InputPlugin{});
 	engine.addPlugin(RenderPlugin{}); // adds ExtractPlugin
+	engine.addPlugin(RenderFramePlugin{});
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
 	engine.addPlugin(CameraPlugin{});
 	engine.addPlugin(CompositePlugin{});
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
+	engine.addPlugin(PickingPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(GaussianSplatPlugin{});
@@ -405,10 +474,7 @@ void App::run()
 	// Compose this app's UI features: a floating menu bar and a docked
 	// Outliner panel. (Camera viewers are handled by ViewerPlugin via the
 	// Viewer component on each camera.)
-	ui::window::build<ui::MenuBar>(engine);
-	ui::window::build_docked<ui::EntitiesWindow>(engine);
-	ui::window::build_docked<ui::ComponentsWindow>(engine);
-	ui::window::build_docked<ui::FrameWindow>(engine);
+	ui::widget::build<ui::MenuBar>(engine);
 
 	OP_ADD_SYSTEM(Main, Startup, setup_scene);
 

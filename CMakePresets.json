@@ -66,6 +66,14 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug"
       }
+    },
+    {
+      "name": "wasm-emscripten-release",
+      "inherits": "wasm-emscripten-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXE_LINKER_FLAGS": "-O3 -pthread -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -sPTHREAD_POOL_SIZE=4 -sEXIT_RUNTIME=0 -sALLOW_MEMORY_GROWTH=1 -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=65536 -sENVIRONMENT=web,worker"
+      }
     }
   ],
 
@@ -85,6 +93,10 @@
     {
       "name": "wasm-emscripten-debug",
       "configurePreset": "wasm-emscripten-debug"
+    },
+    {
+      "name": "wasm-emscripten-release",
+      "configurePreset": "wasm-emscripten-release"
     }
   ]
 }

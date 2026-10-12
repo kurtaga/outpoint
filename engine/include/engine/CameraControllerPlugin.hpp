@@ -1,6 +1,8 @@
 #pragma once
 
 #include <concepts>
+#include <optional>
+#include <span>
 #include <string>
 #include <type_traits>
 
@@ -14,6 +16,7 @@
 #include "engine/WindowPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
+#include "PickingPlugin.hpp"
 
 namespace engine
 {
@@ -26,6 +29,13 @@ struct CameraControllerInput
 	const MouseButtonState& mouseButtonState;
 	const MouseMotion& mouseMotion;
 	const MouseScroll& mouseScroll;
+
+	std::span<const PickHit> pickHits;
+
+	// World-space ray through the pointer. Empty when it is over no viewport.
+	// For controllers that intersect a surface of their own rather than read
+	// the hit list.
+	std::optional<math::Ray> pickRay;
 
 	math::Rectangle<std::uint32_t> pixelViewport;
 
@@ -49,6 +59,8 @@ void update_camera_controllers(entt::registry& registry)
 		registry.ctx().get<MouseButtonState>();
 	const MouseScroll& mouseScroll = registry.ctx().get<MouseScroll>();
 	const double dtSec = registry.ctx().get<core::Time>().deltaSec();
+	const PickHits& pickHits = registry.ctx().get<PickHits>();
+	const PickRays& pickRays = registry.ctx().get<PickRays>();
 
 	// FIXME: ControllerType could be an empty component or not.
 	// Iterate by entity as a empty components are not
@@ -87,6 +99,8 @@ void update_camera_controllers(entt::registry& registry)
 			isMouseCaptured ? DEFAULT_MOUSE_BUTTON_STATE : mouseButtonState,
 			isMouseCaptured ? DEFAULT_MOUSE_MOTION : mouseMotion,
 			isMouseCaptured ? DEFAULT_MOUSE_SCROLL : mouseScroll,
+			pickHits.forCamera(entity),
+			pickRays.forCamera(entity),
 			camera.pixelViewport,
 			viewToClip,
 		};

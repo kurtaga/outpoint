@@ -25,8 +25,8 @@
 		OP_LOG_DEBUG("{} requires {}", ::engine::type::label<Self>(), \
 			::engine::type::label<Required>()); \
 	} while (0)
-// OP_CHECK captures the expression at compile time
-// and never evaluates runtime values.
+// Inside the macro is OP_CHECK, which captures the expression
+// at compile time and never evaluates runtime values.
 // That is why type::label<Type>() cannot be used in there.
 
 // NOTE: this macro assumes the parameter is named "engine".
