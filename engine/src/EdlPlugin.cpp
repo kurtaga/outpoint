@@ -45,14 +45,8 @@ struct EdlViewBindGroup
 					.minBindingSize = sizeof(EdlSettingsGpu),
 				},
 			},
-			wgpu::BindGroupLayoutEntry{
-				.binding = 3,
-				.visibility = wgpu::ShaderStage::Fragment,
-				.texture = wgpu::TextureBindingLayout{
-					.sampleType = wgpu::TextureSampleType::Depth,
-					.viewDimension = wgpu::TextureViewDimension::e2D,
-				},
-			},
+			graphics::layout_entry::texture(3, wgpu::ShaderStage::Fragment,
+				wgpu::TextureSampleType::Depth),
 		},
 	};
 
@@ -66,16 +60,18 @@ void prepare_buffers(entt::registry& registry)
 
 	for (auto [entity, settings] : registry.view<EdlSettings>().each())
 	{
-		auto& valueBufer =
+		auto& settingsBuffer =
 			registry.get_or_emplace<graphics::ValueBuffer<EdlSettingsGpu>>(
-				entity, graphics::ValueBufferDescriptor{ .label = "edl_settings" });
+				entity, graphics::ValueBufferDescriptor{
+					.label = "edl_settings"
+				});
 
-		valueBufer.set(EdlSettingsGpu{
+		settingsBuffer.set(EdlSettingsGpu{
 			.strength = settings.strength,
 			.radiusPixels = settings.radiusPixels,
 		});
 		
-		valueBufer.flush(device);
+		settingsBuffer.flush(device);
 	}
 }
 
@@ -84,7 +80,7 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, valueBufer, viewEntry, depth] :
+	for (auto [entity, settingsBuffer, viewEntry, depth] :
 		registry.view<graphics::ValueBuffer<EdlSettingsGpu>,
 			ViewBindGroupEntry, ViewDepthTarget>().each())
 	{
@@ -105,7 +101,7 @@ void prepare_bind_groups(entt::registry& registry)
 					static_cast<wgpu::BindGroupEntry>(viewEntry),
 					wgpu::BindGroupEntry{
 						.binding = 2,
-						.buffer = static_cast<wgpu::Buffer>(valueBufer),
+						.buffer = static_cast<wgpu::Buffer>(settingsBuffer),
 						.offset = 0,
 						.size = sizeof(EdlSettingsGpu),
 					},

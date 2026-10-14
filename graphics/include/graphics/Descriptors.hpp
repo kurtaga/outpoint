@@ -75,6 +75,22 @@ namespace layout_entry
 	};
 }
 
+[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry texture(
+	std::uint32_t binding, wgpu::ShaderStage visibility,
+	wgpu::TextureSampleType sampleType = wgpu::TextureSampleType::Float,
+	wgpu::TextureViewDimension viewDimension =
+		wgpu::TextureViewDimension::e2D)
+{
+	return wgpu::BindGroupLayoutEntry{
+		.binding = binding,
+		.visibility = visibility,
+		.texture = wgpu::TextureBindingLayout{
+			.sampleType = sampleType,
+			.viewDimension = viewDimension,
+		},
+	};
+}
+
 } // namespace layout_entry
 
 struct ShaderModuleDescriptor

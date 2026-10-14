@@ -17,8 +17,8 @@ struct GlobeCameraControllerControls
 	platform::MouseButton panButton = platform::MouseButton::Left;
 	platform::MouseButton orbitButton = platform::MouseButton::Right;
 
-	float zoomSensitivity = 0.015f;
-	float orbitSensitivity = 0.0025f;
+	float zoomSensitivity = 0.15f;
+	float orbitSensitivity = 0.025f;
 	float panSensitivity = 1.0f;
 
 	// Closest the camera may get to the surface, in metres.

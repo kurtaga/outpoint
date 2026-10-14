@@ -10,7 +10,7 @@ class Engine;
 struct EdlSettings
 {
 	float strength = 100.0f;
-	float radiusPixels = 1.0f;
+	float radiusPixels = 1.0f; // TODO: rename to halfExtent?
 };
 
 struct EdlPlugin

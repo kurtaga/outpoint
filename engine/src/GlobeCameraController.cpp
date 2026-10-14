@@ -11,6 +11,7 @@
 #include "engine/TransformPlugin.hpp"
 #include "engine/CameraControllerPlugin.hpp"
 #include "engine/PickingPlugin.hpp"
+#include "engine/ViewPlugin.hpp"
 
 namespace engine
 {
@@ -107,62 +108,51 @@ LocalTransform GlobeCameraController::update(
 {
 	LocalTransform transform = localTransform;
 
-	// TODO: an empty pick stops zoom, pan and orbit alike. Only pan and orbit
-	// actually need a target; zoom could fall back to the view direction.
-	if (input.pickHits.empty())
-	{
-		return transform;
-	}
-
-	// const glm::dvec3 target = input.pickHits.front().point;
-	const glm::dvec3 target = input.pickHits.back().point;
+	const PickHit* pickHit =
+		picking::nearest<ViewDepthTarget>(input.pickHits);
 
 	// Zoom.
-	if (input.mouseScroll.deltaY != 0.0)
+	// TODO: could fall back to the view direction rather than needing a hit.
+	if (pickHit && input.mouseScroll.deltaY != 0.0)
 	{
-		const glm::dvec3 position = localTransform.position();
+		const glm::dvec3 cameraPosition = localTransform.position();
+		const glm::dvec3 zoomTarget = pickHit->point;
 
-		// Already distance proportional.
-		glm::dvec3 step = (target - position) *
-			(input.mouseScroll.deltaY * controls.zoomSensitivity);
+		const glm::dvec3 toTarget = zoomTarget - cameraPosition;
+		const double distanceToTarget = glm::length(toTarget);
 
-		// Shorten the step to land on a shell above the surface rather than
-		// rejecting it, so zoom stays smooth right up to the limit. Zooming
-		// out points away from the globe and simply misses the shell.
-		const double stepLength = glm::length(step);
-		if (stepLength > 0.0)
-		{
-			const math::Ellipsoid shell{
-				ellipsoid.semiAxes };
-			const math::Ray zoomRay{ .origin = position,
-				.direction = step / stepLength };
+		const double zoomFactor = std::exp(
+			-input.mouseScroll.deltaY * controls.zoomSensitivity);
 
-			const std::optional<double> limit = shell.intersect(zoomRay);
-			if (limit.has_value() && *limit < stepLength)
-			{
-				step = zoomRay.direction * *limit;
-			}
-		}
+		const double limit = glm::min(distanceToTarget,
+			// FIXME: near plane is directly forward, while target can
+			// be diagonal. Meaning the zoom needs to be stopped earlier
+			// for it not to be culled by near plane.
+			// That is why for now we just scale it by a factor of 2.0.
+			2.0 * static_cast<double>(input.nearPlane));
 
-		transform.localToParent[3] = glm::dvec4(position + step, 1.0);
+		const double newDistance = glm::max(distanceToTarget * zoomFactor,
+			limit);
+
+		const glm::dvec3 zoomDirection = toTarget / distanceToTarget;
+
+		const glm::dvec3 newCameraPosition =
+			zoomTarget - zoomDirection * newDistance;
+
+		transform.localToParent[3] = glm::dvec4(newCameraPosition, 1.0);
 	}
 
 	// Pan.
 	if (input.mouseButtonState.isJustPressed(controls.panButton))
 	{
-		pivot = target;
+		pivot = pickHit ? std::optional{ pickHit->point } : std::nullopt;
 	} else if (input.mouseButtonState.isPressed(controls.panButton) &&
 		pivot && input.pickRay)
 	{
-		// Drag against a sphere through the grabbed point rather than the hit
-		// list. Bounds hits jump at tile boundaries because they are box
-		// entries rather than a surface; a sphere is smooth, sits at the right
-		// height, and rotation about the globe centre maps it exactly onto
-		// itself so there is no flattening error either.
 		const double radius = glm::length(*pivot);
-		const math::Ellipsoid grabSurface{ radius, radius, radius };
+		const math::Ellipsoid globeSphere{ radius, radius, radius };
 
-		const std::optional<double> t = grabSurface.intersect(*input.pickRay);
+		const std::optional<double> t = globeSphere.intersect(*input.pickRay);
 		if (t.has_value())
 		{
 			const glm::dvec3 dragged = input.pickRay->pointAt(*t);
@@ -178,8 +168,8 @@ LocalTransform GlobeCameraController::update(
 	// Orbit.
 	if (input.mouseButtonState.isJustPressed(controls.orbitButton))
 	{
-		pivot = target;
-	} else if (input.mouseButtonState.isPressed(controls.orbitButton))
+		pivot = pickHit ? std::optional{ pickHit->point } : std::nullopt;
+	} else if (input.mouseButtonState.isPressed(controls.orbitButton) && pivot)
 	{
 		const glm::dvec3 up = ellipsoid.normalAt(*pivot);
 		const glm::dvec3 right = glm::dvec3(transform.localToParent[0]);
@@ -193,68 +183,9 @@ LocalTransform GlobeCameraController::update(
 			glm::translate(glm::dmat4{ 1.0 }, *pivot) * (yaw * pitch) *
 			glm::translate(glm::dmat4{ 1.0 }, -*pivot) *
 			transform.localToParent;
-
 	}
 
 	return transform;
-
-
-	// const glm::dvec3 eye = localTransform.position();
-	// eye -= input.mouseScroll.deltaY * controls.zoomSensitivity;
-	//
-	// if (input.mouseButtonState.isPressed(controls.orbitButton))
-	// {
-	// 	yawDeg += input.mouseMotion.deltaX * controls.orbitSensitivity;
-	// 	pitchDeg += input.mouseMotion.deltaY * controls.orbitSensitivity;
-	// }
-	//
-	// if (input.mouseButtonState.isPressed(controls.panButton))
-	// {
-	//
-	// }
-	//
-	// const double yawRad = glm::radians(static_cast<double>(yawDeg));
-	// const double pitchRad = glm::radians(static_cast<double>(pitchDeg));
-	//
-	// // Direction from target to eye.
-	// const glm::dvec3 offset{
-	// 	std::cos(yawRad) * std::cos(pitchRad),
-	// 	std::sin(pitchRad),
-	// 	std::sin(yawRad) * std::cos(pitchRad),
-	// };
-	//
-	// static constexpr glm::dvec3 worldUp{ 0.0, 1.0, 0.0 };
-	// const glm::dvec3 forward = -offset;
-	// const glm::dvec3 right = glm::normalize(glm::cross(forward, worldUp));
-	// const glm::dvec3 cameraUp = glm::cross(right, forward);
-
-	// if (input.mouseButtonState.isPressed(controls.panButton))
-	// {
-	// 	// Rotating about the globe centre keeps the target on the surface
-	// 	// without re-projecting it. Scaled by distance because the closer in,
-	// 	// the less surface a pixel of drag covers.
-	// 	const double radiansPerPixel = controls.panSensitivity * distance /
-	// 		static_cast<double>(input.pixelViewport.height);
-	//
-	// 	const double aroundUp = -input.mouseMotion.deltaX * radiansPerPixel;
-	// 	const double aroundRight = -input.mouseMotion.deltaY * radiansPerPixel;
-	//
-	// 	target = glm::dvec3(
-	// 		glm::rotate(glm::dmat4{ 1.0 }, aroundUp, cameraUp) *
-	// 		glm::dvec4(target, 1.0));
-	// 	target = glm::dvec3(
-	// 		glm::rotate(glm::dmat4{ 1.0 }, aroundRight, right) *
-	// 		glm::dvec4(target, 1.0));
-	// }
-
-	// LocalTransform transform;
-	// // NOTE: glm::lookAt creates the view matrix (does inverse inside).
-	// // We later in ViewPlugin also do this inverse of localToParent
-	// // to get view matrix. Basically undo that inverse.
-	// transform.localToParent = glm::inverse(
-	// 	glm::lookAt(target + offset * distance, target, worldUp));
-	//
-	// return transform;
 }
 
 } // namespace engine

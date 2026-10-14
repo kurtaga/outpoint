@@ -40,6 +40,7 @@ struct CameraControllerInput
 	math::Rectangle<std::uint32_t> pixelViewport;
 
 	glm::mat4 viewToClip{ 1.0f };
+	float nearPlane = 0.1;
 };
 
 template<typename Type>
@@ -59,8 +60,6 @@ void update_camera_controllers(entt::registry& registry)
 		registry.ctx().get<MouseButtonState>();
 	const MouseScroll& mouseScroll = registry.ctx().get<MouseScroll>();
 	const double dtSec = registry.ctx().get<core::Time>().deltaSec();
-	const PickHits& pickHits = registry.ctx().get<PickHits>();
-	const PickRays& pickRays = registry.ctx().get<PickRays>();
 
 	// FIXME: ControllerType could be an empty component or not.
 	// Iterate by entity as a empty components are not
@@ -93,16 +92,22 @@ void update_camera_controllers(entt::registry& registry)
 		// extract_cameras system).
 		const glm::mat4 viewToClip = projection.toMatrix(aspectRatio);
 
+		// Both absent while the pointer is over no part of this camera.
+		const auto* pickHits = registry.try_get<PickHits>(entity);
+		const auto* pickRay = registry.try_get<PickRay>(entity);
+
 		const CameraControllerInput input{
 			dtSec,
 			isKeyboardCaptured ? DEFAULT_KEY_STATE : keyState,
 			isMouseCaptured ? DEFAULT_MOUSE_BUTTON_STATE : mouseButtonState,
 			isMouseCaptured ? DEFAULT_MOUSE_MOTION : mouseMotion,
 			isMouseCaptured ? DEFAULT_MOUSE_SCROLL : mouseScroll,
-			pickHits.forCamera(entity),
-			pickRays.forCamera(entity),
+			pickHits ? std::span<const PickHit>{ pickHits->hits }
+				: std::span<const PickHit>{},
+			pickRay ? std::optional{ pickRay->ray } : std::nullopt,
 			camera.pixelViewport,
 			viewToClip,
+			projection.nearPlane,
 		};
 
 		registry.replace<LocalTransform>(entity,

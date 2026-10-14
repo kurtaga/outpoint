@@ -26,6 +26,7 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/PickingPlugin.hpp"
+#include "engine/DepthPickingPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
@@ -175,7 +176,7 @@ void frame_camera_on_tileset(entt::registry& registry,
 
 		// Reverse-Z with an infinite far plane: keep the near plane small so
 		// flying close to the cloud doesn't clip it.
-		projection.nearPlane = 1.0f;
+		// projection.nearPlane = 1.0f;
 	}
 }
 
@@ -217,7 +218,8 @@ void setup_scene(entt::registry& registry)
 	// registry.emplace<Composite>(camera, math::Rectangle<float>{
 		// 0.0f, 0.0f, 0.5f, 1.0f});
 	registry.emplace<GlobeCameraController>(camera);
-	registry.emplace<EdlSettings>(camera);
+	registry.emplace<PickDepthSettings>(camera);
+	// registry.emplace<EdlSettings>(camera);
 	// Disk splats, interpolated (blended into a smooth surface).
 	registry.emplace<PointCloudSettings>(camera,
 		PointCloudSettings{
@@ -462,6 +464,7 @@ void App::run()
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(PickingPlugin{});
+	engine.addPlugin(DepthPickingPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(GaussianSplatPlugin{});

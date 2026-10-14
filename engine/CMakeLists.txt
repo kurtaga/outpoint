@@ -21,6 +21,7 @@ add_library(engine STATIC
     src/RenderFramePlugin.cpp
     src/VisibilityPlugin.cpp
     src/PickingPlugin.cpp
+    src/DepthPickingPlugin.cpp
     src/ObjectPlugin.cpp
     src/PointCloudPlugin.cpp
     src/RadixSort.cpp

@@ -30,10 +30,10 @@ fn vertex(@builtin(vertex_index) id: u32) -> @builtin(position) vec4f {
 
 @fragment
 fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
-	let coord = vec2i(position.xy);
-	let maxCoord = vec2i(textureDimensions(depthTexture)) - vec2i(1);
+	let texel = vec2i(position.xy);
+	let lastTexel = vec2i(textureDimensions(depthTexture)) - vec2i(1);
 
-	let reciprocalDepth = textureLoad(depthTexture, coord, 0);
+	let reciprocalDepth = textureLoad(depthTexture, texel, 0);
 	if (reciprocalDepth <= 0.0) {
 		return vec4f(1.0);
 	}
@@ -46,10 +46,10 @@ fn fragment(@builtin(position) position: vec4f) -> @location(0) vec4f {
 	var response = 0.0;
 	for (var i = 0u; i < 8u; i = i + 1u) {
 		// Clamp to the edge so off-screen neighbours don't darken borders.
-		let neighbourCoord = clamp(coord + NEIGHBOURS[i] * radius,
-			vec2i(0), maxCoord);
+		let neighbourTexel = clamp(texel + NEIGHBOURS[i] * radius,
+			vec2i(0), lastTexel);
 		let neighbourReciprocalDepth = textureLoad(depthTexture,
-		    neighbourCoord, 0);
+		    neighbourTexel, 0);
 
 		if (neighbourReciprocalDepth <= 0.0) {
 			continue;

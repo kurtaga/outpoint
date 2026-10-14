@@ -1,62 +1,106 @@
 #pragma once
 
-#include <optional>
-#include <span>
-#include <vector>
+ #include <span>
+ #include <vector>
 
 #include <entt/entt.hpp>
+#include <glm/glm.hpp>
 
 #include "math/Ray.hpp"
+#include "math/Rectangle.hpp"
+#include "engine/Type.hpp"
 
 namespace engine
 {
 
 class Engine;
 
-
 struct PickingSet
 {
 };
 
-struct PickRays
+// TODO: all these components should maybe be resources,
+// as for multi touch there can be multiple instances?
+struct PickPosition
 {
-	// NOTE: in practice you can for now only really click in one viewport
-	// per time, however by using map we are future proofing for things like
-	// multi touch.
-	entt::dense_map<entt::entity, math::Ray> byCamera;
+	float x = 0.0;
+	float y = 0.0;
+};
 
-	// Empty when the pointer is over no viewport.
-	[[nodiscard]] std::optional<math::Ray> forCamera(entt::entity camera) const
-	{
-		const auto ray = byCamera.find(camera);
+struct PickRay
+{
+	math::Ray ray;
 
-		return ray != byCamera.end()
-			? std::optional{ ray->second }
-			: std::nullopt;
-	}
+	operator const math::Ray&() const { return ray; }
 };
 
 struct PickHit
 {
-	entt::entity entity;
+	entt::id_type kind = 0;
+
+	entt::entity entity = entt::null;
 
 	double t = 0.0;
-	glm::dvec3 point{ 0.0 }; // not sure if necessary, you can get it from t?
+	glm::dvec3 point{ 0.0 };
 };
 
 struct PickHits
 {
-	entt::dense_map<entt::entity, std::vector<PickHit>> byCamera;
-
-	[[nodiscard]] std::span<const PickHit> forCamera(entt::entity camera) const
-	{
-		const auto hits = byCamera.find(camera);
-
-		return hits != byCamera.end()
-			? std::span<const PickHit>{ hits->second }
-			: std::span<const PickHit>{};
-	}
+	std::vector<PickHit> hits;
 };
+
+namespace picking
+{
+
+[[nodiscard]] inline glm::dvec2 viewport_to_ndc(const glm::dvec2& position,
+	const math::Rectangle<std::uint32_t>& viewport)
+{
+	return glm::dvec2{
+		2.0 * position.x / viewport.width - 1.0,
+		1.0 - 2.0 * position.y / viewport.height,
+	};
+}
+
+[[nodiscard]] inline glm::dvec2 pixel_to_ndc(const glm::uvec2& pixel,
+	const math::Rectangle<std::uint32_t>& viewport)
+{
+	return viewport_to_ndc(glm::dvec2{ pixel.x + 0.5, pixel.y + 0.5 },
+		viewport);
+}
+
+[[nodiscard]] inline glm::dvec3 ndc_to_view(const glm::dvec3& ndc,
+	const glm::dmat4& clipToView)
+{
+	const glm::dvec4 position = clipToView * glm::dvec4{ ndc, 1.0 };
+
+	return glm::dvec3{ position } / position.w; // homogeneous divide!
+}
+
+[[nodiscard]] inline math::Ray viewport_to_view_ray(const glm::dvec2& position,
+	const math::Rectangle<std::uint32_t>& viewport,
+	const glm::dmat4& clipToView)
+{
+	const glm::dvec3 nearPoint = ndc_to_view(
+		glm::dvec3{ viewport_to_ndc(position, viewport), 1.0 }, clipToView);
+
+	return math::Ray{ nearPoint, glm::normalize(nearPoint) };
+}
+
+template<typename Type>
+[[nodiscard]] inline const PickHit* nearest(std::span<const PickHit> hits)
+{
+	for (const PickHit& hit : hits)
+	{
+		if (hit.kind == type::id<Type>())
+		{
+			return &hit;
+		}
+	}
+
+	return nullptr;
+}
+
+} // namespace picking
 
 struct PickingPlugin
 {
