@@ -148,7 +148,7 @@ void SurfacePlugin::build(Engine& engine)
 
 	OP_ADD_SYSTEM(Render, Extract, extract_windows);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_surfaces);
-	OP_ADD_SYSTEM(Render, PostDraw, present_surfaces);
+	OP_ADD_SYSTEM(Render, PostDraw, present_surfaces).after<SubmitSet>();
 }
 
 } // namespace engine

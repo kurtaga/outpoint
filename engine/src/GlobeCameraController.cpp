@@ -108,15 +108,16 @@ LocalTransform GlobeCameraController::update(
 {
 	LocalTransform transform = localTransform;
 
-	const PickHit* pickHit =
-		picking::nearest<ViewDepthTarget>(input.pickHits);
+	const PickHit* pickHit =  input.pickHits.empty() ? nullptr :
+		&input.pickHits.back();
+		// picking::first<PickDepthHitData>(input.pickHits);
 
 	// Zoom.
 	// TODO: could fall back to the view direction rather than needing a hit.
 	if (pickHit && input.mouseScroll.deltaY != 0.0)
 	{
 		const glm::dvec3 cameraPosition = localTransform.position();
-		const glm::dvec3 zoomTarget = pickHit->point;
+		const glm::dvec3 zoomTarget = pickHit->position;
 
 		const glm::dvec3 toTarget = zoomTarget - cameraPosition;
 		const double distanceToTarget = glm::length(toTarget);
@@ -145,7 +146,7 @@ LocalTransform GlobeCameraController::update(
 	// Pan.
 	if (input.mouseButtonState.isJustPressed(controls.panButton))
 	{
-		pivot = pickHit ? std::optional{ pickHit->point } : std::nullopt;
+		pivot = pickHit ? std::optional{ pickHit->position } : std::nullopt;
 	} else if (input.mouseButtonState.isPressed(controls.panButton) &&
 		pivot && input.pickRay)
 	{
@@ -168,7 +169,7 @@ LocalTransform GlobeCameraController::update(
 	// Orbit.
 	if (input.mouseButtonState.isJustPressed(controls.orbitButton))
 	{
-		pivot = pickHit ? std::optional{ pickHit->point } : std::nullopt;
+		pivot = pickHit ? std::optional{ pickHit->position } : std::nullopt;
 	} else if (input.mouseButtonState.isPressed(controls.orbitButton) && pivot)
 	{
 		const glm::dvec3 up = ellipsoid.normalAt(*pivot);

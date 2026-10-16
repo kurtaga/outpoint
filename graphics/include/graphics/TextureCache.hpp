@@ -16,10 +16,10 @@ namespace graphics
 
 struct CachedTexture
 {
-	// Invalid CachedTexture has id 0.
-	std::size_t id = 0;
-	wgpu::Texture texture;
+	Resource<wgpu::Texture> texture;
 	wgpu::TextureView view; // default view
+	
+	[[nodiscard]] std::uint64_t id() const { return texture.id(); }
 };
 
 struct TextureKey
@@ -91,7 +91,7 @@ private:
 	};
 
 	Device& device_;
-	std::size_t nextId_ = 1;
+	// std::size_t nextId_ = 1;
 	// std::uint64_t collapses to std::size_t (which could be 32-bit
 	// on some targets, like WASM) in std::unordered_map.
 	// But it doesn't matter, since TextureKey has operator== defined

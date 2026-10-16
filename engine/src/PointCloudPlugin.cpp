@@ -94,7 +94,7 @@ struct AccumulateBindGroup
 		},
 	};
 
-	std::size_t currentCachedTextureId = 0;
+	std::uint64_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -116,7 +116,7 @@ struct NormalizeBindGroup
 		},
 	};
 
-	std::size_t currentCachedTextureId = 0;
+	std::uint64_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -273,10 +273,10 @@ void prepare_bind_groups(entt::registry& registry)
 			registry.try_get<AccumulateBindGroup>(entity);
 		if (!accumulateBindGroup ||
 			accumulateBindGroup->currentCachedTextureId !=
-				depth.cachedTexture.id)
+				depth.cachedTexture.id())
 		{
 			registry.emplace_or_replace<AccumulateBindGroup>(entity,
-				depth.cachedTexture.id,
+				depth.cachedTexture.id(),
 				device.createBindGroup(graphics::BindGroupDescriptor{
 					.label = "point_cloud_accumulate",
 					.layout = *pipelineCache.load(AccumulateBindGroup::LAYOUT),
@@ -293,10 +293,10 @@ void prepare_bind_groups(entt::registry& registry)
 			registry.try_get<NormalizeBindGroup>(entity);
 		if (!normalizeBindGroup ||
 			normalizeBindGroup->currentCachedTextureId !=
-				accumulate.cachedTexture.id)
+				accumulate.cachedTexture.id())
 		{
 			registry.emplace_or_replace<NormalizeBindGroup>(entity,
-				accumulate.cachedTexture.id,
+				accumulate.cachedTexture.id(),
 				device.createBindGroup(graphics::BindGroupDescriptor{
 					.label = "point_cloud_normalize",
 					.layout = *pipelineCache.load(NormalizeBindGroup::LAYOUT),

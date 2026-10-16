@@ -39,6 +39,11 @@ struct MainRegistry
 {
 	entt::registry* registry = nullptr;
 
+	// x.-> operator is recursively interpreted as (x.operator->())->
+	// until a raw pointer comes out.
+	// https://eel.is/c++draft/over.ref
+	entt::registry* operator->() const { return registry; }
+
 	operator entt::registry&() const { return *registry; }
 };
 
@@ -50,7 +55,10 @@ void copy(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	if constexpr (std::is_empty_v<ComponentType>)
+	// TODO: understand better why not std::is_empty_v.
+	// ENTT_NO_ETO page_size overrides it.
+	// if constexpr (std::is_empty_v<ComponentType>)
+	if constexpr (entt::component_traits<ComponentType>::page_size == 0)
 	{
 		for (auto [mainEntity, renderEntity] :
 			mainRegistry.view<RenderEntity, ComponentType>().each())
@@ -74,11 +82,19 @@ void move(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	for (auto [mainEntity, renderEntity, component] :
-		mainRegistry.view<RenderEntity, ComponentType>().each())
+	if constexpr (entt::component_traits<ComponentType>::page_size == 0)
 	{
-		renderRegistry.emplace_or_replace<ComponentType>(renderEntity,
-			std::move(component));
+		// Tag (empty) component, nothing to std::move.
+		copy<ComponentType>(renderRegistry);
+	}
+	else
+	{
+		for (auto [mainEntity, renderEntity, component] :
+			mainRegistry.view<RenderEntity, ComponentType>().each())
+		{
+			renderRegistry.emplace_or_replace<ComponentType>(renderEntity,
+				std::move(component));
+		}
 	}
 
 	mainRegistry.clear<ComponentType>();
@@ -107,7 +123,39 @@ void relation(entt::registry& renderRegistry)
 	}
 }
 
-} // namespace systems
+} // namespace extract
+
+namespace reverse_extract
+{
+
+template<typename ComponentType>
+void move(entt::registry& renderRegistry)
+{
+	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
+
+	if constexpr (entt::component_traits<ComponentType>::page_size == 0)
+	{
+		for (auto [renderEntity, mainEntity] :
+			renderRegistry.view<ComponentType, MainEntity>().each())
+		{
+			// Tag (empty) component, nothing to std::move.
+			mainRegistry.emplace_or_replace<ComponentType>(mainEntity);
+		}
+	}
+	else
+	{
+		for (auto [renderEntity, component, mainEntity] :
+			renderRegistry.view<ComponentType, MainEntity>().each())
+		{
+			mainRegistry.emplace_or_replace<ComponentType>(mainEntity,
+				std::move(component));
+		}
+	}
+
+	renderRegistry.clear<ComponentType>();
+}
+
+} // namespace reverse_extract
 
 struct ExtractPlugin
 {

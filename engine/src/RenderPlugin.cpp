@@ -8,7 +8,6 @@
 #include "core/FileSystem.hpp"
 #include "core/Time.hpp"
 #include "graphics/PipelineCache.hpp"
-#include "graphics/Readbacks.hpp"
 #include "graphics/TextureCache.hpp"
 #include "graphics/ShaderSource.hpp"
 #include "graphics/ShaderSourcePreprocessor.hpp"
@@ -68,19 +67,6 @@ void end_draw(entt::registry& registry)
 void sweep_texture_cache(entt::registry& registry)
 {
 	registry.ctx().get<graphics::TextureCache>().sweep();
-}
-
-// Runs after process_wgpu_events, which is what fires the map callbacks.
-void collect_readbacks(entt::registry& registry)
-{
-	registry.ctx().get<graphics::Readbacks>().collect();
-}
-
-// Runs after end_draw, so the copies are already submitted. Mapping a buffer
-// the pending commands still write to would be a validation error.
-void map_readbacks(entt::registry& registry)
-{
-	registry.ctx().get<graphics::Readbacks>().map();
 }
 
 } // anonymous namespace
@@ -161,8 +147,6 @@ void RenderPlugin::build(Engine& engine)
 
 	engine.registry<Render>().ctx().emplace<graphics::TextureCache>(device);
 
-	engine.registry<Render>().ctx().emplace<graphics::Readbacks>(device);
-
 #if defined OP_ENABLE_TRACY
 	engine.registry<Render>().ctx()
 		.emplace<graphics::TracyWgpuProfiler>(wgpuInstance, device);
@@ -173,11 +157,9 @@ void RenderPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Render, Extract, extract_shaders);
 
 	OP_ADD_SYSTEM(Render, PreDraw, process_wgpu_events);
-	OP_ADD_SYSTEM(Render, PreDraw, collect_readbacks);
 	OP_ADD_SYSTEM(Render, PreDraw, begin_draw);
-	OP_ADD_SYSTEM(Render, PostDraw, end_draw);
-	OP_ADD_SYSTEM(Render, PostDraw, map_readbacks);
-	OP_ADD_SYSTEM(Render, PostDraw, sweep_texture_cache);
+	OP_ADD_SYSTEM(Render, PostDraw, end_draw).in<SubmitSet>();
+	OP_ADD_SYSTEM(Render, PostDraw, sweep_texture_cache).after<SubmitSet>();
 }
 
 void load_shader_sources(Engine& engine, const std::string& uri)

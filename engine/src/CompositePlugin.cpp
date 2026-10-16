@@ -54,7 +54,7 @@ struct BlitBindGroup
 		},
 	};
 
-	size_t currentCachedTextureId = 0;
+	std::uint64_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 };
 
@@ -125,13 +125,13 @@ void prepare_blit_bind_groups(entt::registry& registry)
 	{
 		if (auto* existing = registry.try_get<BlitBindGroup>(entity);
 			existing &&
-			existing->currentCachedTextureId == colorTarget.current().id)
+			existing->currentCachedTextureId == colorTarget.current().id())
 		{
 			continue; // source unchanged, reuse bind group
 		}
 
 		registry.emplace_or_replace<BlitBindGroup>(entity,
-			colorTarget.current().id,
+			colorTarget.current().id(),
 			device.createBindGroup(graphics::BindGroupDescriptor{
 				.label = type::label<BlitBindGroup>(),
 				.layout = *pipelineCache.load(BlitBindGroup::LAYOUT),

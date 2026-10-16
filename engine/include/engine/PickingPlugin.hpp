@@ -1,7 +1,8 @@
 #pragma once
 
- #include <span>
- #include <vector>
+#include <any>
+#include <span>
+#include <vector>
 
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
@@ -19,8 +20,11 @@ struct PickingSet
 {
 };
 
-// TODO: all these components should maybe be resources,
-// as for multi touch there can be multiple instances?
+// TODO: all these components should maybe be context resources rather
+// than components on the camera entity, as for multi touch there
+// can be multiple instances?
+// Position of pointer in the viewport.
+// We name it "position" rather than "pixel" as it is not discrete.
 struct PickPosition
 {
 	float x = 0.0;
@@ -36,18 +40,19 @@ struct PickRay
 
 struct PickHit
 {
-	entt::id_type kind = 0;
-
 	entt::entity entity = entt::null;
 
-	double t = 0.0;
-	glm::dvec3 point{ 0.0 };
+	double t = 0.0; // PickHits get sorted by this value (depth along the ray)
+	glm::dvec3 position{ 0.0 };
+
+	std::any data; // can be used as a tag for what kind of hit as well
 };
 
 struct PickHits
 {
 	std::vector<PickHit> hits;
 };
+
 
 namespace picking
 {
@@ -86,12 +91,12 @@ namespace picking
 	return math::Ray{ nearPoint, glm::normalize(nearPoint) };
 }
 
-template<typename Type>
-[[nodiscard]] inline const PickHit* nearest(std::span<const PickHit> hits)
+template<typename PickHitDataType>
+[[nodiscard]] inline const PickHit* first(std::span<const PickHit> hits)
 {
 	for (const PickHit& hit : hits)
 	{
-		if (hit.kind == type::id<Type>())
+		if (std::any_cast<PickHitDataType>(&hit.data))
 		{
 			return &hit;
 		}

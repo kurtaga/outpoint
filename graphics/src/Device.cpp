@@ -17,20 +17,21 @@ Device::Device(WgpuInstance& instance, const DeviceDescriptor& descriptor)
 	requestDevice(instance, descriptor);
 }
 
-wgpu::Buffer Device::createBuffer(const wgpu::BufferDescriptor& descriptor)
+Resource<wgpu::Buffer> Device::createBuffer(
+	const wgpu::BufferDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating buffer '{}'",
 		std::string_view(descriptor.label));
 
-	return device_.CreateBuffer(&descriptor);
+	return Resource{ device_.CreateBuffer(&descriptor)};
 }
 
-wgpu::Texture Device::createTexture(const wgpu::TextureDescriptor& descriptor)
+Resource<wgpu::Texture> Device::createTexture(const wgpu::TextureDescriptor& descriptor)
 {
 	OP_LOG_TRACE("creating texture '{}'",
 		std::string_view(descriptor.label));
 
-	return device_.CreateTexture(&descriptor);
+	return Resource{ device_.CreateTexture(&descriptor) };
 }
 
 wgpu::Sampler Device::createSampler(const wgpu::SamplerDescriptor& descriptor)

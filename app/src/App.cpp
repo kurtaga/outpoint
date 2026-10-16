@@ -1,5 +1,6 @@
 #include "app/App.hpp"
 
+#include "engine/DepthPickingPlugin.hpp"
 #include "engine/FlyCameraController.hpp"
 #include "engine/RenderFramePlugin.hpp"
 
@@ -26,7 +27,7 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/PickingPlugin.hpp"
-#include "engine/DepthPickingPlugin.hpp"
+#include "engine/ReadbackPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
 #include "engine/GaussianSplatPlugin.hpp"
@@ -218,7 +219,7 @@ void setup_scene(entt::registry& registry)
 	// registry.emplace<Composite>(camera, math::Rectangle<float>{
 		// 0.0f, 0.0f, 0.5f, 1.0f});
 	registry.emplace<GlobeCameraController>(camera);
-	registry.emplace<PickDepthSettings>(camera);
+	// registry.emplace<PickDepthSettings>(camera);
 	// registry.emplace<EdlSettings>(camera);
 	// Disk splats, interpolated (blended into a smooth surface).
 	registry.emplace<PointCloudSettings>(camera,
@@ -226,7 +227,7 @@ void setup_scene(entt::registry& registry)
 			.kernel = {
 				.shape = PointKernelShape::Square
 			},
-			// .interpolation = SurfaceInterpolation{}
+			.interpolation = SurfaceInterpolation{}
 		});
 	registry.emplace<GaussianSplatSettings>(camera);
 
@@ -464,6 +465,7 @@ void App::run()
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(PickingPlugin{});
+	engine.addPlugin(ReadbackPlugin{});
 	engine.addPlugin(DepthPickingPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});

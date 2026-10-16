@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -10,10 +9,10 @@
 #include "graphics/WgpuInstance.hpp"
 #include "graphics/Descriptors.hpp"
 #include "graphics/CommandEncoder.hpp"
+#include "graphics/Resource.hpp"
 
 namespace graphics
 {
-
 class WgpuInstance;
 
 struct DeviceDescriptor
@@ -44,10 +43,10 @@ public:
 	Device(Device&& other)  noexcept = default;
 	Device& operator=(Device&& other)  noexcept = default;
 
-	[[nodiscard]] wgpu::Buffer createBuffer(
-		const wgpu::BufferDescriptor& descriptor);
+	[[nodiscard]] Resource<wgpu::Buffer> createBuffer(
+		const wgpu::BufferDescriptor& descriptor) const;
 	
-	[[nodiscard]] wgpu::Texture createTexture(
+	[[nodiscard]] Resource<wgpu::Texture> createTexture(
 		const wgpu::TextureDescriptor& descriptor);
 
 	[[nodiscard]] wgpu::Sampler createSampler(

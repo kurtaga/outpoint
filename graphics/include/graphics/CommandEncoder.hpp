@@ -57,6 +57,10 @@ public:
 	[[nodiscard]] ComputePass beginComputePass(
 		const ComputePassDescriptor& descriptor);
 
+	void copyTextureToBuffer(const wgpu::TexelCopyTextureInfo& source,
+		const wgpu::TexelCopyBufferInfo& destination,
+		const wgpu::Extent3D& copySize) const;
+
 	void copyBuffer(wgpu::Buffer source, std::uint64_t sourceOffsetBytes,
 		wgpu::Buffer destination, std::uint64_t destinationOffsetBytes,
 		std::uint64_t sizeBytes) const;

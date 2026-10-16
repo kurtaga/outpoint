@@ -1,12 +1,11 @@
-  add_library(graphics STATIC
+add_library(graphics STATIC
     src/WgpuInstance.cpp
     src/Surface.cpp
     src/Device.cpp
     src/ShaderSourcePreprocessor.cpp
     src/PipelineCache.cpp
     src/CommandEncoder.cpp
-    src/Readbacks.cpp
-  src/TracyWgpuProfiler.cpp
+src/TracyWgpuProfiler.cpp
     src/TextureCache.cpp
 )
 

@@ -1,4 +1,4 @@
-#pragma once
+ #pragma once
 
 #include "platform/InputCodes.hpp"
 #include "core/PressState.hpp"
@@ -52,6 +52,13 @@ struct IsInputCaptured
 // In other words is this camera's viewport focused.
 struct IsInputFocused
 {
+};
+
+// Component placed on a window.
+struct MousePosition
+{
+	double x = 0;
+	double y = 0;
 };
 
 // TODO: currently we use these to avoid camera controller

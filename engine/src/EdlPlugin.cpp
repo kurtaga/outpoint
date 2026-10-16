@@ -50,7 +50,7 @@ struct EdlViewBindGroup
 		},
 	};
 
-	std::size_t currentCachedTextureId = 0;
+	std::uint64_t currentCachedTextureId = 0;
 	wgpu::BindGroup bindGroup;
 };
 
@@ -86,14 +86,14 @@ void prepare_bind_groups(entt::registry& registry)
 	{
 		auto* existing = registry.try_get<EdlViewBindGroup>(entity);
 		if (existing &&
-			existing->currentCachedTextureId == depth.cachedTexture.id)
+			existing->currentCachedTextureId == depth.cachedTexture.id())
 		{
 			// Depth texture exists and is unchanged, thus reuse bind group.
 			continue;
 		}
 
 		registry.emplace_or_replace<EdlViewBindGroup>(entity,
-			depth.cachedTexture.id,
+			depth.cachedTexture.id(),
 			device.createBindGroup(graphics::BindGroupDescriptor{
 				.label = type::label<EdlViewBindGroup>(),
 				.layout = *pipelineCache.load(EdlViewBindGroup::LAYOUT),

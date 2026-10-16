@@ -17,11 +17,12 @@ add_library(engine STATIC
     src/CameraControllerPlugin.cpp
     src/FlyCameraController.cpp
     src/GlobeCameraController.cpp
+    src/ReadbackPlugin.cpp
+    src/DepthPickingPlugin.cpp
     src/RenderLayers.cpp
     src/RenderFramePlugin.cpp
     src/VisibilityPlugin.cpp
     src/PickingPlugin.cpp
-    src/DepthPickingPlugin.cpp
     src/ObjectPlugin.cpp
     src/PointCloudPlugin.cpp
     src/RadixSort.cpp

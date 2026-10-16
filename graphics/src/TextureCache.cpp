@@ -42,7 +42,10 @@ CachedTexture TextureCache::acquire(TextureKey key)
 		}
 	}
 
-	wgpu::Texture texture = device_.createTexture(wgpu::TextureDescriptor{
+	// Resource, not wgpu::Texture: binding it to the bare handle would run
+	// the implicit conversion and drop the id before it is ever stored.
+	const Resource<wgpu::Texture> texture =
+		device_.createTexture(wgpu::TextureDescriptor{
 		.label = key.label,
 		.usage = key.usage,
 		.dimension = key.dimension,
@@ -53,9 +56,8 @@ CachedTexture TextureCache::acquire(TextureKey key)
 		});
 
 	const CachedTexture cachedTexture{
-		.id = nextId_++,
 		.texture = texture,
-		.view = texture.CreateView()
+		.view = texture->CreateView()
 	};
 
 	entries.push_back(Entry{

@@ -12,8 +12,6 @@ struct Frame
 	std::uint64_t count = 0;
 };
 
-
-
 struct FramePlugin
 {
 	void require(Engine& engine);

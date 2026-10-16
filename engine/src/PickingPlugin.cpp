@@ -1,6 +1,5 @@
 #include "engine/PickingPlugin.hpp"
 
-#include <iostream>
 #include <glm/glm.hpp>
 
 #include "engine/CameraPlugin.hpp"
@@ -27,15 +26,16 @@ void clear_pick_hits(entt::registry& registry)
 	registry.clear<PickHits>();
 }
 
-void get_pick_positions(entt::registry& registry)
+void resolve_pick_positions(entt::registry& registry)
 {
 	registry.clear<PickPosition>();
 
-	MouseMotion mouseMotion = registry.ctx().get<MouseMotion>();
+	const MouseMotion& mouseMotion = registry.ctx().get<MouseMotion>();
 
 	for (auto [entity, camera] :
-		registry.view<ActiveCamera, Camera>().each())
+		registry.view<ActiveCamera, IsInputFocused, Camera>().each())
 	{
+		// TODO: i believe this is still needed.
 		if (!camera.pixelViewport.contains(mouseMotion.x, mouseMotion.y))
 		{
 			continue;
@@ -68,13 +68,6 @@ void make_pick_rays(entt::registry& registry)
 	}
 }
 
-// TODO: if this starts repeating create a separate extract::clear_copy?
-void extract_pick_positions(entt::registry& renderRegistry)
-{
-	renderRegistry.clear<PickPosition>();
-
-	extract::copy<PickPosition>(renderRegistry);
-}
 
 void pick_world_bounds(entt::registry& registry)
 {
@@ -93,9 +86,7 @@ void pick_world_bounds(entt::registry& registry)
 			}
 
 			registry.get_or_emplace<PickHits>(cameraEntity).hits
-				.emplace_back(PickHit{type::id<WorldBounds>(), entity,
-					*t, pickRay.ray.pointAt(*t)
-			});
+				.emplace_back(PickHit{ entity, *t, pickRay.ray.pointAt(*t) });
 		}
 	}
 }
@@ -115,13 +106,12 @@ void pick_ellipsoid(entt::registry& registry)
 				continue;
 			}
 			registry.get_or_emplace<PickHits>(cameraEntity).hits
-				.emplace_back(PickHit{ type::id<math::Ellipsoid>(), entity,
-					*t, pickRay.ray.pointAt(*t) });
+				.emplace_back(PickHit{ entity, *t, pickRay.ray.pointAt(*t) });
 		}
 	}
 }
 
-void resolve_picks(entt::registry& registry)
+void sort_picks(entt::registry& registry)
 {
 	for (auto [entity, pickHits] : registry.view<PickHits>().each())
 	{
@@ -141,14 +131,15 @@ void PickingPlugin::require(Engine& engine)
 void PickingPlugin::build(Engine& engine)
 {
 	OP_ADD_SYSTEM(Main, PreUpdate, clear_pick_hits).before<PickingSet>();
-	OP_ADD_SYSTEM(Main, PreUpdate, get_pick_positions).before<PickingSet>();
+	OP_ADD_SYSTEM(Main, PreUpdate, resolve_pick_positions).before<PickingSet>();
 	OP_ADD_SYSTEM(Main, PreUpdate, make_pick_rays).before<PickingSet>();
-	OP_ADD_SYSTEM(Main, PreUpdate, resolve_picks).after<PickingSet>();
 
-	OP_ADD_SYSTEM(Main, PreUpdate, pick_world_bounds).in<PickingSet>();
-	OP_ADD_SYSTEM(Main, PreUpdate, pick_ellipsoid).in<PickingSet>();
+	// OP_ADD_SYSTEM(Main, PreUpdate, add_render_pick_hits).in<PickingSet>();
+	// OP_ADD_SYSTEM(Main, PreUpdate, pick_world_bounds).in<PickingSet>();
+	// OP_ADD_SYSTEM(Main, PreUpdate, pick_ellipsoid).in<PickingSet>();
 
-	OP_ADD_SYSTEM(Render, Extract, extract_pick_positions);
+	OP_ADD_SYSTEM(Main, PreUpdate, sort_picks).after<PickingSet>();
+
 }
 
 } // namespace engine

@@ -44,8 +44,8 @@ public:
 			// return;
 		// }
 
-		currentValue_ = newValue;
 		// dirty_ = true;
+		currentValue_ = newValue;
 	}
 
 	bool flush(Device& device)

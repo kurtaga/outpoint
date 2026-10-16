@@ -52,6 +52,10 @@ struct PostDraw
 {
 };
 
+struct SubmitSet
+{
+};
+
 namespace shader_source
 {
 

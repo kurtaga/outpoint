@@ -97,7 +97,8 @@ void prepare_view_targets(entt::registry& registry)
 			.cachedTexture = textureCache.acquire({
 				.label = "view_depth_target",
 				.usage = wgpu::TextureUsage::RenderAttachment |
-					wgpu::TextureUsage::TextureBinding,
+					wgpu::TextureUsage::TextureBinding |
+					wgpu::TextureUsage::CopySrc,
 				.width = view.pixelViewport.width,
 				.height = view.pixelViewport.height,
 				.depthOrArrayLayers = 1,
