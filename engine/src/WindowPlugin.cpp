@@ -147,7 +147,6 @@ void WindowDescriptor::on_construct(entt::registry& registry,
 
 void WindowPlugin::require(Engine& engine)
 {
-	OP_REQUIRE_PLUGIN(WindowPlugin, MainPlugin);
 	OP_REQUIRE_PLUGIN(WindowPlugin, PlatformPlugin);
 }
 

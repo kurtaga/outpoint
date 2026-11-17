@@ -88,6 +88,7 @@ struct PrimaryWindow
 {
 };
 
+// TODO: rename to ExitPolicy?
 // When the engine should stop based on which windows close.
 enum class EngineExitPolicy : std::uint8_t
 {

@@ -95,10 +95,13 @@ public:
 
 	[[nodiscard]] wgpu::Device& wgpu() { return device_; }
 
+	[[nodiscard]] const wgpu::Adapter& adapter() const { return adapter_; }
+
 private:
 	void requestDevice(WgpuInstance& instance,
 		const DeviceDescriptor& descriptor);
 
+	wgpu::Adapter adapter_;
 	wgpu::Device device_;
 	wgpu::Queue queue_;
 };

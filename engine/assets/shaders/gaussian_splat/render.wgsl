@@ -44,7 +44,7 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32,
     let ndc = mean + corner.x * v1 + corner.y * v2;
 
     var out: VertexOutput;
-    out.position = vec4f(ndc, 0.0, 1.0);
+    out.position = vec4f(ndc, splat.depth, 1.0);
     out.uv = corner;
     out.color = color;
 

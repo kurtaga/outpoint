@@ -200,7 +200,7 @@ void EdlPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 
-	OP_ADD_SYSTEM(Render, Draw, draw);
+	OP_ADD_SYSTEM(Render, Draw, draw).in<PostProcessSet>();
 }
 
 } // namespace engine

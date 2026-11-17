@@ -52,6 +52,10 @@ struct PostDraw
 {
 };
 
+struct PostProcessSet
+{
+};
+
 struct SubmitSet
 {
 };

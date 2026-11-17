@@ -8,6 +8,23 @@
 namespace graphics
 {
 
+namespace // anonymous
+{
+
+// FIXME: we have to take into account SRgb gamma encodings everywhere.
+wgpu::TextureFormat query_preferred_format(const wgpu::Surface& surface,
+	const wgpu::Adapter& adapter)
+{
+	wgpu::SurfaceCapabilities capabilities;
+	surface.GetCapabilities(adapter, &capabilities);
+
+	OP_CHECK(capabilities.formatCount > 0 && "Surface supports no formats");
+
+	return capabilities.formats[0];
+}
+
+} // anonymous namespace
+
 bool Surface::configure(Device& device, const SurfaceConfig& config)
 {
 	OP_CHECK(config.width != 0 && config.height != 0);
@@ -17,9 +34,19 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 		return false;
 	}
 
+	if (preferredFormat_ == wgpu::TextureFormat::Undefined)
+	{
+		preferredFormat_ = query_preferred_format(surface_, device.adapter());
+	}
+
+	const wgpu::TextureFormat format =
+		config.format != wgpu::TextureFormat::Undefined
+			? config.format
+			: preferredFormat_;
+
 	const wgpu::SurfaceConfiguration wgpuConfig{
 		.device = device.wgpu().Get(),
-		.format = config.format,
+		.format = format,
 		.usage = wgpu::TextureUsage::RenderAttachment,
 		.width = config.width,
 		.height = config.height,
@@ -35,7 +62,7 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 	config_ = config; // save the config
 
 	OP_LOG_INFO("configured surface: {}x{} format={}",
-		config.width, config.height, static_cast<int>(config.format));
+		config.width, config.height, static_cast<int>(format));
 
 	return true;
 }

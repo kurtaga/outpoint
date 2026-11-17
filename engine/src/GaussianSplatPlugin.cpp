@@ -111,6 +111,7 @@ struct SplatGpu
 	std::uint32_t packedV1;
 	std::uint32_t packedV2;
 	std::uint32_t packedColor;
+	float depth;
 };
 
 struct SplatsBindGroup
@@ -496,6 +497,11 @@ graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
 				},
 			},
 		},
+		.depthStencilState = wgpu::DepthStencilState{
+			.format = ViewDepthTarget::FORMAT,
+			.depthWriteEnabled = false,
+			.depthCompare = ViewDepthTarget::COMPARE
+		}
 	};
 }
 
@@ -506,12 +512,12 @@ void draw_splats(entt::registry& registry)
 
 	for (auto [entity, settings, viewBindGroup, splatsBindGroup,
 		renderBindGroup, splats, drawArgs, sort, visibleEntities,
-		colorTargets] :
+		colorTargets, depthTarget] :
 		registry.view<GaussianSplatSettings, GaussianSplatViewBindGroup,
 			SplatsBindGroup, RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
 			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
 			RadixSortResources, ViewVisibleEntities,
-			ViewColorTargets>().each())
+			ViewColorTargets, ViewDepthTarget>().each())
 	{
 		if (splats.capacity() == 0)
 		{
@@ -581,6 +587,13 @@ void draw_splats(entt::registry& registry)
 				.colorAttachments = {
 					colorTargets.colorAttachment(),
 				},
+				.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
+					.view = depthTarget.cachedTexture.view,
+					// Unused (read-only), but the default is NaN, which the
+					// browser's WebGPU bindings reject.
+					.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
+					.depthReadOnly = true
+				}
 			});
 
 		renderPass.encoder.SetPipeline(*pipelineCache.load(
@@ -591,6 +604,76 @@ void draw_splats(entt::registry& registry)
 			/*indirectOffset=*/0);
 
 		renderPass.encoder.End();
+	}
+}
+
+graphics::RenderPipelineKeyDescriptor specialize_stochastic_depth_pipeline()
+{
+	const graphics::ShaderModuleKey shaderModule{
+		.uri = "engine://shaders/gaussian_splat/stochastic_depth.wgsl" };
+
+	return graphics::RenderPipelineKeyDescriptor{
+		.label = "gaussian_splat_stochastic_depth",
+		.layout = { RenderBindGroup::LAYOUT },
+		.vertex = {
+			.shader = shaderModule,
+			.entryPoint = "vertex",
+		},
+		.fragment = graphics::FragmentState{
+			.shader = shaderModule,
+			.entryPoint = "fragment",
+			.constants = {
+				wgpu::ConstantEntry{
+					.key = "SPLAT_CUTOFF",
+					.value = SPLAT_CUTOFF,
+				},
+			},
+		},
+		.depthStencilState = wgpu::DepthStencilState{
+			.format = ViewDepthTarget::FORMAT,
+			.depthWriteEnabled = true,
+			.depthCompare = ViewDepthTarget::COMPARE,
+		},
+	};
+}
+
+void draw_stochastic_depth(entt::registry& registry)
+{
+	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
+	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+
+	for (auto [entity, renderBindGroup, splats, drawArgs, depthTarget] :
+		registry.view<RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
+			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
+			ViewDepthTarget>().each())
+	{
+		if (splats.capacity() == 0)
+		{
+			continue;
+		}
+
+		graphics::RenderPass depthPass =
+			encoder.beginRenderPass({
+				.label = "gaussian_splat_stochastic_depth",
+				.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
+					.view = depthTarget.cachedTexture.view,
+					.depthLoadOp = wgpu::LoadOp::Load,
+					.depthStoreOp = wgpu::StoreOp::Store,
+					// Unused (Load), but the default is NaN, which the
+					// browser's WebGPU bindings reject.
+					.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
+				},
+			});
+
+		depthPass.encoder.SetPipeline(*pipelineCache.load(
+			specialize_stochastic_depth_pipeline()));
+
+		depthPass.encoder.SetBindGroup(0, renderBindGroup);
+
+		depthPass.encoder.DrawIndirect(static_cast<wgpu::Buffer>(drawArgs),
+			/*indirectOffset=*/0);
+
+		depthPass.encoder.End();
 	}
 }
 
@@ -616,7 +699,9 @@ void GaussianSplatPlugin::build(Engine& engine)
 		"engine://shaders/gaussian_splat/project.wgsl");
 	shader_source::load(mainRegistry,
 		"engine://shaders/gaussian_splat/render.wgsl");
-	
+	shader_source::load(mainRegistry,
+		"engine://shaders/gaussian_splat/stochastic_depth.wgsl");
+
 	// RadixSort owns its own shaders.
 	radix::load_shader_sources(mainRegistry);
 
@@ -639,6 +724,9 @@ void GaussianSplatPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 
 	OP_ADD_SYSTEM(Render, Draw, draw_splats);
+	// Stochastic splat depth must not be seen by post processing (EDL would
+	// shade it), it is only there for the depth readback (picking).
+	OP_ADD_SYSTEM(Render, Draw, draw_stochastic_depth).after<PostProcessSet>();
 }
 
 } // namespace engine

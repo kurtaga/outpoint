@@ -41,9 +41,9 @@ class AnyPlugin {
 public:
     template<Plugin PluginType>
     explicit AnyPlugin(PluginType plugin)
-        : id_{type::id<PluginType>()}, label_{type::label<PluginType>()}
-        , hasFinish_{PluginFinishes<PluginType>}
-		, self_{std::make_unique<Model<PluginType>>(std::move(plugin))}
+        : id_{type::id<PluginType>()}, label_{type::label<PluginType>()},
+		hasFinish_{PluginFinishes<PluginType>},
+		self_{std::make_unique<Model<PluginType>>(std::move(plugin))}
     {
     }
 

@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include "math/Ellipsoid.hpp"
 #include "platform/InputCodes.hpp"
@@ -17,9 +18,17 @@ struct GlobeCameraControllerControls
 	platform::MouseButton panButton = platform::MouseButton::Left;
 	platform::MouseButton orbitButton = platform::MouseButton::Right;
 
-	float zoomSensitivity = 0.15f;
-	float orbitSensitivity = 0.025f;
+	float zoomSensitivity = 0.12f;
+	// How fast the zoom catches up with the scroll input, in 1/s.
+	// The time constant is 1 / zoomSmoothing (15 = ~67 ms).
+	float zoomSmoothing = 15.0f;
+	float orbitSensitivity = 0.015f;
+	// Same as zoomSmoothing (12 = ~83 ms). Lower glides longer after release,
+	// but also lags more behind the mouse while dragging.
+	float orbitSmoothing = 12.0f;
 	float panSensitivity = 1.0f;
+	// Same as zoomSmoothing (12 = ~83 ms).
+	float panSmoothing = 5.0f;
 
 	// Closest the camera may get to the surface, in metres.
 };
@@ -47,6 +56,19 @@ struct GlobeCameraController
 	GlobeCameraControllerControls controls{};
 
 	std::optional<glm::dvec3> pivot = std::nullopt;
+	// Pan rotation (about the globe centre) still to be applied.
+	glm::dquat panRemaining{ 1.0, 0.0, 0.0, 0.0 };
+
+	std::optional<glm::dvec3> zoomPivot = std::nullopt;
+	// Zoom still to be applied, as log(distance) change. Scroll adds to it,
+	// every frame a time based fraction of it is applied.
+	double zoomRemaining = 0.0;
+
+	// Separate from the pan pivot, the orbit keeps settling after release.
+	std::optional<glm::dvec3> orbitPivot = std::nullopt;
+	// Orbit angles still to be applied, in radians.
+	double yawRemaining = 0.0;
+	double pitchRemaining = 0.0;
 
 	// Point on the globe's surface the camera orbits and pans across. Panning
 	// rotates it about the globe centre, so a target at the centre never moves.

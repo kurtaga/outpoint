@@ -28,15 +28,14 @@ struct SurfaceConfig
 {
 	std::uint32_t width = 0;
 	std::uint32_t height = 0;
-	// TODO: query surface capabilities and pick the supported format.
-	wgpu::TextureFormat format = wgpu::TextureFormat::BGRA8Unorm;
+	// Undefined means the surface's preferred format.
+	wgpu::TextureFormat format = wgpu::TextureFormat::Undefined;
 	// TODO: query surface-supported present modes rather than hard-coding
 	// (only Fifo is guaranteed available, prefer Mailbox when present).
 	wgpu::PresentMode presentMode = wgpu::PresentMode::Fifo;
 
 	bool operator==(const SurfaceConfig&) const = default;
 };
-
 
 class Surface
 {
@@ -63,7 +62,12 @@ public:
 
 private:
 	wgpu::Surface surface_;
+
 	SurfaceConfig config_; // current config
+
+	// Queried once from the surface capabilities.
+	wgpu::TextureFormat preferredFormat_ = wgpu::TextureFormat::Undefined;
+
 	bool isConfigured_ = false;
 };
 

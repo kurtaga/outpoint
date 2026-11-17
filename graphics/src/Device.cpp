@@ -335,6 +335,8 @@ void Device::requestDevice(WgpuInstance& instance,
 
 	OP_CHECK(device_ && "Failed to acquire Wgpu device");
 
+	adapter_ = adapter;
+
 	// Get the queue, there's only one queue in WebGPU (unlike Vulkan).
 	queue_ = device_.GetQueue();
 

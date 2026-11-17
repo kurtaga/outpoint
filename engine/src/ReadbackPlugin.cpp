@@ -273,13 +273,15 @@ void reverse_extract_staging_buffers_data(entt::registry& renderRegistry)
 		}
 		case wgpu::BufferMapState::Mapped:
 		{
+			// GetSize() is uint64_t, size_t is 32-bit on wasm32.
+			const auto size =
+				static_cast<std::size_t>(readback.buffer->GetSize());
 			const auto* bytes = static_cast<const std::byte*>(
-				readback.buffer->GetConstMappedRange(0,
-					readback.buffer->GetSize()));
+				readback.buffer->GetConstMappedRange(0, size));
 
 			ReadbackCompleteEvent event{
 				.data = std::move(readback.data),
-				.bytes = std::span{ bytes, readback.buffer->GetSize() },
+				.bytes = std::span{ bytes, size },
 			};
 
 			if (const auto* texture =
@@ -314,7 +316,6 @@ void reverse_extract_staging_buffers_data(entt::registry& renderRegistry)
 void ReadbackPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(ReadbackPlugin, RenderPlugin);
-	OP_REQUIRE_PLUGIN(ReadbackPlugin, ViewPlugin);
 }
 
 void ReadbackPlugin::build(Engine& engine)

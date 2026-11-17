@@ -71,7 +71,7 @@ void build_viewers(entt::registry& registry)
 				registry.emplace<engine::ActiveCamera>(entity);
 			}
 
-			const std::string name = ICON_LC_VIDEO " " + viewer.title +
+			const std::string name = viewer.title +
 				"###viewer" + std::to_string(entt::to_integral(entity));
 
 			if (dockspace != nullptr)

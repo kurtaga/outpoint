@@ -17,6 +17,10 @@ void poll_glfw_events(entt::registry& registry)
 
 } // anonymous namespace
 
+void PlatformPlugin::require(Engine& engine)
+{
+	OP_REQUIRE_PLUGIN(PlatformPlugin, MainPlugin);
+}
 
 void PlatformPlugin::build(Engine& engine)
 {

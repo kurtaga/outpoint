@@ -172,6 +172,7 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
         * SPLAT_CUTOFF * sigma2 * toNdc;
 
     let mean = clipPosition.xy / clipPosition.w;
+    let clipDepth = clipPosition.z / clipPosition.w;
 
     var rgb = unpack4x8unorm(gaussian.packedColor).rgb;
 #if defined HAS_SPHERICAL_HARMONICS
@@ -190,6 +191,7 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
         pack2x16float(v1),
         pack2x16float(v2),
         pack4x8unorm(color),
+        clipDepth
     );
     depthKeys[slot] = ~bitcast<u32>(depth);
 }

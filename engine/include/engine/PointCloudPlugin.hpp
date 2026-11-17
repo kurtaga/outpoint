@@ -16,14 +16,14 @@ enum class PointKernelShape : std::uint8_t
 {
 	Square,
 	Disk,
-	// TODO: research about supporting paraboloids.
+	Paraboloid,
 };
 
 struct PointKernel
 {
 	PointKernelShape shape = PointKernelShape::Square;
-	float size = 0.05f; // square's half-side or disk's radius
-	float distanceSizeGrowth = 0.001f;
+	float size = 0.5f; // square's half-side or disk's radius
+	float distanceSizeGrowth = 0.002f;
 };
 
 // TODO: possibly standardize currently inconsistent naming
@@ -33,7 +33,7 @@ struct SurfaceInterpolation
 	// Fraction of linear depth within which points blend as one surface.
 	// 1% value is from Schütz's 2019 paper:
 	// https://ar5iv.labs.arxiv.org/html/1908.02681.
-	float depthThreshold = 0.02f;
+	float depthThreshold = 0.01f;
 	// TODO: research and better set this falloff default.
 	float falloff = 10.0f;
 };

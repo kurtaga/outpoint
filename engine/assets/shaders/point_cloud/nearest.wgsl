@@ -26,6 +26,17 @@ struct VertexOutput {
     @builtin(position) position: vec4f,
     @location(0) color: vec4f,
     @location(1) quadVertex: vec2f,
+#if defined KERNEL_PARABOLOID
+    @location(2) centerView: vec3f,
+    @location(3) radius: f32,
+#endif
+}
+
+struct FragmentOutput {
+    @location(0) color: vec4f,
+#if defined KERNEL_PARABOLOID
+    @builtin(frag_depth) depth: f32,
+#endif
 }
 
 @vertex
@@ -33,9 +44,14 @@ fn vertex(in: VertexInput) -> VertexOutput {
     let quadVertex = quad_vertex(in.vertexIndex);
 
     var out: VertexOutput;
-    out.position = kernel_vertex_position(view, object, in.position,
+    let kernel = kernel_vertex(view, object, in.position,
         quadVertex, settings.kernelSize,
         settings.kernelDistanceSizeGrowth);
+    out.position = kernel.clipPosition;
+#if defined KERNEL_PARABOLOID
+    out.centerView = kernel.centerView;
+    out.radius = kernel.radius;
+#endif
     out.color = unpack4x8unorm(in.packedColor);
     let centerPosition =
         (object.localToWorldLinear * vec4f(in.position, 1.0)).xyz +
@@ -67,8 +83,14 @@ fn vertex(in: VertexInput) -> VertexOutput {
 }
 
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4f {
+fn fragment(in: VertexOutput) -> FragmentOutput {
     kernel_discard(in.quadVertex);
 
-    return in.color;
+    var out: FragmentOutput;
+    out.color = in.color;
+#if defined KERNEL_PARABOLOID
+    out.depth = kernel_paraboloid_depth(view, in.centerView, in.radius,
+        in.quadVertex);
+#endif
+    return out;
 }

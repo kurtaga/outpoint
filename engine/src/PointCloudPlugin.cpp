@@ -323,6 +323,9 @@ std::unordered_set<std::string> kernel_defines(const PointKernel& kernel)
 	case PointKernelShape::Disk:
 		defines.insert("KERNEL_DISK");
 		break;
+	case PointKernelShape::Paraboloid:
+		defines.insert("KERNEL_PARABOLOID");
+		break;
 	}
 
 	return defines;
