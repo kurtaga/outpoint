@@ -8,9 +8,9 @@ struct EdlSettings {
 	_pad0: vec2f,
 }
 
-@group(0) @binding(1) var<uniform> view: View;
-@group(0) @binding(2) var<uniform> settings: EdlSettings;
-@group(0) @binding(3) var depthTexture: texture_depth_2d;
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var<uniform> settings: EdlSettings;
+@group(0) @binding(2) var depthTexture: texture_depth_2d;
 
 const NEIGHBOURS = array<vec2i, 8>(
 	vec2i(-1,  0),

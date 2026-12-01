@@ -18,5 +18,6 @@ function(outpoint_add_example target)
 endfunction()
 
 
-outpoint_add_example(point_splatting SOURCES src/PointSplattingExample.cpp)
+outpoint_add_example(point_splatting SOURCES
+    point_splatting/FastPointSplatting.cpp)
 

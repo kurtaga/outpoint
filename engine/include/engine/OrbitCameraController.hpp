@@ -34,8 +34,9 @@ struct OrbitCameraController
 
 	glm::dvec3 pivot = {};
 	double distance = 1.0;
-	float yawDeg = 0.0;
-	float pitchDeg = 45.0;
+	// Face -y axis.
+	float yawDeg = -90.0;
+	float pitchDeg = 0.0;
 
 	LocalTransform update(const LocalTransform& current,
 		const CameraControllerInput& input);

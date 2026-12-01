@@ -38,14 +38,14 @@ struct EdlViewBindGroup
 		.entries = {
 			ViewBindGroupEntry::LAYOUT,
 			wgpu::BindGroupLayoutEntry{
-				.binding = 2,
+				.binding = 1,
 				.visibility = wgpu::ShaderStage::Fragment,
 				.buffer = wgpu::BufferBindingLayout{
 					.type = wgpu::BufferBindingType::Uniform,
 					.minBindingSize = sizeof(EdlSettingsGpu),
 				},
 			},
-			graphics::layout_entry::texture(3, wgpu::ShaderStage::Fragment,
+			graphics::layout_entry::texture(2, wgpu::ShaderStage::Fragment,
 				wgpu::TextureSampleType::Depth),
 		},
 	};
@@ -100,13 +100,13 @@ void prepare_bind_groups(entt::registry& registry)
 				.entries = std::array{
 					static_cast<wgpu::BindGroupEntry>(viewEntry),
 					wgpu::BindGroupEntry{
-						.binding = 2,
+						.binding = 1,
 						.buffer = static_cast<wgpu::Buffer>(settingsBuffer),
 						.offset = 0,
 						.size = sizeof(EdlSettingsGpu),
 					},
 					wgpu::BindGroupEntry{
-						.binding = 3,
+						.binding = 2,
 						.textureView = depth.cachedTexture.view,
 					},
 				},

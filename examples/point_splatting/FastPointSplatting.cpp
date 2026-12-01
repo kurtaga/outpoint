@@ -1,4 +1,5 @@
 #include "core/FileSystem.hpp"
+#include "engine/PointSplattingPlugin.hpp"
 #include "engine/CameraControllerPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
@@ -58,7 +59,10 @@ void setup(entt::registry& registry)
 	registry.emplace<ActiveCamera>(camera);
 	registry.emplace<PerspectiveProjection>(camera);
 	registry.emplace<LocalTransform>(camera);
-	registry.emplace<OrbitCameraController>(camera);
+	registry.emplace<OrbitCameraController>(camera, OrbitCameraController{
+		.distance = 7.5f,
+		.pitchDeg = 25.0f
+	});
 	registry.emplace<Relation<InVisibilityGroup>>(camera, visibilityGroup);
 	registry.emplace<Relation<RendersTo>>(camera, window);
 	registry.emplace<ui::Viewer>(camera);
@@ -66,9 +70,11 @@ void setup(entt::registry& registry)
 		.title = "Viewer",
 		.isClosable = false
 	});
-	registry.emplace<PointCloudSettings>(camera, PointCloudSettings{
-			.kernel = { .size = 0.01f, .distanceSizeGrowth = 0.001f },
-	});
+	registry.emplace<PointSplattingParameters>(camera,
+		PointSplattingParameters{
+			.minSize = 0.01f,
+			.distanceSizeGrowthFactor = 0.001f,
+		});
 
 }
 
@@ -98,6 +104,7 @@ int main()
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
+	engine.addPlugin(PointSplattingPlugin{});
 	engine.addPlugin(ui::UiPlugin{});
 	engine.addPlugin(ui::DockingPlugin{});
 	engine.addPlugin(ui::ViewerPlugin{});

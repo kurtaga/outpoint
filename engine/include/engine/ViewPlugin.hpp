@@ -65,7 +65,7 @@ static_assert(sizeof(ViewGpu) % 16 == 0);
 struct ViewBindGroupEntry
 {
 	static constexpr wgpu::BindGroupLayoutEntry LAYOUT =
-		graphics::layout_entry::uniform(1, wgpu::ShaderStage::Vertex |
+		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Vertex |
 			wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
 			sizeof(ViewGpu));
 

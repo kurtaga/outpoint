@@ -1,5 +1,6 @@
 #pragma once
 
+// Forward declare.
 namespace engine
 {
 
