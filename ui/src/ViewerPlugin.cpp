@@ -189,7 +189,7 @@ void resolve_viewer_textures(entt::registry& renderRegistry)
 void ViewerPlugin::require(engine::Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(ViewerPlugin, UiPlugin);
-	// TODO: viewer currently requires dockspace and dockable component.
+	// TODO: viewer currently requires a dock space and dockable component.
 	// Think about dropping this constraint.
 	OP_REQUIRE_PLUGIN(ViewerPlugin, DockingPlugin);
 }

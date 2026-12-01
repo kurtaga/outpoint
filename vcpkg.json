@@ -23,6 +23,10 @@
         "docking-experimental",
         "freetype"
       ]
+    },
+    {
+      "name": "nativefiledialog-extended",
+      "platform": "!emscripten"
     }
   ]
 }

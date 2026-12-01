@@ -5,6 +5,7 @@
 #include <imgui.h>
 
 #include "engine/MainPlugin.hpp"
+#include "engine/PlatformPlugin.hpp"
 #include "ui/UiPlugin.hpp" // Fonts
 
 namespace ui
@@ -16,14 +17,23 @@ void MenuBar::build(entt::registry& registry, entt::entity window)
 	{
 		return;
 	}
+
+	// TODO: make it configurable.
 	if (ImGui::BeginMenu("File"))
 	{
+		if (ImGui::MenuItem("Open..."))
+		{
+			// TODO: the menu shouldn't know the formats.
+			registry.ctx().get<entt::dispatcher>().enqueue(
+				engine::FileDialogOpenEvent{ { "glTF binary", "glb" } });
+		}
+
 		if (ImGui::MenuItem("Exit"))
 		{
 			registry.ctx().get<entt::dispatcher>()
 				.trigger<engine::EngineStopEvent>();
 		}
-
+		
 		ImGui::EndMenu();
 	}
 	if (ImGui::BeginMenu("View"))

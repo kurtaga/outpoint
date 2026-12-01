@@ -228,6 +228,8 @@ std::string spherical_harmonics_attribute(std::uint32_t degree,
 		degree, coefficient);
 }
 
+
+// TODO: there is a bug in cesium-native itself in how it decodes SPZ harmonics.
 std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive,
 	const std::int64_t count)

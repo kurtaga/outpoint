@@ -1,5 +1,7 @@
 add_library(gltf STATIC
     src/Gltf.cpp
+    src/GltfPlugin.cpp
+    src/Spawn.cpp
 )
 
 # cesium-native's config does find_dependency(CURL) unless told otherwise,

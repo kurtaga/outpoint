@@ -1,5 +1,5 @@
-# cesium-native's config does find_dependency(CURL) unless the consumer sets
-# this to match the build. We build with curl disabled on the web.
+# cesium-native's config does find_dependency(CURL).
+# We build with curl disabled on the web.
 if(EMSCRIPTEN)
     set(CESIUM_DISABLE_CURL ON)
 endif()
@@ -15,20 +15,22 @@ add_library(tiles3d STATIC
 
 target_include_directories(tiles3d PUBLIC include)
 
-target_link_libraries(tiles3d PUBLIC engine)
-
-target_link_libraries(tiles3d PRIVATE
-    CesiumGltf
-    CesiumGltfReader
-    CesiumGltfContent
-    Cesium3DTilesContent
-    Cesium3DTilesSelection
-    CesiumGeometry
-    CesiumAsync
-    CesiumRasterOverlays)
+target_link_libraries(tiles3d
+    PRIVATE
+        CesiumGltf
+        CesiumGltfReader
+        CesiumGltfContent
+        Cesium3DTilesContent
+        Cesium3DTilesSelection
+        CesiumGeometry
+        CesiumAsync
+        CesiumRasterOverlays
+    PUBLIC
+        engine
+)
 
 if(EMSCRIPTEN)
-    # No libcurl on the web; the asset accessor uses Emscripten's Fetch API.
+    # No libcurl on the web. The asset accessor uses Emscripten's Fetch API.
     target_sources(tiles3d PRIVATE src/detail/FetchAssetAccessor.cpp)
     target_link_options(tiles3d PUBLIC "-sFETCH=1")
 else()

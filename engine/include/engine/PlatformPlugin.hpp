@@ -1,9 +1,21 @@
 #pragma once
 
+#include "platform/FileDialog.hpp"
+
 namespace engine
 {
 
 class Engine;
+
+struct FileDialogOpenEvent
+{
+	platform::FileFilter filter;
+};
+
+struct FileSelectedEvent
+{
+	std::filesystem::path path;
+};
 
 struct PlatformPlugin
 {

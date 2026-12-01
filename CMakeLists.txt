@@ -14,5 +14,6 @@
  add_subdirectory(graphics)
  add_subdirectory(ui)
  add_subdirectory(engine)
+ add_subdirectory(gltf)
  add_subdirectory(tiles3d)
- add_subdirectory(app)
+ add_subdirectory(examples)
