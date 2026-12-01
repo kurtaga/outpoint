@@ -1,4 +1,4 @@
-#include "tiles3d/detail/Gltf.hpp"
+#include "gltf/Gltf.hpp"
 
 #include <cstdint>
 #include <format>
@@ -19,11 +19,13 @@
 #include <CesiumGltf/AccessorView.h>
 #include <CesiumGltf/AccessorUtility.h>
 #include <CesiumGltf/ExtensionKhrGaussianSplatting.h>
+#include <CesiumGltfReader/GltfReader.h>
+#include <CesiumGltfReader/Library.h>
 
 #include "core/Log.hpp"
 #include "math/Color.hpp"
 
-namespace tiles3d::gltf
+namespace gltf
 {
 
 namespace // anonymous
@@ -451,4 +453,26 @@ LoadedGltfModel load_model(const CesiumGltf::Model& model)
 	return LoadedGltfModel{ .rootNodes = std::move(loadedRootNodes) };
 }
 
-} // namespace tiles3d::gltf
+std::optional<LoadedGltfModel> read_model( std::span<const std::byte> bytes)
+{
+	const CesiumGltfReader::GltfReader reader;
+
+	CesiumGltfReader::GltfReaderResult result = reader.readGltf(bytes);
+	for (const std::string& warning : result.warnings)
+	{
+		OP_LOG_WARN("glTF: {}", warning);
+	}
+	for (const std::string& error : result.errors)
+	{
+		OP_LOG_ERROR("glTF: {}", error);
+	}
+	if (!result.model)
+	{
+		return std::nullopt;
+	}
+
+	return load_model(*result.model);
+
+}
+
+} // namespace gltf
