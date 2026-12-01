@@ -8,6 +8,10 @@ namespace engine
 
 class Engine;
 
+// TODO: think about better organization for
+// world and other coordinate systems conventions.
+constexpr glm::dvec3 WORLD_UP{ 0.0, 0.0, 1.0 };
+
 struct LocalTransform
 {
 	// Multiplying by this matrix transforms into parent space or
@@ -22,6 +26,11 @@ struct LocalTransform
 	void setPosition(const glm::dvec3& position)
 	{
 		localToParent[3] = glm::dvec4(position, 1.0);
+	}
+
+	[[nodiscard]] glm::dmat3 rotation() const
+	{
+		return glm::dmat3{ localToParent };
 	}
 };
 

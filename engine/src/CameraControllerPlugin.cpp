@@ -6,6 +6,7 @@
 #include "engine/InputPlugin.hpp"
 #include "engine/FlyCameraController.hpp"
 #include "engine/GlobeCameraController.hpp"
+#include "engine/OrbitCameraController.hpp"
 
 namespace engine
 {
@@ -21,6 +22,7 @@ void CameraControllerPlugin::build(Engine& engine)
 {
 	// Built-in camera controllers.
 	controllers::add<FlyCameraController>(engine);
+	controllers::add<OrbitCameraController>(engine);
 	controllers::add<GlobeCameraController>(engine);
 }
 

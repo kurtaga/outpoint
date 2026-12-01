@@ -18,6 +18,22 @@ void build_dockspace(entt::registry& registry)
 	for (auto [window, imguiContext, dockSpace] :
 		registry.view<ImGuiContext*, DockSpace>().each())
 	{
+		ImGuiDockNodeFlags flags =
+		 ImGuiDockNodeFlags_NoWindowMenuButton |
+		 	ImGuiDockNodeFlags_NoCloseButton;
+
+		if (dockSpace.isLocked)
+		{
+			flags |= ImGuiDockNodeFlags_NoResize
+					| ImGuiDockNodeFlags_NoUndocking
+					| ImGuiDockNodeFlags_NoDockingSplit;
+		}
+
+		if (!dockSpace.isTabBarVisible)
+		{
+			flags |= ImGuiDockNodeFlags_NoTabBar;
+		}
+
 		ImGui::SetCurrentContext(imguiContext);
 		if (!ImGui::GetIO().BackendRendererUserData)
 		{
@@ -46,21 +62,7 @@ void build_dockspace(entt::registry& registry)
 
 		dockSpace.id = ImGui::GetID("DockSpace");
 
-		// Bold tab titles: DockSpace() builds the tab bar synchronously
-		// (DockNodeUpdateTabBar) using the current font, so push bold for it.
-		// const Fonts* fonts = registry.try_get<Fonts>(window);
-		// ImFont* bold = fonts != nullptr ? fonts->get("bold") : nullptr;
-		// if (bold != nullptr)
-		// {
-		// 	ImGui::PushFont(bold, 0.0f);
-		// }
-		ImGui::DockSpace(dockSpace.id, ImVec2(0.0f, 0.0f),
-			ImGuiDockNodeFlags_NoWindowMenuButton |
-			ImGuiDockNodeFlags_NoCloseButton);
-		// if (bold != nullptr)
-		// {
-		// 	ImGui::PopFont();
-		// }
+		ImGui::DockSpace(dockSpace.id, ImVec2(0.0f, 0.0f), flags);
 
 		ImGui::End();
 		ImGui::PopStyleColor();

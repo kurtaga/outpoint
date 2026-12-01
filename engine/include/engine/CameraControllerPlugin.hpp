@@ -41,6 +41,7 @@ struct CameraControllerInput
 
 	glm::mat4 viewToClip{ 1.0f };
 	float nearPlane = 0.1;
+	float verticalFov = 0.0f; // radians
 };
 
 template<typename Type>
@@ -108,6 +109,7 @@ void update_camera_controllers(entt::registry& registry)
 			camera.pixelViewport,
 			viewToClip,
 			projection.nearPlane,
+			projection.verticalFov,
 		};
 
 		registry.replace<LocalTransform>(entity,

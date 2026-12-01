@@ -7,9 +7,6 @@
 namespace engine
 {
 
-// TODO: this should be a shared constexpr somewhere central.
-constexpr glm::dvec3 WORLD_UP{ 0.0, 0.0, 1.0 };
-
 // FIXME: WORLD_UP and the movement directions are world-space axes,
 // yet they are applied to a position read from localToParent. That only
 // holds while the camera is parentless (then localToParent == localToWorld).

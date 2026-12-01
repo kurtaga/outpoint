@@ -21,7 +21,6 @@
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
-#include "engine/RenderFramePlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
 
@@ -45,7 +44,6 @@ struct PointCloudViewBindGroup
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
 		.label = type::label<PointCloudViewBindGroup>(),
 		.entries = {
-			RenderFrameBindGroupEntry::LAYOUT,
 			ViewBindGroupEntry::LAYOUT,
 			wgpu::BindGroupLayoutEntry{
 				.binding = 2,
@@ -237,8 +235,6 @@ void prepare_bind_groups(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-	const auto& renderFrameEntry =
-		registry.ctx().get<RenderFrameBindGroupEntry>();
 
 	for (auto [entity, viewEntry, settingsBuffer] :
 		registry.view<ViewBindGroupEntry,
@@ -254,7 +250,6 @@ void prepare_bind_groups(entt::registry& registry)
 				.label = type::label<PointCloudViewBindGroup>(),
 				.layout = *pipelineCache.load(PointCloudViewBindGroup::LAYOUT),
 				.entries = std::array{
-					static_cast<wgpu::BindGroupEntry>(renderFrameEntry),
 					static_cast<wgpu::BindGroupEntry>(viewEntry),
 					wgpu::BindGroupEntry{
 						.binding = 2,

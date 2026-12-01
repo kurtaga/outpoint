@@ -194,6 +194,11 @@ public:
 
 	void update()
 	{
+		if (worldOrder_.empty())
+		{
+			return; // no world
+		}
+
 		// The first world added (usually Main)
 		// is the source other worlds extract from.
 		worlds_.at(worldOrder_.front()).update();

@@ -8,7 +8,18 @@ namespace ui
 // TODO: make dock space (more) configurable.
 struct DockSpace
 {
-	unsigned int id = 0; // static casted to ImGuiID
+	bool isLocked = false;
+	bool isTabBarVisible = true;
+
+	unsigned int id = 0; // static cast to ImGuiID
+};
+
+struct Dockable
+{
+	std::string title{};
+
+	bool isClosable = true;
+	bool isOpen = true;
 };
 
 struct DockBuildSet
@@ -29,7 +40,7 @@ template<Widget WidgetType>
 void build_docked(engine::Engine& engine)
 {
 	engine.addSystem<engine::Main, engine::PreUpdate>(
-		&run_ui_window<WidgetType>)
+		&build_widgets<WidgetType>)
 		.label(std::string(engine::type::label<WidgetType>()))
 		.template in<BuildSet>()
 		.template in<DockBuildSet>();

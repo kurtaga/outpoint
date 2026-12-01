@@ -1,8 +1,6 @@
 #include "engine://shaders/point_cloud/kernel.wgsl"
 #include "engine://shaders/point_cloud/settings.wgsl"
-#include "engine://shaders/common/render_frame.wgsl"
 
-@group(0) @binding(0) var<uniform> frame: RenderFrame;
 @group(0) @binding(1) var<uniform> view: View;
 @group(0) @binding(2) var<uniform> settings: PointCloudSettings;
 @group(1) @binding(0) var<storage, read> object: Object;

@@ -47,7 +47,6 @@ void begin_draw(entt::registry& registry)
 		registry.ctx().get<graphics::Device>()
 			.createCommandEncoder({ .label = "frame" },
 				registry.ctx().find<graphics::TracyWgpuProfiler>());
-	// registry.ctx().get<RenderFrame>().count++;
 }
 
 void end_draw(entt::registry& registry)

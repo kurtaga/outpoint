@@ -49,19 +49,22 @@ void build_viewers(entt::registry& registry)
 
 		bool overImage = false;
 
-		for (auto [entity, viewer, camera, rendersTo] :
-			registry.view<Viewer, engine::Camera,
+		for (auto [entity, dockable, camera, rendersTo] :
+			registry.view<Viewer, Dockable, engine::Camera,
 				engine::Relation<engine::RendersTo>>().each())
 		{
+
 			if (rendersTo.target != window)
 			{
 				continue; // another window's camera
 			}
-			if (!viewer.isOpen)
+
+			if (!dockable.isOpen)
 			{
 				// A closed viewer neither renders nor holds input focus.
 				registry.remove<engine::ActiveCamera>(entity);
 				registry.remove<engine::IsInputFocused>(entity);
+
 				continue;
 			}
 
@@ -71,7 +74,8 @@ void build_viewers(entt::registry& registry)
 				registry.emplace<engine::ActiveCamera>(entity);
 			}
 
-			const std::string name = viewer.title +
+
+			const std::string name = dockable.title +
 				"###viewer" + std::to_string(entt::to_integral(entity));
 
 			if (dockspace != nullptr)
@@ -80,8 +84,10 @@ void build_viewers(entt::registry& registry)
 					ImGuiCond_FirstUseEver);
 			}
 
-			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-			ImGui::Begin(name.c_str(), &viewer.isOpen,
+			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+				ImVec2(0.0f, 0.0f));
+			ImGui::Begin(name.c_str(),
+				dockable.isClosable ? &dockable.isOpen : nullptr,
 				ImGuiWindowFlags_NoScrollbar |
 				ImGuiWindowFlags_NoScrollWithMouse);
 			ImGui::PopStyleVar();
@@ -183,6 +189,9 @@ void resolve_viewer_textures(entt::registry& renderRegistry)
 void ViewerPlugin::require(engine::Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(ViewerPlugin, UiPlugin);
+	// TODO: viewer currently requires dockspace and dockable component.
+	// Think about dropping this constraint.
+	OP_REQUIRE_PLUGIN(ViewerPlugin, DockingPlugin);
 }
 
 void ViewerPlugin::build(engine::Engine& engine)

@@ -34,7 +34,7 @@ concept Widget = requires(Type& component, entt::registry& registry,
 };
 
 template<Widget WidgetType>
-void run_ui_window(entt::registry& registry)
+void build_widgets(entt::registry& registry)
 {
 	for (auto [windowEntity, imguiContext] :
 		registry.view<ImGuiContext*>().each())
@@ -71,7 +71,7 @@ void build(engine::Engine& engine)
 	// Template args wouldn't survive OP_ADD_SYSTEM's stringify, so register
 	// manually and label with the component's type name.
 	engine.addSystem<engine::Main, engine::PreUpdate>(
-		&run_ui_window<WidgetType>)
+		&build_widgets<WidgetType>)
 		.label(std::string(engine::type::label<WidgetType>()))
 		.template in<BuildSet>();
 }

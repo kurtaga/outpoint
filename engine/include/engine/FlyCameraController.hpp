@@ -19,12 +19,10 @@ struct FlyCameraControllerControls
 
 	platform::MouseButton lookButton = platform::MouseButton::Right;
 
-	float moveSpeed = .50f;
+	float moveSpeed = 1.0f;
 	float lookSensitivity = 0.1f;
 };
 
-// TODO: currently not meant for movement on the globe.
-// This could be a setting or a knob.
 struct FlyCameraController
 {
 	FlyCameraControllerControls controls{};

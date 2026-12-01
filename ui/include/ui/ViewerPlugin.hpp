@@ -16,8 +16,6 @@ namespace ui
 
 struct Viewer
 {
-	std::string title{};
-	bool isOpen = true;
 };
 
 struct ViewerPlugin
