@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 #include "graphics/Device.hpp"
 
@@ -29,6 +30,26 @@ public:
 		: label_{ descriptor.label },
 		  usage_{ descriptor.usage | wgpu::BufferUsage::CopyDst }
 	{
+	}
+
+	~ValueBuffer() { destroy(); }
+
+	ValueBuffer(const ValueBuffer&) = delete;
+	ValueBuffer& operator=(const ValueBuffer&) = delete;
+
+	ValueBuffer(ValueBuffer&&) noexcept = default;
+
+	ValueBuffer& operator=(ValueBuffer&& other) noexcept
+	{
+		if (this != &other)
+		{
+			destroy();
+			label_ = std::move(other.label_);
+			usage_ = other.usage_;
+			currentValue_ = other.currentValue_;
+			buffer_ = std::move(other.buffer_);
+		}
+		return *this;
 	}
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
@@ -72,6 +93,15 @@ public:
 	}
 
 private:
+	void destroy()
+	{
+		if (buffer_)
+		{
+			buffer_.Destroy();
+			buffer_ = nullptr;
+		}
+	}
+
 	std::string label_{};
 	wgpu::BufferUsage usage_;
 

@@ -1,13 +1,16 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "core/Assert.hpp"
+#include "graphics/detail/BufferGrowth.hpp"
 #include "graphics/Device.hpp"
 
 namespace graphics
@@ -33,8 +36,29 @@ public:
 	{
 	}
 
+	~VectorBuffer() { destroy(); }
+
+	VectorBuffer(const VectorBuffer&) = delete;
+	VectorBuffer& operator=(const VectorBuffer&) = delete;
+
+	VectorBuffer(VectorBuffer&&) noexcept = default;
+
+	VectorBuffer& operator=(VectorBuffer&& other) noexcept
+	{
+		if (this != &other)
+		{
+			destroy();
+			label_ = std::move(other.label_);
+			usage_ = other.usage_;
+			capacity_ = std::exchange(other.capacity_, 0);
+			buffer_ = std::move(other.buffer_);
+			staging_ = std::move(other.staging_);
+		}
+		return *this;
+	}
+
 	explicit operator wgpu::Buffer() const { return buffer_; }
-	
+
 	bool reserve(Device& device, std::uint32_t capacity)
 	{
 		staging_.reserve(capacity);
@@ -43,8 +67,9 @@ public:
 		{
 			return false;
 		}
-
-		capacity_ = capacity;
+		
+		capacity_ = std::max(capacity, grown_capacity(capacity_));
+		destroy();
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
@@ -99,6 +124,15 @@ public:
 	[[nodiscard]] bool empty() const { return staging_.empty(); }
 
 private:
+	void destroy()
+	{
+		if (buffer_)
+		{
+			buffer_.Destroy();
+			buffer_ = nullptr;
+		}
+	}
+
 	std::string label_{};
 	wgpu::BufferUsage usage_;
 

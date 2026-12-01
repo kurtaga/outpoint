@@ -13,6 +13,7 @@
 #include <offsetAllocator.hpp>
 
 #include "core/Assert.hpp"
+#include "graphics/detail/BufferGrowth.hpp"
 #include "graphics/Device.hpp"
 
 namespace graphics
@@ -97,7 +98,7 @@ private:
 		}
 
 		const std::uint32_t newCapacity = std::min(
-			std::max(capacity_ + capacity_ / 2, capacity),
+			std::max(grown_capacity(capacity_), capacity),
 			maxSize_
 			);
 

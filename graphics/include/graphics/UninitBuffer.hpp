@@ -1,12 +1,15 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "graphics/detail/BufferGrowth.hpp"
 #include "graphics/Device.hpp"
 
 namespace graphics
@@ -29,6 +32,26 @@ public:
 	{
 	}
 
+	~UninitBuffer() { destroy(); }
+
+	UninitBuffer(const UninitBuffer&) = delete;
+	UninitBuffer& operator=(const UninitBuffer&) = delete;
+
+	UninitBuffer(UninitBuffer&&) noexcept = default;
+
+	UninitBuffer& operator=(UninitBuffer&& other) noexcept
+	{
+		if (this != &other)
+		{
+			destroy();
+			label_ = std::move(other.label_);
+			usage_ = other.usage_;
+			capacity_ = std::exchange(other.capacity_, 0);
+			buffer_ = std::move(other.buffer_);
+		}
+		return *this;
+	}
+
 	explicit operator wgpu::Buffer() const { return buffer_; }
 
 	bool reserve(Device& device, std::uint32_t count)
@@ -38,8 +61,19 @@ public:
 			return false;
 		}
 
-		// Grow to exactly what's needed.
-		capacity_ = count;
+		const wgpu::Limits limits = device.limits();
+		const std::uint64_t maxBytes =
+			(usage_ & wgpu::BufferUsage::Storage) != wgpu::BufferUsage::None
+			? std::min(limits.maxStorageBufferBindingSize, limits.maxBufferSize)
+			: limits.maxBufferSize;
+
+		const std::uint64_t grown = std::min<std::uint64_t>(
+			grown_capacity(capacity_),
+			maxBytes / sizeof(ValueType));
+
+		capacity_ = static_cast<std::uint32_t>(
+			std::max<std::uint64_t>(count, grown));
+		destroy();
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
 			.usage = usage_,
@@ -52,6 +86,15 @@ public:
 	[[nodiscard]] std::uint32_t capacity() const { return capacity_; }
 
 private:
+	void destroy()
+	{
+		if (buffer_)
+		{
+			buffer_.Destroy();
+			buffer_ = nullptr;
+		}
+	}
+
 	std::string label_;
 	wgpu::BufferUsage usage_;
 	std::uint32_t capacity_ = 0;
