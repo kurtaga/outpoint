@@ -23,13 +23,13 @@ namespace engine
 namespace // anonymous
 {
 
-struct EdlSettingsGpu
+struct EdlParametersGpu
 {
 	float strength = 100.0f;
 	float radiusPixels = 1.0f;
 	float _pad[2] = { 0.0f, 0.0f };
 };
-static_assert(sizeof(EdlSettingsGpu) % 16 == 0);
+static_assert(sizeof(EdlParametersGpu) % 16 == 0);
 
 struct EdlViewBindGroup
 {
@@ -42,7 +42,7 @@ struct EdlViewBindGroup
 				.visibility = wgpu::ShaderStage::Fragment,
 				.buffer = wgpu::BufferBindingLayout{
 					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(EdlSettingsGpu),
+					.minBindingSize = sizeof(EdlParametersGpu),
 				},
 			},
 			graphics::layout_entry::texture(2, wgpu::ShaderStage::Fragment,
@@ -58,20 +58,20 @@ void prepare_buffers(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
 
-	for (auto [entity, settings] : registry.view<EdlSettings>().each())
+	for (auto [entity, parameters] : registry.view<EdlParameters>().each())
 	{
-		auto& settingsBuffer =
-			registry.get_or_emplace<graphics::ValueBuffer<EdlSettingsGpu>>(
+		auto& parametersBuffer =
+			registry.get_or_emplace<graphics::ValueBuffer<EdlParametersGpu>>(
 				entity, graphics::ValueBufferDescriptor{
-					.label = "edl_settings"
+					.label = "edl_parameters"
 				});
 
-		settingsBuffer.set(EdlSettingsGpu{
-			.strength = settings.strength,
-			.radiusPixels = settings.radiusPixels,
+		parametersBuffer.set(EdlParametersGpu{
+			.strength = parameters.strength,
+			.radiusPixels = parameters.radiusPixels,
 		});
 		
-		settingsBuffer.flush(device);
+		parametersBuffer.flush(device);
 	}
 }
 
@@ -80,8 +80,8 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, settingsBuffer, viewEntry, depth] :
-		registry.view<graphics::ValueBuffer<EdlSettingsGpu>,
+	for (auto [entity, parametersBuffer, viewEntry, depth] :
+		registry.view<graphics::ValueBuffer<EdlParametersGpu>,
 			ViewBindGroupEntry, ViewDepthTarget>().each())
 	{
 		auto* existing = registry.try_get<EdlViewBindGroup>(entity);
@@ -101,9 +101,9 @@ void prepare_bind_groups(entt::registry& registry)
 					static_cast<wgpu::BindGroupEntry>(viewEntry),
 					wgpu::BindGroupEntry{
 						.binding = 1,
-						.buffer = static_cast<wgpu::Buffer>(settingsBuffer),
+						.buffer = static_cast<wgpu::Buffer>(parametersBuffer),
 						.offset = 0,
-						.size = sizeof(EdlSettingsGpu),
+						.size = sizeof(EdlParametersGpu),
 					},
 					wgpu::BindGroupEntry{
 						.binding = 2,
@@ -156,8 +156,9 @@ void draw(entt::registry& registry)
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, colorTargets, edlViewBindGroup] :
-		registry.view<ViewColorTargets, EdlViewBindGroup>().each())
+	for (auto [entity, parameters, colorTargets, edlViewBindGroup] :
+		registry.view<EdlParameters, ViewColorTargets,
+			EdlViewBindGroup>().each())
 	{
 		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "edl",
@@ -196,7 +197,8 @@ void EdlPlugin::build(Engine& engine)
 	shader_source::load(engine.registry<Main>(),
 		"engine://shaders/post_process/edl.wgsl");
 
-	OP_ADD_SYSTEM(Render, Extract, extract::copy<EdlSettings>);
+	OP_ADD_SYSTEM(Render, Extract, extract::clear<EdlParameters>);
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<EdlParameters>);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 

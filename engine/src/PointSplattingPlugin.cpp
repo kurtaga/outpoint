@@ -164,22 +164,17 @@ void draw(entt::registry& registry)
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, viewBindGroup, colorTargets, depthTarget,
+	for (auto [entity, parameters, viewBindGroup, colorTargets, depthTarget,
 		visibleEntities] :
-		registry.view<PointSplattingViewBindGroup, ViewColorTargets,
-			ViewDepthTarget, ViewVisibleEntities>().each())
+		registry.view<PointSplattingParameters, PointSplattingViewBindGroup,
+			ViewColorTargets, ViewDepthTarget, ViewVisibleEntities>().each())
 	{
 		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "point_splatting",
 			.colorAttachments = {
 				colorTargets.colorAttachment(),
 			},
-			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
-				.view = depthTarget.cachedTexture.view,
-				.depthLoadOp = wgpu::LoadOp::Clear,
-				.depthStoreOp = wgpu::StoreOp::Store,
-				.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
-			},
+			.depthAttachment = depthTarget.depthAttachment(),
 		});
 
 		// TODO: could be stored, not specialized each frame.
@@ -230,8 +225,8 @@ void PointSplattingPlugin::build(Engine& engine)
 	shader_source::load(engine.registry<Main>(),
 		"engine://shaders/point_splatting/standard.wgsl");
 
-	OP_ADD_SYSTEM(Render, Extract,
-		extract::copy<PointSplattingParameters>);
+	OP_ADD_SYSTEM(Render, Extract, extract::clear<PointSplattingParameters>);
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointSplattingParameters>);
 
 	OP_ADD_SYSTEM(Render, Prepare, prepare_parameters);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);

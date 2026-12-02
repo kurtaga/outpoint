@@ -2,6 +2,7 @@
 #include "engine://shaders/common/object.wgsl"
 #include "engine://shaders/common/quad.wgsl"
 #include "engine://shaders/common/point.wgsl"
+#include "engine://shaders/common/utils.wgsl"
 
 struct PointSplattingParameters {
     minSize: f32,
@@ -47,5 +48,6 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4f {
-    return in.color;
+    // COLOR_0 is linear (glTF), the target isn't sRGB.
+    return vec4f(linear_to_srgb(in.color.rgb), in.color.a);
 }

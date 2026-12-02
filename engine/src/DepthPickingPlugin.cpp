@@ -170,18 +170,16 @@ void on_readback_depth_complete(entt::registry& renderRegistry,
 		return;
 	}
 
-	DepthImage image{
-		.width = event.width,
-		.height = event.height,
-		.texelsPerRow =
-			event.bytesPerRow / static_cast<std::uint32_t>(sizeof(float)),
-	};
+	// Reuse, as to not reallocate large vector every frame.
+	auto& image = mainRegistry.get_or_emplace<DepthImage>(cameraEntity);
+
+	image.width = event.width;
+	image.height = event.height;
+	image.texelsPerRow =
+		event.bytesPerRow / static_cast<std::uint32_t>(sizeof(float));
 	image.texels.resize(event.bytes.size() / sizeof(float));
 	std::memcpy(image.texels.data(), event.bytes.data(),
-			image.texels.size() * sizeof(float));
-
-	mainRegistry.emplace_or_replace<DepthImage>(cameraEntity,
-		std::move(image));
+		image.texels.size() * sizeof(float));
 }
 
 

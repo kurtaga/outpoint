@@ -2,7 +2,7 @@
 #include "engine/PointSplattingPlugin.hpp"
 #include "engine/CameraControllerPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "engine/CompositePlugin.hpp"
+#include "engine/EdlPlugin.hpp"
 #include "engine/Engine.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/FramePlugin.hpp"
@@ -12,6 +12,7 @@
 #include "engine/PlatformPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/SurfacePlugin.hpp"
+#include "engine/SurfaceSplattingPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
@@ -55,7 +56,9 @@ void setup(entt::registry& registry)
 	registry.emplace<VisibilityGroup>(visibilityGroup);
 
 	const entt::entity camera = registry.create();
-	registry.emplace<Camera>(camera);
+	registry.emplace<Camera>(camera, Camera{
+		.clearColor = registry.get<ui::UiSettings>(window).palette.window
+	});
 	registry.emplace<ActiveCamera>(camera);
 	registry.emplace<PerspectiveProjection>(camera);
 	registry.emplace<LocalTransform>(camera);
@@ -70,19 +73,22 @@ void setup(entt::registry& registry)
 		.title = "Viewer",
 		.isClosable = false
 	});
-	registry.emplace<PointSplattingParameters>(camera,
-		PointSplattingParameters{
+	registry.emplace<SurfaceSplattingParameters>(camera,
+		SurfaceSplattingParameters{
 			.minSize = 0.01f,
 			.distanceSizeGrowthFactor = 0.001f,
 		});
-
+	registry.emplace<EdlParameters>(camera);
 }
 
 } // anonymous namespace
 
 int main()
 {
-	Engine engine;
+	// NOTE: keep engine static for web builds.
+	// main() unwinds while the browser keeps calling
+	// the engine every frame.
+	static Engine engine;
 
 	engine.addPlugin(MainPlugin{});
 	engine.addPlugin(FramePlugin{});
@@ -99,12 +105,13 @@ int main()
 	engine.addPlugin(SurfacePlugin{});
 	engine.addPlugin(ViewPlugin{});
 	engine.addPlugin(CameraPlugin{});
-	engine.addPlugin(CompositePlugin{});
 	engine.addPlugin(CameraControllerPlugin{});
 	engine.addPlugin(VisibilityPlugin{});
 	engine.addPlugin(ObjectPlugin{});
 	engine.addPlugin(PointCloudPlugin{});
 	engine.addPlugin(PointSplattingPlugin{});
+	engine.addPlugin(SurfaceSplattingPlugin{});
+	engine.addPlugin(EdlPlugin{});
 	engine.addPlugin(ui::UiPlugin{});
 	engine.addPlugin(ui::DockingPlugin{});
 	engine.addPlugin(ui::ViewerPlugin{});

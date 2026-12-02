@@ -99,6 +99,20 @@ struct ViewDepthTarget
 	static constexpr float CLEAR_VALUE = 0.0f;
 
 	graphics::CachedTexture cachedTexture;
+	bool shouldClear = true;
+
+	wgpu::RenderPassDepthStencilAttachment depthAttachment()
+	{
+		const bool clear = shouldClear;
+		shouldClear = false;
+
+		return wgpu::RenderPassDepthStencilAttachment{
+			.view = cachedTexture.view,
+			.depthLoadOp = clear ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load,
+			.depthStoreOp = wgpu::StoreOp::Store,
+			.depthClearValue = CLEAR_VALUE,
+		};
+	}
 };
 
 struct PingPong

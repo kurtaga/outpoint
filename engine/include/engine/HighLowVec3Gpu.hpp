@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include <glm/glm.hpp>
 
 namespace engine
@@ -7,15 +9,21 @@ namespace engine
 
 struct HighLowVec3Gpu
 {
-	glm::vec3 high{ 0.0f };
-	float _pad0 = 0.0f;
-	glm::vec3 low{ 0.0f };
+	// FIXME: (issue #11) changed this from from high/low floats to
+	// integer whole and float fraction.
+	// Metal's fast math may reorder float operations,
+	// which breaks the high/low subtraction on macOS.
+	// Integer subtraction can't be reordered.
+	glm::ivec3 whole{ 0 };
+	std::int32_t _pad0 = 0;
+	glm::vec3 fraction{ 0.0f };
 	float _pad1 = 0.0f;
 
 	HighLowVec3Gpu() = default;
 
 	explicit HighLowVec3Gpu(const glm::dvec3& value)
-	: high{ glm::vec3(value) }, low{ glm::vec3(value - glm::dvec3(high)) }
+	: whole{ glm::ivec3(glm::floor(value)) },
+	  fraction{ glm::vec3(value - glm::floor(value)) }
 	{
 	}
 };

@@ -77,6 +77,13 @@ void copy(entt::registry& renderRegistry)
 	}
 }
 
+// TODO: probably do the concept of mirroring (clear + copy)?
+template<typename ComponentType>
+void clear(entt::registry& renderRegistry)
+{
+	renderRegistry.clear<ComponentType>();
+}
+
 template<typename ComponentType>
 void move(entt::registry& renderRegistry)
 {

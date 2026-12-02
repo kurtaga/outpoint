@@ -108,8 +108,10 @@ LocalTransform GlobeCameraController::update(
 {
 	LocalTransform transform = localTransform;
 
+	// The nearest hit (they're sorted by distance): the depth drawn under the
+	// mouse, else the globe below it.
 	const PickHit* pickHit =  input.pickHits.empty() ? nullptr :
-		&input.pickHits.back();
+		&input.pickHits.front();
 		// picking::first<PickDepthHitData>(input.pickHits);
 
 	// Zoom.

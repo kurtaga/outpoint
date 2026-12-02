@@ -93,17 +93,19 @@ void prepare_view_targets(entt::registry& registry)
 		colorKey.label = "view_color_target_b";
 		colorTargets.cachedTextures[1] = textureCache.acquire(colorKey);
 		
-		registry.emplace_or_replace<ViewDepthTarget>(entity, ViewDepthTarget{
-			.cachedTexture = textureCache.acquire({
-				.label = "view_depth_target",
-				.usage = wgpu::TextureUsage::RenderAttachment |
-					wgpu::TextureUsage::TextureBinding |
-					wgpu::TextureUsage::CopySrc,
-				.width = view.pixelViewport.width,
-				.height = view.pixelViewport.height,
-				.depthOrArrayLayers = 1,
-				.format = ViewDepthTarget::FORMAT,
-			}),
+		auto& depthTarget = registry.get_or_emplace<ViewDepthTarget>(entity);
+
+		depthTarget.shouldClear = true;
+
+		depthTarget.cachedTexture = textureCache.acquire({
+			.label = "view_depth_target",
+			.usage = wgpu::TextureUsage::RenderAttachment |
+				wgpu::TextureUsage::TextureBinding |
+				wgpu::TextureUsage::CopySrc,
+			.width = view.pixelViewport.width,
+			.height = view.pixelViewport.height,
+			.depthOrArrayLayers = 1,
+			.format = ViewDepthTarget::FORMAT,
 		});
 	}
 }

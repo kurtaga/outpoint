@@ -136,7 +136,7 @@ void PickingPlugin::build(Engine& engine)
 
 	// OP_ADD_SYSTEM(Main, PreUpdate, add_render_pick_hits).in<PickingSet>();
 	// OP_ADD_SYSTEM(Main, PreUpdate, pick_world_bounds).in<PickingSet>();
-	// OP_ADD_SYSTEM(Main, PreUpdate, pick_ellipsoid).in<PickingSet>();
+	OP_ADD_SYSTEM(Main, PreUpdate, pick_ellipsoid).in<PickingSet>();
 
 	OP_ADD_SYSTEM(Main, PreUpdate, sort_picks).after<PickingSet>();
 

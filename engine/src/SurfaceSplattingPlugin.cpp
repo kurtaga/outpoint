@@ -31,7 +31,6 @@ struct SurfaceSplattingParametersGpu
 };
 static_assert(sizeof(SurfaceSplattingParametersGpu) % 16 == 0);
 
-// Group 0 of the depth and attribute pipelines: the view and the parameters.
 struct SurfaceSplattingViewBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
@@ -315,21 +314,18 @@ void draw(entt::registry& registry)
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, viewBindGroup, color, depth, attribute,
-		attributeBindGroup, normalizationBindGroup, visibleEntities] :
-		registry.view<SurfaceSplattingViewBindGroup, ViewColorTargets,
-			ViewDepthTarget, AttributeTarget, AttributeBindGroup,
-			NormalizationBindGroup, ViewVisibleEntities>().each())
+	for (auto [entity, parameters, viewBindGroup, colorTargets, depthTarget,
+		attribute, attributeBindGroup, normalizationBindGroup,
+		visibleEntities] :
+		registry.view<SurfaceSplattingParameters, SurfaceSplattingViewBindGroup,
+			ViewColorTargets, ViewDepthTarget, AttributeTarget,
+			AttributeBindGroup, NormalizationBindGroup,
+			ViewVisibleEntities>().each())
 	{
 		// Depth pass.
 		graphics::RenderPass depthPass = encoder.beginRenderPass({
 			.label = "surface_splatting_depth",
-			.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
-				.view = depth.cachedTexture.view,
-				.depthLoadOp = wgpu::LoadOp::Clear,
-				.depthStoreOp = wgpu::StoreOp::Store,
-				.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
-			},
+			.depthAttachment = depthTarget.depthAttachment(),
 		});
 
 		depthPass.encoder.SetPipeline(*pipelineCache.load(
@@ -368,7 +364,7 @@ void draw(entt::registry& registry)
 			encoder.beginRenderPass({
 				.label = "surface_splatting_normalization",
 				.colorAttachments = {
-					color.colorAttachment(),
+					colorTargets.colorAttachment(),
 				},
 			});
 
@@ -400,8 +396,8 @@ void SurfaceSplattingPlugin::build(Engine& engine)
 	shader_source::load(mainRegistry,
 		"engine://shaders/surface_splatting/normalization.wgsl");
 
-	OP_ADD_SYSTEM(Render, Extract,
-		extract::copy<SurfaceSplattingParameters>);
+	OP_ADD_SYSTEM(Render, Extract, extract::clear<SurfaceSplattingParameters>);
+	OP_ADD_SYSTEM(Render, Extract, extract::copy<SurfaceSplattingParameters>);
 
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers_and_textures);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
