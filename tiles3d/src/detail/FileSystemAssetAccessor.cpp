@@ -15,6 +15,8 @@
 #include <CesiumAsync/IAssetRequest.h>
 #include <CesiumAsync/IAssetResponse.h>
 
+#include <tracy/Tracy.hpp>
+
 namespace tiles3d
 {
 
@@ -82,6 +84,9 @@ readFromFileSystem(const CesiumAsync::AsyncSystem& asyncSystem,
 		[&fileSystem, url = std::move(url)]() mutable
 			-> std::shared_ptr<CesiumAsync::IAssetRequest>
 		{
+			ZoneScopedN("Read tile");
+			ZoneText(url.data(), url.size());
+
 			std::optional<std::vector<std::byte>> bytes =
 				fileSystem.readBytes(url);
 

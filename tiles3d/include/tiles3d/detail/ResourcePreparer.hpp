@@ -7,14 +7,14 @@
 #include <glm/glm.hpp>
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
 
-#include "tiles3d/detail/Gltf.hpp" // propagates entt
+#include "gltf/Gltf.hpp"
 
 namespace tiles3d
 {
 
 struct LoadedTile
 {
-	LoadedGltfModel model;
+	gltf::LoadedGltfModel model;
 	glm::dmat4 transform{};
 };
 

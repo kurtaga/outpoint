@@ -21,7 +21,7 @@ public:
 	void startTask(std::function<void()> task) override
 	{
 		threadPool_.enqueue(core::ThreadPoolTask{
-			.label = "Cesium task",
+			.label = "Load 3D Tile",
 			.fn = std::move(task)
 		});
 	}

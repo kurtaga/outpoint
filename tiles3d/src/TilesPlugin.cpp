@@ -18,6 +18,7 @@
 #include <Cesium3DTilesSelection/TileContent.h>
 #include <Cesium3DTilesSelection/Tileset.h>
 #include <Cesium3DTilesSelection/TilesetExternals.h>
+#include <Cesium3DTilesSelection/TilesetLoadFailureDetails.h>
 #include <Cesium3DTilesSelection/TilesetOptions.h>
 #include <Cesium3DTilesSelection/ViewState.h>
 #include <CesiumAsync/AsyncSystem.h>
@@ -155,9 +156,14 @@ void update_tilesets(entt::registry& registry)
 	const float deltaSec =
 		static_cast<float>(registry.ctx().get<core::Time>().deltaSec());
 
-	for (auto [entity, cesiumTileset] : registry.view<CesiumTileset>().each())
+	for (auto [entity, settings, cesiumTileset] :
+		registry.view<Tileset, CesiumTileset>().each())
 	{
 		Cesium3DTilesSelection::Tileset& tileset = *cesiumTileset.tileset;
+
+		// Allow changes to maximum screen space error.
+		tileset.getOptions().maximumScreenSpaceError =
+			settings.maximumScreenSpaceError;
 
 		for (const auto& [groupEntity, viewStates] : groupViewStates)
 		{
@@ -261,6 +267,14 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 		.enableLodTransitionPeriod = tileset.enableLodTransitionPeriod,
 		.lodTransitionLength = tileset.lodTransitionLength,
 	};
+
+	// The tileset failed to load.
+	options.loadErrorCallback =
+		[](const Cesium3DTilesSelection::TilesetLoadFailureDetails& details)
+		{
+			OP_LOG_ERROR("tileset failed to load (status {}): {}",
+				details.statusCode, details.message);
+		};
 
 	auto cesiumTileset = std::visit(
 		[&]<typename Source>(const Source& source)

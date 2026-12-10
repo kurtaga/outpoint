@@ -14,6 +14,7 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumGltf/Model.h>
 #include <CesiumGltfContent/GltfUtilities.h>
+#include <tracy/Tracy.hpp>
 
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
@@ -23,8 +24,8 @@
 #include "engine/Relation.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
+#include "gltf/Gltf.hpp"
 #include "tiles3d/TilesPlugin.hpp"
-#include "tiles3d/detail/Gltf.hpp"
 
 namespace tiles3d
 {
@@ -37,6 +38,8 @@ ResourcePreparer::prepareInLoadThread(
 	Cesium3DTilesSelection::TileLoadResult&& tileLoadResult,
 	const glm::dmat4& tileTransform, const std::any& /*rendererOptions*/)
 {
+	ZoneScopedN("Convert tile");
+
 	void* pRenderResources = nullptr;
 
 	if (const CesiumGltf::Model* model =
@@ -67,15 +70,29 @@ ResourcePreparer::prepareInLoadThread(
 void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	void* pLoadThreadResult)
 {
+	ZoneScopedN("Spawn tile");
+
 	auto* loadThreadResult = static_cast<LoadedTile*>(pLoadThreadResult);
 
 	const CesiumGeometry::OrientedBoundingBox tileObb =
 		Cesium3DTilesSelection::getOrientedBoundingBoxFromBoundingVolume(
 			tile.getBoundingVolume());
 
+	// World transforms are set here, not left to propagate_world_transforms:
+	// cesium can select the tile before that system next runs, and a tile
+	// without a WorldTransform is not drawn. With REPLACE refinement its parent
+	// is already gone, which shows as a hole.
+	const auto* tilesetWorldTransform =
+		registry_.try_get<engine::WorldTransform>(tilesetEntity_);
+	const glm::dmat4 tileToWorld = (tilesetWorldTransform
+		? tilesetWorldTransform->localToWorld
+		: glm::dmat4{ 1.0 }) * loadThreadResult->transform;
+
 	const entt::entity tileEntity = registry_.create();
 	registry_.emplace<engine::LocalTransform>(tileEntity,
 		engine::LocalTransform{ loadThreadResult->transform });
+	registry_.emplace<engine::WorldTransform>(tileEntity,
+		engine::WorldTransform{ tileToWorld });
 	registry_.emplace<engine::Relation<engine::ChildOf>>(tileEntity,
 		tilesetEntity_);
 	registry_.emplace<Tile>(tileEntity,
@@ -101,9 +118,9 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	std::vector<entt::entity> primitiveEntities;
 
 	// A stack with a pair of a node and its parent's localToParent.
-	std::vector<std::pair<LoadedGltfNode*, glm::dmat4>> nodeStack;
+	std::vector<std::pair<gltf::LoadedGltfNode*, glm::dmat4>> nodeStack;
 	nodeStack.reserve(loadThreadResult->model.rootNodes.size());
-	for (LoadedGltfNode& rootNode : loadThreadResult->model.rootNodes)
+	for (gltf::LoadedGltfNode& rootNode : loadThreadResult->model.rootNodes)
 	{
 		nodeStack.emplace_back(&rootNode, glm::dmat4{ 1.0 });
 	}
@@ -117,7 +134,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 
 		if (node->mesh)
 		{
-			for (LoadedGltfPrimitive& primitive : node->mesh->primitives)
+			for (gltf::LoadedGltfPrimitive& primitive : node->mesh->primitives)
 			{
 				const entt::entity primitiveEntity = registry_.create();
 				// Cesium owns tile visibility.
@@ -126,6 +143,8 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 					primitiveEntity);
 				registry_.emplace<engine::LocalTransform>(primitiveEntity,
 					engine::LocalTransform{ nodeTransform });
+				registry_.emplace<engine::WorldTransform>(primitiveEntity,
+					engine::WorldTransform{ tileToWorld * nodeTransform });
 				registry_.emplace<engine::Relation<engine::ChildOf>>(
 					primitiveEntity, tileEntity);
 				registry_.emplace<engine::LocalBounds>(primitiveEntity,
@@ -176,7 +195,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 			}
 		}
 
-		for (LoadedGltfNode& child : node->children)
+		for (gltf::LoadedGltfNode& child : node->children)
 		{
 			nodeStack.emplace_back(&child, nodeTransform);
 		}
