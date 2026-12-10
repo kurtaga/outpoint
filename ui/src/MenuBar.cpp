@@ -21,7 +21,7 @@ void MenuBar::build(entt::registry& registry, entt::entity window)
 	// TODO: make it configurable.
 	if (ImGui::BeginMenu("File"))
 	{
-		if (ImGui::MenuItem("Open..."))
+		if (ImGui::MenuItem("Open"))
 		{
 			// TODO: the menu shouldn't know the formats.
 			registry.ctx().get<entt::dispatcher>().enqueue(

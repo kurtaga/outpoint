@@ -18,10 +18,8 @@
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
-#include "engine/CameraPlugin.hpp"
 #include "engine/CompositePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
-#include "engine/VisibilityPlugin.hpp"
 #include "ui/detail/IconsLucide.hpp"
 #include "ui/detail/DearImGuiStyle.hpp"
 
@@ -146,8 +144,8 @@ void init_imgui_wgpu_backend(entt::registry& registry)
 
 void begin_ui_build(entt::registry& registry)
 {
-	for (auto [windowEntity, imguiContext] :
-		registry.view<ImGuiContext*>().each())
+	for (auto [windowEntity, imguiContext, window] :
+		registry.view<ImGuiContext*, engine::Window>().each())
 	{
 		ImGui::SetCurrentContext(imguiContext);
 
@@ -158,6 +156,18 @@ void begin_ui_build(entt::registry& registry)
 		}
 
 		ImGui_ImplGlfw_NewFrame();
+
+		// NOTE: ImGui_ImplGlfw_NewFrame asks GLFW for the window size, which
+		// during a resize can differ from engine::Window's size, the one the
+		// Surface was configured with. So use engine::Window's size, divided by
+		// the DPI scale, since ImGui multiplies it back.
+		ImGuiIO& io = ImGui::GetIO();
+		io.DisplaySize = ImVec2(
+			static_cast<float>(window.platform.width()) /
+				io.DisplayFramebufferScale.x,
+			static_cast<float>(window.platform.height()) /
+				io.DisplayFramebufferScale.y);
+
 		ImGui::NewFrame();
 	}
 }

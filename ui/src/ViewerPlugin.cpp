@@ -12,8 +12,8 @@
 #include "engine/InputPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "ui/UiPlugin.hpp"      // DrawSet, BuildSet
-#include "ui/DockingPlugin.hpp" // Dockspace, DockBuildSet
+#include "ui/UiPlugin.hpp"
+#include "ui/DockingPlugin.hpp"
 #include "ui/detail/IconsLucide.hpp"
 
 namespace ui
@@ -114,7 +114,7 @@ void build_viewers(entt::registry& registry)
 				}
 			}
 
-			// The hovered viewport owns input this frame; controllers read
+			// The hovered viewport owns input this frame, controllers read
 			// engine::IsInputFocused, so only this viewer's camera responds.
 			if (hovered)
 			{
@@ -132,7 +132,8 @@ void build_viewers(entt::registry& registry)
 		registry.emplace_or_replace<engine::IsInputCaptured>(window,
 			engine::IsInputCaptured{
 				.isMouseCaptured = io.WantCaptureMouse && !overImage,
-				.isKeyboardCaptured = io.WantCaptureKeyboard,
+				// TODO: research why not wantKeyboardCapture?
+				.isKeyboardCaptured = io.WantTextInput,
 			});
 	}
 }

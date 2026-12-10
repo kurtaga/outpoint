@@ -95,11 +95,10 @@ struct Fonts
 		}
 		else
 		{
-			// TODO: for now, assert
-			OP_ASSERT("Font not found");
-			// OP_LOG_WARN("Font not found");
-
-			// return nullptr;
+			// TODO: for now, assert.
+			OP_ASSERT(false && "Font not found");
+			
+			return nullptr;
 		}
 	}
 };
@@ -124,9 +123,6 @@ struct UiSettings
 {
 	Palette palette{};
 
-	// Default docking layout (an ImGui .ini asset) loaded into each context at
-	// startup. Empty = start with no layout. Provided by the app, not the ui
-	// module: the default UI is the application's concern.
 	std::string defaultLayoutUri;
 
 	// NOTE: first descriptor is the default font.
