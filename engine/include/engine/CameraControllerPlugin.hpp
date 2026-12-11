@@ -67,25 +67,27 @@ void update_camera_controllers(entt::registry& registry)
 	// stored by entt (ETO optimization).
 	// Iterating by entity works whether ControllerType is empty or not.
 	// Then use "if constexpr (std::is_empty_v<ControllerType>)".
-	// IsInputFocused (in the view) restricts this to the one viewport that
-	// currently owns input — set by the frontend adapter (UiPlugin from ImGui
-	// hover, or CompositePlugin from a viewport hit test). The controller stays
-	// agnostic to how focus was decided.
 	for (auto&& [entity, controller, camera, projection,
 		transform, rendersTo] :
-		registry.view<ControllerType, ActiveCamera, IsInputFocused, Camera,
+		registry.view<ControllerType, ActiveCamera, Camera,
 			PerspectiveProjection, LocalTransform,
 			Relation<RendersTo>>().each())
 	{
+		if (camera.pixelViewport.isEmpty())
+		{
+			continue; // not laid out yet
+		}
+
+		// NOTE: every active camera's controller updates each frame, so its
+		// transform is right from the start, not only once hovered. But only
+		// the camera with input focus (e.g. the hovered viewer) gets input.
+		const bool isFocused = registry.all_of<IsInputFocused>(entity);
 		const auto* inputCaptured =
 			registry.try_get<IsInputCaptured>(rendersTo);
-		const bool isMouseCaptured =
-			inputCaptured && inputCaptured->isMouseCaptured;
-		const bool isKeyboardCaptured =
-			inputCaptured && inputCaptured->isKeyboardCaptured;
-
-		OP_CHECK(!camera.pixelViewport.isEmpty() &&
-			"Pixel viewport is empty");
+		const bool isMouseCaptured = !isFocused ||
+			(inputCaptured && inputCaptured->isMouseCaptured);
+		const bool isKeyboardCaptured = !isFocused ||
+			(inputCaptured && inputCaptured->isKeyboardCaptured);
 		// Viewport is not empty, thus viewport height is not 0,
 		// thus aspect ratio is valid.
 		const float aspectRatio = *camera.pixelViewport.aspectRatio();

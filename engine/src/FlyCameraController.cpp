@@ -15,7 +15,7 @@ LocalTransform FlyCameraController::update(const LocalTransform& current,
 {
 	if (input.mouseButtonState.isPressed(controls.lookButton))
 	{
-		yawDeg += static_cast<float>(
+		yawDeg -= static_cast<float>(
 			input.mouseMotion.deltaX * controls.lookSensitivity);
 		pitchDeg -= static_cast<float>(
 			input.mouseMotion.deltaY * controls.lookSensitivity);

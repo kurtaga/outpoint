@@ -48,11 +48,6 @@ struct GlobeCameraController
 {
 	math::Ellipsoid ellipsoid = math::Ellipsoid::WGS84;
 
-	// TEMP: content sits this far above the ellipsoid at the test site. Picking
-	// a smooth surface that far below what is drawn throws pan, orbit and zoom
-	// off by the same amount. Replace with a pick against tile bounds.
-	double terrainHeight = 350.0;
-
 	GlobeCameraControllerControls controls{};
 
 	std::optional<glm::dvec3> pivot = std::nullopt;

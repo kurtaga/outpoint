@@ -22,7 +22,7 @@ ThreadPool::ThreadPool(std::size_t threadCount)
 // https://github.com/microsoft/vcpkg/issues/36725.
 #if defined(OP_ENABLE_TRACY)
 				tracy::SetThreadName(
-					("Thread pool thread " + std::to_string(i)).c_str());
+					("Worker thread " + std::to_string(i)).c_str());
 #endif // OP_ENABLE_TRACY
 
 				while (true)

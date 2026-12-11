@@ -15,7 +15,14 @@ namespace engine
 
 struct ViewVisibleEntities;
 
-// Used also by SurfaceSplattingPlugin.
+struct PointSplattingParameters
+{
+	float minSize = 0.25f; // square's minimum half side
+	float distanceSizeGrowthFactor = 0.0015f;
+};
+
+// TODO: PointsBindGroup and draw_points are used
+// also by SurfaceSplattingPlugin. Think about refactoring this.
 struct PointsBindGroup
 {
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
@@ -32,13 +39,6 @@ struct PointsBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
-struct PointSplattingParameters
-{
-	float minSize = 0.5f; // square's minimum half side
-	float distanceSizeGrowthFactor = 0.002f;
-};
-
-// Used also by SurfaceSplattingPlugin.
 void draw_points(entt::registry& registry,
 	const wgpu::RenderPassEncoder& passEncoder,
 	ViewVisibleEntities& visibleEntities);

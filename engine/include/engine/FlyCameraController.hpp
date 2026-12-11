@@ -17,9 +17,9 @@ struct FlyCameraControllerControls
 	platform::Key moveUpKey = platform::Key::Space;
 	platform::Key moveDownKey = platform::Key::LeftShift;
 
-	platform::MouseButton lookButton = platform::MouseButton::Right;
+	platform::MouseButton lookButton = platform::MouseButton::Left;
 
-	float moveSpeed = 1.0f;
+	float moveSpeed = 5.0f;
 	float lookSensitivity = 0.1f;
 };
 

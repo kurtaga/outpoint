@@ -335,6 +335,30 @@ void Device::requestDevice(WgpuInstance& instance,
 
 	OP_CHECK(device_ && "Failed to acquire Wgpu device");
 
+#if !defined(__EMSCRIPTEN__)
+	// Dawn's own messages (e.g. performance warnings), otherwise dropped.
+	device_.SetLoggingCallback(
+		[](wgpu::LoggingType type, wgpu::StringView message)
+		{
+			const char* text = message.data ? message.data : "(no message)";
+			switch (type)
+			{
+			case wgpu::LoggingType::Verbose:
+				OP_LOG_TRACE("Dawn: {}", text);
+				break;
+			case wgpu::LoggingType::Info:
+				OP_LOG_INFO("Dawn: {}", text);
+				break;
+			case wgpu::LoggingType::Warning:
+				OP_LOG_WARN("Dawn: {}", text);
+				break;
+			case wgpu::LoggingType::Error:
+				OP_LOG_ERROR("Dawn: {}", text);
+				break;
+			}
+		});
+#endif // !__EMSCRIPTEN__
+
 	adapter_ = adapter;
 
 	// Get the queue, there's only one queue in WebGPU (unlike Vulkan).

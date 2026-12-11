@@ -127,7 +127,7 @@ public:
 					.addSystem(run);
 
 		// TODO: would be nice if label of the system would
-		// somehow be displayed here as welly.
+		// somehow be displayed here as well.
 		OP_LOG_DEBUG("added system to schedule {} in world {}",
 				type::label<ScheduleTag>(), type::label<WorldTag>());
 
