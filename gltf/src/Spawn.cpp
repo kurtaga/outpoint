@@ -51,7 +51,7 @@ void spawn_primitive(entt::registry& registry, const entt::entity root,
 			{
 				auto& [gaussians, sphericalHarmonics] = content;
 
-				registry.emplace<engine::GaussianSplat>(entity,
+				registry.emplace<engine::GaussianCloud>(entity,
 					static_cast<std::uint32_t>(gaussians.data.size()));
 				registry.emplace<engine::Gaussians>(entity,
 					std::move(gaussians));

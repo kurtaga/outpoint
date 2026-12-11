@@ -12,7 +12,7 @@
 
 #include "math/Aabb.hpp"
 #include "engine/PointCloudPlugin.hpp"
-#include "engine/GaussianSplatPlugin.hpp"
+#include "engine/GaussianCloudPlugin.hpp"
 
 // Forward declare, so cesium-native libraries stay out of the header.
 namespace CesiumGltf

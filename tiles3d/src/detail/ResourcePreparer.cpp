@@ -20,7 +20,7 @@
 #include "core/Log.hpp"
 #include "engine/HierarchyPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
-#include "engine/GaussianSplatPlugin.hpp"
+#include "engine/GaussianCloudPlugin.hpp"
 #include "engine/Relation.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
@@ -169,7 +169,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 						{
 							auto& [gaussians, sphericalHarmonics] = content;
 
-							registry_.emplace<engine::GaussianSplat>(
+							registry_.emplace<engine::GaussianCloud>(
 								primitiveEntity,
 								static_cast<uint32_t>(gaussians.data.size()));
 							registry_.emplace<engine::Gaussians>(

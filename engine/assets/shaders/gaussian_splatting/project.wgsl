@@ -2,22 +2,22 @@
 #include "engine://shaders/common/object.wgsl"
 #include "engine://shaders/common/indirect_args.wgsl"
 #include "engine://shaders/common/utils.wgsl"
-#include "engine://shaders/gaussian_splat/splat.wgsl"
+#include "engine://shaders/gaussian_splatting/splat.wgsl"
 #if defined HAS_SPHERICAL_HARMONICS
-#include "engine://shaders/gaussian_splat/spherical_harmonics.wgsl"
+#include "engine://shaders/gaussian_splatting/spherical_harmonics.wgsl"
 #endif
 
-struct GaussianSplatSettings {
+struct GaussianSplattingParameters {
     // Global multiplier on each gaussian's scale; 1.0 = original size.
     splatScale: f32,
 }
 
 struct Gaussian {
     position: vec3f,
+    packedColor: u32, // opacity in alpha
     scale: vec3f,
+    _pad0: f32,
     rotation: vec4f, // quaternion (x, y, z, w), matching glm's default layout
-    packedColor: u32,
-    opacity: f32
 }
 
 override WORKGROUP_SIZE_X: u32;
@@ -31,11 +31,14 @@ override MAX_SPLAT_PIXEL_SIZE: f32 = 1024.0;
 // vanish/flicker.
 override SPLAT_DILATION: f32 = 0.3;
 #if defined HAS_SPHERICAL_HARMONICS
+// Degree evaluated: the asset's own, clamped by the parameters.
 override SPHERICAL_HARMONICS_DEGREE: u32 = 0;
+// Degree the buffer is packed with (the asset's own), sets the stride.
+override SPHERICAL_HARMONICS_STORED_DEGREE: u32 = 0;
 #endif
 
 @group(0) @binding(0) var<uniform> view: View;
-@group(0) @binding(1) var<uniform> settings: GaussianSplatSettings;
+@group(0) @binding(1) var<uniform> parameters: GaussianSplattingParameters;
 @group(1) @binding(0) var<storage> object: Object;
 @group(2) @binding(0) var<storage, read> gaussians: array<Gaussian>;
 #if defined HAS_SPHERICAL_HARMONICS
@@ -137,7 +140,7 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
 
     let V = worldToView * localToWorld;
     let R = quaternion_to_mat3x3f(normalize(gaussian.rotation));
-    let S = scale_to_mat3x3f(gaussian.scale * settings.splatScale);
+    let S = scale_to_mat3x3f(gaussian.scale * parameters.splatScale);
     let J = jacobian_mat3x3f(viewPosition, view.focalLengthPixels);
 
     let T = J * V * R * S;
@@ -166,15 +169,28 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
     let sigma1 = min(sqrt(lambda1), vmin);
     let sigma2 = min(sqrt(lambda2), vmin);
 
-    let v1 = normalize(vec2f(b, lambda1 - a))
-        * SPLAT_CUTOFF * sigma1 * toNdc;
-    let v2 = normalize(vec2f(a - lambda1, b))
-        * SPLAT_CUTOFF * sigma2 * toNdc;
+    // Major axis direction, the eigenvector of lambda1. For round splats
+    // (a ~ d, b ~ 0) it is the difference of nearly equal numbers, so any
+    // direction will do: fall back to x rather than normalize a zero vector.
+    // The minor axis is its perpendicular, not computed separately: on
+    // macOS, Chrome compiles shaders with fast math, which may evaluate the
+    // two near-cancelling expressions differently, skewing the quad and
+    // cutting the gaussian off with a hard edge.
+    let major = vec2f(b, lambda1 - a);
+    let majorLengthSquared = dot(major, major);
+    let majorDirection = select(vec2f(1.0, 0.0),
+        major * inverseSqrt(max(majorLengthSquared, 1e-30)),
+        majorLengthSquared > 1e-12 * mid * mid);
+    let minorDirection = vec2f(majorDirection.y, -majorDirection.x);
+
+    let v1 = majorDirection * SPLAT_CUTOFF * sigma1 * toNdc;
+    let v2 = minorDirection * SPLAT_CUTOFF * sigma2 * toNdc;
 
     let mean = clipPosition.xy / clipPosition.w;
     let clipDepth = clipPosition.z / clipPosition.w;
 
-    var rgb = unpack4x8unorm(gaussian.packedColor).rgb;
+    let packedColor = unpack4x8unorm(gaussian.packedColor);
+    var rgb = packedColor.rgb;
 #if defined HAS_SPHERICAL_HARMONICS
     // worldPosition is already relative to camera in world space.
     // We transpose localToWorld to get worldToLocal.
@@ -182,7 +198,7 @@ fn compute(@builtin(global_invocation_id) id : vec3u) {
     let direction = normalize(worldToLocal * worldPosition);
     rgb = apply_directional_spherical_harmonics(index, direction, rgb);
 #endif
-    let color = vec4f(rgb, gaussian.opacity);
+    let color = vec4f(rgb, packedColor.a);
 
     // Only survivors reach here, so the atomic compacts to a dense draw range.
     let slot = atomicAdd(&drawArgs.instanceCount, 1u);

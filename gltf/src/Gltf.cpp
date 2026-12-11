@@ -210,11 +210,10 @@ engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
 
 		gaussians.data.push_back(engine::GaussianGpu{
 			.position = glm::vec3(position.value()),
+			.packedColor = math::Color{ .r = floatColor.x, .g = floatColor.y,
+				.b = floatColor.z, .a = floatColor.w }.pack(),
 			.scale = scale.value(),
 			.rotation = glm::quat(rotation.value()),
-			.packedColor = math::Color{ .r = floatColor.x, .g = floatColor.y,
-				.b = floatColor.z, .a = 1.0f }.pack(),
-			.opacity = floatColor.w,
 		});
 	}
 

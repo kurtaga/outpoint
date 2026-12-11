@@ -33,9 +33,11 @@ fn cumulative_directional_coefficient_count(degree: u32) -> u32 {
 	return 0u;
 }
 
+// Each splat holds all coefficients of the stored degree, even when fewer
+// are evaluated.
 fn load_coefficient(splatIndex: u32, coefficient: u32) -> vec3f {
 	let stride = 2u * cumulative_directional_coefficient_count(
-		SPHERICAL_HARMONICS_DEGREE);
+		SPHERICAL_HARMONICS_STORED_DEGREE);
 	let offset = splatIndex * stride + coefficient * 2u;
 
 	let rg = unpack2x16float(sphericalHarmonics[offset]);

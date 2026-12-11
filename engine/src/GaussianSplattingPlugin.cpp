@@ -1,10 +1,9 @@
-#include "engine/GaussianSplatPlugin.hpp"
+#include "engine/GaussianSplattingPlugin.hpp"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <span>
 #include <string>
 #include <unordered_set>
@@ -24,6 +23,7 @@
 #include "engine/RadixSort.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
+#include "engine/GaussianCloudPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
@@ -37,17 +37,16 @@ namespace // anonymous
 {
 
 constexpr std::uint32_t PROJECT_WORKGROUP_SIZE = 256;
-constexpr float SPLAT_CUTOFF = 3.0f;
 constexpr float MAX_SPLAT_PIXEL_SIZE = 1024.0f;
 
-struct GaussianSplatSettingsGpu
+struct GaussianSplattingParametersGpu
 {
 	float splatScale = 1.0f;
 	// "maxSphericalHarmonicsDegree" is not passed in the uniform,
 	// bur rather utilized in override constants at shader compile-time.
 	float _pad0[3] = { 0.0f, 0.0f, 0.0f };
 };
-static_assert(sizeof(GaussianSplatSettingsGpu) % 16 == 0);
+static_assert(sizeof(GaussianSplattingParametersGpu) % 16 == 0);
 
 struct GaussianSplatViewBindGroup
 {
@@ -56,25 +55,13 @@ struct GaussianSplatViewBindGroup
 		.entries = {
 			ViewBindGroupEntry::LAYOUT,
 			graphics::layout_entry::uniform(1, wgpu::ShaderStage::Compute,
-				sizeof(GaussianSplatSettingsGpu)),
+				sizeof(GaussianSplattingParametersGpu)),
 		},
 	};
 
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
-};
-
-struct GaussiansBuffer
-{
-	wgpu::Buffer buffer;
-	std::uint32_t count = 0;
-};
-
-struct SphericalHarmonicsBuffer
-{
-	wgpu::Buffer buffer;
-	std::uint32_t degree = 0;
 };
 
 struct GaussianSplatBindGroup
@@ -140,6 +127,9 @@ struct RenderBindGroup
 				/*isReadOnly=*/true),
 			graphics::layout_entry::storage(1, wgpu::ShaderStage::Vertex,
 				/*isReadOnly=*/true),
+			// Indirect draw args.
+			graphics::layout_entry::storage(2, wgpu::ShaderStage::Vertex,
+				/*isReadOnly=*/true),
 		},
 	};
 
@@ -148,92 +138,6 @@ struct RenderBindGroup
 
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
-
-#if defined OP_ENABLE_TRACY
-void count_visible_gaussians(entt::registry& registry)
-{
-	for (auto [groupEntity, visible] :
-		registry.view<VisibleEntities>().each())
-	{
-		std::uint32_t total = 0;
-		for (const entt::entity visibleEntity :
-			visible[entt::type_hash<GaussianSplat>::value()])
-		{
-			total += registry.get<GaussianSplat>(visibleEntity).count;
-		}
-
-		registry.emplace_or_replace<VisibleGaussianCount>(groupEntity, total);
-	}
-}
-
-void tracy_plot_visible_gaussians(entt::registry& registry)
-{
-	std::int64_t totalGaussians = 0;
-	for (auto [groupEntity, count] :
-		registry.view<VisibleGaussianCount>().each())
-	{
-		totalGaussians += count.value;
-	}
-
-	TracyPlot("Visible gaussians", totalGaussians);
-}
-#endif // OP_ENABLE_TRACY
-
-void upload_spherical_harmonics(entt::registry& registry)
-{
-	auto& device = registry.ctx().get<graphics::Device>();
-
-	for (auto [entity, harmonics] :
-		registry.view<SphericalHarmonics>().each())
-	{
-		if (harmonics.packedDirectionalCoefficients.empty())
-		{
-			continue;
-		}
-
-		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
-			.label = "spherical_harmonics",
-			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
-			.size = harmonics.packedDirectionalCoefficients.size() *
-				sizeof(std::uint32_t),
-		});
-
-		device.writeBuffer(buffer, 0, std::as_bytes(
-			std::span{ harmonics.packedDirectionalCoefficients }));
-
-		registry.emplace_or_replace<SphericalHarmonicsBuffer>(entity,
-			std::move(buffer), harmonics.degree);
-	}
-
-	registry.clear<SphericalHarmonics>();
-}
-
-void upload_gaussians(entt::registry& registry)
-{
-	auto& device = registry.ctx().get<graphics::Device>();
-
-	for (auto [entity, gaussians] : registry.view<Gaussians>().each())
-	{
-		if (gaussians.data.empty())
-		{
-			continue;
-		}
-
-		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
-			.label = "gaussians",
-			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
-			.size = gaussians.data.size() * sizeof(GaussianGpu),
-		});
-
-		device.writeBuffer(buffer, 0,
-			std::as_bytes(std::span{ gaussians.data }));
-
-		registry.emplace_or_replace<GaussiansBuffer>(entity, std::move(buffer),
-			static_cast<std::uint32_t>(gaussians.data.size()));
-	}
-
-	registry.clear<Gaussians>();
-}
 
 void create_gaussian_splat_bind_groups(entt::registry& registry)
 {
@@ -278,39 +182,54 @@ void prepare_buffers(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
 
-	for (auto [entity, settings] :
-		registry.view<GaussianSplatSettings>().each())
+	for (auto [entity, parameters] :
+		registry.view<GaussianSplattingParameters>().each())
 	{
 		auto& valueBuffer = registry.get_or_emplace<
-			graphics::ValueBuffer<GaussianSplatSettingsGpu>>(entity,
+			graphics::ValueBuffer<GaussianSplattingParametersGpu>>(entity,
 				graphics::ValueBufferDescriptor{
-					.label = "gaussian_splat_settings" });
+					.label = "gaussian_splatting_parameters" });
 
-		valueBuffer.set(GaussianSplatSettingsGpu{
-			.splatScale = settings.splatScale,
+		valueBuffer.set(GaussianSplattingParametersGpu{
+			.splatScale = parameters.splatScale,
 		});
 		valueBuffer.flush(device);
 	}
 
-	std::uint32_t total = 0;
-	for (auto [entity, gaussians] : registry.view<GaussiansBuffer>().each())
+	for (auto [entity, view, parameters, visibleEntities] :
+		registry.view<View, GaussianSplattingParameters, ViewVisibleEntities>()
+			.each())
 	{
-		total += gaussians.count;
-	}
+		// The most splats this view can write this frame: projection runs only
+		// over its visible splats (those with uploaded gaussians, as in
+		// draw_splats), and culling only removes.
+		std::uint32_t visibleTotal = 0;
+		for (const entt::entity visibleEntity :
+			visibleEntities[entt::type_hash<GaussianCloud>::value()])
+		{
+			if (const auto* gaussians =
+				registry.try_get<GaussiansBuffer>(visibleEntity))
+			{
+				visibleTotal += gaussians->count;
+			}
+		}
 
-	if (total == 0)
-	{
-		return;
-	}
+		const bool hasBuffers =
+			registry.all_of<graphics::UninitBuffer<SplatGpu>>(entity);
+		if (visibleTotal == 0 && !hasBuffers)
+		{
+			continue; // no splats seen yet
+		}
 
-	for (const entt::entity entity :
-		registry.view<View, GaussianSplatSettings>())
-	{
+		// Nonzero, as the sort requires; draw args below still reset to zero
+		// instances when nothing is visible.
+		const std::uint32_t capacity = std::max(visibleTotal, 1u);
+
 		auto& splats = registry.get_or_emplace<
 			graphics::UninitBuffer<SplatGpu>>(entity,
 				graphics::UninitBufferDescriptor{
 					.label = "gaussian_splats" });
-		splats.reserve(device, total);
+		splats.reserve(device, capacity);
 
 		auto& drawArgs = registry.get_or_emplace<
 			graphics::ValueBuffer<graphics::DrawIndirectArgs>>(entity,
@@ -324,7 +243,7 @@ void prepare_buffers(entt::registry& registry)
 		drawArgs.flush(device);
 
 		radix::prepare_buffers(device,
-			registry.get_or_emplace<RadixSortResources>(entity), total);
+			registry.get_or_emplace<RadixSortResources>(entity), capacity);
 	}
 }
 
@@ -333,9 +252,9 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 	
-	for (auto [entity, viewEntry, settingsBuffer, splats, drawArgs, sort] :
+	for (auto [entity, viewEntry, parametersBuffer, splats, drawArgs, sort] :
 		registry.view<ViewBindGroupEntry,
-			graphics::ValueBuffer<GaussianSplatSettingsGpu>,
+			graphics::ValueBuffer<GaussianSplattingParametersGpu>,
 			graphics::UninitBuffer<SplatGpu>,
 			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
 			RadixSortResources>().each())
@@ -355,9 +274,9 @@ void prepare_bind_groups(entt::registry& registry)
 						static_cast<wgpu::BindGroupEntry>(viewEntry),
 						wgpu::BindGroupEntry{
 							.binding = 1,
-							.buffer = static_cast<wgpu::Buffer>(settingsBuffer),
+							.buffer = static_cast<wgpu::Buffer>(parametersBuffer),
 							.offset = 0,
-							.size = sizeof(GaussianSplatSettingsGpu),
+							.size = sizeof(GaussianSplattingParametersGpu),
 						},
 					},
 				}));
@@ -396,22 +315,24 @@ void prepare_bind_groups(entt::registry& registry)
 							static_cast<wgpu::Buffer>(splats)),
 						graphics::entry::buffer(1, static_cast<wgpu::Buffer>(
 							sort.values)),
+						graphics::entry::buffer(2,
+							static_cast<wgpu::Buffer>(drawArgs)),
 					},
 				}));
 		}
 	}
 }
 
-// std::nullopt means the Gaussian Splat genuinely has no
-// spherical harmonics and a value means it does.
-// 0 means spherical harmonics are present but,
-// but GaussianSplatSettings::maxSphericalHarmonicsDegree is set to 0.
+// nullptr means the Gaussian Splat genuinely has no spherical harmonics.
 // This distinction is important as GaussianSplatBindGroup has 2 layouts,
 // one for when spherical harmonics genuinely are/aren't present.
+// With them, the buffer's (stored) degree sets each splat's stride, while
+// the evaluated degree is clamped by maxSphericalHarmonicsDegree.
 graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
-	const std::optional<std::uint32_t> degree)
+	const SphericalHarmonicsBuffer* sphericalHarmonics,
+	const GaussianSplattingParameters& parameters)
 {
-	const bool hasSphericalHarmonics = degree.has_value();
+	const bool hasSphericalHarmonics = sphericalHarmonics != nullptr;
 
 	graphics::ComputePipelineKeyDescriptor descriptor{
 		.label = "gaussian_splat_project",
@@ -424,7 +345,7 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 			SplatsBindGroup::LAYOUT,
 		},
 		.shader = graphics::ShaderModuleKey{
-			.uri = "engine://shaders/gaussian_splat/project.wgsl",
+			.uri = "engine://shaders/gaussian_splatting/project.wgsl",
 			.defines = hasSphericalHarmonics
 				? std::unordered_set<std::string>{ "HAS_SPHERICAL_HARMONICS" }
 				: std::unordered_set<std::string>{},
@@ -437,7 +358,7 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 			},
 			wgpu::ConstantEntry{
 				.key = "SPLAT_CUTOFF",
-				.value = SPLAT_CUTOFF,
+				.value = parameters.cutoff,
 			},
 			wgpu::ConstantEntry{
 				.key = "MAX_SPLAT_PIXEL_SIZE",
@@ -450,7 +371,12 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 	{
 		descriptor.constants.push_back(wgpu::ConstantEntry{
 			.key = "SPHERICAL_HARMONICS_DEGREE",
-			.value = static_cast<double>(*degree),
+			.value = static_cast<double>(std::min(sphericalHarmonics->degree,
+				parameters.maxSphericalHarmonicsDegree)),
+		});
+		descriptor.constants.push_back(wgpu::ConstantEntry{
+			.key = "SPHERICAL_HARMONICS_STORED_DEGREE",
+			.value = static_cast<double>(sphericalHarmonics->degree),
 		});
 	}
 
@@ -458,10 +384,10 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 }
 
 graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
-	entt::registry& registry)
+	const GaussianSplattingParameters& parameters)
 {
 	const graphics::ShaderModuleKey shaderModule{
-		.uri = "engine://shaders/gaussian_splat/render.wgsl" };
+		.uri = "engine://shaders/gaussian_splatting/render.wgsl" };
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "gaussian_splat_render",
@@ -493,14 +419,18 @@ graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
 			.constants = {
 				wgpu::ConstantEntry{
 					.key = "SPLAT_CUTOFF",
-					.value = SPLAT_CUTOFF,
+					.value = parameters.cutoff,
 				},
 			},
 		},
+		// Drawn exactly far to near (the sort key is the full float depth) and
+		// every quad sits at its centre's depth, so writing depth changes
+		// nothing on screen: it ends up as the front-most splat's, for depth
+		// picking. Or equal, so splats at the same depth all draw.
 		.depthStencilState = wgpu::DepthStencilState{
 			.format = ViewDepthTarget::FORMAT,
-			.depthWriteEnabled = false,
-			.depthCompare = ViewDepthTarget::COMPARE
+			.depthWriteEnabled = true,
+			.depthCompare = wgpu::CompareFunction::GreaterEqual,
 		}
 	};
 }
@@ -510,10 +440,10 @@ void draw_splats(entt::registry& registry)
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, settings, viewBindGroup, splatsBindGroup,
+	for (auto [entity, parameters, viewBindGroup, splatsBindGroup,
 		renderBindGroup, splats, drawArgs, sort, visibleEntities,
 		colorTargets, depthTarget] :
-		registry.view<GaussianSplatSettings, GaussianSplatViewBindGroup,
+		registry.view<GaussianSplattingParameters, GaussianSplatViewBindGroup,
 			SplatsBindGroup, RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
 			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
 			RadixSortResources, ViewVisibleEntities,
@@ -531,8 +461,11 @@ void draw_splats(entt::registry& registry)
 
 		projectPass.encoder.SetBindGroup(0, viewBindGroup);
 
+		// Gaussians of the visible splats: the most that can survive projection.
+		std::uint32_t projectedCount = 0;
+
 		for (const entt::entity visibleEntity :
-			visibleEntities[entt::type_hash<GaussianSplat>::value()])
+			visibleEntities[entt::type_hash<GaussianCloud>::value()])
 		{
 			const auto* gaussians =
 				registry.try_get<GaussiansBuffer>(visibleEntity);
@@ -542,19 +475,15 @@ void draw_splats(entt::registry& registry)
 			{
 				continue;
 			}
+			projectedCount += gaussians->count;
 
-			// nullopt when the asset has no SH buffer (plain variant); otherwise
-			// the asset's degree clamped by the view's setting, mirroring the
-			// bind group so the pipeline layout matches.
+			// nullptr when the asset has no SH buffer (plain variant),
+			// mirroring the bind group so the pipeline layout matches.
 			const auto* sphericalHarmonics =
 				registry.try_get<SphericalHarmonicsBuffer>(visibleEntity);
-			const std::optional<std::uint32_t> effectiveDegree = sphericalHarmonics
-				? std::optional(std::min(sphericalHarmonics->degree,
-					settings.maxSphericalHarmonicsDegree))
-				: std::nullopt;
 
 			projectPass.encoder.SetPipeline(*pipelineCache.load(
-				specialize_project_pipeline(effectiveDegree)));
+				specialize_project_pipeline(sphericalHarmonics, parameters)));
 
 			const std::uint32_t objectOffset = objectIndex->offset();
 
@@ -587,146 +516,50 @@ void draw_splats(entt::registry& registry)
 				.colorAttachments = {
 					colorTargets.colorAttachment(),
 				},
-				.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
-					.view = depthTarget.cachedTexture.view,
-					// Unused (read-only), but the default is NaN, which the
-					// browser's WebGPU bindings reject.
-					.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
-					.depthReadOnly = true
-				}
+				.depthAttachment = depthTarget.depthAttachment(),
 			});
 
 		renderPass.encoder.SetPipeline(*pipelineCache.load(
-			specialize_render_pipeline(registry)));
+			specialize_render_pipeline(parameters)));
 		renderPass.encoder.SetBindGroup(0, renderBindGroup);
 
-		renderPass.encoder.DrawIndirect(static_cast<wgpu::Buffer>(drawArgs),
-			/*indirectOffset=*/0);
+		// Not DrawIndirect with one 6-vertex instance per splat: GPUs run
+		// millions of tiny instances poorly. One plain draw of 6 vertices per
+		// splat that could have survived projection; render.wgsl collapses
+		// the slots past the real count (drawArgs.instanceCount).
+		renderPass.encoder.Draw(6 * projectedCount);
 
 		renderPass.encoder.End();
 	}
 }
 
-graphics::RenderPipelineKeyDescriptor specialize_stochastic_depth_pipeline()
-{
-	const graphics::ShaderModuleKey shaderModule{
-		.uri = "engine://shaders/gaussian_splat/stochastic_depth.wgsl" };
-
-	return graphics::RenderPipelineKeyDescriptor{
-		.label = "gaussian_splat_stochastic_depth",
-		.layout = { RenderBindGroup::LAYOUT },
-		.vertex = {
-			.shader = shaderModule,
-			.entryPoint = "vertex",
-		},
-		.fragment = graphics::FragmentState{
-			.shader = shaderModule,
-			.entryPoint = "fragment",
-			.constants = {
-				wgpu::ConstantEntry{
-					.key = "SPLAT_CUTOFF",
-					.value = SPLAT_CUTOFF,
-				},
-			},
-		},
-		.depthStencilState = wgpu::DepthStencilState{
-			.format = ViewDepthTarget::FORMAT,
-			.depthWriteEnabled = true,
-			.depthCompare = ViewDepthTarget::COMPARE,
-		},
-	};
-}
-
-void draw_stochastic_depth(entt::registry& registry)
-{
-	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
-	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-
-	for (auto [entity, renderBindGroup, splats, drawArgs, depthTarget] :
-		registry.view<RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
-			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
-			ViewDepthTarget>().each())
-	{
-		if (splats.capacity() == 0)
-		{
-			continue;
-		}
-
-		graphics::RenderPass depthPass =
-			encoder.beginRenderPass({
-				.label = "gaussian_splat_stochastic_depth",
-				.depthAttachment = wgpu::RenderPassDepthStencilAttachment{
-					.view = depthTarget.cachedTexture.view,
-					.depthLoadOp = wgpu::LoadOp::Load,
-					.depthStoreOp = wgpu::StoreOp::Store,
-					// Unused (Load), but the default is NaN, which the
-					// browser's WebGPU bindings reject.
-					.depthClearValue = ViewDepthTarget::CLEAR_VALUE,
-				},
-			});
-
-		depthPass.encoder.SetPipeline(*pipelineCache.load(
-			specialize_stochastic_depth_pipeline()));
-
-		depthPass.encoder.SetBindGroup(0, renderBindGroup);
-
-		depthPass.encoder.DrawIndirect(static_cast<wgpu::Buffer>(drawArgs),
-			/*indirectOffset=*/0);
-
-		depthPass.encoder.End();
-	}
-}
-
 } // anonymous namespace
 
-void GaussianSplat::on_construct(entt::registry& registry, entt::entity entity)
+void GaussianSplattingPlugin::require(Engine& engine)
 {
-	registry.emplace<Object>(entity);
-	registry.emplace<VisibilityClass>(entity,
-		VisibilityClass{ entt::type_hash<GaussianSplat>::value() });
+	OP_REQUIRE_PLUGIN(GaussianSplattingPlugin, GaussianCloudPlugin);
 }
 
-void GaussianSplatPlugin::require(Engine& engine)
-{
-	OP_REQUIRE_PLUGIN(GaussianSplatPlugin, ObjectPlugin);
-	OP_REQUIRE_PLUGIN(GaussianSplatPlugin, VisibilityPlugin);
-}
-
-void GaussianSplatPlugin::build(Engine& engine)
+void GaussianSplattingPlugin::build(Engine& engine)
 {
 	entt::registry& mainRegistry = engine.registry<Main>();
 	shader_source::load(mainRegistry,
-		"engine://shaders/gaussian_splat/project.wgsl");
+		"engine://shaders/gaussian_splatting/project.wgsl");
 	shader_source::load(mainRegistry,
-		"engine://shaders/gaussian_splat/render.wgsl");
-	shader_source::load(mainRegistry,
-		"engine://shaders/gaussian_splat/stochastic_depth.wgsl");
+		"engine://shaders/gaussian_splatting/render.wgsl");
 
 	// RadixSort owns its own shaders.
 	radix::load_shader_sources(mainRegistry);
 
-#if defined OP_ENABLE_TRACY
-	OP_ADD_SYSTEM(Main, PostUpdate, count_visible_gaussians)
-		.after<VisibilitySet>();
-	OP_ADD_SYSTEM(Main, PostUpdate, tracy_plot_visible_gaussians)
-		.after<VisibilitySet>();
-#endif // OP_ENABLE_TRACY
-
-	OP_ADD_SYSTEM(Render, Extract, extract::move<Gaussians>);
-	OP_ADD_SYSTEM(Render, Extract, extract::move<SphericalHarmonics>);
+	OP_ADD_SYSTEM(Render, Extract, extract::clear<GaussianSplattingParameters>);
 	OP_ADD_SYSTEM(Render, Extract,
-		extract::copy<GaussianSplatSettings>);
+		extract::copy<GaussianSplattingParameters>);
 
-	OP_ADD_SYSTEM(Render, Prepare, upload_spherical_harmonics);
-	OP_ADD_SYSTEM(Render, Prepare, upload_gaussians);
 	OP_ADD_SYSTEM(Render, Prepare, create_gaussian_splat_bind_groups);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_buffers);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 
 	OP_ADD_SYSTEM(Render, Draw, draw_splats);
-	// Stochastic splat depth must not be seen by post processing (EDL would
-	// shade it), it is only there for the depth readback (picking).
-	OP_ADD_SYSTEM(Render, Draw, draw_stochastic_depth).after<PostProcessSet>();
 }
 
 } // namespace engine

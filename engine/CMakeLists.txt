@@ -28,7 +28,8 @@ add_library(engine STATIC
     src/PointSplattingPlugin.cpp
     src/SurfaceSplattingPlugin.cpp
     src/RadixSort.cpp
-    src/GaussianSplatPlugin.cpp
+    src/GaussianCloudPlugin.cpp
+    src/GaussianSplattingPlugin.cpp
     src/CompositePlugin.cpp
     src/EdlPlugin.cpp
 )

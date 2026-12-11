@@ -1,7 +1,17 @@
-#include "engine://shaders/gaussian_splat/splat.wgsl"
+#include "engine://shaders/gaussian_splatting/splat.wgsl"
 
 @group(0) @binding(0) var<storage, read> splats: array<Splat>;
 @group(0) @binding(1) var<storage, read> order: array<u32>;
+
+// The draw args (graphics::DrawIndirectArgs), read for how many splats
+// survived projection (project.wgsl counts them into instanceCount).
+struct DrawArgs {
+    vertexCount: u32,
+    instanceCount: u32,
+    firstVertex: u32,
+    firstInstance: u32,
+}
+@group(0) @binding(2) var<storage, read> drawArgs: DrawArgs;
 
 override SPLAT_CUTOFF: f32 = 3.0;
 override SPLAT_FALLOFF: f32 = 0.5 * SPLAT_CUTOFF * SPLAT_CUTOFF;
@@ -20,8 +30,17 @@ fn norm_exp(a: f32) -> f32 {
 }
 
 @vertex
-fn vertex(@builtin(vertex_index) vertexIndex: u32,
-    @builtin(instance_index) instanceIndex: u32) -> VertexOutput {
+fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
+    // No instancing: sorted slot i is vertices 6i..6i+5, its two triangles.
+    // The draw covers every splat that could have survived projection; slots
+    // past the survivors hold no splat and collapse off screen.
+    let slot = vertexIndex / 6u;
+    var out: VertexOutput;
+    if (slot >= drawArgs.instanceCount) {
+        out.position = vec4f(0.0, 0.0, 2.0, 1.0); // z > w: clipped
+        return out;
+    }
+
     const QUAD = array<vec2f, 6>(
         vec2f(-1.0, -1.0),
         vec2f( 1.0, -1.0),
@@ -32,7 +51,7 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32,
     );
 
     let corner = QUAD[vertexIndex % 6u];
-    let splat = splats[order[instanceIndex]];
+    let splat = splats[order[slot]];
 
     let mean = unpack2x16float(splat.packedMean);
     let v1 = unpack2x16float(splat.packedV1);
@@ -43,7 +62,6 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32,
     // the [-1, 1] corner reaches exactly the cutoff at the quad edge.
     let ndc = mean + corner.x * v1 + corner.y * v2;
 
-    var out: VertexOutput;
     out.position = vec4f(ndc, splat.depth, 1.0);
     out.uv = corner;
     out.color = color;
@@ -61,6 +79,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4f {
     }
 
     let alpha = in.color.a * norm_exp(a);
+
+    // Invisible anyway, but it would still write depth.
+    if (alpha < 1.0 / 255.0)
+    {
+        discard;
+    }
 
     // Premultiplied output; the pass blends back-to-front (sorted order) with
     // src = One, dst = OneMinusSrcAlpha.

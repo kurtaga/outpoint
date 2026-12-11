@@ -229,7 +229,12 @@ void prepare_buffers(graphics::Device& device,
 	// Scan levels: level 0 scans the histogram's digit-major blockSums; each
 	// deeper level scans the previous level's chunk totals, until one
 	// workgroup covers a whole level.
-	if (reallocated || resources.scanLevels.empty())
+	// Rebuilt also when only the count changed: the buffers grow ahead of
+	// it, but level 0 must scan exactly this many blocks.
+	const bool scanLevelsStale = resources.scanLevels.empty() ||
+		resources.scanLevels.front().elementCount !=
+			SORT_BUCKET_COUNT * sortWorkgroupCount;
+	if (reallocated || scanLevelsStale)
 	{
 		resources.scanLevels.clear();
 		std::uint32_t levelCount = SORT_BUCKET_COUNT * sortWorkgroupCount;
