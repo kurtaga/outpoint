@@ -13,7 +13,11 @@ function(outpoint_add_example target)
     endif()
 
     if(EMSCRIPTEN)
-        # TODO
+        set_target_properties(${target} PROPERTIES SUFFIX ".html")
+        target_link_options(${target} PRIVATE
+            "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/shell.html"
+            "--preload-file=${CMAKE_SOURCE_DIR}/engine/assets@/assets/engine"
+            "--preload-file=${CMAKE_SOURCE_DIR}/ui/assets@/assets/ui")
     endif()
 endfunction()
 
@@ -21,3 +25,7 @@ endfunction()
 outpoint_add_example(point_cloud_viewer SOURCES
     point_cloud_viewer/PointCloudViewer.cpp)
 
+if(EMSCRIPTEN)
+    target_link_options(point_cloud_viewer PRIVATE
+        "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/assets/lion.glb@/assets/examples/lion.glb")
+endif()

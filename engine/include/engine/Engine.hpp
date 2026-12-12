@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <deque>
 #include <algorithm>
 #include <string>
 #include <tracy/Tracy.hpp>

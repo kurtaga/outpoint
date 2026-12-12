@@ -1,6 +1,6 @@
 {
   "name": "cesium-native",
-  "version-string": "0.62.0",
+  "version-string": "0.67.0",
   "features": {
     "dependencies-only": {
       "description": "install port's dependencies without the port"
@@ -32,7 +32,10 @@
     "meshoptimizer",
     "openssl",
     "s2geometry",
-    "libjpeg-turbo",
+    {
+      "name": "libjpeg-turbo",
+      "features": [ "turbojpeg" ]
+    },
     "sqlite3",
     "tinyxml2",
     "libwebp",

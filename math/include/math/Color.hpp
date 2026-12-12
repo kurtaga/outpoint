@@ -8,12 +8,13 @@ namespace math
 
 struct Color
 {
-    float r = 0.0f;
-    float g = 0.0f;
-    float b = 0.0f;
-    float a = 1.0f;
+	// Default to opaque black.
+	float r = 0.0f;
+	float g = 0.0f;
+	float b = 0.0f;
+	float a = 1.0f;
 
-    // Construct from 0..255 channels.
+	// Construct from 0..255 channels.
     static constexpr Color fromRgb(uint8_t r, uint8_t g, uint8_t b)
     {
         return { r / 255.0f, g / 255.0f, b / 255.0f, 1.0f };
@@ -46,7 +47,7 @@ struct Color
     }
 
 private:
-    // Low 8 bits (0..255) to 0..1 float.
+	// Low 8 bits (0..255) to 0..1 float.
     static constexpr float toFloat(uint32_t bits)
     {
         return (bits & 0xFF) / 255.0f;

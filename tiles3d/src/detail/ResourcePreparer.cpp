@@ -7,7 +7,7 @@
 
 #include <entt/entt.hpp>
 #include <glm/gtc/matrix_inverse.hpp>
-#include <Cesium3DTilesSelection/BoundingVolume.h>
+#include <Cesium3DTiles/BoundingVolume.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileLoadResult.h>
 #include <CesiumGeometry/OrientedBoundingBox.h>
@@ -75,7 +75,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	auto* loadThreadResult = static_cast<LoadedTile*>(pLoadThreadResult);
 
 	const CesiumGeometry::OrientedBoundingBox tileObb =
-		Cesium3DTilesSelection::getOrientedBoundingBoxFromBoundingVolume(
+		Cesium3DTiles::getOrientedBoundingBoxFromBoundingVolume(
 			tile.getBoundingVolume());
 
 	// World transforms are set here, not left to propagate_world_transforms:

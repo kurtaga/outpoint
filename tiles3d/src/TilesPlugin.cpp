@@ -12,8 +12,8 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include <Cesium3DTilesContent/registerAllTileContentTypes.h>
-#include <Cesium3DTilesSelection/BoundingVolume.h>
+#include <CesiumGltfConverters/registerAllConverterTypes.h>
+#include <Cesium3DTiles/BoundingVolume.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileContent.h>
 #include <Cesium3DTilesSelection/Tileset.h>
@@ -318,7 +318,7 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 				// Generalize whichever volume kind the JSON used
 				// to an OBB.
 				const CesiumGeometry::OrientedBoundingBox obb =
-					Cesium3DTilesSelection::
+					Cesium3DTiles::
 						getOrientedBoundingBoxFromBoundingVolume(
 							root->getBoundingVolume());
 
@@ -349,7 +349,7 @@ void TilesPlugin::build(engine::Engine& engine)
 	// NOTE: this must be called before loading any tilesets.
 	// It registers Cesium's tile-content decoders (pnts, b3dm,
 	// i3dm, glb).
-	Cesium3DTilesContent::registerAllTileContentTypes();
+	CesiumGltfConverters::registerAllConverterTypes();
 
 	entt::registry& registry = engine.registry<engine::Main>();
 

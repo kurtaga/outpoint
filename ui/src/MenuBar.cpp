@@ -31,7 +31,7 @@ void MenuBar::build(entt::registry& registry, entt::entity window)
 		if (ImGui::MenuItem("Exit"))
 		{
 			registry.ctx().get<entt::dispatcher>()
-				.trigger<engine::EngineStopEvent>();
+				.trigger(engine::EngineStopEvent{});
 		}
 		
 		ImGui::EndMenu();

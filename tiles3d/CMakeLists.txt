@@ -19,7 +19,8 @@ target_link_libraries(tiles3d
         gltf
         CesiumGltf
         CesiumGltfContent
-        Cesium3DTilesContent
+        Cesium3DTiles
+        CesiumGltfConverters
         Cesium3DTilesSelection
         CesiumGeometry
         CesiumAsync

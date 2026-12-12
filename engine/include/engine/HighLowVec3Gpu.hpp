@@ -1,7 +1,5 @@
 #pragma once
 
-#include <cstdint>
-
 #include <glm/glm.hpp>
 
 namespace engine
@@ -15,7 +13,7 @@ struct HighLowVec3Gpu
 	// which breaks the high/low subtraction on macOS.
 	// Integer subtraction can't be reordered.
 	glm::ivec3 whole{ 0 };
-	std::int32_t _pad0 = 0;
+	float _pad0 = 0;
 	glm::vec3 fraction{ 0.0f };
 	float _pad1 = 0.0f;
 

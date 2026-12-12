@@ -109,7 +109,7 @@ void engine_exit_on_primary_window_closed(entt::registry& registry)
 	if (registry.view<PrimaryWindow>().size() == 0)
 	{
 		registry.ctx().get<entt::dispatcher>()
-			.trigger<EngineStopEvent>(); // trigger fires immediately
+			.trigger(EngineStopEvent{}); // trigger fires immediately
 	}
 }
 
@@ -126,7 +126,7 @@ void engine_exit_on_all_windows_closed(entt::registry& registry)
 	}
 
 	registry.ctx().get<entt::dispatcher>()
-		.trigger<EngineStopEvent>(); // trigger fires immediately
+		.trigger(EngineStopEvent{}); // trigger fires immediately
 }
 
 } // anonymous namespace

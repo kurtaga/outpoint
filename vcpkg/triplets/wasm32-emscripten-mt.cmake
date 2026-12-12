@@ -28,4 +28,18 @@ set(VCPKG_CHAINLOAD_TOOLCHAIN_FILE "${EMSCRIPTEN_ROOT}/cmake/Modules/Platform/Em
 # These lines are the key difference between this triplet and the wasm32-emscripten that comes with vcpkg.
 # They set specific compiler and linker flags needed to use cesium-native on the web, particularly as part of Unity.
 set(_configureFlags "-pthread -msimd128 -mnontrapping-fptoint -mbulk-memory -fwasm-exceptions -sSUPPORT_LONGJMP=wasm -DSIZEOF_SIZE_T=4")
-set(VCPKG_CMAKE_CONFIGURE_OPTIONS -DCMAKE_C_FLAGS=${_configureFlags} -DCMAKE_CXX_FLAGS=${_configureFlags} -DCMAKE_EXE_LINKER_FLAGS=${_configureFlags})
+
+set(_configureOptions "")
+
+# The triplet is evaluated per port (PORT is set). Build imgui's GLFW backend
+# against contrib.glfw3, the GLFW port the platform module uses on the web,
+# instead of Emscripten's built-in GLFW.
+if(PORT STREQUAL "imgui")
+    string(APPEND _configureFlags " --use-port=contrib.glfw3")
+    # contrib.glfw3's emscripten_glfw3.h needs C++17, but imgui's CMakeLists only
+    # asks for cxx_std_11. CMake appends -std=gnu++11 after CMAKE_CXX_FLAGS, so a
+    # -std flag there would be overridden; raise the target standard instead.
+    list(APPEND _configureOptions -DCMAKE_CXX_STANDARD=17)
+endif()
+
+set(VCPKG_CMAKE_CONFIGURE_OPTIONS -DCMAKE_C_FLAGS=${_configureFlags} -DCMAKE_CXX_FLAGS=${_configureFlags} -DCMAKE_EXE_LINKER_FLAGS=${_configureFlags} ${_configureOptions})
