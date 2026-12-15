@@ -4,6 +4,7 @@
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "graphics/Device.hpp"
+#include "graphics/ValueBuffer.hpp"
 
 namespace engine
 {
@@ -13,7 +14,12 @@ namespace // anonymous
 
 constexpr std::uint32_t BITS_PER_PASS = 6u;
 constexpr std::uint32_t HISTOGRAM_BUCKETS = 1u << BITS_PER_PASS; // power of 2
-constexpr std::uint32_t WORKGROUP_SIZE_X = 64u;
+constexpr std::uint32_t WORKGROUP_SIZE_X = 256u;
+constexpr std::uint32_t KEYS_PER_INVOCATION = 1u;
+
+constexpr std::uint32_t KEYS_PER_WORKGROUP =
+	WORKGROUP_SIZE_X * KEYS_PER_INVOCATION;
+
 
 void load_shader_sources(entt::registry& registry)
 {
@@ -44,6 +50,10 @@ graphics::ComputePipelineKeyDescriptor specialize_pipeline_build_histograms(
 			wgpu::ConstantEntry{
 				.key = "BITS_PER_PASS",
 				.value = BITS_PER_PASS
+			},
+			wgpu::ConstantEntry{
+				.key = "KEYS_PER_INVOCATION",
+				.value = KEYS_PER_INVOCATION
 			},
 			wgpu::ConstantEntry{
 				.key = "PASS_INDEX",
@@ -97,6 +107,10 @@ graphics::ComputePipelineKeyDescriptor specialize_pipeline_scatter_pairs(
 				.value = BITS_PER_PASS
 			},
 			wgpu::ConstantEntry{
+				.key = "KEYS_PER_INVOCATION",
+				.value = KEYS_PER_INVOCATION
+			},
+			wgpu::ConstantEntry{
 				.key = "PASS_INDEX",
 				.value = static_cast<double>(passIndex)
 			},
@@ -111,34 +125,50 @@ namespace radix
 
 RadixResources prepare(const graphics::Device& device,
 	graphics::PipelineCache& pipelineCache, const wgpu::Buffer& keys,
-	std::uint64_t count)
+	std::uint32_t keyCount)
 {
+	std::uint32_t workgroupCount =
+		(keyCount + KEYS_PER_WORKGROUP - 1u) / KEYS_PER_WORKGROUP;
+
 	const wgpu::Buffer values =
 		device.createBuffer(wgpu::BufferDescriptor{
 		.usage = wgpu::BufferUsage::Storage |
 			wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc,
-		.size = count * sizeof(std::uint32_t),
+		.size = keyCount * sizeof(std::uint32_t),
 	});
 
 	const wgpu::Buffer scratchKeys =
 		device.createBuffer(wgpu::BufferDescriptor{
 			.usage = wgpu::BufferUsage::Storage |
 				wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc,
-			.size = count * sizeof(std::uint32_t),
+			.size = keyCount * sizeof(std::uint32_t),
 		});
 
 	const wgpu::Buffer scratchValues =
 		device.createBuffer(wgpu::BufferDescriptor{
 			.usage = wgpu::BufferUsage::Storage |
 				wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc,
-			.size = count * sizeof(std::uint32_t),
+			.size = keyCount * sizeof(std::uint32_t),
 		});
 
 	const wgpu::Buffer histograms =
 		device.createBuffer(wgpu::BufferDescriptor{
 			.usage = wgpu::BufferUsage::Storage,
-			.size = HISTOGRAM_BUCKETS * sizeof(std::uint32_t)
+			.size = workgroupCount * HISTOGRAM_BUCKETS * sizeof(std::uint32_t)
 		});
+
+	graphics::ValueBuffer<RadixSortParametersGpu> parameters{
+		graphics::ValueBufferDescriptor{
+			.label = "radix_sort_parameters",
+			.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst
+		}
+	};
+	parameters.set(RadixSortParametersGpu{
+		.keyCount = keyCount,
+		.workgroupCount = workgroupCount
+	});
+	parameters.flush(device); // creates the buffer
+
 
 	wgpu::BindGroup bindGroupA = device.createBindGroup(
 		graphics::BindGroupDescriptor{
@@ -169,6 +199,11 @@ RadixResources prepare(const graphics::Device& device,
 				wgpu::BindGroupEntry{
 					.binding = 4,
 					.buffer = histograms,
+					.offset = 0,
+				},
+				wgpu::BindGroupEntry{
+					.binding = 5,
+					.buffer = static_cast<wgpu::Buffer>(parameters),
 					.offset = 0,
 				},
 			},
@@ -205,6 +240,11 @@ RadixResources prepare(const graphics::Device& device,
 					.buffer = histograms,
 					.offset = 0,
 				},
+				wgpu::BindGroupEntry{
+					.binding = 5,
+					.buffer = static_cast<wgpu::Buffer>(parameters),
+					.offset = 0,
+				},
 			},
 		});
 
@@ -213,8 +253,10 @@ RadixResources prepare(const graphics::Device& device,
 		.values = values,
 		.scratchKeys = scratchKeys,
 		.scratchValues = scratchValues,
+		.parameters = std::move(parameters),
 		.bindGroup = RadixBindGroup{ .bindGroups = { bindGroupA, bindGroupB } },
-		.count = count
+		.keyCount = keyCount,
+		.workgroupCount = workgroupCount
 	};
 }
 
@@ -233,7 +275,8 @@ void sort(graphics::CommandEncoder& encoder,
 		pass.encoder.SetBindGroup(0,
 			resources.bindGroup.bindGroups[passIndex % 2]);
 
-		pass.encoder.DispatchWorkgroups(1);
+		pass.encoder.DispatchWorkgroups(
+			resources.workgroupCount);
 
 		// Scan (prefix sum) histograms.
 		pass.encoder.SetPipeline(*pipelineCache.load(
@@ -249,7 +292,7 @@ void sort(graphics::CommandEncoder& encoder,
 		pass.encoder.SetBindGroup(0,
 			resources.bindGroup.bindGroups[passIndex % 2]);
 
-		pass.encoder.DispatchWorkgroups(1);
+		pass.encoder.DispatchWorkgroups(resources.workgroupCount);
 	}
 
 	pass.encoder.End();
