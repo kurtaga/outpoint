@@ -117,6 +117,10 @@ struct RadixSortResources
 	graphics::UninitBuffer<std::uint32_t> keys{
 		graphics::UninitBufferDescriptor{
 			.label = "radix_sort_keys",
+			// Copy usages let a test upload keys from the CPU and read them
+			// back (examples/sorting_test); splats write keys on the GPU.
+			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst |
+				wgpu::BufferUsage::CopySrc,
 		}
 	};
 	graphics::UninitBuffer<std::uint32_t> values{

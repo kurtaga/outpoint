@@ -143,6 +143,7 @@ graphics::ComputePipelineKeyDescriptor specialize_scatter_pipeline(
 	const graphics::ShaderModuleKey shaderModule{
 		.uri = "engine://shaders/sort/radix/scatter.wgsl"
 	};
+
 	// ELEMENTS_PER_WORKGROUP and MASK_WORDS derive themselves in the shader.
 	// The first pass synthesizes values from GID instead of reading
 	// inputValues; the last pass may skip the key write when only values are
