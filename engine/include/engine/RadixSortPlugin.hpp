@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include <webgpu/webgpu_cpp.h>
 
 #include "engine/Type.hpp"
@@ -16,16 +18,18 @@ struct RadixBindGroup
 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
 		.label = type::label<RadixBindGroup>(),
 		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute),
-				// /*isReadOnly=*/true),
-			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute),
-				// /*isReadOnly=*/true),
+			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
+				 /*isReadOnly=*/true),
+			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute,
+				 /*isReadOnly=*/true),
 			graphics::layout_entry::storage(2, wgpu::ShaderStage::Compute),
 			graphics::layout_entry::storage(3, wgpu::ShaderStage::Compute),
+			graphics::layout_entry::storage(4, wgpu::ShaderStage::Compute),
 		},
 	};
 
-	wgpu::BindGroup bindGroup;
+	// 2 bind groups, for ping ponging.
+	std::array<wgpu::BindGroup, 2> bindGroups;
 };
 
 struct RadixResources
