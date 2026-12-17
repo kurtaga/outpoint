@@ -47,31 +47,31 @@ public:
 		const wgpu::BufferDescriptor& descriptor) const;
 	
 	[[nodiscard]] Resource<wgpu::Texture> createTexture(
-		const wgpu::TextureDescriptor& descriptor);
+		const wgpu::TextureDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::Sampler createSampler(
-		const wgpu::SamplerDescriptor& descriptor);
+		const wgpu::SamplerDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::ShaderModule createShaderModule(
-		const ShaderModuleDescriptor& sourceDescriptor);
+		const ShaderModuleDescriptor& sourceDescriptor) const;
 
 	[[nodiscard]] wgpu::BindGroupLayout createBindGroupLayout(
-		const BindGroupLayoutDescriptor& descriptor);
+		const BindGroupLayoutDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::BindGroup createBindGroup(
-		const BindGroupDescriptor& descriptor);
+		const BindGroupDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::PipelineLayout createPipelineLayout(
-		const PipelineLayoutDescriptor& descriptor);
+		const PipelineLayoutDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::RenderPipeline createRenderPipeline(
-		const RenderPipelineDescriptor& descriptor);
+		const RenderPipelineDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::ComputePipeline createComputePipeline(
-		const ComputePipelineDescriptor& descriptor);
+		const ComputePipelineDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::QuerySet createQuerySet(
-		const wgpu::QuerySetDescriptor& descriptor);
+		const wgpu::QuerySetDescriptor& descriptor) const;
 
 	// Create encoder to record GPU commands.
 	// Call encoder.finish() to get CommandBuffer, then Device::submit.
@@ -82,18 +82,18 @@ public:
 		TracyWgpuProfiler* profiler = nullptr) const;
 
 	void writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
-		std::span<const std::byte> data);
+		std::span<const std::byte> data) const;
 
 	// Submit recorded command buffers to the GPU queue for execution.
-	void submit(std::span<const wgpu::CommandBuffer> commands);
+	void submit(std::span<const wgpu::CommandBuffer> commands) const;
 
 	[[nodiscard]] wgpu::Limits limits() const;
 
 	[[nodiscard]] bool hasFeature(wgpu::FeatureName feature) const;
 
-	[[nodiscard]] wgpu::Queue& queue() noexcept { return queue_; }
+	[[nodiscard]] const wgpu::Queue& queue() const noexcept { return queue_; }
 
-	[[nodiscard]] wgpu::Device& wgpu() { return device_; }
+	[[nodiscard]] const wgpu::Device& wgpu() const noexcept { return device_; }
 
 	[[nodiscard]] const wgpu::Adapter& adapter() const { return adapter_; }
 

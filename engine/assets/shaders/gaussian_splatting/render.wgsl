@@ -3,7 +3,7 @@
 @group(0) @binding(0) var<storage, read> splats: array<Splat>;
 @group(0) @binding(1) var<storage, read> order: array<u32>;
 
-// The draw args (graphics::DrawIndirectArgs), read for how many splats
+// The draw args (graphics::DrawIndirectArgsGpu), read for how many splats
 // survived projection (project.wgsl counts them into instanceCount).
 struct DrawArgs {
     vertexCount: u32,

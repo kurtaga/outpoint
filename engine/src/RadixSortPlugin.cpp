@@ -12,34 +12,49 @@ namespace engine
 namespace // anonymous
 {
 
-constexpr std::uint32_t BITS_PER_PASS = 6u;
-constexpr std::uint32_t HISTOGRAM_BUCKETS = 1u << BITS_PER_PASS; // power of 2
+// Tunable.
+constexpr std::uint32_t BITS_PER_PASS = 4u;
 constexpr std::uint32_t WORKGROUP_SIZE_X = 256u;
-constexpr std::uint32_t KEYS_PER_INVOCATION = 1u;
+constexpr std::uint32_t KEYS_PER_INVOCATION = 8u;
 
+// Derived (calculated).
+constexpr std::uint32_t BUCKETS_PER_HISTOGRAM = 1u << BITS_PER_PASS; // power of 2
 constexpr std::uint32_t KEYS_PER_WORKGROUP =
 	WORKGROUP_SIZE_X * KEYS_PER_INVOCATION;
 
+// TODO: in math module utils::ceil_div?
+constexpr std::uint32_t ceil_div(std::uint32_t a, std::uint32_t b)
+{
+	return (a + b - 1u) / b;
+}
+
+constexpr std::uint32_t key_workgroup_count(std::uint32_t keyCount)
+{
+	return ceil_div(keyCount, KEYS_PER_WORKGROUP);
+}
+
+constexpr std::uint32_t histograms_length(std::uint32_t keyCount)
+{
+	return key_workgroup_count(keyCount) * BUCKETS_PER_HISTOGRAM;
+}
 
 void load_shader_sources(entt::registry& registry)
 {
 	shader_source::load(registry,
-		"engine://shaders/sort/radix_dev/build_histograms.wgsl");
+		"engine://shaders/sort/radix/build_histograms.wgsl");
 	shader_source::load(registry,
-		"engine://shaders/sort/radix_dev/scan_histograms.wgsl");
-	shader_source::load(registry,
-		"engine://shaders/sort/radix_dev/scatter_pairs.wgsl");
+		"engine://shaders/sort/radix/scatter_pairs.wgsl");
 }
 
 graphics::ComputePipelineKeyDescriptor specialize_pipeline_build_histograms(
 	std::uint32_t passIndex)
 {
 	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/sort/radix_dev/build_histograms.wgsl" };
+		.uri = "engine://shaders/sort/radix/build_histograms.wgsl" };
 
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "radix_sort_build_histograms",
-		.layout = { RadixBindGroup::LAYOUT },
+		.layout = { RadixSortBindGroup::LAYOUT },
 		.shader = shader,
 		.entryPoint = "buildHistograms",
 		.constants = {
@@ -63,38 +78,15 @@ graphics::ComputePipelineKeyDescriptor specialize_pipeline_build_histograms(
 	};
 }
 
-graphics::ComputePipelineKeyDescriptor specialize_pipeline_scan_histograms()
-{
-	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/sort/radix_dev/scan_histograms.wgsl" };
-
-	return graphics::ComputePipelineKeyDescriptor{
-		.label = "radix_sort_scan_histograms",
-		.layout = { RadixBindGroup::LAYOUT },
-		.shader = shader,
-		.entryPoint = "scanHistograms",
-		.constants = {
-			wgpu::ConstantEntry{
-				.key = "WORKGROUP_SIZE_X",
-				.value = WORKGROUP_SIZE_X
-			},
-			wgpu::ConstantEntry{
-				.key = "BITS_PER_PASS",
-				.value = BITS_PER_PASS
-			},
-		}
-	};
-}
-
 graphics::ComputePipelineKeyDescriptor specialize_pipeline_scatter_pairs(
 	std::uint32_t passIndex)
 {
 	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/sort/radix_dev/scatter_pairs.wgsl" };
+		.uri = "engine://shaders/sort/radix/scatter_pairs.wgsl" };
 
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "radix_sort_scatter_pairs",
-		.layout = { RadixBindGroup::LAYOUT },
+		.layout = { RadixSortBindGroup::LAYOUT },
 		.shader = shader,
 		.entryPoint = "scatterPairs",
 		.constants = {
@@ -123,176 +115,125 @@ graphics::ComputePipelineKeyDescriptor specialize_pipeline_scatter_pairs(
 namespace radix
 {
 
-RadixResources prepare(const graphics::Device& device,
-	graphics::PipelineCache& pipelineCache, const wgpu::Buffer& keys,
-	std::uint32_t keyCount)
+bool prepare(graphics::Device& device,
+	graphics::PipelineCache& pipelineCache, RadixSortResources& resources,
+	std::uint32_t capacity)
 {
-	std::uint32_t workgroupCount =
-		(keyCount + KEYS_PER_WORKGROUP - 1u) / KEYS_PER_WORKGROUP;
+	bool reallocated = false;
+	reallocated |= resources.keys.reserve(device, capacity);
+	reallocated |= resources.values.reserve(device, capacity);
+	reallocated |= resources.scratchKeys.reserve(device, capacity);
+	reallocated |= resources.scratchValues.reserve(device, capacity);
+	if (!reallocated)
+	{
+		return false;
+	}
 
-	const wgpu::Buffer values =
-		device.createBuffer(wgpu::BufferDescriptor{
-		.usage = wgpu::BufferUsage::Storage |
-			wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc,
-		.size = keyCount * sizeof(std::uint32_t),
-	});
+	// NOTE: graphics::UninitBuffer grows by at least 1.5x.
+	const std::uint32_t keyCapacity = resources.keys.capacity();
+	scan::prepare(device, pipelineCache, resources.histograms,
+		histograms_length(keyCapacity));
 
-	const wgpu::Buffer scratchKeys =
-		device.createBuffer(wgpu::BufferDescriptor{
-			.usage = wgpu::BufferUsage::Storage |
-				wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc,
-			.size = keyCount * sizeof(std::uint32_t),
+	// Default key count to capacity.
+	// Caller can later override it using radix::write_key_count or
+	// radix::copy_key_count functions.
+	resources.parameters.set(RadixSortParametersGpu{ .keyCount = keyCapacity });
+	resources.parameters.flush(device); // creates the buffer
+
+	// Ping-pong bind groups for passes.
+	auto createBindGroup = [&](const wgpu::Buffer& srcKeys,
+		const wgpu::Buffer& srcValues, const wgpu::Buffer& dstKeys,
+		const wgpu::Buffer& dstValues)
+	{
+		return device.createBindGroup(graphics::BindGroupDescriptor{
+			.label = type::label<RadixSortBindGroup>(),
+			.layout = *pipelineCache.load(RadixSortBindGroup::LAYOUT),
+			.entries = std::array{
+				graphics::entry::buffer(0,
+					static_cast<wgpu::Buffer>(resources.parameters)),
+				graphics::entry::buffer(1, srcKeys),
+				graphics::entry::buffer(2, srcValues),
+				graphics::entry::buffer(3, dstKeys),
+				graphics::entry::buffer(4, dstValues),
+				graphics::entry::buffer(5,
+					static_cast<wgpu::Buffer>(resources.histograms.items)),
+			},
 		});
+	};
 
-	const wgpu::Buffer scratchValues =
-		device.createBuffer(wgpu::BufferDescriptor{
-			.usage = wgpu::BufferUsage::Storage |
-				wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc,
-			.size = keyCount * sizeof(std::uint32_t),
-		});
+	const auto keys = static_cast<wgpu::Buffer>(resources.keys);
+	const auto values = static_cast<wgpu::Buffer>(resources.values);
+	const auto scratchKeys = static_cast<wgpu::Buffer>(resources.scratchKeys);
+	const auto scratchValues =
+		static_cast<wgpu::Buffer>(resources.scratchValues);
 
-	const wgpu::Buffer histograms =
-		device.createBuffer(wgpu::BufferDescriptor{
-			.usage = wgpu::BufferUsage::Storage,
-			.size = workgroupCount * HISTOGRAM_BUCKETS * sizeof(std::uint32_t)
-		});
 
-	graphics::ValueBuffer<RadixSortParametersGpu> parameters{
-		graphics::ValueBufferDescriptor{
-			.label = "radix_sort_parameters",
-			.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst
+	resources.bindGroup = RadixSortBindGroup{
+		.pingPong = {
+			createBindGroup(keys, values, scratchKeys, scratchValues),
+			createBindGroup(scratchKeys, scratchValues, keys, values),
 		}
 	};
-	parameters.set(RadixSortParametersGpu{
-		.keyCount = keyCount,
-		.workgroupCount = workgroupCount
-	});
-	parameters.flush(device); // creates the buffer
 
+	return true;
+}
 
-	wgpu::BindGroup bindGroupA = device.createBindGroup(
-		graphics::BindGroupDescriptor{
-			.label = type::label<RadixBindGroup>(),
-			.layout = *pipelineCache.load(
-				RadixBindGroup::LAYOUT),
-			.entries = std::array{
-				wgpu::BindGroupEntry{
-					.binding = 0,
-					.buffer = keys,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 1,
-					.buffer = values,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 2,
-					.buffer = scratchKeys,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 3,
-					.buffer = scratchValues,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 4,
-					.buffer = histograms,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 5,
-					.buffer = static_cast<wgpu::Buffer>(parameters),
-					.offset = 0,
-				},
-			},
-		});
+void write_key_count(const graphics::Device& device,
+	RadixSortResources& resources, std::uint32_t keyCount)
+{
+	OP_CHECK(keyCount <= resources.keys.capacity() &&
+		"Key count is larger than the capacity");
 
-	wgpu::BindGroup bindGroupB = device.createBindGroup(
-		graphics::BindGroupDescriptor{
-			.label = type::label<RadixBindGroup>(),
-			.layout = *pipelineCache.load(
-				RadixBindGroup::LAYOUT),
-			.entries = std::array{
-				wgpu::BindGroupEntry{
-					.binding = 0,
-					.buffer = scratchKeys,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 1,
-					.buffer = scratchValues,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 2,
-					.buffer = keys,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 3,
-					.buffer = values,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 4,
-					.buffer = histograms,
-					.offset = 0,
-				},
-				wgpu::BindGroupEntry{
-					.binding = 5,
-					.buffer = static_cast<wgpu::Buffer>(parameters),
-					.offset = 0,
-				},
-			},
-		});
+	resources.parameters.set(RadixSortParametersGpu{ .keyCount = keyCount });
+	resources.parameters.flush(device);
+}
 
-	return RadixResources{
-		.keys = keys,
-		.values = values,
-		.scratchKeys = scratchKeys,
-		.scratchValues = scratchValues,
-		.parameters = std::move(parameters),
-		.bindGroup = RadixBindGroup{ .bindGroups = { bindGroupA, bindGroupB } },
-		.keyCount = keyCount,
-		.workgroupCount = workgroupCount
-	};
+void copy_key_count(graphics::CommandEncoder& encoder,
+	const RadixSortResources& resources,
+	const wgpu::Buffer& source, std::uint64_t sourceOffset)
+{
+	encoder.copyBuffer(source, sourceOffset,
+		static_cast<wgpu::Buffer>(resources.parameters),
+		offsetof(RadixSortParametersGpu, keyCount), sizeof(std::uint32_t));
 }
 
 void sort(graphics::CommandEncoder& encoder,
-	graphics::PipelineCache& pipelineCache, const RadixResources& resources)
+          graphics::PipelineCache& pipelineCache, const RadixSortResources& resources,
+          std::uint32_t keyBits)
 {
+	const std::uint32_t keyWorkgroupCount =
+		key_workgroup_count(resources.keys.capacity());
+
 	graphics::ComputePass pass = encoder.beginComputePass({});
 
+	std::uint32_t passCount = (keyBits + BITS_PER_PASS - 1u) / BITS_PER_PASS;
+	// NOTE: pass count needs to be even in order that final output values
+	// end up in values and not scratchValues.
+	// TODO: we could also allow caller to specify to read
+	// from even or odd buffer
+	OP_CHECK(passCount % 2 == 0 && "Pass count must be a multiple of 2");
+
 	for (std::uint32_t passIndex = 0;
-		passIndex < (std::numeric_limits<std::uint32_t>::digits +
-			BITS_PER_PASS - 1u) / BITS_PER_PASS; ++passIndex)
+		passIndex < passCount; ++passIndex)
 	{
 		// Build histograms.
 		pass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_pipeline_build_histograms(passIndex)));
 		pass.encoder.SetBindGroup(0,
-			resources.bindGroup.bindGroups[passIndex % 2]);
+			resources.bindGroup.pingPong[passIndex % 2]);
 
-		pass.encoder.DispatchWorkgroups(
-			resources.workgroupCount);
+		pass.encoder.DispatchWorkgroups(keyWorkgroupCount);
 
-		// Scan (prefix sum) histograms.
-		pass.encoder.SetPipeline(*pipelineCache.load(
-			specialize_pipeline_scan_histograms()));
-		pass.encoder.SetBindGroup(0,
-			resources.bindGroup.bindGroups[passIndex % 2]);
+		// Hillis Steele exclusive prefix sum of histograms.
+		scan::exclusive_prefix_sum(pass, pipelineCache, resources.histograms);
 
-		pass.encoder.DispatchWorkgroups(1);
-
-		// Scatter.
+		// Scatter keys and values (pairs).
 		pass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_pipeline_scatter_pairs(passIndex)));
 		pass.encoder.SetBindGroup(0,
-			resources.bindGroup.bindGroups[passIndex % 2]);
+			resources.bindGroup.pingPong[passIndex % 2]);
 
-		pass.encoder.DispatchWorkgroups(resources.workgroupCount);
+		pass.encoder.DispatchWorkgroups(keyWorkgroupCount);
 	}
 
 	pass.encoder.End();
@@ -303,6 +244,7 @@ void sort(graphics::CommandEncoder& encoder,
 void RadixSortPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(RadixSortPlugin, RenderPlugin);
+	OP_REQUIRE_PLUGIN(RadixSortPlugin, ScanPlugin);
 }
 
 void RadixSortPlugin::build(Engine& engine)

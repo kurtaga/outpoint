@@ -20,7 +20,7 @@
 #include "graphics/ValueBuffer.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
-#include "engine/RadixSort.hpp"
+#include "engine/RadixSortPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/GaussianCloudPlugin.hpp"
@@ -232,18 +232,20 @@ void prepare_buffers(entt::registry& registry)
 		splats.reserve(device, capacity);
 
 		auto& drawArgs = registry.get_or_emplace<
-			graphics::ValueBuffer<graphics::DrawIndirectArgs>>(entity,
+			graphics::ValueBuffer<graphics::DrawIndirectArgsGpu>>(entity,
 				graphics::ValueBufferDescriptor{
 					.label = "gaussian_draw_args",
 					.usage = wgpu::BufferUsage::Storage |
 						wgpu::BufferUsage::Indirect |
 						wgpu::BufferUsage::CopySrc });
 
-		drawArgs.set(graphics::DrawIndirectArgs{ .vertexCount = 6 });
+		drawArgs.set(graphics::DrawIndirectArgsGpu{ .vertexCount = 6 });
 		drawArgs.flush(device);
 
-		radix::prepare_buffers(device,
-			registry.get_or_emplace<RadixSortResources>(entity), capacity);
+		// Follow the splats' capacity, so the bind groups that rebuild on it
+		// also pick up recreated sort buffers.
+		radix::prepare(device, registry.ctx().get<graphics::PipelineCache>(),
+			registry.get_or_emplace<RadixSortResources>(entity), splats.capacity());
 	}
 }
 
@@ -256,11 +258,9 @@ void prepare_bind_groups(entt::registry& registry)
 		registry.view<ViewBindGroupEntry,
 			graphics::ValueBuffer<GaussianSplattingParametersGpu>,
 			graphics::UninitBuffer<SplatGpu>,
-			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
+			graphics::ValueBuffer<graphics::DrawIndirectArgsGpu>,
 			RadixSortResources>().each())
 	{
-		radix::prepare_bind_groups(device, pipelineCache, sort);
-
 		const std::uint32_t capacity = splats.capacity();
 
 		if (!registry.all_of<GaussianSplatViewBindGroup>(entity))
@@ -292,8 +292,8 @@ void prepare_bind_groups(entt::registry& registry)
 					.entries = std::array{
 						graphics::entry::buffer(0,
 							static_cast<wgpu::Buffer>(splats)),
-						graphics::entry::buffer(1, static_cast<wgpu::Buffer>(
-							sort.keys)),
+						graphics::entry::buffer(1,
+							static_cast<wgpu::Buffer>(sort.keys)),
 						graphics::entry::buffer(2,
 							static_cast<wgpu::Buffer>(drawArgs)),
 					},
@@ -313,8 +313,8 @@ void prepare_bind_groups(entt::registry& registry)
 					.entries = std::array{
 						graphics::entry::buffer(0,
 							static_cast<wgpu::Buffer>(splats)),
-						graphics::entry::buffer(1, static_cast<wgpu::Buffer>(
-							sort.values)),
+						graphics::entry::buffer(1,
+							static_cast<wgpu::Buffer>(sort.values)),
 						graphics::entry::buffer(2,
 							static_cast<wgpu::Buffer>(drawArgs)),
 					},
@@ -445,7 +445,7 @@ void draw_splats(entt::registry& registry)
 		colorTargets, depthTarget] :
 		registry.view<GaussianSplattingParameters, GaussianSplatViewBindGroup,
 			SplatsBindGroup, RenderBindGroup, graphics::UninitBuffer<SplatGpu>,
-			graphics::ValueBuffer<graphics::DrawIndirectArgs>,
+			graphics::ValueBuffer<graphics::DrawIndirectArgsGpu>,
 			RadixSortResources, ViewVisibleEntities,
 			ViewColorTargets, ViewDepthTarget>().each())
 	{
@@ -501,14 +501,12 @@ void draw_splats(entt::registry& registry)
 
 		projectPass.encoder.End();
 
-		encoder.copyBuffer(static_cast<wgpu::Buffer>(drawArgs),
-			offsetof(graphics::DrawIndirectArgs, instanceCount),
-			static_cast<wgpu::Buffer>(sort.elementCount), 0,
-			sizeof(std::uint32_t));
-
 		// TODO: 16-bit depth keys in project.wgsl
 		// would turn this into 4 passes.
-		radix::sort(encoder, pipelineCache, sort, /*bitCount=*/32);
+		radix::copy_key_count(encoder, sort,
+			static_cast<wgpu::Buffer>(drawArgs),
+			offsetof(graphics::DrawIndirectArgsGpu, instanceCount));
+		radix::sort(encoder, pipelineCache, sort);
 
 		graphics::RenderPass renderPass =
 			encoder.beginRenderPass({
@@ -538,6 +536,7 @@ void draw_splats(entt::registry& registry)
 void GaussianSplattingPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(GaussianSplattingPlugin, GaussianCloudPlugin);
+	OP_REQUIRE_PLUGIN(GaussianSplattingPlugin, RadixSortPlugin);
 }
 
 void GaussianSplattingPlugin::build(Engine& engine)
@@ -547,9 +546,6 @@ void GaussianSplattingPlugin::build(Engine& engine)
 		"engine://shaders/gaussian_splatting/project.wgsl");
 	shader_source::load(mainRegistry,
 		"engine://shaders/gaussian_splatting/render.wgsl");
-
-	// RadixSort owns its own shaders.
-	radix::load_shader_sources(mainRegistry);
 
 	OP_ADD_SYSTEM(Render, Extract, extract::clear<GaussianSplattingParameters>);
 	OP_ADD_SYSTEM(Render, Extract,

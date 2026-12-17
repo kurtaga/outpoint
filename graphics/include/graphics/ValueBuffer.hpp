@@ -69,7 +69,7 @@ public:
 		currentValue_ = newValue;
 	}
 
-	bool flush(Device& device)
+	bool flush(const Device& device)
 	{
 		bool allocated = false;
 		if (!buffer_)

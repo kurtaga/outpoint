@@ -57,18 +57,20 @@ public:
 	[[nodiscard]] ComputePass beginComputePass(
 		const ComputePassDescriptor& descriptor);
 
+	// Recording methods are non-const: each one changes what finish() returns.
+
 	void copyTextureToBuffer(const wgpu::TexelCopyTextureInfo& source,
 		const wgpu::TexelCopyBufferInfo& destination,
-		const wgpu::Extent3D& copySize) const;
+		const wgpu::Extent3D& copySize);
 
 	void copyBuffer(wgpu::Buffer source, std::uint64_t sourceOffsetBytes,
 		wgpu::Buffer destination, std::uint64_t destinationOffsetBytes,
-		std::uint64_t sizeBytes) const;
+		std::uint64_t sizeBytes);
 
 	void resolveQuerySet(const wgpu::QuerySet& querySet,
 		std::uint32_t firstQuery, std::uint32_t queryCount,
 		const wgpu::Buffer& destination,
-		std::uint64_t destinationOffsetBytes = 0) const;
+		std::uint64_t destinationOffsetBytes = 0);
 
 	[[nodiscard]] wgpu::CommandBuffer finish(
 		const wgpu::CommandBufferDescriptor& descriptor);

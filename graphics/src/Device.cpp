@@ -26,7 +26,8 @@ Resource<wgpu::Buffer> Device::createBuffer(
 	return Resource{ device_.CreateBuffer(&descriptor)};
 }
 
-Resource<wgpu::Texture> Device::createTexture(const wgpu::TextureDescriptor& descriptor)
+Resource<wgpu::Texture> Device::createTexture(
+	const wgpu::TextureDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating texture '{}'",
 		std::string_view(descriptor.label));
@@ -34,7 +35,8 @@ Resource<wgpu::Texture> Device::createTexture(const wgpu::TextureDescriptor& des
 	return Resource{ device_.CreateTexture(&descriptor) };
 }
 
-wgpu::Sampler Device::createSampler(const wgpu::SamplerDescriptor& descriptor)
+wgpu::Sampler Device::createSampler(
+	const wgpu::SamplerDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating sampler '{}'",
 		std::string_view(descriptor.label));
@@ -43,7 +45,7 @@ wgpu::Sampler Device::createSampler(const wgpu::SamplerDescriptor& descriptor)
 }
 
 wgpu::ShaderModule Device::createShaderModule(
-	const ShaderModuleDescriptor& sourceDescriptor)
+	const ShaderModuleDescriptor& sourceDescriptor) const
 {
 	OP_LOG_TRACE("creating shader module '{}'", sourceDescriptor.label);
 
@@ -62,7 +64,7 @@ wgpu::ShaderModule Device::createShaderModule(
 }
 
 wgpu::BindGroupLayout Device::createBindGroupLayout(
-	const BindGroupLayoutDescriptor& descriptor)
+	const BindGroupLayoutDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating bind group layout '{}'", descriptor.label);
 
@@ -76,7 +78,7 @@ wgpu::BindGroupLayout Device::createBindGroupLayout(
 }
 
 wgpu::BindGroup Device::createBindGroup(
-	const BindGroupDescriptor& descriptor)
+	const BindGroupDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating bind group '{}'", descriptor.label);
 
@@ -91,7 +93,7 @@ wgpu::BindGroup Device::createBindGroup(
 }
 
 wgpu::PipelineLayout Device::createPipelineLayout(
-	const PipelineLayoutDescriptor& descriptor)
+	const PipelineLayoutDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating pipeline layout '{}'", descriptor.label);
 
@@ -105,7 +107,7 @@ wgpu::PipelineLayout Device::createPipelineLayout(
 }
 
 wgpu::RenderPipeline Device::createRenderPipeline(
-	const RenderPipelineDescriptor& descriptor)
+	const RenderPipelineDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating render pipeline '{}'", descriptor.label);
 
@@ -173,7 +175,7 @@ wgpu::RenderPipeline Device::createRenderPipeline(
 }
 
 wgpu::ComputePipeline Device::createComputePipeline(
-	const ComputePipelineDescriptor& descriptor)
+	const ComputePipelineDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating compute pipeline '{}'", descriptor.label);
 
@@ -192,7 +194,7 @@ wgpu::ComputePipeline Device::createComputePipeline(
 }
 
 wgpu::QuerySet Device::createQuerySet(
-	const wgpu::QuerySetDescriptor& descriptor)
+	const wgpu::QuerySetDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating query set '{}'",
 		std::string_view(descriptor.label));
@@ -207,7 +209,7 @@ CommandEncoder Device::createCommandEncoder(
 }
 
 void Device::writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
-	std::span<const std::byte> data)
+	std::span<const std::byte> data) const
 {
 	// queue_.WriteBuffer() handles staging internally:
 	// 1. allocates internal staging buffer,
@@ -222,7 +224,7 @@ void Device::writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
 	// when the write happens.
 }
 
-void Device::submit(std::span<const wgpu::CommandBuffer> commands)
+void Device::submit(std::span<const wgpu::CommandBuffer> commands) const
 {
 	queue_.Submit(commands.size(), commands.data());
 }

@@ -4,3 +4,9 @@ struct DrawIndirectArgs {
     firstVertex: u32,
     firstInstance: u32,
 }
+
+struct DispatchIndirectArgs {
+    workgroupCountX: u32,
+    workgroupCountY: u32,
+    workgroupCountZ: u32,
+}

@@ -53,14 +53,14 @@ ComputePass CommandEncoder::beginComputePass(
 void CommandEncoder::copyTextureToBuffer(
 	const wgpu::TexelCopyTextureInfo& source,
 	const wgpu::TexelCopyBufferInfo& destination,
-	const wgpu::Extent3D& copySize) const
+	const wgpu::Extent3D& copySize)
 {
 	commandEncoder_.CopyTextureToBuffer(&source, &destination, &copySize);
 }
 
 void CommandEncoder::copyBuffer(wgpu::Buffer source,
 	std::uint64_t sourceOffsetBytes, wgpu::Buffer destination,
-	std::uint64_t destinationOffsetBytes, std::uint64_t sizeBytes) const
+	std::uint64_t destinationOffsetBytes, std::uint64_t sizeBytes)
 {
 	// Out-of-bounds will raise a Wgpu validation error.
 	commandEncoder_.CopyBufferToBuffer(source, sourceOffsetBytes,
@@ -69,7 +69,7 @@ void CommandEncoder::copyBuffer(wgpu::Buffer source,
 
 void CommandEncoder::resolveQuerySet(const wgpu::QuerySet& querySet,
 	std::uint32_t firstQuery, std::uint32_t queryCount,
-	const wgpu::Buffer& destination, std::uint64_t destinationOffsetBytes) const
+	const wgpu::Buffer& destination, std::uint64_t destinationOffsetBytes)
 {
 	commandEncoder_.ResolveQuerySet(querySet, firstQuery, queryCount,
 		destination, destinationOffsetBytes);
