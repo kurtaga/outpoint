@@ -13,8 +13,8 @@ override KEYS_PER_INVOCATION: u32;
 override PASS_INDEX: u32; // set per pass
 
 // Derived (calculated).
-override WORKGROUP_INVOCATIONS = WORKGROUP_SIZE_X * WORKGROUP_SIZE_Y;
-override KEYS_PER_WORKGROUP = WORKGROUP_INVOCATIONS * KEYS_PER_INVOCATION;
+override WORKGROUP_INVOCATIONS: u32 = WORKGROUP_SIZE_X * WORKGROUP_SIZE_Y;
+override KEYS_PER_WORKGROUP: u32 = WORKGROUP_INVOCATIONS * KEYS_PER_INVOCATION;
 override BUCKETS_PER_HISTOGRAM: u32 = 1u << BITS_PER_PASS; // power of 2
 
 // Use workgroup memory for this workgroup's histogram as workgroup atomics
@@ -26,20 +26,21 @@ override BUCKETS_PER_HISTOGRAM: u32 = 1u << BITS_PER_PASS; // power of 2
 var<workgroup> workgroupHistogram: array<atomic<u32>, BUCKETS_PER_HISTOGRAM>;
 
 @compute @workgroup_size(WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, 1)
-fn buildHistograms(@builtin(workgroup_id) wid: vec3<u32>,
+fn buildHistograms(@builtin(workgroup_id) workgroupId: vec3<u32>,
     @builtin(num_workgroups) workgroupCount: vec3<u32>,
-    @builtin(local_invocation_index) lidx: u32) {
-    let firstKeyIdx: u32 = wid.x * KEYS_PER_WORKGROUP;
+    @builtin(local_invocation_index) invocationIndex: u32) {
+    let firstKeyIndex: u32 = workgroupId.x * KEYS_PER_WORKGROUP;
 
     // Workgroup early exit.
-    if (firstKeyIdx >= parameters.keyCount) {
+    if (firstKeyIndex >= parameters.keyCount) {
         // Buckets are interleaved wg1A, wg2A, ... wgnA.
         // This is why early exited workgroups need to write 0.
         // Otherwise there would be stale data, and the scan would
         // compute wrong prefix sums for current key count.
-        for (var bucketIdx: u32 = lidx; bucketIdx < BUCKETS_PER_HISTOGRAM;
-            bucketIdx += WORKGROUP_INVOCATIONS) {
-            histograms[bucketIdx * workgroupCount.x + wid.x] = 0u;
+        for (var bucketIndex: u32 = invocationIndex;
+            bucketIndex < BUCKETS_PER_HISTOGRAM;
+            bucketIndex += WORKGROUP_INVOCATIONS) {
+            histograms[bucketIndex * workgroupCount.x + workgroupId.x] = 0u;
         }
 
         return;
@@ -48,13 +49,15 @@ fn buildHistograms(@builtin(workgroup_id) wid: vec3<u32>,
     // Build this workgroup's histogram.
     // Each invocation (thread) has multiple rounds (works on multiple keys),
     // to reduce the number of total workgroups.
-    for (var roundIdx = 0u; roundIdx < KEYS_PER_INVOCATION; roundIdx++) {
-        let keyIdx: u32 = firstKeyIdx + roundIdx * WORKGROUP_INVOCATIONS + lidx;
-        if (keyIdx < parameters.keyCount) {
-            let key: u32 = srcKeys[keyIdx];
+    for (var roundIndex: u32 = 0u;
+        roundIndex < KEYS_PER_INVOCATION; roundIndex++) {
+        let keyIndex: u32 = firstKeyIndex +
+            roundIndex * WORKGROUP_INVOCATIONS + invocationIndex;
+        if (keyIndex < parameters.keyCount) {
+            let key: u32 = srcKeys[keyIndex];
 
             let keyShifted: u32 = key >> (PASS_INDEX * BITS_PER_PASS);
-            let bucketMask = BUCKETS_PER_HISTOGRAM - 1u;
+            let bucketMask: u32 = BUCKETS_PER_HISTOGRAM - 1u;
             let bucket: u32 = keyShifted & bucketMask;
             atomicAdd(&workgroupHistogram[bucket], 1u);
         }
@@ -64,13 +67,14 @@ fn buildHistograms(@builtin(workgroup_id) wid: vec3<u32>,
     workgroupBarrier();
 
     // Copy this workgroup's histogram to storage.
-    for (var bucketIdx: u32 = lidx; bucketIdx < BUCKETS_PER_HISTOGRAM;
-        bucketIdx += WORKGROUP_INVOCATIONS)
+    for (var bucketIndex: u32 = invocationIndex;
+        bucketIndex < BUCKETS_PER_HISTOGRAM;
+        bucketIndex += WORKGROUP_INVOCATIONS)
     {
         // Copy this workgroup's histogram to storage in bucket-major order.
         // First bucket A of all workgroups (wg1_A, wg2_A, ...),
         // then bucket B (wg1_B, wg2_B, ...), and so on...
-        histograms[bucketIdx * workgroupCount.x + wid.x] =
-            atomicLoad(&workgroupHistogram[bucketIdx]);
+        histograms[bucketIndex * workgroupCount.x + workgroupId.x] =
+            atomicLoad(&workgroupHistogram[bucketIndex]);
     }
 }

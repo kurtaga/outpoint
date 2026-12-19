@@ -223,14 +223,15 @@ engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
 // The glTF attribute name for one spherical harmonic coefficient
 // (e.g. "KHR_gaussian_splatting:SH_DEGREE_2_COEF_4").
 std::string spherical_harmonics_attribute(std::uint32_t degree,
-	std::uint32_t coefficient)
+	std::uint32_t coefficientIndex)
 {
 	return std::format("KHR_gaussian_splatting:SH_DEGREE_{}_COEF_{}",
-		degree, coefficient);
+		degree, coefficientIndex);
 }
 
 
-// TODO: there is a bug in cesium-native itself in how it decodes SPZ harmonics.
+// TODO: there is a bug in cesium-native itself in how it decodes SPZ
+// spherical harmonics.
 std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive,
 	const std::int64_t count)
@@ -247,7 +248,7 @@ std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 
 	if (degree == 0)
 	{
-		// cesium-native already decodes 0-degree coefficient into color
+		// cesium-native already decodes degree 0 coefficient into color
 		// (see load_gaussians)-
 		// No higher degree spherical harmonics to load.
 		return std::nullopt;
@@ -256,23 +257,23 @@ std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 	std::vector<CesiumGltf::AccessorView<glm::vec3>> coefficientViews;
 	for (std::uint32_t d = 1; d <= degree; d++)
 	{
-		for (std::uint32_t coefficient = 0;
-			coefficient < engine::spherical_harmonics::coefficient_count(d);
-			coefficient++)
+		for (std::uint32_t coefficientIndex = 0;
+			coefficientIndex <
+				engine::spherical_harmonics::coefficient_count_in_degree(d);
+			coefficientIndex++)
 		{
 			coefficientViews.push_back(accessor_view<glm::vec3>(
 				model, primitive,
-				spherical_harmonics_attribute(d, coefficient)));
+				spherical_harmonics_attribute(d, coefficientIndex)));
 		}
 	}
 
 	engine::SphericalHarmonics sphericalHarmonics;
 	sphericalHarmonics.degree = degree;
 
-	sphericalHarmonics.packedDirectionalCoefficients.reserve(
+	sphericalHarmonics.packedCoefficients.reserve(
 		static_cast<std::size_t>(count) * 2 *
-		engine::spherical_harmonics::cumulative_directional_coefficient_count(
-			degree));
+		engine::spherical_harmonics::coefficient_count(degree));
 	for (std::int64_t i = 0; i < count; i++)
 	{
 		for (const CesiumGltf::AccessorView<glm::vec3>& coefficientView :
@@ -286,10 +287,10 @@ std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 				: std::nullopt;
 			const glm::vec3 coefficientValue = coefficient.value();
 
-			sphericalHarmonics.packedDirectionalCoefficients.push_back(
+			sphericalHarmonics.packedCoefficients.push_back(
 				glm::packHalf2x16(glm::vec2(coefficientValue.x,
 					coefficientValue.y)));
-			sphericalHarmonics.packedDirectionalCoefficients.push_back(
+			sphericalHarmonics.packedCoefficients.push_back(
 				glm::packHalf2x16(glm::vec2(coefficientValue.z, 0.0f)));
 		}
 	}

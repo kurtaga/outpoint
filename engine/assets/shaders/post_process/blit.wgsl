@@ -9,7 +9,7 @@ struct VertexOutput {
 
 @vertex
 fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
-    let position = fullscreen_vertex_position(vertexIndex);
+    let position: vec4f = fullscreen_vertex_position(vertexIndex);
 
     var out: VertexOutput;
     out.position = position;

@@ -16,8 +16,8 @@ struct VertexOutput {
 
 @vertex
 fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
-    let point = points[vertexIndex / QUAD_VERTEX_COUNT];
-    let corner = QUAD_VERTICES[vertexIndex % QUAD_VERTEX_COUNT];
+    let point: Point = points[vertexIndex / QUAD_VERTEX_COUNT];
+    let corner: vec2f = QUAD_VERTICES[vertexIndex % QUAD_VERTEX_COUNT];
 
     var out: VertexOutput;
     out.position = point_clip_position(view, object, parameters,

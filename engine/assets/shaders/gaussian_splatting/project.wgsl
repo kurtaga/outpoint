@@ -1,6 +1,5 @@
 #include "engine://shaders/common/view.wgsl"
 #include "engine://shaders/common/object.wgsl"
-#include "engine://shaders/common/indirect_args.wgsl"
 #include "engine://shaders/common/utils.wgsl"
 #include "engine://shaders/gaussian_splatting/splat.wgsl"
 #if defined HAS_SPHERICAL_HARMONICS
@@ -8,51 +7,40 @@
 #endif
 
 struct GaussianSplattingParameters {
-    // Global multiplier on each gaussian's scale; 1.0 = original size.
     splatScale: f32,
 }
 
 struct Gaussian {
     position: vec3f,
-    packedColor: u32, // opacity in alpha
+    packedColor: u32, // opacity in alpha channel
     scale: vec3f,
     _pad0: f32,
     rotation: vec4f, // quaternion (x, y, z, w), matching glm's default layout
 }
 
+// Tunable.
 override WORKGROUP_SIZE_X: u32;
-override SPLAT_CUTOFF: f32 = 3.0;
-override SPLAT_FALLOFF: f32 = 0.5 * SPLAT_CUTOFF * SPLAT_CUTOFF;
-// Max projected std-dev in pixels. Caps how large a splat can grow as its
-// covariance blows up near z = 0, so close/grazing splats can't smear across
-// the screen. Lower = more aggressive clamp.
-override MAX_SPLAT_PIXEL_SIZE: f32 = 1024.0;
-// EWA low-pass added to the covariance diagonal so sub-pixel splats don't
-// vanish/flicker.
-override SPLAT_DILATION: f32 = 0.3;
-#if defined HAS_SPHERICAL_HARMONICS
-// Degree evaluated: the asset's own, clamped by the parameters.
-override SPHERICAL_HARMONICS_DEGREE: u32 = 0;
-// Degree the buffer is packed with (the asset's own), sets the stride.
-override SPHERICAL_HARMONICS_STORED_DEGREE: u32 = 0;
-#endif
+override SPLAT_CUTOFF_SIGMAS: f32;
+override SPLAT_MAX_SIGMA_PIXELS: f32;
+override SPLAT_DILATION: f32;
 
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> parameters: GaussianSplattingParameters;
 @group(1) @binding(0) var<storage> object: Object;
 @group(2) @binding(0) var<storage, read> gaussians: array<Gaussian>;
 #if defined HAS_SPHERICAL_HARMONICS
-@group(2) @binding(1) var<storage, read> sphericalHarmonics: array<u32>;
+@group(2) @binding(1) var<storage, read>
+packedSphericalHarmonicsCoefficients: array<vec2u>;
 #endif
 @group(3) @binding(0) var<storage, read_write> splats: array<Splat>;
-@group(3) @binding(1) var<storage, read_write> depthKeys: array<u32>;
-@group(3) @binding(2) var<storage, read_write> drawArgs : DrawIndirectArgs;
+@group(3) @binding(1) var<storage, read_write> splatCount: atomic<u32>;
+@group(3) @binding(2) var<storage, read_write> viewDepthKeys: array<u32>;
 
-fn quaternion_to_mat3x3f(q: vec4f) -> mat3x3f {
-    let x = q.x;
-    let y = q.y;
-    let z = q.z;
-    let w = q.w;
+fn rotation_matrix(quaternion: vec4f) -> mat3x3f {
+    let x: f32 = quaternion.x;
+    let y: f32 = quaternion.y;
+    let z: f32 = quaternion.z;
+    let w: f32 = quaternion.w;
 
     return mat3x3f(
         1 - 2 * (y * y + z * z),
@@ -69,145 +57,147 @@ fn quaternion_to_mat3x3f(q: vec4f) -> mat3x3f {
     );
 }
 
-fn scale_to_mat3x3f(s: vec3f) -> mat3x3f {
+fn scale_matrix(scale: vec3f) -> mat3x3f {
     return mat3x3f(
-        s.x, 0, 0,
-        0, s.y, 0,
-        0, 0, s.z,
+        scale.x, 0, 0,
+        0, scale.y, 0,
+        0, 0, scale.z,
     );
 }
 
-fn jacobian_mat3x3f(viewPosition: vec3f, focalLength: vec2f) -> mat3x3f {
-    let x = viewPosition.x;
-    let y = viewPosition.y;
-    let z = viewPosition.z;
+fn projection_jacobian_matrix(viewPosition: vec3f,
+    focalLengthPixels: vec2f) -> mat3x3f {
+    let x: f32 = viewPosition.x;
+    let y: f32 = viewPosition.y;
+    let z: f32 = viewPosition.z;
+    let fx: f32 = focalLengthPixels.x;
+    let fy: f32 = focalLengthPixels.y;
 
     return mat3x3f(
-      focalLength.x / -z, 0.0, 0.0,
-      0.0, focalLength.y / -z, 0.0,
-      focalLength.x * x / (z * z), focalLength.y * y / (z * z), 0.0,
+        fx / -z, 0.0, 0.0,
+        0.0, fy / -z, 0.0,
+        fx * x / (z * z), fy * y / (z * z), 0.0,
     );
 }
 
 @compute @workgroup_size(WORKGROUP_SIZE_X, 1, 1)
-fn compute(@builtin(global_invocation_id) id : vec3u) {
-    let index = id.x;
-    if (index >= arrayLength(&gaussians))
+fn project(@builtin(global_invocation_id) globalInvocationId: vec3u) {
+    let gaussianIndex: u32 = globalInvocationId.x;
+    if (gaussianIndex >= arrayLength(&gaussians))
     {
         return;
     }
 
-    let gaussian = gaussians[index];
+    let gaussian: Gaussian = gaussians[gaussianIndex];
 
-    // Rebase the gaussian center into camera-relative world space (world axes,
-    // origin at the camera) so the rotation-only worldToViewLinear can carry
-    // it into view space. Mirrors the point cloud kernel.
-    let worldPosition =
+    let eyeRelativePosition: vec3f =
         (object.localToWorldLinear * vec4f(gaussian.position, 1.0)).xyz +
         high_low_vec3_subtract(object.translation, view.translation);
-    let viewPosition =
-        (view.worldToViewLinear * vec4f(worldPosition, 1.0)).xyz;
+    let viewPosition: vec3f =
+        (view.worldToViewLinear * vec4f(eyeRelativePosition, 1.0)).xyz;
 
-    let depth = -viewPosition.z;
+    let viewDepth: f32 = -viewPosition.z;
 
-    // Cull first: culled splats consume no draw slot and skip the covariance
-    // work below. Near plane only (no far plane; reversed-Z, infinite far).
-    if (depth < view.nearPlane)
+    // Near plane cull.
+    if (viewDepth < view.nearPlane)
     {
         return;
     }
 
-    // Off-screen (side-plane) cull: discard splats whose center falls outside
-    // the frustum sides, with 20% slack so a large splat straddling the edge
-    // still projects. clip.w scales with depth, so the bound widens correctly
-    // with distance. Without this, far off-axis splats survive and smear.
-    let clipPosition = view.viewToClip * vec4f(viewPosition, 1.0);
-    let clipBound = 1.2 * clipPosition.w;
-    if (clipPosition.x < -clipBound || clipPosition.x > clipBound ||
-        clipPosition.y < -clipBound || clipPosition.y > clipBound)
-    {
-        return;
-    }
+    let worldToViewLinear: mat3x3f = to_mat3x3(view.worldToViewLinear);
+    let localToWorldLinear: mat3x3f = to_mat3x3(object.localToWorldLinear);
 
-    // Linear local->view transform for the covariance (rotation + scale only;
-    // translation does not affect covariance). Both matrices are translation-
-    // free, so their upper-left 3x3 parts compose the frame.
-    let worldToView = mat3x3f(view.worldToViewLinear[0].xyz,
-        view.worldToViewLinear[1].xyz, view.worldToViewLinear[2].xyz);
-    let localToWorld = mat3x3f(object.localToWorldLinear[0].xyz,
-        object.localToWorldLinear[1].xyz,
-        object.localToWorldLinear[2].xyz);
+    let V: mat3x3f = worldToViewLinear * localToWorldLinear;
+    let R: mat3x3f = rotation_matrix(normalize(gaussian.rotation));
+    let S: mat3x3f = scale_matrix(gaussian.scale * parameters.splatScale);
+    let J: mat3x3f =
+        projection_jacobian_matrix(viewPosition, view.focalLengthPixels);
 
-    let V = worldToView * localToWorld;
-    let R = quaternion_to_mat3x3f(normalize(gaussian.rotation));
-    let S = scale_to_mat3x3f(gaussian.scale * parameters.splatScale);
-    let J = jacobian_mat3x3f(viewPosition, view.focalLengthPixels);
+    let T: mat3x3f = J * V * R * S;
+    let C: mat3x3f = T * transpose(T); // covariance matrix
 
-    let T = J * V * R * S;
-    let C = T * transpose(T);
+    // "a" is X variance, d is Y variance, b is the covariance.
+    // Dilation adds a fixed variance, enlarging tiny splats so they cover
+    // at least a pixel and don't flicker (taken from EWA low-pass filter).
+    // 3DGS sets 0.3 empirically and its optimized Gaussian clouds need this.
+    // TODO: Gaussian clouds from other optimizers may need a different value.
+    let a: f32 = C[0][0] + SPLAT_DILATION;
+    let b: f32 = C[0][1];
+    let d: f32 = C[1][1] + SPLAT_DILATION;
 
-    // Low-pass dilation, convolve with the pixel reconstruction filter (EWA
-    // antialiasing) so sub-pixel splats don't vanish/flicker.
-    let a = C[0][0] + SPLAT_DILATION;
-    let b = C[0][1];
-    let d = C[1][1] + SPLAT_DILATION;
+    let meanVariance: f32 = (a + d) / 2.0;
+    let halfVarianceDifference: f32 = length(vec2f((a - d) / 2.0, b));
+    // Eigenvalues of C.
+    // Lambda is variance.
+    let lambda1: f32 = meanVariance + halfVarianceDifference; // major
+    let lambda2: f32 = max(meanVariance - halfVarianceDifference, 0.1); // minor
 
-    let mid = (a + d) / 2.0;
-    let radius = length(vec2f((a - d) / 2.0, b));
-    let lambda1 = mid + radius;
-    let lambda2 = max(mid - radius, 0.1);
-
-    // The covariance is in pixels (the Jacobian carries focalLengthPixels), so
-    // the axes are pixel-space; scale to NDC here so the draw shader can add
-    // them straight onto the NDC mean. 1 px = 2 / viewport in NDC.
-    let toNdc = vec2f(2.0 / f32(view.width), 2.0 / f32(view.height));
-
-    // Clamp the projected pixel std-dev: MAX_SPLAT_PIXEL_SIZE is the tunable
-    // cap, the viewport min is a hard "never exceed the screen" safety.
-    let vmin = min(MAX_SPLAT_PIXEL_SIZE,
+    let maxSigmaPixels: f32 = min(SPLAT_MAX_SIGMA_PIXELS,
         min(f32(view.width), f32(view.height)));
-    let sigma1 = min(sqrt(lambda1), vmin);
-    let sigma2 = min(sqrt(lambda2), vmin);
+    // Sigma is standard deviation.
+    let sigma1: f32 = min(sqrt(lambda1), maxSigmaPixels);
+    let sigma2: f32 = min(sqrt(lambda2), maxSigmaPixels);
 
-    // Major axis direction, the eigenvector of lambda1. For round splats
-    // (a ~ d, b ~ 0) it is the difference of nearly equal numbers, so any
-    // direction will do: fall back to x rather than normalize a zero vector.
-    // The minor axis is its perpendicular, not computed separately: on
-    // macOS, Chrome compiles shaders with fast math, which may evaluate the
-    // two near-cancelling expressions differently, skewing the quad and
-    // cutting the gaussian off with a hard edge.
-    let major = vec2f(b, lambda1 - a);
-    let majorLengthSquared = dot(major, major);
-    let majorDirection = select(vec2f(1.0, 0.0),
-        major * inverseSqrt(max(majorLengthSquared, 1e-30)),
-        majorLengthSquared > 1e-12 * mid * mid);
-    let minorDirection = vec2f(majorDirection.y, -majorDirection.x);
+    // Closed-form eigenvector of a 2x2 matrix, taken from:
+    // https://people.math.harvard.edu/~knill/teaching/math21b2004/exhibits/2dmatrices/index.html
+    var eigenvector1: vec2f;
+    if (abs(b) > 1e-6 * meanVariance)
+    {
+        eigenvector1 = normalize(vec2f(b, lambda1 - a));
+    }
+    else if (a >= d)
+    {
+        eigenvector1 = vec2f(1.0, 0.0);
+    }
+    else
+    {
+        eigenvector1 = vec2f(0.0, 1.0);
+    }
+    // Eigenvectors of a symmetric matrix are perpendicular.
+    let eigenvector2: vec2f = vec2f(eigenvector1.y, -eigenvector1.x);
 
-    let v1 = majorDirection * SPLAT_CUTOFF * sigma1 * toNdc;
-    let v2 = minorDirection * SPLAT_CUTOFF * sigma2 * toNdc;
+    let ndcPerPixel: vec2f =
+        vec2f(2.0 / f32(view.width), 2.0 / f32(view.height));
 
-    let mean = clipPosition.xy / clipPosition.w;
-    let clipDepth = clipPosition.z / clipPosition.w;
+    let axis1: vec2f =
+        eigenvector1 * SPLAT_CUTOFF_SIGMAS * sigma1 * ndcPerPixel;
+    let axis2: vec2f =
+        eigenvector2 * SPLAT_CUTOFF_SIGMAS * sigma2 * ndcPerPixel;
 
-    let packedColor = unpack4x8unorm(gaussian.packedColor);
-    var rgb = packedColor.rgb;
+    let clipPosition: vec4f = view.viewToClip * vec4f(viewPosition, 1.0);
+    let ndcPosition: vec3f = clipPosition.xyz / clipPosition.w;
+    let mean: vec2f = ndcPosition.xy;
+
+    // Off-screen cull, taken from:
+    // https://github.com/playcanvas/engine/blob/02f355152a79ec95c50d1f9e6c80790df963746d/src/scene/shader-lib/wgsl/chunks/gsplat/compute-gsplat-common.js#L242-L264
+    let radius: vec2f = sqrt(axis1 * axis1 + axis2 * axis2);
+    if (any(abs(mean) - radius > vec2f(1.0)))
+    {
+        return;
+    }
+
+    let baseColor: vec4f = unpack4x8unorm(gaussian.packedColor);
+    var rgb: vec3f = baseColor.rgb;
 #if defined HAS_SPHERICAL_HARMONICS
-    // worldPosition is already relative to camera in world space.
-    // We transpose localToWorld to get worldToLocal.
-    let worldToLocal = transpose(localToWorld);
-    let direction = normalize(worldToLocal * worldPosition);
-    rgb = apply_directional_spherical_harmonics(index, direction, rgb);
+    // "eyeRelativePosition" is already relative to camera in world space.
+    // We transpose localToWorldLinear to get worldToLocalLinear.
+    let worldToLocalLinear: mat3x3f = transpose(localToWorldLinear);
+    let direction: vec3f = normalize(worldToLocalLinear * eyeRelativePosition);
+    rgb = apply_spherical_harmonics(gaussianIndex, direction, rgb);
 #endif
-    let color = vec4f(rgb, packedColor.a);
+    let color: vec4f = vec4f(rgb, baseColor.a);
 
-    // Only survivors reach here, so the atomic compacts to a dense draw range.
-    let slot = atomicAdd(&drawArgs.instanceCount, 1u);
-    splats[slot] = Splat(
+    // Only survivor splats reach here.
+    let splatIndex: u32 = atomicAdd(&splatCount, 1u);
+    splats[splatIndex] = Splat(
         pack2x16float(mean),
-        pack2x16float(v1),
-        pack2x16float(v2),
+        pack2x16float(axis1),
+        pack2x16float(axis2),
         pack4x8unorm(color),
-        clipDepth
+        ndcPosition.z
     );
-    depthKeys[slot] = ~bitcast<u32>(depth);
+
+    // NOTE: flip the bits, so that ascending sort results in
+    // far to near ordering.
+    viewDepthKeys[splatIndex] = ~bitcast<u32>(viewDepth);
 }

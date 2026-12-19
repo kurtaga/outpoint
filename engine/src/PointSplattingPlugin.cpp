@@ -51,7 +51,7 @@ struct PointSplattingViewBindGroup
 	operator wgpu::BindGroup() const { return bindGroup; }
 };
 
-void prepare_parameters(entt::registry& registry)
+void prepare_parameters_buffers(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
 
@@ -228,7 +228,7 @@ void PointSplattingPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Render, Extract, extract::clear<PointSplattingParameters>);
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<PointSplattingParameters>);
 
-	OP_ADD_SYSTEM(Render, Prepare, prepare_parameters);
+	OP_ADD_SYSTEM(Render, Prepare, prepare_parameters_buffers);
 	OP_ADD_SYSTEM(Render, Prepare, prepare_bind_groups);
 
 	OP_ADD_SYSTEM(Render, Draw, draw);

@@ -21,26 +21,26 @@ struct VertexOutput {
 
 @vertex
 fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
-    let point = points[vertexIndex / QUAD_VERTEX_COUNT];
-    let corner = QUAD_VERTICES[vertexIndex % QUAD_VERTEX_COUNT];
+    let point: Point = points[vertexIndex / QUAD_VERTEX_COUNT];
+    let corner: vec2f = QUAD_VERTICES[vertexIndex % QUAD_VERTEX_COUNT];
 
-    let positionRelativeToEye =
+    let eyeRelativePosition: vec3f =
         (object.localToWorldLinear * vec4f(point.position, 1.0)).xyz +
         high_low_vec3_subtract(object.translation, view.translation);
 
     // As position is relative to eye, we do not need translation,
     // only linear part of view matrix to get the position to view space.
-    let positionViewSpace = (view.worldToViewLinear *
-        vec4f(positionRelativeToEye, 1.0)).xyz;
+    let viewPosition: vec3f = (view.worldToViewLinear *
+        vec4f(eyeRelativePosition, 1.0)).xyz;
 
-    let halfSide = max(parameters.minSize,
-        length(positionViewSpace) * parameters.distanceSizeGrowthFactor);
+    let halfSide: f32 = max(parameters.minSize,
+        length(viewPosition) * parameters.distanceSizeGrowthFactor);
 
     var out: VertexOutput;
     // Position in clip space.
     out.position = view.viewToClip *
-        vec4f(positionViewSpace.xy +
-            corner * halfSide, positionViewSpace.z, 1.0);
+        vec4f(viewPosition.xy +
+            corner * halfSide, viewPosition.z, 1.0);
     out.color = unpack4x8unorm(point.packedColor);
 
     return out;

@@ -16,8 +16,8 @@ struct VertexOutput {
 
 @vertex
 fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
-    let point = points[vertexIndex / QUAD_VERTEX_COUNT];
-    let corner = QUAD_VERTICES[vertexIndex % QUAD_VERTEX_COUNT];
+    let point: Point = points[vertexIndex / QUAD_VERTEX_COUNT];
+    let corner: vec2f = QUAD_VERTICES[vertexIndex % QUAD_VERTEX_COUNT];
 
     var out: VertexOutput;
     out.position = point_clip_position(view, object, parameters,
@@ -32,10 +32,10 @@ fn vertex(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
 fn fragment(in: VertexOutput) -> @location(0) vec4f {
     discard_outside_disk(in.corner);
 
-    let pixel = vec2i(floor(in.position.xy));
-    let nearestLinearDepth = linearize_reversed_z_depth(
+    let pixel: vec2i = vec2i(floor(in.position.xy));
+    let nearestLinearDepth: f32 = linearize_reversed_z_depth(
         textureLoad(depthTexture, pixel, 0), view.nearPlane);
-    let fragmentLinearDepth =
+    let fragmentLinearDepth: f32 =
         linearize_reversed_z_depth(in.position.z, view.nearPlane);
 
     // Only points within the depth threshold count as the same surface.
@@ -44,7 +44,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4f {
         discard;
     }
 
-    let weight = disk_weight(in.corner, parameters.falloff);
+    let weight: f32 = disk_weight(in.corner, parameters.falloff);
 
     return vec4f(in.color.rgb * weight, weight);
 }

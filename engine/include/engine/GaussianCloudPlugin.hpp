@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <array>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -19,7 +18,7 @@ struct GaussianGpu
 {
 	glm::vec3 position;
 	// The view-independent (packed) color, opacity in its alpha.
-	// This is the 0th degree ("DC") spherical-harmonics term.
+	// This is the degree 0 ("DC") spherical harmonics term.
 	// "DC" stands for direct current, term borrowed from signal processing.
 	// It just implies the non-varying component of a signal.
 	// TODO: understand better:
@@ -51,10 +50,10 @@ struct SphericalHarmonics
 	// It's fixed once at training time, so it's a property of the
 	// whole Gaussian cloud rather than the individual gaussian.
 	std::uint32_t degree = 0;
-	// NOTE: directional coefficients only.
-	// 0-degree (non-directional) coefficient is already
-	// evaluated in the GaussianGpu::packedColor.
-	std::vector<std::uint32_t> packedDirectionalCoefficients;
+	// NOTE: "packedCoefficients" holds only directional coefficients.
+	// Non-directional degree 0 is already evaluated into
+	// the GaussianGpu "packedColor" field.
+	std::vector<std::uint32_t> packedCoefficients;
 };
 
 struct SphericalHarmonicsBuffer
@@ -73,21 +72,16 @@ struct GaussianCloud
 namespace spherical_harmonics
 {
 
-// Count of coefficients for a certain degree.
-constexpr std::uint32_t coefficient_count(std::uint32_t degree)
+// Count of coefficients in a single degree.
+constexpr std::uint32_t coefficient_count_in_degree(std::uint32_t degree)
 {
 	return 2u * degree + 1u;
 }
 
-// Count of directional (higher than the non-directional 0-degree)
-// coefficients up to a degree.
-constexpr std::uint32_t cumulative_directional_coefficient_count(
-	std::uint32_t degree)
+// Count of coefficients of degrees 1 up to a degree (see SphericalHarmonics).
+constexpr std::uint32_t coefficient_count(std::uint32_t degree)
 {
-	constexpr std::array<std::uint32_t, 4> coefficientCount{
-		0u, 3u, 8u, 15u };
-
-	return coefficientCount[degree];
+	return (degree + 1u) * (degree + 1u) - 1u;
 }
 
 } // namespace spherical_harmonics

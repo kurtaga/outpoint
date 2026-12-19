@@ -36,16 +36,17 @@ void load_shader_sources(entt::registry& registry)
 		"engine://shaders/scan/exclusive_prefix_sum.wgsl");
 }
 
-graphics::ComputePipelineKeyDescriptor specialize_pipeline_scan_items()
+graphics::ComputePipelineKeyDescriptor
+specialize_pipeline_exclusive_prefix_sum()
 {
 	const graphics::ShaderModuleKey shader{
 		.uri = "engine://shaders/scan/exclusive_prefix_sum.wgsl" };
 
 	return graphics::ComputePipelineKeyDescriptor{
-		.label = "scan_items",
+		.label = "scan_exclusive_prefix_sum",
 		.layout = { ScanBindGroup::LAYOUT },
 		.shader = shader,
-		.entryPoint = "scanItems",
+		.entryPoint = "exclusivePrefixSum",
 		.constants = {
 			wgpu::ConstantEntry{
 				.key = "WORKGROUP_SIZE_X",
@@ -145,7 +146,7 @@ void exclusive_prefix_sum(graphics::ComputePass& pass,
 		"Too many first level workgroups for a single second level workgroup");
 
 	pass.encoder.SetPipeline(*pipelineCache.load(
-		specialize_pipeline_scan_items()));
+		specialize_pipeline_exclusive_prefix_sum()));
 	pass.encoder.SetBindGroup(0, resources.bindGroup.levels[0]);
 
 	pass.encoder.DispatchWorkgroups(workgroupCount);

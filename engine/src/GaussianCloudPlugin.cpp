@@ -20,10 +20,10 @@ void upload_spherical_harmonics(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
 
-	for (auto [entity, harmonics] :
+	for (auto [entity, sphericalHarmonics] :
 		registry.view<SphericalHarmonics>().each())
 	{
-		if (harmonics.packedDirectionalCoefficients.empty())
+		if (sphericalHarmonics.packedCoefficients.empty())
 		{
 			continue;
 		}
@@ -31,15 +31,15 @@ void upload_spherical_harmonics(entt::registry& registry)
 		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
 			.label = "spherical_harmonics",
 			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
-			.size = harmonics.packedDirectionalCoefficients.size() *
+			.size = sphericalHarmonics.packedCoefficients.size() *
 				sizeof(std::uint32_t),
 		});
 
 		device.writeBuffer(buffer, 0, std::as_bytes(
-			std::span{ harmonics.packedDirectionalCoefficients }));
+			std::span{ sphericalHarmonics.packedCoefficients }));
 
 		registry.emplace_or_replace<SphericalHarmonicsBuffer>(entity,
-			std::move(buffer), harmonics.degree);
+			std::move(buffer), sphericalHarmonics.degree);
 	}
 
 	registry.clear<SphericalHarmonics>();
