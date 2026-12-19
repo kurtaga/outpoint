@@ -34,7 +34,7 @@ namespace engine
 namespace // anonymous
 {
 
-constexpr std::uint32_t PROJECT_WORKGROUP_SIZE = 256;
+constexpr std::uint32_t PROJECT_WORKGROUP_SIZE_X = 256u;
 constexpr float SPLAT_MAX_SIGMA_PIXELS = 1024.0f;
 constexpr float SPLAT_DILATION = 0.3f;
 
@@ -84,8 +84,8 @@ struct GaussianCloudBindGroup
 		},
 	};
 
-	wgpu::Buffer gaussians;
-	wgpu::Buffer sphericalHarmonics;
+	graphics::ResourceId gaussiansId;
+	graphics::ResourceId sphericalHarmonicsId;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -118,9 +118,9 @@ struct GaussianSplattingProjectBindGroup
 		},
 	};
 
-	wgpu::Buffer splats;
-	wgpu::Buffer splatCount;
-	wgpu::Buffer keys;
+	graphics::ResourceId splatsId;
+	graphics::ResourceId splatCountId;
+	graphics::ResourceId keysId;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -137,8 +137,8 @@ struct GaussianSplattingWriteIndirectArgsBindGroup
 		},
 	};
 
-	wgpu::Buffer splatCount;
-	wgpu::Buffer drawArgs;
+	graphics::ResourceId splatCountId;
+	graphics::ResourceId drawArgsId;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -156,8 +156,8 @@ struct GaussianSplattingRenderBindGroup
 		},
 	};
 
-	wgpu::Buffer splats;
-	wgpu::Buffer values;
+	graphics::ResourceId splatsId;
+	graphics::ResourceId valuesId;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -294,12 +294,12 @@ void prepare_bind_groups(entt::registry& registry)
 		const auto* projectBindGroup =
 			registry.try_get<GaussianSplattingProjectBindGroup>(entity);
 		if (!projectBindGroup ||
-			projectBindGroup->splats.Get() != splatsBuffer.Get() ||
-			projectBindGroup->splatCount.Get() != splatCountBuffer.Get() ||
-			projectBindGroup->keys.Get() != keysBuffer.Get())
+			projectBindGroup->splatsId != splats.id() ||
+			projectBindGroup->splatCountId != splatCount.id() ||
+			projectBindGroup->keysId != sort.keys.id())
 		{
 			registry.emplace_or_replace<GaussianSplattingProjectBindGroup>(
-				entity, splatsBuffer, splatCountBuffer, keysBuffer,
+				entity, splats.id(), splatCount.id(), sort.keys.id(),
 				device.createBindGroup(graphics::BindGroupDescriptor{
 					.label = type::label<GaussianSplattingProjectBindGroup>(),
 					.layout = *pipelineCache.load(
@@ -315,13 +315,12 @@ void prepare_bind_groups(entt::registry& registry)
 		const auto* writeIndirectArgsBindGroup = registry.try_get<
 			GaussianSplattingWriteIndirectArgsBindGroup>(entity);
 		if (!writeIndirectArgsBindGroup ||
-			writeIndirectArgsBindGroup->splatCount.Get() !=
-				splatCountBuffer.Get() ||
-			writeIndirectArgsBindGroup->drawArgs.Get() != drawArgsBuffer.Get())
+			writeIndirectArgsBindGroup->splatCountId != splatCount.id() ||
+			writeIndirectArgsBindGroup->drawArgsId != drawArgs.id())
 		{
 			registry.emplace_or_replace<
 				GaussianSplattingWriteIndirectArgsBindGroup>(
-				entity, splatCountBuffer, drawArgsBuffer,
+				entity, splatCount.id(), drawArgs.id(),
 				device.createBindGroup(graphics::BindGroupDescriptor{
 					.label = type::label<
 						GaussianSplattingWriteIndirectArgsBindGroup>(),
@@ -337,11 +336,11 @@ void prepare_bind_groups(entt::registry& registry)
 		const auto* renderBindGroup =
 			registry.try_get<GaussianSplattingRenderBindGroup>(entity);
 		if (!renderBindGroup ||
-			renderBindGroup->splats.Get() != splatsBuffer.Get() ||
-			renderBindGroup->values.Get() != valuesBuffer.Get())
+			renderBindGroup->splatsId != splats.id() ||
+			renderBindGroup->valuesId != sort.values.id())
 		{
 			registry.emplace_or_replace<GaussianSplattingRenderBindGroup>(
-				entity, splatsBuffer, valuesBuffer,
+				entity, splats.id(), sort.values.id(),
 				device.createBindGroup(graphics::BindGroupDescriptor{
 					.label = type::label<GaussianSplattingRenderBindGroup>(),
 					.layout = *pipelineCache.load(
@@ -358,16 +357,16 @@ void prepare_bind_groups(entt::registry& registry)
 	{
 		const auto* sphericalHarmonics =
 			registry.try_get<SphericalHarmonicsBuffer>(entity);
-		const wgpu::Buffer sphericalHarmonicsBuffer = sphericalHarmonics
-			? sphericalHarmonics->buffer
-			: wgpu::Buffer{};
+		// An empty id means the cloud has no spherical harmonics.
+		const graphics::ResourceId sphericalHarmonicsId = sphericalHarmonics
+			? sphericalHarmonics->buffer.id()
+			: graphics::ResourceId{};
 
 		const auto* cloudBindGroup =
 			registry.try_get<GaussianCloudBindGroup>(entity);
 		if (cloudBindGroup &&
-			cloudBindGroup->gaussians.Get() == gaussians.buffer.Get() &&
-			cloudBindGroup->sphericalHarmonics.Get() ==
-				sphericalHarmonicsBuffer.Get())
+			cloudBindGroup->gaussiansId == gaussians.buffer.id() &&
+			cloudBindGroup->sphericalHarmonicsId == sphericalHarmonicsId)
 		{
 			continue;
 		}
@@ -397,7 +396,7 @@ void prepare_bind_groups(entt::registry& registry)
 		}
 
 		registry.emplace_or_replace<GaussianCloudBindGroup>(entity,
-			gaussians.buffer, sphericalHarmonicsBuffer, std::move(bindGroup));
+			gaussians.buffer.id(), sphericalHarmonicsId, std::move(bindGroup));
 	}
 }
 
@@ -432,7 +431,7 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 		.constants = {
 			wgpu::ConstantEntry{
 				.key = "WORKGROUP_SIZE_X",
-				.value = static_cast<double>(PROJECT_WORKGROUP_SIZE),
+				.value = PROJECT_WORKGROUP_SIZE_X,
 			},
 			wgpu::ConstantEntry{
 				.key = "SPLAT_CUTOFF_SIGMAS",
@@ -584,8 +583,8 @@ void draw(entt::registry& registry)
 			projectPass.encoder.SetBindGroup(3, projectBindGroup);
 
 			const std::uint32_t workgroups =
-				(gaussians->count + PROJECT_WORKGROUP_SIZE - 1) /
-					PROJECT_WORKGROUP_SIZE;
+				(gaussians->count + PROJECT_WORKGROUP_SIZE_X - 1) /
+					PROJECT_WORKGROUP_SIZE_X;
 			projectPass.encoder.DispatchWorkgroups(workgroups, 1, 1);
 		}
 

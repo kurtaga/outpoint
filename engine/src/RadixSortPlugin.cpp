@@ -46,7 +46,7 @@ void load_shader_sources(entt::registry& registry)
 		"engine://shaders/sort/radix/scatter_pairs.wgsl");
 }
 
-graphics::ComputePipelineKeyDescriptor specialize_pipeline_build_histograms(
+graphics::ComputePipelineKeyDescriptor specialize_build_histograms_pipeline(
 	std::uint32_t passIndex)
 {
 	const graphics::ShaderModuleKey shader{
@@ -78,7 +78,7 @@ graphics::ComputePipelineKeyDescriptor specialize_pipeline_build_histograms(
 	};
 }
 
-graphics::ComputePipelineKeyDescriptor specialize_pipeline_scatter_pairs(
+graphics::ComputePipelineKeyDescriptor specialize_scatter_pairs_pipeline(
 	std::uint32_t passIndex)
 {
 	const graphics::ShaderModuleKey shader{
@@ -218,7 +218,7 @@ void sort(graphics::CommandEncoder& encoder,
 	{
 		// Build histograms.
 		pass.encoder.SetPipeline(*pipelineCache.load(
-			specialize_pipeline_build_histograms(passIndex)));
+			specialize_build_histograms_pipeline(passIndex)));
 		pass.encoder.SetBindGroup(0,
 			resources.bindGroup.pingPong[passIndex % 2]);
 
@@ -229,7 +229,7 @@ void sort(graphics::CommandEncoder& encoder,
 
 		// Scatter keys and values (pairs).
 		pass.encoder.SetPipeline(*pipelineCache.load(
-			specialize_pipeline_scatter_pairs(passIndex)));
+			specialize_scatter_pairs_pipeline(passIndex)));
 		pass.encoder.SetBindGroup(0,
 			resources.bindGroup.pingPong[passIndex % 2]);
 

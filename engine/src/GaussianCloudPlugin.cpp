@@ -28,12 +28,14 @@ void upload_spherical_harmonics(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
-			.label = "spherical_harmonics",
-			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
-			.size = sphericalHarmonics.packedCoefficients.size() *
-				sizeof(std::uint32_t),
-		});
+		graphics::Resource<wgpu::Buffer> buffer =
+			device.createBuffer(wgpu::BufferDescriptor{
+				.label = "spherical_harmonics",
+				.usage = wgpu::BufferUsage::Storage |
+					wgpu::BufferUsage::CopyDst,
+				.size = sphericalHarmonics.packedCoefficients.size() *
+					sizeof(std::uint32_t),
+			});
 
 		device.writeBuffer(buffer, 0, std::as_bytes(
 			std::span{ sphericalHarmonics.packedCoefficients }));
@@ -56,11 +58,13 @@ void upload_gaussians(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
-			.label = "gaussians",
-			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
-			.size = gaussians.data.size() * sizeof(GaussianGpu),
-		});
+		graphics::Resource<wgpu::Buffer> buffer =
+			device.createBuffer(wgpu::BufferDescriptor{
+				.label = "gaussians",
+				.usage = wgpu::BufferUsage::Storage |
+					wgpu::BufferUsage::CopyDst,
+				.size = gaussians.data.size() * sizeof(GaussianGpu),
+			});
 
 		device.writeBuffer(buffer, 0,
 			std::as_bytes(std::span{ gaussians.data }));

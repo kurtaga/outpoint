@@ -9,6 +9,8 @@
 
 #include <webgpu/webgpu_cpp.h>
 
+#include "graphics/Resource.hpp"
+
 namespace engine
 {
 
@@ -39,7 +41,7 @@ struct Gaussians
 
 struct GaussiansBuffer
 {
-	wgpu::Buffer buffer;
+	graphics::Resource<wgpu::Buffer> buffer;
 	std::uint32_t count = 0;
 };
 
@@ -58,7 +60,7 @@ struct SphericalHarmonics
 
 struct SphericalHarmonicsBuffer
 {
-	wgpu::Buffer buffer;
+	graphics::Resource<wgpu::Buffer> buffer;
 	std::uint32_t degree = 0;
 };
 

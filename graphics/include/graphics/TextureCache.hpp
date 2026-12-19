@@ -19,7 +19,7 @@ struct CachedTexture
 	Resource<wgpu::Texture> texture;
 	wgpu::TextureView view; // default view
 	
-	[[nodiscard]] std::uint64_t id() const { return texture.id(); }
+	[[nodiscard]] ResourceId id() const { return texture.id(); }
 };
 
 struct TextureKey

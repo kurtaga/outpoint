@@ -54,7 +54,7 @@ struct BlitBindGroup
 		},
 	};
 
-	std::uint64_t currentCachedTextureId = 0;
+	graphics::ResourceId cachedTextureId;
 	wgpu::BindGroup bindGroup;
 };
 
@@ -125,7 +125,7 @@ void prepare_blit_bind_groups(entt::registry& registry)
 	{
 		if (auto* existing = registry.try_get<BlitBindGroup>(entity);
 			existing &&
-			existing->currentCachedTextureId == colorTarget.current().id())
+			existing->cachedTextureId == colorTarget.current().id())
 		{
 			continue; // source unchanged, reuse bind group
 		}

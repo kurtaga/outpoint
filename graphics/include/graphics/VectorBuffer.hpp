@@ -12,6 +12,7 @@
 #include "core/Assert.hpp"
 #include "graphics/detail/BufferGrowth.hpp"
 #include "graphics/Device.hpp"
+#include "graphics/Resource.hpp"
 
 namespace graphics
 {
@@ -58,6 +59,8 @@ public:
 	}
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
+
+	[[nodiscard]] ResourceId id() const { return buffer_.id(); }
 
 	bool reserve(Device& device, std::uint32_t capacity)
 	{
@@ -128,8 +131,8 @@ private:
 	{
 		if (buffer_)
 		{
-			buffer_.Destroy();
-			buffer_ = nullptr;
+			buffer_->Destroy();
+			buffer_ = {};
 		}
 	}
 
@@ -137,7 +140,7 @@ private:
 	wgpu::BufferUsage usage_;
 
 	std::uint32_t capacity_ = 0; // elements the GPU buffer can hold
-	wgpu::Buffer buffer_;
+	Resource<wgpu::Buffer> buffer_;
 
 	std::vector<ValueType> staging_;
 };

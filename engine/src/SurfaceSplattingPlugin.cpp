@@ -78,7 +78,7 @@ struct AttributeBindGroup
 		},
 	};
 
-	std::uint64_t currentCachedTextureId = 0;
+	graphics::ResourceId cachedTextureId;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -100,7 +100,7 @@ struct NormalizationBindGroup
 		},
 	};
 
-	std::uint64_t currentCachedTextureId = 0;
+	graphics::ResourceId cachedTextureId;
 	wgpu::BindGroup bindGroup;
 
 	operator wgpu::BindGroup() const { return bindGroup; }
@@ -179,7 +179,7 @@ void prepare_bind_groups(entt::registry& registry)
 		const auto* attributeBindGroup =
 			registry.try_get<AttributeBindGroup>(entity);
 		if (!attributeBindGroup ||
-			attributeBindGroup->currentCachedTextureId !=
+			attributeBindGroup->cachedTextureId !=
 				depth.cachedTexture.id())
 		{
 			registry.emplace_or_replace<AttributeBindGroup>(entity,
@@ -199,7 +199,7 @@ void prepare_bind_groups(entt::registry& registry)
 		const auto* normalizationBindGroup =
 			registry.try_get<NormalizationBindGroup>(entity);
 		if (!normalizationBindGroup ||
-			normalizationBindGroup->currentCachedTextureId !=
+			normalizationBindGroup->cachedTextureId !=
 				attribute.cachedTexture.id())
 		{
 			registry.emplace_or_replace<NormalizationBindGroup>(entity,

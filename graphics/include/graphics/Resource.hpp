@@ -1,3 +1,4 @@
+
 #pragma once
 
 #include <atomic>
@@ -5,6 +6,16 @@
 
 namespace graphics
 {
+
+// Type alias "using ResourceId = std::uint64_t" would silently
+// allow comparing ResourceId to any other integer.
+// This is why we do a strong type rather than an alias.
+struct ResourceId
+{
+	std::uint64_t value = 0;
+
+	bool operator==(const ResourceId&) const = default;
+};
 
 template<typename ResourceType>
 class Resource
@@ -22,12 +33,17 @@ public:
 
 	const ResourceType* operator->() const { return &resource_; }
 
-	[[nodiscard]] std::uint64_t id() const noexcept { return id_; }
+	explicit operator bool() const noexcept
+	{
+		return static_cast<bool>(resource_);
+	}
+
+	[[nodiscard]] ResourceId id() const noexcept { return id_; }
 
 private:
 	static inline std::atomic<std::uint64_t> nextId_{ 1 };
 
-	std::uint64_t id_ = 0; // default constructed resource has id equal to 0
+	ResourceId id_; // default constructed resource has id equal to 0
 	ResourceType resource_;
 };
 

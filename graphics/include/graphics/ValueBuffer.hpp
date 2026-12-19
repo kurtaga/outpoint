@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "graphics/Device.hpp"
+#include "graphics/Resource.hpp"
 
 namespace graphics
 {
@@ -54,6 +55,8 @@ public:
 
 	explicit operator wgpu::Buffer() const { return buffer_; }
 
+	[[nodiscard]] ResourceId id() const { return buffer_.id(); }
+
 	void set(const ValueType& newValue)
 	{
 		// Only re-upload when the value actually changed.
@@ -97,8 +100,8 @@ private:
 	{
 		if (buffer_)
 		{
-			buffer_.Destroy();
-			buffer_ = nullptr;
+			buffer_->Destroy();
+			buffer_ = {};
 		}
 	}
 
@@ -109,7 +112,7 @@ private:
 	// TODO: decided to delegate dirty tracking to the caller
 	// on purpose. Double check this decision.
 	// bool dirty_ = true;
-	wgpu::Buffer buffer_;
+	Resource<wgpu::Buffer> buffer_;
 };
 
 } // namespace graphics
