@@ -20,8 +20,7 @@ constexpr entt::id_type LOCAL_TRANSFORM_CHANGED = "local_transform_changed"_hs;
 void propagate_to_children(entt::registry& registry,
 	const glm::dmat4& parentLocalToWorld, const entt::entity parent)
 {
-	const auto* children =
-		registry.try_get<InverseRelation<ChildOf>>(parent);
+	const auto* children = registry.try_get<InverseRelation<ChildOf>>(parent);
 
 	if (!children)
 	{
@@ -38,9 +37,9 @@ void propagate_to_children(entt::registry& registry,
 
 		const glm::dmat4 localToWorld =
 			parentLocalToWorld * localTransform->localToParent;
-		
-		registry.emplace_or_replace<WorldTransform>(child,
-			WorldTransform{ .localToWorld = localToWorld });
+
+		registry.emplace_or_replace<WorldTransform>(
+			child, WorldTransform{.localToWorld = localToWorld});
 
 		propagate_to_children(registry, localToWorld, child);
 	}
@@ -85,11 +84,11 @@ void propagate_world_transforms(entt::registry& registry)
 
 	for (auto entity : topmostChangedEntities)
 	{
-		glm::dmat4 parentLocalToWorld{ 1.0 };
+		glm::dmat4 parentLocalToWorld{1.0};
 		if (const auto* parent = registry.try_get<Relation<ChildOf>>(entity))
 		{
 			if (const auto* parentWorldTransform =
-				registry.try_get<WorldTransform>(parent->target))
+					registry.try_get<WorldTransform>(parent->target))
 			{
 				parentLocalToWorld = parentWorldTransform->localToWorld;
 			}
@@ -100,9 +99,9 @@ void propagate_world_transforms(entt::registry& registry)
 		const glm::dmat4 localToWorld =
 			parentLocalToWorld * localTransform.localToParent;
 
-		 // registry::emplace_or_replace calls registry::patch internally.
-		registry.emplace_or_replace<WorldTransform>(entity,
-			WorldTransform{ .localToWorld = localToWorld });
+		// registry::emplace_or_replace calls registry::patch internally.
+		registry.emplace_or_replace<WorldTransform>(
+			entity, WorldTransform{.localToWorld = localToWorld});
 
 		propagate_to_children(registry, localToWorld, entity);
 	}

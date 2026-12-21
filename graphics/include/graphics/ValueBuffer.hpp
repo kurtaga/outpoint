@@ -28,8 +28,8 @@ class ValueBuffer
 {
 public:
 	ValueBuffer(const ValueBufferDescriptor& descriptor)
-		: label_{ descriptor.label },
-		  usage_{ descriptor.usage | wgpu::BufferUsage::CopyDst }
+		: label_{descriptor.label},
+		  usage_{descriptor.usage | wgpu::BufferUsage::CopyDst}
 	{
 	}
 
@@ -66,7 +66,7 @@ public:
 		// but it requires manual operator== for ValueType.
 		// if (std::memcmp(&value_, &newValue, sizeof(ValueType)) == 0)
 		// {
-			// return;
+		// return;
 		// }
 
 		// dirty_ = true;
@@ -88,9 +88,9 @@ public:
 
 		// if (dirty_ || allocated)
 		// {
-			device.writeBuffer(buffer_, 0,
-				std::as_bytes(std::span<const ValueType>{ &currentValue_, 1 }));
-			// dirty_ = false;
+		device.writeBuffer(buffer_, 0,
+			std::as_bytes(std::span<const ValueType>{&currentValue_, 1}));
+		// dirty_ = false;
 		// }
 
 		return allocated;

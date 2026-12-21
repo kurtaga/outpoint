@@ -1,12 +1,12 @@
 #include "engine/SurfacePlugin.hpp"
 
-#include "graphics/WgpuInstance.hpp"
-#include "graphics/Device.hpp"
 #include "engine/Engine.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/WgpuInstance.hpp"
 
 namespace engine
 {
@@ -25,15 +25,14 @@ graphics::SurfaceWindowHandle native_to_agnostic_handle(
 {
 	return graphics::SurfaceWindowHandle{
 #ifdef _WIN32
-		.window = native.hwnd,
-		.display = native.hinstance
+		.window = native.hwnd, .display = native.hinstance
 #elif defined(__linux__)
 		.window = reinterpret_cast<void*>(native.window),
 		.display = native.display
 #elif defined(__EMSCRIPTEN__)
-		.canvasSelector = native.canvasSelector
+		.canvasSelector = native.canvasSelector,
 #else
-		// TODO: macOS support.
+	// TODO: macOS support.
 #endif // _WIN32
 	};
 }
@@ -50,14 +49,14 @@ void extract_windows(entt::registry& renderRegistry)
 		const platform::NativeWindowHandle nativeHandle =
 			window.platform.nativeHandle();
 
-		renderRegistry.emplace_or_replace<ExtractedWindow>(
-			renderEntity, ExtractedWindow{
+		renderRegistry.emplace_or_replace<ExtractedWindow>(renderEntity,
+			ExtractedWindow{
 				.agnosticHandle = native_to_agnostic_handle(nativeHandle),
 				.width = window.platform.width(),
 				.height = window.platform.height(),
 				.isPrimary = isPrimary,
 				.isMinimized = window.platform.isMinimized(),
-				.clearColor = window.clearColor
+				.clearColor = window.clearColor,
 			});
 	}
 }
@@ -91,13 +90,14 @@ void prepare_surfaces(entt::registry& registry)
 			windowSurface = &registry.emplace<WindowSurface>(entity,
 				WindowSurface{
 					.surface = wgpuInstance.createSurface(
-						extractedWindow.agnosticHandle)
+						extractedWindow.agnosticHandle),
 				});
 		}
 
-		windowSurface->surface.configure(device, graphics::SurfaceConfig{
-			.width = extractedWindow.width,
-			.height = extractedWindow.height
+		windowSurface->surface.configure(device,
+			graphics::SurfaceConfig{
+				.width = extractedWindow.width,
+				.height = extractedWindow.height,
 			});
 
 		wgpu::Texture surfaceTexture =
@@ -143,7 +143,8 @@ void SurfacePlugin::build(Engine& engine)
 	// (a static on_construct method on component itself).
 	// That is because attaching a surface is behavior SurfacePlugin
 	// brings in, not intrinsic to WindowPlugin.
-	engine.registry<Main>().on_construct<Window>()
+	engine.registry<Main>()
+		.on_construct<Window>()
 		.connect<&on_window_construct>();
 
 	OP_ADD_SYSTEM(Render, Extract, extract_windows);

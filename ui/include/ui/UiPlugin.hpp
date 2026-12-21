@@ -7,8 +7,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include <imgui.h>
 #include <entt/entt.hpp>
+#include <imgui.h>
 
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
@@ -28,10 +28,7 @@ struct DrawSet
 
 template<typename Type>
 concept Widget = requires(Type& component, entt::registry& registry,
-	entt::entity windowEntity)
-{
-	component.build(registry, windowEntity);
-};
+	entt::entity windowEntity) { component.build(registry, windowEntity); };
 
 template<Widget WidgetType>
 void build_widgets(entt::registry& registry)
@@ -56,8 +53,8 @@ void build_widgets(entt::registry& registry)
 		}
 		else
 		{
-			registry.get<WidgetType>(windowEntity).build(registry,
-				windowEntity);
+			registry.get<WidgetType>(windowEntity)
+				.build(registry, windowEntity);
 		}
 	}
 }
@@ -70,13 +67,13 @@ void build(engine::Engine& engine)
 {
 	// Template args wouldn't survive OP_ADD_SYSTEM's stringify, so register
 	// manually and label with the component's type name.
-	engine.addSystem<engine::Main, engine::PreUpdate>(
-		&build_widgets<WidgetType>)
+	engine
+		.addSystem<engine::Main, engine::PreUpdate>(&build_widgets<WidgetType>)
 		.label(std::string(engine::type::label<WidgetType>()))
 		.template in<BuildSet>();
 }
 
-} // namespace window
+} // namespace widget
 
 // TODO: research more about sharing the font atlas across ImGui contexts.
 struct Fonts
@@ -97,7 +94,7 @@ struct Fonts
 		{
 			// TODO: for now, assert.
 			OP_ASSERT(false && "Font not found");
-			
+
 			return nullptr;
 		}
 	}

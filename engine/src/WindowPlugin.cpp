@@ -1,10 +1,10 @@
 #include "engine/WindowPlugin.hpp"
 
 #include "core/Assert.hpp"
-#include "platform/Window.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/PlatformPlugin.hpp"
+#include "platform/Window.hpp"
 
 namespace engine
 {
@@ -33,56 +33,54 @@ void flush_platform_events(entt::registry& registry)
 	{
 		for (const auto& event : window.platform.events())
 		{
-			if (auto* resizeEvent =
-				std::get_if<platform::ResizedEvent>(&event))
+			if (auto* resizeEvent = std::get_if<platform::ResizedEvent>(&event))
 			{
-				dispatcher.enqueue<WindowResizedEvent>({ entity,
-					resizeEvent->width, resizeEvent->height });
+				dispatcher.enqueue<WindowResizedEvent>(
+					{entity, resizeEvent->width, resizeEvent->height});
 			}
 			else if (auto* focusEvent =
-				std::get_if<platform::FocusedEvent>(&event))
+						 std::get_if<platform::FocusedEvent>(&event))
 			{
 				window.isFocused = focusEvent->focused;
 
-				dispatcher.enqueue<WindowFocusedEvent>({ entity,
-					focusEvent->focused });
+				dispatcher.enqueue<WindowFocusedEvent>(
+					{entity, focusEvent->focused});
 			}
 			else if (auto* hoverEvent =
-				std::get_if<platform::HoveredEvent>(&event))
+						 std::get_if<platform::HoveredEvent>(&event))
 			{
 				window.isHovered = hoverEvent->hovered;
 
-				dispatcher.enqueue<WindowHoveredEvent>({ entity,
-					hoverEvent->hovered });
+				dispatcher.enqueue<WindowHoveredEvent>(
+					{entity, hoverEvent->hovered});
 			}
 			else if (auto* closeEvent =
-				std::get_if<platform::CloseRequestedEvent>(&event))
+						 std::get_if<platform::CloseRequestedEvent>(&event))
 			{
-				dispatcher.enqueue<WindowCloseRequestedEvent>({ entity });
+				dispatcher.enqueue<WindowCloseRequestedEvent>({entity});
 			}
-			else if (auto* keyEvent =
-				std::get_if<platform::KeyEvent>(&event))
+			else if (auto* keyEvent = std::get_if<platform::KeyEvent>(&event))
 			{
-				dispatcher.enqueue<WindowKeyEvent>({ entity,
-					keyEvent->key, keyEvent->action });
+				dispatcher.enqueue<WindowKeyEvent>(
+					{entity, keyEvent->key, keyEvent->action});
 			}
 			else if (auto* buttonEvent =
-				std::get_if<platform::MouseButtonEvent>(&event))
+						 std::get_if<platform::MouseButtonEvent>(&event))
 			{
-				dispatcher.enqueue<WindowMouseButtonEvent>({ entity,
-					buttonEvent->mouseButton, buttonEvent->action });
+				dispatcher.enqueue<WindowMouseButtonEvent>(
+					{entity, buttonEvent->mouseButton, buttonEvent->action});
 			}
 			else if (auto* moveEvent =
-				std::get_if<platform::MouseMovedEvent>(&event))
+						 std::get_if<platform::MouseMovedEvent>(&event))
 			{
-				dispatcher.enqueue<WindowMouseMovedEvent>({ entity,
-					moveEvent->x, moveEvent->y });
+				dispatcher.enqueue<WindowMouseMovedEvent>(
+					{entity, moveEvent->x, moveEvent->y});
 			}
 			else if (auto* scrollEvent =
-				std::get_if<platform::ScrolledEvent>(&event))
+						 std::get_if<platform::ScrolledEvent>(&event))
 			{
-				dispatcher.enqueue<WindowScrolledEvent>({ entity,
-					scrollEvent->dx, scrollEvent->dy });
+				dispatcher.enqueue<WindowScrolledEvent>(
+					{entity, scrollEvent->dx, scrollEvent->dy});
 			}
 		}
 
@@ -95,8 +93,8 @@ void dispatch_window_close(entt::registry& registry)
 	registry.ctx().get<entt::dispatcher>().update<WindowCloseRequestedEvent>();
 }
 
-void on_window_close(entt::registry& registry,
-	const WindowCloseRequestedEvent& event)
+void on_window_close(
+	entt::registry& registry, const WindowCloseRequestedEvent& event)
 {
 	if (registry.valid(event.entity))
 	{
@@ -108,8 +106,8 @@ void engine_exit_on_primary_window_closed(entt::registry& registry)
 {
 	if (registry.view<PrimaryWindow>().size() == 0)
 	{
-		registry.ctx().get<entt::dispatcher>()
-			.trigger(EngineStopEvent{}); // trigger fires immediately
+		registry.ctx().get<entt::dispatcher>().trigger(
+			EngineStopEvent{}); // trigger fires immediately
 	}
 }
 
@@ -125,23 +123,29 @@ void engine_exit_on_all_windows_closed(entt::registry& registry)
 		}
 	}
 
-	registry.ctx().get<entt::dispatcher>()
-		.trigger(EngineStopEvent{}); // trigger fires immediately
+	registry.ctx().get<entt::dispatcher>().trigger(
+		EngineStopEvent{}); // trigger fires immediately
 }
 
 } // anonymous namespace
 
-void WindowDescriptor::on_construct(entt::registry& registry,
-	const entt::entity entity)
+void WindowDescriptor::on_construct(
+	entt::registry& registry, const entt::entity entity)
 {
 	const WindowDescriptor& descriptor = registry.get<WindowDescriptor>(entity);
 
-	registry.emplace<Window>(entity, Window{
-		.platform = platform::Window{ platform::WindowDescriptor{
-			descriptor.width, descriptor.height, descriptor.title,
-			descriptor.isResizable
-			} },
-		.clearColor = descriptor.clearColor
+	registry.emplace<Window>(entity,
+		Window{
+			.platform =
+				platform::Window{
+					platform::WindowDescriptor{
+						descriptor.width,
+						descriptor.height,
+						descriptor.title,
+						descriptor.isResizable,
+					},
+				},
+			.clearColor = descriptor.clearColor,
 		});
 }
 
@@ -154,7 +158,9 @@ void WindowPlugin::build(Engine& engine)
 {
 	auto& registry = engine.registry<Main>();
 
-	registry.ctx().get<entt::dispatcher>().sink<WindowCloseRequestedEvent>()
+	registry.ctx()
+		.get<entt::dispatcher>()
+		.sink<WindowCloseRequestedEvent>()
 		.connect<&on_window_close>(registry);
 
 	if (primaryWindowDescriptor)
@@ -174,12 +180,12 @@ void WindowPlugin::build(Engine& engine)
 			OP_ADD_SYSTEM(Main, PostUpdate, engine_exit_on_all_windows_closed);
 			break;
 		case EngineExitPolicy::PrimaryWindowClosed:
-			OP_ADD_SYSTEM(Main, PostUpdate, engine_exit_on_primary_window_closed);
+			OP_ADD_SYSTEM(
+				Main, PostUpdate, engine_exit_on_primary_window_closed);
 			break;
 		case EngineExitPolicy::DontExit:
 			break;
 	}
-
 }
 
 } // namespace engine

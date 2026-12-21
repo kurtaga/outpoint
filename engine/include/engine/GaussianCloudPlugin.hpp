@@ -3,9 +3,9 @@
 #include <cstdint>
 #include <vector>
 
+#include <entt/entt.hpp>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
-#include <entt/entt.hpp>
 
 #include <webgpu/webgpu_cpp.h>
 
@@ -92,7 +92,7 @@ struct GaussianCloudPlugin
 {
 	void require(Engine& engine);
 
-	void build(Engine &engine);
+	void build(Engine& engine);
 };
 
 } // namespace engine

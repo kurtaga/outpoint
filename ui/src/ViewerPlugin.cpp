@@ -5,15 +5,15 @@
 
 #include <imgui.h>
 
+#include "engine/CameraPlugin.hpp"
 #include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/InputPlugin.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
-#include "engine/CameraPlugin.hpp"
-#include "ui/UiPlugin.hpp"
 #include "ui/DockingPlugin.hpp"
+#include "ui/UiPlugin.hpp"
 #include "ui/detail/IconsLucide.hpp"
 
 namespace ui
@@ -49,9 +49,10 @@ void build_viewers(entt::registry& registry)
 
 		bool overImage = false;
 
-		for (auto [entity, dockable, camera, rendersTo] :
-			registry.view<Viewer, Dockable, engine::Camera,
-				engine::Relation<engine::RendersTo>>().each())
+		for (auto [entity, dockable, camera, rendersTo] : registry
+				 .view<Viewer, Dockable, engine::Camera,
+					 engine::Relation<engine::RendersTo>>()
+				 .each())
 		{
 
 			if (rendersTo.target != window)
@@ -74,22 +75,21 @@ void build_viewers(entt::registry& registry)
 				registry.emplace<engine::ActiveCamera>(entity);
 			}
 
-
-			const std::string name = dockable.title +
-				"###viewer" + std::to_string(entt::to_integral(entity));
+			const std::string name = dockable.title + "###viewer" +
+				std::to_string(entt::to_integral(entity));
 
 			if (dockspace != nullptr)
 			{
-				ImGui::SetNextWindowDockID(dockspace->id,
-					ImGuiCond_FirstUseEver);
+				ImGui::SetNextWindowDockID(
+					dockspace->id, ImGuiCond_FirstUseEver);
 			}
 
-			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
-				ImVec2(0.0f, 0.0f));
+			ImGui::PushStyleVar(
+				ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 			ImGui::Begin(name.c_str(),
 				dockable.isClosable ? &dockable.isOpen : nullptr,
 				ImGuiWindowFlags_NoScrollbar |
-				ImGuiWindowFlags_NoScrollWithMouse);
+					ImGuiWindowFlags_NoScrollWithMouse);
 			ImGui::PopStyleVar();
 
 			bool hovered = false;
@@ -106,7 +106,7 @@ void build_viewers(entt::registry& registry)
 				};
 
 				if (const engine::RenderEntity* renderEntity =
-					registry.try_get<engine::RenderEntity>(entity))
+						registry.try_get<engine::RenderEntity>(entity))
 				{
 					ImGui::Image(encode_viewer_texture(renderEntity->entity),
 						availableRegion);
@@ -166,9 +166,9 @@ void resolve_viewer_textures(entt::registry& renderRegistry)
 
 				const engine::ViewColorTargets* colorTargets =
 					renderRegistry.valid(renderEntity)
-						? renderRegistry.try_get<engine::ViewColorTargets>(
-							renderEntity)
-						: nullptr;
+					? renderRegistry.try_get<engine::ViewColorTargets>(
+						  renderEntity)
+					: nullptr;
 
 				if (colorTargets != nullptr)
 				{
@@ -197,8 +197,10 @@ void ViewerPlugin::require(engine::Engine& engine)
 
 void ViewerPlugin::build(engine::Engine& engine)
 {
-	auto viewers = engine.addSystem<engine::Main, engine::PreUpdate>(
-		&build_viewers).label("build_viewers").in<BuildSet>();
+	auto viewers =
+		engine.addSystem<engine::Main, engine::PreUpdate>(&build_viewers)
+			.label("build_viewers")
+			.in<BuildSet>();
 	if (engine.hasPlugin<DockingPlugin>())
 	{
 		viewers.in<DockBuildSet>();

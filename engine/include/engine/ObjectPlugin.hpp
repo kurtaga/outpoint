@@ -5,9 +5,9 @@
 
 #include <glm/glm.hpp>
 
+#include "engine/HighLowVec3Gpu.hpp"
 #include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
-#include "engine/HighLowVec3Gpu.hpp"
 
 namespace engine
 {
@@ -22,7 +22,7 @@ struct Object
 
 struct ExtractedObject
 {
-	glm::dmat4 localToWorld{ 1.0 }; // double
+	glm::dmat4 localToWorld{1.0}; // double
 };
 
 struct alignas(256) ObjectGpu
@@ -33,7 +33,7 @@ struct alignas(256) ObjectGpu
 	// but WGSL pads every vec3 to 16 bytes.
 	// glm::mat4's columns are already 16-byte, so we use it instead,
 	// and leave its translation column unused (translation encoded above).
-	glm::mat4 localToWorldLinear{ 1.0f }; // rotation and scale
+	glm::mat4 localToWorldLinear{1.0f}; // rotation and scale
 };
 static_assert(sizeof(ObjectGpu) % 256 == 0);
 
@@ -52,12 +52,13 @@ struct ObjectIndex
 
 inline const graphics::BindGroupLayoutDescriptor OBJECT_SINGLE_LAYOUT = {
 	.label = "object_single",
-	.entries = {
-		graphics::layout_entry::storage(0,
-			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Compute,
-			/*isReadOnly=*/true, sizeof(ObjectGpu),
-			/*hasDynamicOffset=*/true),
-	},
+	.entries =
+		{
+			graphics::layout_entry::storage(0,
+				wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Compute,
+				/*isReadOnly=*/true, sizeof(ObjectGpu),
+				/*hasDynamicOffset=*/true),
+		},
 };
 
 struct ObjectBindGroups

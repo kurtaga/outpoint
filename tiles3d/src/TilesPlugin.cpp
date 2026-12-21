@@ -12,7 +12,6 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #include <Cesium3DTiles/BoundingVolume.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileContent.h>
@@ -24,6 +23,7 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumAsync/GunzipAssetAccessor.h>
 #include <CesiumAsync/IAssetAccessor.h>
+#include <CesiumGltfConverters/registerAllConverterTypes.h>
 #if defined(__EMSCRIPTEN__)
 #include "tiles3d/detail/FetchAssetAccessor.hpp"
 #else // !__EMSCRIPTEN__
@@ -35,22 +35,22 @@
 #include "core/Log.hpp"
 #include "core/ThreadPool.hpp"
 #include "core/Time.hpp"
-#include "engine/Type.hpp"
 #include "engine/CameraPlugin.hpp"
 #include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/Relation.hpp"
-#include "engine/PointCloudPlugin.hpp"
-#include "engine/ThreadPoolPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/FramePlugin.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/PointCloudPlugin.hpp"
+#include "engine/Relation.hpp"
+#include "engine/ThreadPoolPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
+#include "engine/Type.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 
+#include "tiles3d/detail/FileSystemAssetAccessor.hpp"
 #include "tiles3d/detail/ResourcePreparer.hpp"
 #include "tiles3d/detail/TaskProcessor.hpp"
-#include "tiles3d/detail/FileSystemAssetAccessor.hpp"
 
 namespace tiles3d
 {
@@ -68,8 +68,8 @@ struct CesiumTileset
 {
 	std::unique_ptr<Cesium3DTilesSelection::Tileset> tileset;
 
-	std::unordered_map<
-		entt::entity, Cesium3DTilesSelection::TilesetViewGroup> viewGroups;
+	std::unordered_map<entt::entity, Cesium3DTilesSelection::TilesetViewGroup>
+		viewGroups;
 };
 
 std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
@@ -93,11 +93,11 @@ std::optional<Cesium3DTilesSelection::ViewState> to_view_state(
 
 	return Cesium3DTilesSelection::ViewState{
 		glm::dvec3(worldTransform.localToWorld[3]), // position
-		glm::normalize(-glm::dvec3(rotation[2])), // direction
-		glm::normalize(glm::dvec3(rotation[1])), // up
+		glm::normalize(-glm::dvec3(rotation[2])),   // direction
+		glm::normalize(glm::dvec3(rotation[1])),    // up
 		glm::dvec2(width, height),
 		horizontalFov,
-		projection.verticalFov
+		projection.verticalFov,
 	};
 }
 
@@ -105,13 +105,16 @@ std::unordered_map<entt::entity, std::vector<Cesium3DTilesSelection::ViewState>>
 gather_visibility_group_view_states(entt::registry& registry)
 {
 	std::unordered_map<entt::entity,
-		std::vector<Cesium3DTilesSelection::ViewState>> groupViewStates;
+		std::vector<Cesium3DTilesSelection::ViewState>>
+		groupViewStates;
 
 	for (const entt::entity groupEntity :
 		registry.view<engine::VisibilityGroup>())
 	{
-		const auto* cameras = registry.try_get<
-			engine::InverseRelation<engine::InVisibilityGroup>>(groupEntity);
+		const auto* cameras =
+			registry
+				.try_get<engine::InverseRelation<engine::InVisibilityGroup>>(
+					groupEntity);
 		if (!cameras)
 		{
 			continue; // no cameras observe this group
@@ -119,8 +122,7 @@ gather_visibility_group_view_states(entt::registry& registry)
 
 		for (const entt::entity cameraEntity : cameras->sources)
 		{
-			const auto* camera =
-				registry.try_get<engine::Camera>(cameraEntity);
+			const auto* camera = registry.try_get<engine::Camera>(cameraEntity);
 			const auto* projection =
 				registry.try_get<engine::PerspectiveProjection>(cameraEntity);
 			const auto* worldTransform =
@@ -132,7 +134,7 @@ gather_visibility_group_view_states(entt::registry& registry)
 			}
 
 			if (const auto viewState =
-				to_view_state(*camera, *projection, *worldTransform))
+					to_view_state(*camera, *projection, *worldTransform))
 			{
 				groupViewStates[groupEntity].push_back(*viewState);
 			}
@@ -144,8 +146,9 @@ gather_visibility_group_view_states(entt::registry& registry)
 
 void update_tilesets(entt::registry& registry)
 {
-	registry.ctx().get<CesiumTilesetServices>().asyncSystem
-		.dispatchMainThreadTasks();
+	registry.ctx()
+		.get<CesiumTilesetServices>()
+		.asyncSystem.dispatchMainThreadTasks();
 
 	const auto groupViewStates = gather_visibility_group_view_states(registry);
 	if (groupViewStates.empty())
@@ -185,7 +188,8 @@ void update_tilesets(entt::registry& registry)
 				if (tile.getState() !=
 					Cesium3DTilesSelection::TileLoadState::Done)
 				{
-					return; // ResourcePreparer::prepareInMainThread not done yet
+					return; // ResourcePreparer::prepareInMainThread not done
+					        // yet
 				}
 
 				const auto* renderContent =
@@ -198,8 +202,9 @@ void update_tilesets(entt::registry& registry)
 				const auto* spawned = static_cast<const SpawnedTile*>(
 					renderContent->getRenderResources());
 
-				OP_CHECK(spawned && "ResourcePreparer::prepareInMainThread"
-					   " didn't return SpawnedTile for some reason");
+				OP_CHECK(spawned &&
+					"ResourcePreparer::prepareInMainThread"
+					" didn't return SpawnedTile for some reason");
 
 				const float percentage =
 					renderContent->getLodTransitionFadePercentage();
@@ -212,10 +217,13 @@ void update_tilesets(entt::registry& registry)
 				for (const entt::entity primitive : spawned->primitiveEntities)
 				{
 					if (groupLayers.anyOf(
-						engine::visibility::layers_of(registry, primitive)))
+							engine::visibility::layers_of(registry, primitive)))
 					{
-						visibleEntities.entities[registry.get<engine::VisibilityClass>(
-							primitive).id].push_back(primitive);
+						visibleEntities
+							.entities[registry
+									.get<engine::VisibilityClass>(primitive)
+									.id]
+							.push_back(primitive);
 					}
 				}
 			};
@@ -238,11 +246,12 @@ void update_tilesets(entt::registry& registry)
 		tileset.loadTiles();
 
 		// Drop Cesium ViewGroup whose VisibilityGroup is gone.
-		std::erase_if(cesiumTileset.viewGroups, [&](const auto& entry)
-		{
-			const entt::entity groupEntity = entry.first;
-			return !registry.valid(groupEntity);
-		});
+		std::erase_if(cesiumTileset.viewGroups,
+			[&](const auto& entry)
+			{
+				const entt::entity groupEntity = entry.first;
+				return !registry.valid(groupEntity);
+			});
 	}
 }
 
@@ -257,7 +266,7 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 		.pAssetAccessor = services.assetAccessor,
 		.pPrepareRendererResources =
 			std::make_shared<ResourcePreparer>(registry, entity),
-		.asyncSystem = services.asyncSystem
+		.asyncSystem = services.asyncSystem,
 	};
 
 	Cesium3DTilesSelection::TilesetOptions options{
@@ -271,10 +280,10 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 	// The tileset failed to load.
 	options.loadErrorCallback =
 		[](const Cesium3DTilesSelection::TilesetLoadFailureDetails& details)
-		{
-			OP_LOG_ERROR("tileset failed to load (status {}): {}",
-				details.statusCode, details.message);
-		};
+	{
+		OP_LOG_ERROR("tileset failed to load (status {}): {}",
+			details.statusCode, details.message);
+	};
 
 	auto cesiumTileset = std::visit(
 		[&]<typename Source>(const Source& source)
@@ -282,12 +291,12 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 		{
 			if constexpr (std::is_same_v<Source, CesiumIon>)
 			{
-				OP_LOG_INFO("Creating tileset from ion asset {}",
-					source.assetId);
+				OP_LOG_INFO(
+					"Creating tileset from ion asset {}", source.assetId);
 
 				return std::make_unique<Cesium3DTilesSelection::Tileset>(
-					externals, source.assetId, source.accessToken,
-					options, std::string{ CesiumIon::API_URL });
+					externals, source.assetId, source.accessToken, options,
+					std::string{CesiumIon::API_URL});
 			}
 			else
 			{
@@ -299,11 +308,13 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 		},
 		tileset.source);
 
-	registry.emplace<CesiumTileset>(entity,
-		CesiumTileset{ .tileset = std::move(cesiumTileset) });
+	registry.emplace<CesiumTileset>(
+		entity, CesiumTileset{.tileset = std::move(cesiumTileset)});
 
-	registry.get<CesiumTileset>(entity).tileset->getRootTileAvailableEvent()
-		.thenInMainThread([&registry, entity]()
+	registry.get<CesiumTileset>(entity)
+		.tileset->getRootTileAvailableEvent()
+		.thenInMainThread(
+			[&registry, entity]()
 			{
 				if (!registry.valid(entity))
 				{
@@ -318,17 +329,17 @@ void Tileset::on_construct(entt::registry& registry, const entt::entity entity)
 				// Generalize whichever volume kind the JSON used
 				// to an OBB.
 				const CesiumGeometry::OrientedBoundingBox obb =
-					Cesium3DTiles::
-						getOrientedBoundingBoxFromBoundingVolume(
-							root->getBoundingVolume());
+					Cesium3DTiles::getOrientedBoundingBoxFromBoundingVolume(
+						root->getBoundingVolume());
 
-				registry.ctx().get<entt::dispatcher>()
-					.trigger(RootTileLoadedEvent{
+				registry.ctx().get<entt::dispatcher>().trigger(
+					RootTileLoadedEvent{
 						.tileset = entity,
-						.obb = math::Obb<double>{
-							.center = obb.getCenter(),
-							.halfAxesBasis = obb.getHalfAxes(),
-						},
+						.obb =
+							math::Obb<double>{
+								.center = obb.getCenter(),
+								.halfAxesBasis = obb.getHalfAxes(),
+							},
 					});
 			});
 }
@@ -361,19 +372,18 @@ void TilesPlugin::build(engine::Engine& engine)
 	// HTTP transport: libcurl natively, Emscripten Fetch on the web.
 #if defined(__EMSCRIPTEN__)
 	auto httpAccessor = std::make_shared<FetchAssetAccessor>();
-#else // !__EMSCRIPTEN__
+#else  // !__EMSCRIPTEN__
 	auto httpAccessor = std::make_shared<CesiumCurl::CurlAssetAccessor>();
 #endif // __EMSCRIPTEN__
 
-	registry.ctx().emplace<CesiumTilesetServices>(
-		CesiumTilesetServices{
-			.asyncSystem = CesiumAsync::AsyncSystem(
-				std::make_shared<TaskProcessor>(threadPool)),
-			// TODO: understand gunzip accessor.
-			.assetAccessor = std::make_shared<CesiumAsync::GunzipAssetAccessor>(
-				std::make_shared<FileSystemAssetAccessor>(
-					httpAccessor, fileSystem))
-		});
+	registry.ctx().emplace<CesiumTilesetServices>(CesiumTilesetServices{
+		.asyncSystem = CesiumAsync::AsyncSystem(
+			std::make_shared<TaskProcessor>(threadPool)),
+		// TODO: understand gunzip accessor.
+		.assetAccessor = std::make_shared<CesiumAsync::GunzipAssetAccessor>(
+			std::make_shared<FileSystemAssetAccessor>(
+				httpAccessor, fileSystem)),
+	});
 
 	OP_ADD_SYSTEM(engine::Main, engine::PostUpdate, update_tilesets)
 		.in<engine::VisibilitySet>();

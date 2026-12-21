@@ -26,9 +26,9 @@ namespace // anonymous
 class FileSystemAssetResponse final : public CesiumAsync::IAssetResponse
 {
 public:
-	FileSystemAssetResponse(std::uint16_t statusCode,
-		std::vector<std::byte> data)
-		: statusCode_{ statusCode }, data_{ std::move(data) }
+	FileSystemAssetResponse(
+		std::uint16_t statusCode, std::vector<std::byte> data)
+		: statusCode_{statusCode}, data_{std::move(data)}
 	{
 	}
 
@@ -36,8 +36,10 @@ public:
 
 	std::string contentType() const override { return {}; }
 
-	const CesiumAsync::HttpHeaders& headers() const
-	override { return headers_; }
+	const CesiumAsync::HttpHeaders& headers() const override
+	{
+		return headers_;
+	}
 
 	std::span<const std::byte> data() const override { return data_; }
 
@@ -50,9 +52,9 @@ private:
 class FileSystemAssetRequest final : public CesiumAsync::IAssetRequest
 {
 public:
-	FileSystemAssetRequest(std::string url, std::uint16_t statusCode,
-		std::vector<std::byte> data)
-		: url_{ std::move(url) }, response_{ statusCode, std::move(data) }
+	FileSystemAssetRequest(
+		std::string url, std::uint16_t statusCode, std::vector<std::byte> data)
+		: url_{std::move(url)}, response_{statusCode, std::move(data)}
 	{
 	}
 
@@ -60,8 +62,10 @@ public:
 
 	const std::string& url() const override { return url_; }
 
-	const CesiumAsync::HttpHeaders& headers() const
-	override { return headers_; }
+	const CesiumAsync::HttpHeaders& headers() const override
+	{
+		return headers_;
+	}
 
 	const CesiumAsync::IAssetResponse* response() const override
 	{
@@ -94,8 +98,8 @@ readFromFileSystem(const CesiumAsync::AsyncSystem& asyncSystem,
 			// handles this gracefully.
 			const std::uint16_t statusCode = bytes ? 200 : 404;
 
-			return std::make_shared<FileSystemAssetRequest>(
-				std::move(url), statusCode,
+			return std::make_shared<FileSystemAssetRequest>(std::move(url),
+				statusCode,
 				std::move(bytes).value_or(std::vector<std::byte>{}));
 		});
 }
@@ -116,9 +120,8 @@ FileSystemAssetAccessor::get(const CesiumAsync::AsyncSystem& asyncSystem,
 }
 
 CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>>
-FileSystemAssetAccessor::request(
-	const CesiumAsync::AsyncSystem& asyncSystem, const std::string& verb,
-	const std::string& url,
+FileSystemAssetAccessor::request(const CesiumAsync::AsyncSystem& asyncSystem,
+	const std::string& verb, const std::string& url,
 	const std::vector<CesiumAsync::IAssetAccessor::THeader>& headers,
 	const std::span<const std::byte>& contentPayload)
 {

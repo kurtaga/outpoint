@@ -5,12 +5,12 @@
 
 #include <glm/glm.hpp>
 
-#include "math/Color.hpp"
-#include "math/Rectangle.hpp"
+#include "engine/HighLowVec3Gpu.hpp"
+#include "engine/Type.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/TextureCache.hpp"
-#include "engine/Type.hpp"
-#include "engine/HighLowVec3Gpu.hpp"
+#include "math/Color.hpp"
+#include "math/Rectangle.hpp"
 
 namespace engine
 {
@@ -19,10 +19,10 @@ class Engine;
 
 struct View
 {
-	glm::dvec3 position{ 0.0 };
+	glm::dvec3 position{0.0};
 
-	glm::mat3 viewRotationToWorld{ 1.0f }; // not a space-to-space transform
-	glm::mat4 viewToClip{ 1.0f }; // projection matrix
+	glm::mat3 viewRotationToWorld{1.0f}; // not a space-to-space transform
+	glm::mat4 viewToClip{1.0f};          // projection matrix
 
 	float nearPlane = 0.1f;
 
@@ -40,24 +40,24 @@ struct alignas(16) ViewGpu
 	// but WGSL pads every vec3 to 16 bytes.
 	// glm::mat4's columns are already 16-byte, so we use it instead,
 	// and leave its translation column unused (translation encoded above).
-	glm::mat4 worldToViewLinear{ 1.0f }; // rotation only view matrix
-	glm::mat4 viewToClip{ 1.0f }; // projection matrix
+	glm::mat4 worldToViewLinear{1.0f}; // rotation only view matrix
+	glm::mat4 viewToClip{1.0f};        // projection matrix
 
-	glm::vec3 forward{ 0.0f, 0.0f, -1.0f };
+	glm::vec3 forward{0.0f, 0.0f, -1.0f};
 	float _pad2 = 0.0f;
-	glm::vec3 up{ 0.0f, 1.0f, 0.0f };
+	glm::vec3 up{0.0f, 1.0f, 0.0f};
 	float _pad3 = 0.0f;
 
 	float nearPlane = 0.1f;
 	float farPlane = 0.0f; // TODO: fix this (now using infinite far plane)
-	float _pad4[2] = { 0.0f };
+	float _pad4[2] = {0.0f};
 
 	std::uint32_t width = 1;
 	std::uint32_t height = 1;
-	float _pad5[2] = { 0.0f };
+	float _pad5[2] = {0.0f};
 
-	glm::vec2 focalLengthPixels{ 0.0f };
-	float _pad6[2] = { 0.0f };
+	glm::vec2 focalLengthPixels{0.0f};
+	float _pad6[2] = {0.0f};
 };
 static_assert(sizeof(ViewGpu) % 16 == 0);
 
@@ -122,8 +122,13 @@ struct ViewColorTargets
 			.view = current().view,
 			.loadOp = clear ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load,
 			.storeOp = wgpu::StoreOp::Store,
-			.clearValue = { clearColor.r, clearColor.g,
-				clearColor.b, clearColor.a },
+			.clearValue =
+				{
+					clearColor.r,
+					clearColor.g,
+					clearColor.b,
+					clearColor.a,
+				},
 		};
 	}
 
@@ -134,7 +139,7 @@ struct ViewColorTargets
 
 		currentIndex ^= 1;
 
-		return PingPong{ source, cachedTextures[currentIndex].view };
+		return PingPong{source, cachedTextures[currentIndex].view};
 	}
 };
 

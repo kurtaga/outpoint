@@ -5,9 +5,9 @@
 
 #include <entt/entt.hpp>
 
+#include "graphics/Surface.hpp"
 #include "math/Color.hpp"
 #include "platform/Window.hpp"
-#include "graphics/Surface.hpp"
 
 namespace engine
 {

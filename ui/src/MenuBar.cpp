@@ -25,15 +25,15 @@ void MenuBar::build(entt::registry& registry, entt::entity window)
 		{
 			// TODO: the menu shouldn't know the formats.
 			registry.ctx().get<entt::dispatcher>().enqueue(
-				engine::FileDialogOpenEvent{ { "glTF binary", "glb" } });
+				engine::FileDialogOpenEvent{{"glTF binary", "glb"}});
 		}
 
 		if (ImGui::MenuItem("Exit"))
 		{
-			registry.ctx().get<entt::dispatcher>()
-				.trigger(engine::EngineStopEvent{});
+			registry.ctx().get<entt::dispatcher>().trigger(
+				engine::EngineStopEvent{});
 		}
-		
+
 		ImGui::EndMenu();
 	}
 	if (ImGui::BeginMenu("View"))
@@ -55,7 +55,6 @@ void MenuBar::build(entt::registry& registry, entt::entity window)
 		ImGui::GetStyle().FramePadding.x * 2.0f);
 
 	ImGui::TextUnformatted(fpsText.c_str());
-
 
 	ImGui::SameLine(0.0f, gap);
 	ImGui::TextDisabled("%s", msText.c_str());

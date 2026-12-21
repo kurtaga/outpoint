@@ -6,8 +6,8 @@
 #include <entt/entt.hpp>
 
 #include "engine/Engine.hpp"
-#include "engine/RenderPlugin.hpp"
 #include "engine/Relation.hpp"
+#include "engine/RenderPlugin.hpp"
 
 namespace engine
 {
@@ -71,8 +71,8 @@ void copy(entt::registry& renderRegistry)
 		for (auto [mainEntity, renderEntity, component] :
 			mainRegistry.view<RenderEntity, ComponentType>().each())
 		{
-			renderRegistry.emplace_or_replace<ComponentType>(renderEntity,
-				component);
+			renderRegistry.emplace_or_replace<ComponentType>(
+				renderEntity, component);
 		}
 	}
 }
@@ -99,8 +99,8 @@ void move(entt::registry& renderRegistry)
 		for (auto [mainEntity, renderEntity, component] :
 			mainRegistry.view<RenderEntity, ComponentType>().each())
 		{
-			renderRegistry.emplace_or_replace<ComponentType>(renderEntity,
-				std::move(component));
+			renderRegistry.emplace_or_replace<ComponentType>(
+				renderEntity, std::move(component));
 		}
 	}
 
@@ -124,8 +124,8 @@ void relation(entt::registry& renderRegistry)
 
 		if (!renderRegistry.all_of<Relation<RelationTag>>(renderEntity))
 		{
-			renderRegistry.emplace<Relation<RelationTag>>(renderEntity,
-				*targetRenderEntity);
+			renderRegistry.emplace<Relation<RelationTag>>(
+				renderEntity, *targetRenderEntity);
 		}
 	}
 }
@@ -154,8 +154,8 @@ void move(entt::registry& renderRegistry)
 		for (auto [renderEntity, component, mainEntity] :
 			renderRegistry.view<ComponentType, MainEntity>().each())
 		{
-			mainRegistry.emplace_or_replace<ComponentType>(mainEntity,
-				std::move(component));
+			mainRegistry.emplace_or_replace<ComponentType>(
+				mainEntity, std::move(component));
 		}
 	}
 

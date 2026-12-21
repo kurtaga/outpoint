@@ -1,0 +1,46 @@
+# Everything not listed here comes from the LLVM style.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+
+# Tabs for indentation and spaces for alignment.
+UseTab: AlignWithSpaces
+TabWidth: 4
+IndentWidth: 4
+ContinuationIndentWidth: 4
+ColumnLimit: 80
+
+# Braces on their own line (lambdas included).
+BreakBeforeBraces: Allman
+
+AccessModifierOffset: -4
+IndentCaseLabels: true
+NamespaceIndentation: None
+FixNamespaceComments: true
+
+PointerAlignment: Left
+DerivePointerAlignment: false
+
+# Wrapped lines get one extra indent instead of lining up
+# with the open bracket or with the first operand.
+AlignAfterOpenBracket: DontAlign
+AlignOperands: DontAlign
+
+# Gives "{x}" not "{ x }"
+Cpp11BracedListStyle: FunctionCall
+
+SpaceAfterTemplateKeyword: false
+BreakTemplateDeclarations: Yes
+
+# Short functions inside a class may stay on one line (free functions not).
+AllowShortFunctionsOnASingleLine: InlineOnly
+
+# Lambdas always span, only empty ones stay on one line.
+AllowShortLambdasOnASingleLine: Empty
+
+# Constructor initializers go on the line after the signature,
+# together if they fit there, otherwise one per line.
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: NextLineOnly
+
+InsertNewlineAtEOF: true

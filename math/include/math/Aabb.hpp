@@ -16,11 +16,11 @@ struct Aabb
 {
 	using GlmVec3 = glm::vec<3, FloatingPointType>;
 
-	GlmVec3 center{ FloatingPointType{ 0 } };
-	GlmVec3 halfExtents{ FloatingPointType{ 1 }  };
+	GlmVec3 center{FloatingPointType{0}};
+	GlmVec3 halfExtents{FloatingPointType{1}};
 
-	[[nodiscard]] static std::optional<Aabb> fromMinMax(const GlmVec3& min,
-		const GlmVec3& max)
+	[[nodiscard]] static std::optional<Aabb> fromMinMax(
+		const GlmVec3& min, const GlmVec3& max)
 	{
 		if (!glm::all(glm::lessThanEqual(min, max)))
 		{
@@ -28,15 +28,15 @@ struct Aabb
 		}
 
 		return Aabb{
-			.center = (min + max) * FloatingPointType{ 0.5 },
-			.halfExtents = (max - min) * FloatingPointType{ 0.5 },
+			.center = (min + max) * FloatingPointType{0.5},
+			.halfExtents = (max - min) * FloatingPointType{0.5},
 		};
 	}
 
 	// TODO: understand ranges (and range projections) and views better.
 	template<std::ranges::input_range RangeType>
-	  requires std::convertible_to<std::ranges::range_value_t<RangeType>,
-		GlmVec3>
+		requires std::convertible_to<std::ranges::range_value_t<RangeType>,
+			GlmVec3>
 	[[nodiscard]] static std::optional<Aabb> fromPoints(const RangeType& points)
 	{
 		auto currentPoint = std::ranges::begin(points);
@@ -77,8 +77,7 @@ struct Aabb
 
 	[[nodiscard]] FloatingPointType inradius() const
 	{
-		return glm::min(halfExtents.x,
-			glm::min(halfExtents.y, halfExtents.z));
+		return glm::min(halfExtents.x, glm::min(halfExtents.y, halfExtents.z));
 	}
 };
 

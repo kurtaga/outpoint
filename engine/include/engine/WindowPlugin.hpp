@@ -112,8 +112,7 @@ struct WindowDescriptor
 
 	math::Color clearColor{};
 
-	static void on_construct(entt::registry& registry,
-		entt::entity entity);
+	static void on_construct(entt::registry& registry, entt::entity entity);
 };
 
 // TODO: most likely remove the primary window idea

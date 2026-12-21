@@ -42,8 +42,8 @@ public:
 		stack_.push_back(Conditional{
 			.isParentBranchSkipping = skipping(),
 			.isBranchSkipping = !isConditionMet,
-			.isAlreadyMet = isConditionMet
-			});
+			.isAlreadyMet = isConditionMet,
+		});
 	}
 
 	void enterElif(bool isConditionMet)
@@ -74,10 +74,7 @@ public:
 		stack_.pop_back();
 	}
 
-	[[nodiscard]] bool isBalanced() const
-	{
-		return stack_.empty();
-	}
+	[[nodiscard]] bool isBalanced() const { return stack_.empty(); }
 
 private:
 	std::vector<Conditional> stack_;
@@ -112,16 +109,16 @@ std::vector<std::string> tokenize(std::string_view line)
 	return tokens;
 }
 
-const std::string& token(const std::vector<std::string>& tokens,
-	  std::size_t index)
+const std::string& token(
+	const std::vector<std::string>& tokens, std::size_t index)
 {
 	OP_CHECK(index < tokens.size() && "Token does not exist");
 
 	return tokens[index];
 }
 
-bool is_defined(const std::string& name,
-	const std::unordered_set<std::string>& defines)
+bool is_defined(
+	const std::string& name, const std::unordered_set<std::string>& defines)
 {
 	return defines.contains(name);
 }
@@ -148,8 +145,8 @@ bool evaluate(const std::vector<std::string>& tokens,
 
 std::string include_path(const std::string& token)
 {
-	OP_CHECK(token.size() >= 2 && token.front() == '"' &&
-		token.back() == '"' && "#include path must be in quotes");
+	OP_CHECK(token.size() >= 2 && token.front() == '"' && token.back() == '"' &&
+		"#include path must be in quotes");
 
 	return token.substr(1, token.size() - 2);
 }
@@ -161,7 +158,7 @@ std::vector<std::string> scan_includes(std::string_view code)
 {
 	std::vector<std::string> includes;
 
-	std::stringstream input{ std::string{ code } };
+	std::stringstream input{std::string{code}};
 
 	std::string line;
 	while (std::getline(input, line))
@@ -194,17 +191,17 @@ void walk_includes_impl(const std::string& uri,
 	}
 }
 
-// Inlines the shader's #includes recursively (each resolved via "shaderSources").
-// "activeUris" are in-progress shader uris (for cycle detection).
-// "includedUris" are all included shader uris (for deduplication).
+// Inlines the shader's #includes recursively (each resolved via
+// "shaderSources"). "activeUris" are in-progress shader uris (for cycle
+// detection). "includedUris" are all included shader uris (for deduplication).
 std::string preprocess_impl(const std::string& uri,
 	const ShaderSources& shaderSources,
 	const std::unordered_set<std::string>& defines,
 	std::unordered_set<std::string>& activeUris,
 	std::unordered_set<std::string>& includedUris)
 {
-	OP_CHECK(!activeUris.contains(uri) &&
-		"Circular preprocessor include detected");
+	OP_CHECK(
+		!activeUris.contains(uri) && "Circular preprocessor include detected");
 
 	if (includedUris.contains(uri))
 	{
@@ -218,7 +215,7 @@ std::string preprocess_impl(const std::string& uri,
 	activeUris.insert(uri);
 	includedUris.insert(uri);
 
-	std::stringstream input{ source->code };
+	std::stringstream input{source->code};
 	std::stringstream output;
 
 	ConditionalStack conditionalStack;
@@ -262,11 +259,11 @@ std::string preprocess_impl(const std::string& uri,
 		{
 			if (!conditionalStack.skipping())
 			{
-				const std::string& includePath =
-					include_path(token(tokens, 1));
+				const std::string& includePath = include_path(token(tokens, 1));
 
-				output << preprocess_impl(includePath, shaderSources,
-					defines, activeUris, includedUris) << "\n";
+				output << preprocess_impl(includePath, shaderSources, defines,
+							  activeUris, includedUris)
+				       << "\n";
 			}
 		}
 		else if (directiveToken == "#error")
@@ -284,8 +281,7 @@ std::string preprocess_impl(const std::string& uri,
 		}
 	}
 
-	OP_CHECK(conditionalStack.isBalanced() &&
-		"Missing #endif");
+	OP_CHECK(conditionalStack.isBalanced() && "Missing #endif");
 
 	activeUris.erase(uri);
 
@@ -293,7 +289,6 @@ std::string preprocess_impl(const std::string& uri,
 }
 
 } // anonymous namespace
-
 
 void walk_includes(const std::string& uri,
 	const std::function<std::string_view(const std::string&)>& readFn)
@@ -310,8 +305,8 @@ std::string preprocess(const std::string& uri,
 	std::unordered_set<std::string> activeUris;
 	std::unordered_set<std::string> includedUris;
 
-	return preprocess_impl(uri, shaderSources, defines, activeUris,
-		includedUris);
+	return preprocess_impl(
+		uri, shaderSources, defines, activeUris, includedUris);
 }
 
-} // namespace graphics::shader
+} // namespace graphics::shader_source

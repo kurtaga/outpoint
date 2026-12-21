@@ -2,12 +2,12 @@
 
 #include <mutex>
 
-#include <spdlog/spdlog.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
+#include <spdlog/spdlog.h>
 
 namespace core
 {
-	
+
 namespace // anonymous
 {
 
@@ -19,18 +19,18 @@ spdlog::level::level_enum to_spdlog(LogLevel level)
 {
 	switch (level)
 	{
-	case LogLevel::Trace:
-		return spdlog::level::trace;
-	case LogLevel::Debug:
-		return spdlog::level::debug;
-	case LogLevel::Info:
-		return spdlog::level::info;
-	case LogLevel::Warn:
-		return spdlog::level::warn;
-	case LogLevel::Error:
-		return spdlog::level::err;
-	case LogLevel::Critical:
-		return spdlog::level::critical;
+		case LogLevel::Trace:
+			return spdlog::level::trace;
+		case LogLevel::Debug:
+			return spdlog::level::debug;
+		case LogLevel::Info:
+			return spdlog::level::info;
+		case LogLevel::Warn:
+			return spdlog::level::warn;
+		case LogLevel::Error:
+			return spdlog::level::err;
+		case LogLevel::Critical:
+			return spdlog::level::critical;
 	}
 
 	return spdlog::level::info;
@@ -44,21 +44,23 @@ void log_init()
 	// blocks any concurrent callers until it finishes, then marks the flag.
 	// All subsequent calls (from any thread) see the flag set and return
 	// immediately. Internally uses a mutex (or similiar).
-	std::call_once(initFlag, []()
+	std::call_once(initFlag,
+		[]()
 		{
-			auto console = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+			auto console =
+				std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
 
 			console->set_pattern("[%T.%e] [%^%l%$] %v");
 
-			logger = std::make_shared<spdlog::logger>("Outpoint logger",
-				spdlog::sinks_init_list{ console });
+			logger = std::make_shared<spdlog::logger>(
+				"Outpoint logger", spdlog::sinks_init_list{console});
 			spdlog::register_logger(logger);
 			spdlog::set_default_logger(logger);
 			spdlog::flush_on(spdlog::level::err);
 
 #ifdef NDEBUG
 			logger->set_level(spdlog::level::info);
-#else // !NDEBUG
+#else  // !NDEBUG
 			logger->set_level(spdlog::level::trace);
 #endif // NDEBUG
 		});
@@ -77,11 +79,11 @@ bool log_enabled(LogLevel level)
 	return logger->should_log(to_spdlog(level));
 }
 
-void log_message(LogLevel level, const char* file, int line,
-	const char* func, std::string_view message)
+void log_message(LogLevel level, const char* file, int line, const char* func,
+	std::string_view message)
 {
 	log_init();
-	const spdlog::source_loc sourceLocation{ file, line, func };
+	const spdlog::source_loc sourceLocation{file, line, func};
 	logger->log(sourceLocation, to_spdlog(level), message);
 }
 

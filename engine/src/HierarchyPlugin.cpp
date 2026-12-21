@@ -9,8 +9,8 @@
 namespace engine
 {
 
-void RelationTraits<ChildOf>::on_inverse_unrelate(entt::registry& registry,
-	entt::entity parent)
+void RelationTraits<ChildOf>::on_inverse_unrelate(
+	entt::registry& registry, entt::entity parent)
 {
 	auto& orphaned = registry.ctx().get<OrphanedChildren>();
 
@@ -69,8 +69,7 @@ void HierarchyPlugin::require(Engine& engine)
 
 void HierarchyPlugin::build(Engine& engine)
 {
-	auto& orphaned = engine.registry<Main>()
-		.ctx().emplace<OrphanedChildren>();
+	auto& orphaned = engine.registry<Main>().ctx().emplace<OrphanedChildren>();
 	orphaned.storage.bind(engine.registry<Main>());
 
 	OP_ADD_SYSTEM(Main, PostUpdate, flush_pending_destroys);

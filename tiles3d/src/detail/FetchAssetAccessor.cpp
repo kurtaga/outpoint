@@ -27,8 +27,9 @@ class FetchAssetResponse final : public CesiumAsync::IAssetResponse
 public:
 	FetchAssetResponse(std::uint16_t statusCode,
 		CesiumAsync::HttpHeaders headers, std::vector<std::byte> data)
-		: statusCode_{ statusCode }, headers_{ std::move(headers) },
-		data_{ std::move(data) }
+		: statusCode_{statusCode},
+		  headers_{std::move(headers)},
+		  data_{std::move(data)}
 	{
 		const auto it = headers_.find("content-type");
 		if (it != headers_.end())
@@ -70,8 +71,9 @@ public:
 	FetchAssetRequest(std::string method, std::string url,
 		std::uint16_t statusCode, CesiumAsync::HttpHeaders responseHeaders,
 		std::vector<std::byte> data)
-		: method_{ std::move(method) }, url_{ std::move(url) },
-		response_{ statusCode, std::move(responseHeaders), std::move(data) }
+		: method_{std::move(method)},
+		  url_{std::move(url)},
+		  response_{statusCode, std::move(responseHeaders), std::move(data)}
 	{
 	}
 
@@ -123,7 +125,7 @@ CesiumAsync::HttpHeaders parse_response_headers(emscripten_fetch_t* fetch)
 	emscripten_fetch_get_response_headers(fetch, raw.data(), length + 1);
 
 	// Raw form is "Key: Value\r\nKey: Value\r\n".
-	std::istringstream stream{ raw };
+	std::istringstream stream{raw};
 	std::string line;
 	while (std::getline(stream, line))
 	{
@@ -164,10 +166,10 @@ void resolve_from_fetch(emscripten_fetch_t* fetch)
 	const auto* begin = reinterpret_cast<const std::byte*>(fetch->data);
 	std::vector<std::byte> data(begin, begin + fetch->numBytes);
 
-	context->promise.resolve(std::make_shared<FetchAssetRequest>(
-		std::move(context->method), std::move(context->url),
-		static_cast<std::uint16_t>(fetch->status),
-		parse_response_headers(fetch), std::move(data)));
+	context->promise.resolve(
+		std::make_shared<FetchAssetRequest>(std::move(context->method),
+			std::move(context->url), static_cast<std::uint16_t>(fetch->status),
+			parse_response_headers(fetch), std::move(data)));
 
 	emscripten_fetch_close(fetch);
 	delete context;
@@ -178,13 +180,14 @@ void on_fetch_done(emscripten_fetch_t* fetch)
 	resolve_from_fetch(fetch);
 }
 
-CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>>
-start_fetch(const CesiumAsync::AsyncSystem& asyncSystem, std::string method,
+CesiumAsync::Future<std::shared_ptr<CesiumAsync::IAssetRequest>> start_fetch(
+	const CesiumAsync::AsyncSystem& asyncSystem, std::string method,
 	std::string url,
 	const std::vector<CesiumAsync::IAssetAccessor::THeader>& headers)
 {
 	auto promise =
-		asyncSystem.createPromise<std::shared_ptr<CesiumAsync::IAssetRequest>>();
+		asyncSystem
+			.createPromise<std::shared_ptr<CesiumAsync::IAssetRequest>>();
 
 	auto* context = new FetchContext{
 		.promise = promise,

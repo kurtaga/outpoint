@@ -1,9 +1,9 @@
 #include "engine/PlatformPlugin.hpp"
 
-#include "platform/Glfw.hpp"
-#include "platform/FileDialog.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
+#include "platform/FileDialog.hpp"
+#include "platform/Glfw.hpp"
 
 namespace engine
 {
@@ -23,15 +23,15 @@ void dispatch_file_dialog_open_event(entt::registry& registry)
 	dispatcher.update<FileSelectedEvent>();
 }
 
-void on_file_dialog_open(entt::registry& registry, const FileDialogOpenEvent& event)
+void on_file_dialog_open(
+	entt::registry& registry, const FileDialogOpenEvent& event)
 {
 	auto& dispatcher = registry.ctx().get<entt::dispatcher>();
 
-	registry.ctx().get<platform::FileDialog>().open(
-		std::span{ &event.filter, 1 },
+	registry.ctx().get<platform::FileDialog>().open(std::span{&event.filter, 1},
 		[&dispatcher](std::filesystem::path path)
 		{
-			dispatcher.enqueue(FileSelectedEvent{ { std::move(path) } });
+			dispatcher.enqueue(FileSelectedEvent{{std::move(path)}});
 		});
 }
 
@@ -46,9 +46,11 @@ void PlatformPlugin::build(Engine& engine)
 {
 	engine.registry<Main>().ctx().emplace<platform::FileDialog>();
 
-	engine.registry<Main>().ctx().get<entt::dispatcher>()
-		.sink<FileDialogOpenEvent>().connect<&on_file_dialog_open>(
-			engine.registry<Main>());
+	engine.registry<Main>()
+		.ctx()
+		.get<entt::dispatcher>()
+		.sink<FileDialogOpenEvent>()
+		.connect<&on_file_dialog_open>(engine.registry<Main>());
 
 	OP_ADD_SYSTEM(Main, PreUpdate, poll_glfw_events);
 	OP_ADD_SYSTEM(Main, PostUpdate, dispatch_file_dialog_open_event);

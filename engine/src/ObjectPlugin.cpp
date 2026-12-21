@@ -2,14 +2,14 @@
 
 #include <vector>
 
+#include "engine/Engine.hpp"
+#include "engine/ExtractPlugin.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
+#include "engine/TransformPlugin.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/VectorBuffer.hpp"
-#include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
-#include "engine/TransformPlugin.hpp"
 
 namespace engine
 {
@@ -29,8 +29,8 @@ void on_object_construct(entt::registry& mainRegistry, entt::entity entity)
 	mainRegistry.emplace<SyncToRender>(entity);
 }
 
-void on_object_index_destroy(entt::registry& renderRegistry,
-	entt::entity entity)
+void on_object_index_destroy(
+	entt::registry& renderRegistry, entt::entity entity)
 {
 	renderRegistry.ctx().get<ObjectFreeIndices>().indices.push_back(
 		renderRegistry.get<ObjectIndex>(entity).index);
@@ -43,29 +43,27 @@ void extract_objects(entt::registry& renderRegistry)
 	for (auto [mainEntity, worldTransform, renderEntity] :
 		mainRegistry.view<Object, WorldTransform, RenderEntity>().each())
 	{
-		renderRegistry.emplace_or_replace<ExtractedObject>(renderEntity,
-			worldTransform.localToWorld);
+		renderRegistry.emplace_or_replace<ExtractedObject>(
+			renderEntity, worldTransform.localToWorld);
 	}
 }
 
 void prepare_object_buffers(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
-	auto& arrayBuffer =
-		registry.ctx().get<graphics::VectorBuffer<ObjectGpu>>();
+	auto& arrayBuffer = registry.ctx().get<graphics::VectorBuffer<ObjectGpu>>();
 	auto& freeIndices = registry.ctx().get<ObjectFreeIndices>();
 
 	for (auto [entity, exObject] : registry.view<ExtractedObject>().each())
 	{
 		// Safe to cast (translation encoded in position).
-		auto rotationScale =
-			static_cast<glm::mat4>(exObject.localToWorld);
+		auto rotationScale = static_cast<glm::mat4>(exObject.localToWorld);
 
 		rotationScale[3] =
 			glm::vec4(0.0f, 0.0f, 0.0f, 1.0f); // cancel in-matrix position
 
 		const ObjectGpu uniform{
-			.translation = HighLowVec3Gpu{ glm::dvec3(exObject.localToWorld[3]) },
+			.translation = HighLowVec3Gpu{glm::dvec3(exObject.localToWorld[3])},
 			.localToWorldLinear = rotationScale,
 		};
 
@@ -90,7 +88,7 @@ void prepare_object_buffers(entt::registry& registry)
 			index = arrayBuffer.push(uniform);
 		}
 
-		registry.emplace<ObjectIndex>(entity, ObjectIndex{ index });
+		registry.emplace<ObjectIndex>(entity, ObjectIndex{index});
 	}
 
 	// TODO: currently writing each frame.
@@ -100,8 +98,7 @@ void prepare_object_buffers(entt::registry& registry)
 
 void prepare_object_bind_groups(entt::registry& registry)
 {
-	auto& arrayBuffer =
-		registry.ctx().get<graphics::VectorBuffer<ObjectGpu>>();
+	auto& arrayBuffer = registry.ctx().get<graphics::VectorBuffer<ObjectGpu>>();
 
 	if (arrayBuffer.empty())
 	{
@@ -112,9 +109,9 @@ void prepare_object_bind_groups(entt::registry& registry)
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	auto& objectBindGroups = registry.ctx().get<ObjectBindGroups>();
-	objectBindGroups.single.build(device, pipelineCache,
-		OBJECT_SINGLE_LAYOUT, {
-			{ 0, arrayBuffer.buffer(), 0, sizeof(ObjectGpu) },
+	objectBindGroups.single.build(device, pipelineCache, OBJECT_SINGLE_LAYOUT,
+		{
+			{0, arrayBuffer.buffer(), 0, sizeof(ObjectGpu)},
 		});
 }
 
@@ -128,13 +125,14 @@ void ObjectPlugin::require(Engine& engine)
 
 void ObjectPlugin::build(Engine& engine)
 {
-	engine.registry<Main>().on_construct<Object>()
+	engine.registry<Main>()
+		.on_construct<Object>()
 		.connect<&on_object_construct>();
 
 	entt::registry& registry = engine.registry<Render>();
 
 	registry.ctx().emplace<graphics::VectorBuffer<ObjectGpu>>(
-		graphics::VectorBufferDescriptor{ .label = "object" });
+		graphics::VectorBufferDescriptor{.label = "object"});
 	registry.ctx().emplace<ObjectFreeIndices>();
 	registry.ctx().emplace<ObjectBindGroups>();
 

@@ -3,16 +3,16 @@
 #include <entt/entt.hpp>
 #include <webgpu/webgpu_cpp.h>
 
+#include "engine/CameraPlugin.hpp"
 #include "engine/Engine.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
-#include "engine/CameraPlugin.hpp"
 #include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/ValueBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
+#include "graphics/ValueBuffer.hpp"
 
 namespace engine
 {
@@ -24,20 +24,21 @@ struct EdlParametersGpu
 {
 	float strength = 100.0f;
 	float radiusPixels = 1.0f;
-	float _pad[2] = { 0.0f, 0.0f };
+	float _pad[2] = {0.0f, 0.0f};
 };
 static_assert(sizeof(EdlParametersGpu) % 16 == 0);
 
 const graphics::BindGroupLayoutDescriptor EDL_VIEW_EDL_LAYOUT = {
 	.label = "edl_view_edl",
-	.entries = {
-		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Fragment,
-			sizeof(ViewGpu)),
-		graphics::layout_entry::uniform(1, wgpu::ShaderStage::Fragment,
-			sizeof(EdlParametersGpu)),
-		graphics::layout_entry::texture(2, wgpu::ShaderStage::Fragment,
-			wgpu::TextureSampleType::Depth),
-	},
+	.entries =
+		{
+			graphics::layout_entry::uniform(
+				0, wgpu::ShaderStage::Fragment, sizeof(ViewGpu)),
+			graphics::layout_entry::uniform(
+				1, wgpu::ShaderStage::Fragment, sizeof(EdlParametersGpu)),
+			graphics::layout_entry::texture(
+				2, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Depth),
+		},
 };
 
 struct EdlViewBindGroups
@@ -53,15 +54,14 @@ void prepare_buffers(entt::registry& registry)
 	{
 		auto& parametersBuffer =
 			registry.get_or_emplace<graphics::ValueBuffer<EdlParametersGpu>>(
-				entity, graphics::ValueBufferDescriptor{
-					.label = "edl_parameters"
-				});
+				entity,
+				graphics::ValueBufferDescriptor{.label = "edl_parameters"});
 
 		parametersBuffer.set(EdlParametersGpu{
 			.strength = parameters.strength,
 			.radiusPixels = parameters.radiusPixels,
 		});
-		
+
 		parametersBuffer.flush(device);
 	}
 }
@@ -71,18 +71,19 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, view, parameters, depth] :
-		registry.view<graphics::ValueBuffer<ViewGpu>,
-			graphics::ValueBuffer<EdlParametersGpu>,
-			ViewDepthTarget>().each())
+	for (auto [entity, view, parameters, depth] : registry
+			 .view<graphics::ValueBuffer<ViewGpu>,
+				 graphics::ValueBuffer<EdlParametersGpu>, ViewDepthTarget>()
+			 .each())
 	{
 		auto& viewBindGroups =
 			registry.get_or_emplace<EdlViewBindGroups>(entity);
-		viewBindGroups.edl.build(device, pipelineCache, EDL_VIEW_EDL_LAYOUT, {
-			{ 0, view.buffer() },
-			{ 1, parameters.buffer() },
-			{ 2, depth.cachedTexture.view },
-		});
+		viewBindGroups.edl.build(device, pipelineCache, EDL_VIEW_EDL_LAYOUT,
+			{
+				{0, view.buffer()},
+				{1, parameters.buffer()},
+				{2, depth.cachedTexture.view},
+			});
 	}
 }
 
@@ -90,36 +91,47 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 	entt::registry& registry)
 {
 	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/post_process/edl.wgsl" };
+		.uri = "engine://shaders/post_process/edl.wgsl",
+	};
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "edl",
-		.layout = { EDL_VIEW_EDL_LAYOUT },
-		.vertex = {
-			.shader = shader,
-			.entryPoint = "vertex",
-		},
-		.fragment = graphics::FragmentState{
-			.shader = shader,
-			.entryPoint = "fragment",
-			.colorTargets = {
-				graphics::ColorTargetState{
-					.format = ViewColorTargets::FORMAT,
-					.blend = wgpu::BlendState{
-						.color = {
-							.operation = wgpu::BlendOperation::Add,
-							.srcFactor = wgpu::BlendFactor::Dst,
-							.dstFactor = wgpu::BlendFactor::Zero,
-						},
-						.alpha = {
-							.operation = wgpu::BlendOperation::Add,
-							.srcFactor = wgpu::BlendFactor::Zero,
-							.dstFactor = wgpu::BlendFactor::One,
+		.layout = {EDL_VIEW_EDL_LAYOUT},
+		.vertex =
+			{
+				.shader = shader,
+				.entryPoint = "vertex",
+			},
+		.fragment =
+			graphics::FragmentState{
+				.shader = shader,
+				.entryPoint = "fragment",
+				.colorTargets =
+					{
+						graphics::ColorTargetState{
+							.format = ViewColorTargets::FORMAT,
+							.blend =
+								wgpu::BlendState{
+									.color =
+										{
+											.operation =
+												wgpu::BlendOperation::Add,
+											.srcFactor = wgpu::BlendFactor::Dst,
+											.dstFactor =
+												wgpu::BlendFactor::Zero,
+										},
+									.alpha =
+										{
+											.operation =
+												wgpu::BlendOperation::Add,
+											.srcFactor =
+												wgpu::BlendFactor::Zero,
+											.dstFactor = wgpu::BlendFactor::One,
+										},
+								},
 						},
 					},
-				},
 			},
-		},
 	};
 }
 
@@ -129,18 +141,19 @@ void draw(entt::registry& registry)
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	for (auto [entity, parameters, colorTargets, viewBindGroups] :
-		registry.view<EdlParameters, ViewColorTargets,
-			EdlViewBindGroups>().each())
+		registry.view<EdlParameters, ViewColorTargets, EdlViewBindGroups>()
+			.each())
 	{
 		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "edl",
-			.colorAttachments = {
-				wgpu::RenderPassColorAttachment{
-					.view = colorTargets.current().view,
-					.loadOp = wgpu::LoadOp::Load, // not clear
-					.storeOp = wgpu::StoreOp::Store,
+			.colorAttachments =
+				{
+					wgpu::RenderPassColorAttachment{
+						.view = colorTargets.current().view,
+						.loadOp = wgpu::LoadOp::Load, // not clear
+						.storeOp = wgpu::StoreOp::Store,
+					},
 				},
-			},
 		});
 
 		// TODO: can be stored, not specialized each frame.
@@ -166,8 +179,8 @@ void EdlPlugin::require(Engine& engine)
 
 void EdlPlugin::build(Engine& engine)
 {
-	shader_source::load(engine.registry<Main>(),
-		"engine://shaders/post_process/edl.wgsl");
+	shader_source::load(
+		engine.registry<Main>(), "engine://shaders/post_process/edl.wgsl");
 
 	OP_ADD_SYSTEM(Render, Extract, extract::clear<EdlParameters>);
 	OP_ADD_SYSTEM(Render, Extract, extract::copy<EdlParameters>);

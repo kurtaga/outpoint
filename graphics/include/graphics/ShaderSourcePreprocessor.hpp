@@ -17,4 +17,4 @@ void walk_includes(const std::string& uri,
 	const ShaderSources& shaderSources,
 	const std::unordered_set<std::string>& defines = {});
 
-} // namespace graphics::shader
+} // namespace graphics::shader_source

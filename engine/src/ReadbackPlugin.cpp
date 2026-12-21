@@ -12,13 +12,13 @@
 #include <entt/entt.hpp>
 
 #include "core/Log.hpp"
-#include "graphics/CommandEncoder.hpp"
-#include "graphics/Resource.hpp"
-#include "graphics/Device.hpp"
 #include "engine/Engine.hpp"
-#include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
+#include "graphics/CommandEncoder.hpp"
+#include "graphics/Device.hpp"
+#include "graphics/Resource.hpp"
 
 namespace engine
 {
@@ -37,8 +37,8 @@ struct StagingBufferPool
 {
 	std::unordered_map<std::uint64_t, std::vector<StagingBuffer>> bySizeBytes;
 
-	graphics::Resource<wgpu::Buffer> acquire(std::uint64_t sizeBytes,
-		const graphics::Device& device)
+	graphics::Resource<wgpu::Buffer> acquire(
+		std::uint64_t sizeBytes, const graphics::Device& device)
 	{
 		// .at() throws std::out_of_range,
 		// while operator[] inserts an empty vector.
@@ -55,13 +55,16 @@ struct StagingBufferPool
 			}
 		}
 
-		return stagingBuffers.emplace_back(StagingBuffer{
-			.buffer = device.createBuffer(wgpu::BufferDescriptor{
-				.label = "staging_buffer",
-				.usage = wgpu::BufferUsage::CopyDst |
-					wgpu::BufferUsage::MapRead,
-				.size = sizeBytes,
-			})}).buffer;
+		return stagingBuffers
+			.emplace_back(StagingBuffer{
+				.buffer = device.createBuffer(wgpu::BufferDescriptor{
+					.label = "staging_buffer",
+					.usage =
+						wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead,
+					.size = sizeBytes,
+				}),
+			})
+			.buffer;
 	}
 
 	void release(const graphics::Resource<wgpu::Buffer>& buffer)
@@ -92,7 +95,7 @@ struct StagingBufferPool
 
 	void update(std::uint64_t maxFramesUnused)
 	{
-		for (auto& stagingBuffers: bySizeBytes | std::views::values)
+		for (auto& stagingBuffers : bySizeBytes | std::views::values)
 		{
 			for (StagingBuffer& stagingBuffer : stagingBuffers)
 			{
@@ -154,16 +157,16 @@ std::uint32_t padded_row_bytes(std::uint32_t rowBytes)
 	constexpr std::uint32_t COPY_ROW_ALIGNMENT = 256;
 
 	return (rowBytes + COPY_ROW_ALIGNMENT - 1) / COPY_ROW_ALIGNMENT *
-			COPY_ROW_ALIGNMENT;
+		COPY_ROW_ALIGNMENT;
 }
 
 std::uint64_t staging_size(const wgpu::Texture& texture)
 {
 	const std::uint32_t rowBytes =
-			texture.GetWidth() * bytes_per_texel(texture.GetFormat());
+		texture.GetWidth() * bytes_per_texel(texture.GetFormat());
 
-	return std::uint64_t{ padded_row_bytes(rowBytes) } *
-			texture.GetHeight() * texture.GetDepthOrArrayLayers();
+	return std::uint64_t{padded_row_bytes(rowBytes)} * texture.GetHeight() *
+		texture.GetDepthOrArrayLayers();
 }
 
 void prepare_staging_buffers(entt::registry& registry)
@@ -182,7 +185,8 @@ void prepare_staging_buffers(entt::registry& registry)
 			[](const auto& resource)
 			{
 				return staging_size(resource);
-			}, readback.source);
+			},
+			readback.source);
 
 		readback.buffer = stagingBufferPool.acquire(sizeBytes, device);
 
@@ -202,12 +206,12 @@ void copy_source_to_staging_buffers(entt::registry& registry)
 			[&]<typename T>(T&& source)
 			{
 				using Source = std::decay_t<T>;
-				if constexpr(std::is_same_v<Source, wgpu::Buffer>)
+				if constexpr (std::is_same_v<Source, wgpu::Buffer>)
 				{
-					encoder.copyBuffer(source, 0u, readback.buffer,
-						0, readback.buffer->GetSize());
+					encoder.copyBuffer(source, 0u, readback.buffer, 0,
+						readback.buffer->GetSize());
 				}
-				else if constexpr(std::is_same_v<Source, wgpu::Texture>)
+				else if constexpr (std::is_same_v<Source, wgpu::Texture>)
 				{
 					const std::uint32_t rowBytes =
 						source.GetWidth() * bytes_per_texel(source.GetFormat());
@@ -220,17 +224,21 @@ void copy_source_to_staging_buffers(entt::registry& registry)
 							.aspect = wgpu::TextureAspect::All,
 						},
 						wgpu::TexelCopyBufferInfo{
-							.layout = {
-								.bytesPerRow = padded_row_bytes(rowBytes),
-								.rowsPerImage = source.GetHeight(),
-							},
+							.layout =
+								{
+									.bytesPerRow = padded_row_bytes(rowBytes),
+									.rowsPerImage = source.GetHeight(),
+								},
 							.buffer = readback.buffer,
 						},
-						wgpu::Extent3D{ source.GetWidth(), source.GetHeight(),
-							source.GetDepthOrArrayLayers()
+						wgpu::Extent3D{
+							source.GetWidth(),
+							source.GetHeight(),
+							source.GetDepthOrArrayLayers(),
 						});
 				}
-			}, readback.source);
+			},
+			readback.source);
 	}
 }
 
@@ -263,52 +271,53 @@ void reverse_extract_staging_buffers_data(entt::registry& renderRegistry)
 	auto& stagingBufferPool = renderRegistry.ctx().get<StagingBufferPool>();
 	auto& dispatcher = renderRegistry.ctx().get<entt::dispatcher>();
 
-	std::erase_if(readbacks.mapping, [&](Readback& readback)
-	{
-		switch (readback.buffer->GetMapState())
+	std::erase_if(readbacks.mapping,
+		[&](Readback& readback)
 		{
-		case wgpu::BufferMapState::Pending:
-		{
-			return false;
-		}
-		case wgpu::BufferMapState::Mapped:
-		{
-			// GetSize() is uint64_t, size_t is 32-bit on wasm32.
-			const auto size =
-				static_cast<std::size_t>(readback.buffer->GetSize());
-			const auto* bytes = static_cast<const std::byte*>(
-				readback.buffer->GetConstMappedRange(0, size));
-
-			ReadbackCompleteEvent event{
-				.data = std::move(readback.data),
-				.bytes = std::span{ bytes, size },
-			};
-
-			if (const auto* texture =
-				std::get_if<wgpu::Texture>(&readback.source))
+			switch (readback.buffer->GetMapState())
 			{
-				event.width = texture->GetWidth();
-				event.height = texture->GetHeight();
-				event.bytesPerRow = padded_row_bytes(
-					event.width * bytes_per_texel(texture->GetFormat()));
+				case wgpu::BufferMapState::Pending:
+				{
+					return false;
+				}
+				case wgpu::BufferMapState::Mapped:
+				{
+					// GetSize() is uint64_t, size_t is 32-bit on wasm32.
+					const auto size =
+						static_cast<std::size_t>(readback.buffer->GetSize());
+					const auto* bytes = static_cast<const std::byte*>(
+						readback.buffer->GetConstMappedRange(0, size));
+
+					ReadbackCompleteEvent event{
+						.data = std::move(readback.data),
+						.bytes = std::span{bytes, size},
+					};
+
+					if (const auto* texture =
+							std::get_if<wgpu::Texture>(&readback.source))
+					{
+						event.width = texture->GetWidth();
+						event.height = texture->GetHeight();
+						event.bytesPerRow = padded_row_bytes(event.width *
+							bytes_per_texel(texture->GetFormat()));
+					}
+
+					dispatcher.trigger(std::move(event));
+
+					readback.buffer->Unmap();
+
+					break;
+				}
+				case wgpu::BufferMapState::Unmapped:
+				{
+					break;
+				}
 			}
 
-			dispatcher.trigger(std::move(event));
+			stagingBufferPool.release(readback.buffer);
 
-			readback.buffer->Unmap();
-
-			break;
-		}
-		case wgpu::BufferMapState::Unmapped:
-		{
-			break;
-		}
-		}
-
-		stagingBufferPool.release(readback.buffer);
-
-		return true;
-	});
+			return true;
+		});
 }
 
 } // anonymous namespace

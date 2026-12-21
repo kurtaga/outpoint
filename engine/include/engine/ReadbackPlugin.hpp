@@ -3,13 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <variant>
-#include <vector>
 #include <span>
 #include <utility>
+#include <variant>
+#include <vector>
 
-#include <webgpu/webgpu_cpp.h>
 #include <entt/entt.hpp>
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/Assert.hpp"
 #include "graphics/Resource.hpp"
@@ -32,12 +32,12 @@ struct Readback
 struct Readbacks
 {
 	// TODO: call to a request should somehow be before prepare_staging_buffers.
-	void request(std::variant<wgpu::Buffer, wgpu::Texture> source,
-		entt::any data = {})
+	void request(
+		std::variant<wgpu::Buffer, wgpu::Texture> source, entt::any data = {})
 	{
 		toStage.push_back(Readback{
 			.source = std::move(source),
-			.data = std::move(data)
+			.data = std::move(data),
 		});
 	}
 

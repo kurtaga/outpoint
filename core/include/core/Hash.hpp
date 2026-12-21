@@ -3,9 +3,9 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <type_traits>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 namespace core
 {
@@ -35,7 +35,8 @@ namespace hash
 
 // The FNV-1a algorithm explained:
 // https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function.
-constexpr std::uint64_t fnv1a_64(const std::uint64_t hash, const std::uint8_t byte)
+constexpr std::uint64_t fnv1a_64(
+	const std::uint64_t hash, const std::uint8_t byte)
 {
 	return (hash ^ byte) * FNV1A_64_PRIME;
 }
@@ -76,8 +77,8 @@ public:
 		}
 	}
 
-	template <typename T>
-		  requires (std::is_arithmetic_v<T> || std::is_enum_v<T>)
+	template<typename T>
+		requires(std::is_arithmetic_v<T> || std::is_enum_v<T>)
 	void combine(const T& value)
 	{
 		const auto* bytes = reinterpret_cast<const std::uint8_t*>(&value);
@@ -90,10 +91,7 @@ public:
 	// NOTE: finalize accessor is mostly for future-proofing.
 	// Fnv-1a needs no finalization, so it just returns raw hash.
 	// But some other hash algorithms have this final "avalanche" step.
-	std::uint64_t finalize() const
-	{
-		return hash_;
-	}
+	std::uint64_t finalize() const { return hash_; }
 
 private:
 	std::uint64_t hash_ = FNV1A_64_OFFSET_BASIS;

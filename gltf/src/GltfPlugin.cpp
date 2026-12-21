@@ -37,8 +37,8 @@ bool is_glb(const std::filesystem::path& path)
 	return extension == ".glb";
 }
 
-void on_file_selected(entt::registry& registry,
-	const engine::FileSelectedEvent& event)
+void on_file_selected(
+	entt::registry& registry, const engine::FileSelectedEvent& event)
 {
 	if (!is_glb(event.path))
 	{
@@ -77,7 +77,8 @@ void GltfPlugin::build(engine::Engine& engine)
 {
 	entt::registry& registry = engine.registry<engine::Main>();
 
-	registry.ctx().get<entt::dispatcher>()
+	registry.ctx()
+		.get<entt::dispatcher>()
 		.sink<engine::FileSelectedEvent>()
 		.connect<&on_file_selected>(registry);
 }

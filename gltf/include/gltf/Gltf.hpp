@@ -10,9 +10,9 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include "math/Aabb.hpp"
-#include "engine/PointCloudPlugin.hpp"
 #include "engine/GaussianCloudPlugin.hpp"
+#include "engine/PointCloudPlugin.hpp"
+#include "math/Aabb.hpp"
 
 // Forward declare, so cesium-native libraries stay out of the header.
 namespace CesiumGltf
@@ -29,10 +29,8 @@ namespace gltf
 // TODO: could be nested as LoadedGltfPrimitive::Content.
 // However across the codebase we rarely nest structs.
 // Think about this convention.
-using LoadedGltfContent = std::variant<
-	engine::Points,
-	std::pair<engine::Gaussians, std::optional<engine::SphericalHarmonics>>
->;
+using LoadedGltfContent = std::variant<engine::Points,
+	std::pair<engine::Gaussians, std::optional<engine::SphericalHarmonics>>>;
 
 struct LoadedGltfPrimitive
 {

@@ -3,17 +3,17 @@
 #include <glm/glm.hpp>
 
 #include "engine/CameraPlugin.hpp"
-#include "math/Ray.hpp"
-#include "math/Rectangle.hpp"
-#include "engine/Type.hpp"
 #include "engine/Engine.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/InputPlugin.hpp"
-#include "engine/ObjectPlugin.hpp"
 #include "engine/MainPlugin.hpp"
+#include "engine/ObjectPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
+#include "engine/Type.hpp"
 #include "engine/VisibilityPlugin.hpp"
 #include "math/Ellipsoid.hpp"
+#include "math/Ray.hpp"
+#include "math/Rectangle.hpp"
 
 namespace engine
 {
@@ -52,22 +52,22 @@ void make_pick_rays(entt::registry& registry)
 	registry.clear<PickRay>();
 
 	for (auto [entity, pickPosition, camera, perspective, worldTransform] :
-		registry.view<PickPosition, Camera, PerspectiveProjection,
-			WorldTransform>().each())
+		registry
+			.view<PickPosition, Camera, PerspectiveProjection, WorldTransform>()
+			.each())
 	{
 		const float aspectRatio = *camera.pixelViewport.aspectRatio();
 
-		const glm::dmat4 clipToView = glm::inverse(
-			glm::dmat4{ perspective.toMatrix(aspectRatio) });
+		const glm::dmat4 clipToView =
+			glm::inverse(glm::dmat4{perspective.toMatrix(aspectRatio)});
 
 		registry.emplace<PickRay>(entity,
 			picking::viewport_to_view_ray(
-				glm::dvec2{ pickPosition.x, pickPosition.y },
+				glm::dvec2{pickPosition.x, pickPosition.y},
 				camera.pixelViewport, clipToView)
-					.transform(worldTransform.localToWorld));
+				.transform(worldTransform.localToWorld));
 	}
 }
-
 
 void pick_world_bounds(entt::registry& registry)
 {
@@ -85,8 +85,9 @@ void pick_world_bounds(entt::registry& registry)
 				continue;
 			}
 
-			registry.get_or_emplace<PickHits>(cameraEntity).hits
-				.emplace_back(PickHit{ entity, *t, pickRay.ray.pointAt(*t) });
+			registry.get_or_emplace<PickHits>(cameraEntity)
+				.hits.emplace_back(
+					PickHit{entity, *t, pickRay.ray.pointAt(*t)});
 		}
 	}
 }
@@ -95,18 +96,17 @@ void pick_ellipsoid(entt::registry& registry)
 {
 	for (auto [cameraEntity, pickRay] : registry.view<PickRay>().each())
 	{
-		for (auto [entity, ellipsoid] :
-			registry.view<math::Ellipsoid>().each())
+		for (auto [entity, ellipsoid] : registry.view<math::Ellipsoid>().each())
 		{
-			const std::optional<double> t =
-				ellipsoid.intersect(pickRay.ray);
+			const std::optional<double> t = ellipsoid.intersect(pickRay.ray);
 
 			if (!t.has_value())
 			{
 				continue;
 			}
-			registry.get_or_emplace<PickHits>(cameraEntity).hits
-				.emplace_back(PickHit{ entity, *t, pickRay.ray.pointAt(*t) });
+			registry.get_or_emplace<PickHits>(cameraEntity)
+				.hits.emplace_back(
+					PickHit{entity, *t, pickRay.ray.pointAt(*t)});
 		}
 	}
 }
@@ -139,7 +139,6 @@ void PickingPlugin::build(Engine& engine)
 	OP_ADD_SYSTEM(Main, PreUpdate, pick_ellipsoid).in<PickingSet>();
 
 	OP_ADD_SYSTEM(Main, PreUpdate, sort_picks).after<PickingSet>();
-
 }
 
 } // namespace engine

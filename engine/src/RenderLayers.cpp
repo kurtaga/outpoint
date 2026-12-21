@@ -6,21 +6,19 @@ namespace engine
 {
 
 RenderLayers::RenderLayers(std::initializer_list<std::size_t> layers)
-		: mask(0)
+	: mask(0)
+{
+	for (auto i : layers)
 	{
-		for (auto i : layers)
-		{
-			OP_CHECK(i < MAX_RENDER_LAYERS &&
-				"Render layer index exceeded max");
+		OP_CHECK(i < MAX_RENDER_LAYERS && "Render layer index exceeded max");
 
-			mask.set(i);
-		}
+		mask.set(i);
 	}
+}
 
 RenderLayers RenderLayers::with(std::size_t index) const
 {
-	OP_CHECK(index < MAX_RENDER_LAYERS &&
-		"Render layer index exceeded max");
+	OP_CHECK(index < MAX_RENDER_LAYERS && "Render layer index exceeded max");
 
 	RenderLayers layers = *this;
 

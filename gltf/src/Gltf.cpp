@@ -14,11 +14,11 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/packing.hpp>
 
-#include <CesiumGltf/Model.h>
 #include <CesiumGltf/Accessor.h>
-#include <CesiumGltf/AccessorView.h>
 #include <CesiumGltf/AccessorUtility.h>
+#include <CesiumGltf/AccessorView.h>
 #include <CesiumGltf/ExtensionKhrGaussianSplatting.h>
+#include <CesiumGltf/Model.h>
 #include <CesiumGltfReader/GltfReader.h>
 #include <CesiumGltfReader/Library.h>
 
@@ -32,8 +32,7 @@ namespace // anonymous
 {
 
 std::optional<std::int32_t> accessor_index(
-	const CesiumGltf::MeshPrimitive& primitive,
-	std::string_view attribute)
+	const CesiumGltf::MeshPrimitive& primitive, std::string_view attribute)
 {
 	const auto it = primitive.attributes.find(std::string(attribute));
 
@@ -50,16 +49,14 @@ std::optional<std::int32_t> accessor_index(
 // A missing attribute yields an invalid AccessorView,
 // so callers check status().
 template<typename T>
-CesiumGltf::AccessorView<T> accessor_view(
-	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive,
-	std::string_view attribute)
+CesiumGltf::AccessorView<T> accessor_view(const CesiumGltf::Model& model,
+	const CesiumGltf::MeshPrimitive& primitive, std::string_view attribute)
 {
 	const std::optional<std::int32_t> index =
 		accessor_index(primitive, attribute);
 
-	return index
-		? CesiumGltf::AccessorView<T>(model, *index)
-		: CesiumGltf::AccessorView<T>{};
+	return index ? CesiumGltf::AccessorView<T>(model, *index)
+				 : CesiumGltf::AccessorView<T>{};
 }
 
 std::int64_t accessor_size(const CesiumGltf::PositionAccessorType& view)
@@ -68,7 +65,8 @@ std::int64_t accessor_size(const CesiumGltf::PositionAccessorType& view)
 		[](const auto& accessorView) -> std::int64_t
 		{
 			return accessorView.size();
-		}, view);
+		},
+		view);
 }
 
 // TODO: currently unused as accessor's min and max don't account for
@@ -135,8 +133,8 @@ std::optional<math::Aabb<float>> compute_aabb(
 // We use .value() so that std::bad_optional_access is thrown.
 // Without .value() we would just get undefined behaviour.
 // Probably smart to check out how cesium-unreal handles this.
-engine::Points load_points(const CesiumGltf::Model& model,
-	const CesiumGltf::MeshPrimitive& primitive)
+engine::Points load_points(
+	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive)
 {
 	const CesiumGltf::PositionAccessorType positionView =
 		CesiumGltf::getPositionAccessorView(model, primitive);
@@ -152,32 +150,38 @@ engine::Points load_points(const CesiumGltf::Model& model,
 	for (std::int64_t i = 0; i < count; i++)
 	{
 		const std::optional<glm::dvec3> position =
-			std::visit(CesiumGltf::PositionFromAccessor{ i }, positionView);
+			std::visit(CesiumGltf::PositionFromAccessor{i}, positionView);
 
 		const std::optional<glm::dvec4> color =
-			std::visit(CesiumGltf::ColorFromAccessor{ i }, colorView);
+			std::visit(CesiumGltf::ColorFromAccessor{i}, colorView);
 		const auto floatColor = static_cast<glm::vec4>(color.value());
 
 		points.data.push_back(engine::PointGpu{
 			.position = glm::vec3(position.value()),
-			.packedColor = math::Color{ .r = floatColor.x, .g = floatColor.y,
-				.b = floatColor.z, .a = floatColor.w }.pack(),
+			.packedColor =
+				math::Color{
+					.r = floatColor.x,
+					.g = floatColor.y,
+					.b = floatColor.z,
+					.a = floatColor.w,
+				}
+					.pack(),
 		});
 	}
 
 	return points;
 }
 
-engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
-	const CesiumGltf::MeshPrimitive& primitive)
+engine::Gaussians load_gaussians(
+	const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& primitive)
 {
 	const CesiumGltf::PositionAccessorType positionView =
 		CesiumGltf::getPositionAccessorView(model, primitive);
 	const std::int64_t count = accessor_size(positionView);
 
 	const CesiumGltf::AccessorView<glm::vec3> scaleView =
-		accessor_view<glm::vec3>(model, primitive,
-			"KHR_gaussian_splatting:SCALE");
+		accessor_view<glm::vec3>(
+			model, primitive, "KHR_gaussian_splatting:SCALE");
 
 	const std::optional<std::int32_t> rotationIndex =
 		accessor_index(primitive, "KHR_gaussian_splatting:ROTATION");
@@ -193,7 +197,7 @@ engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
 	for (std::int64_t i = 0; i < count; i++)
 	{
 		const std::optional<glm::dvec3> position =
-			std::visit(CesiumGltf::PositionFromAccessor{ i }, positionView);
+			std::visit(CesiumGltf::PositionFromAccessor{i}, positionView);
 
 		const std::optional<glm::vec3> scale =
 			scaleView.status() == CesiumGltf::AccessorViewStatus::Valid &&
@@ -202,16 +206,22 @@ engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
 			: std::nullopt;
 
 		const std::optional<glm::dquat> rotation =
-			std::visit(CesiumGltf::QuaternionFromAccessor{ i }, rotationView);
+			std::visit(CesiumGltf::QuaternionFromAccessor{i}, rotationView);
 
 		const std::optional<glm::dvec4> color =
-			std::visit(CesiumGltf::ColorFromAccessor{ i }, colorView);
+			std::visit(CesiumGltf::ColorFromAccessor{i}, colorView);
 		const glm::vec4 floatColor = static_cast<glm::vec4>(color.value());
 
 		gaussians.data.push_back(engine::GaussianGpu{
 			.position = glm::vec3(position.value()),
-			.packedColor = math::Color{ .r = floatColor.x, .g = floatColor.y,
-				.b = floatColor.z, .a = floatColor.w }.pack(),
+			.packedColor =
+				math::Color{
+					.r = floatColor.x,
+					.g = floatColor.y,
+					.b = floatColor.z,
+					.a = floatColor.w,
+				}
+					.pack(),
 			.scale = scale.value(),
 			.rotation = glm::quat(rotation.value()),
 		});
@@ -222,13 +232,12 @@ engine::Gaussians load_gaussians(const CesiumGltf::Model& model,
 
 // The glTF attribute name for one spherical harmonic coefficient
 // (e.g. "KHR_gaussian_splatting:SH_DEGREE_2_COEF_4").
-std::string spherical_harmonics_attribute(std::uint32_t degree,
-	std::uint32_t coefficientIndex)
+std::string spherical_harmonics_attribute(
+	std::uint32_t degree, std::uint32_t coefficientIndex)
 {
-	return std::format("KHR_gaussian_splatting:SH_DEGREE_{}_COEF_{}",
-		degree, coefficientIndex);
+	return std::format("KHR_gaussian_splatting:SH_DEGREE_{}_COEF_{}", degree,
+		coefficientIndex);
 }
-
 
 // TODO: there is a bug in cesium-native itself in how it decodes SPZ
 // spherical harmonics.
@@ -239,8 +248,7 @@ std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 	std::uint32_t degree = 0;
 	for (std::uint32_t d = 1; d <= 3; d++)
 	{
-		if (primitive.attributes.contains(
-			spherical_harmonics_attribute(d, 0)))
+		if (primitive.attributes.contains(spherical_harmonics_attribute(d, 0)))
 		{
 			degree = d;
 		}
@@ -257,14 +265,12 @@ std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 	std::vector<CesiumGltf::AccessorView<glm::vec3>> coefficientViews;
 	for (std::uint32_t d = 1; d <= degree; d++)
 	{
-		for (std::uint32_t coefficientIndex = 0;
-			coefficientIndex <
-				engine::spherical_harmonics::coefficient_count_in_degree(d);
+		for (std::uint32_t coefficientIndex = 0; coefficientIndex <
+			engine::spherical_harmonics::coefficient_count_in_degree(d);
 			coefficientIndex++)
 		{
-			coefficientViews.push_back(accessor_view<glm::vec3>(
-				model, primitive,
-				spherical_harmonics_attribute(d, coefficientIndex)));
+			coefficientViews.push_back(accessor_view<glm::vec3>(model,
+				primitive, spherical_harmonics_attribute(d, coefficientIndex)));
 		}
 	}
 
@@ -281,15 +287,14 @@ std::optional<engine::SphericalHarmonics> load_spherical_harmonics(
 		{
 			const std::optional<glm::vec3> coefficient =
 				coefficientView.status() ==
-					CesiumGltf::AccessorViewStatus::Valid &&
-						i < coefficientView.size()
+						CesiumGltf::AccessorViewStatus::Valid &&
+					i < coefficientView.size()
 				? std::optional<glm::vec3>(coefficientView[i])
 				: std::nullopt;
 			const glm::vec3 coefficientValue = coefficient.value();
 
-			sphericalHarmonics.packedCoefficients.push_back(
-				glm::packHalf2x16(glm::vec2(coefficientValue.x,
-					coefficientValue.y)));
+			sphericalHarmonics.packedCoefficients.push_back(glm::packHalf2x16(
+				glm::vec2(coefficientValue.x, coefficientValue.y)));
 			sphericalHarmonics.packedCoefficients.push_back(
 				glm::packHalf2x16(glm::vec2(coefficientValue.z, 0.0f)));
 		}
@@ -328,11 +333,13 @@ std::optional<LoadedGltfPrimitive> load_primitive(
 				static_cast<std::int64_t>(gaussians.data.size()));
 
 		return LoadedGltfPrimitive{
-			.content = std::pair{
-				std::move(gaussians),
-				std::move(sphericalHarmonics)
-			},
-			.aabb = *aabb };
+			.content =
+				std::pair{
+					std::move(gaussians),
+					std::move(sphericalHarmonics),
+				},
+			.aabb = *aabb,
+		};
 	}
 	else
 	{
@@ -349,19 +356,20 @@ std::optional<LoadedGltfPrimitive> load_primitive(
 
 		return LoadedGltfPrimitive{
 			.content = std::move(points),
-			.aabb = *aabb };
+			.aabb = *aabb,
+		};
 	}
 }
 
-LoadedGltfMesh load_mesh(const CesiumGltf::Model& model,
-	const std::int32_t meshIndex)
+LoadedGltfMesh load_mesh(
+	const CesiumGltf::Model& model, const std::int32_t meshIndex)
 {
 	LoadedGltfMesh loadedMesh;
 	for (const CesiumGltf::MeshPrimitive& primitive :
 		model.meshes[meshIndex].primitives)
 	{
 		if (std::optional<LoadedGltfPrimitive> loaded =
-			load_primitive(model, primitive))
+				load_primitive(model, primitive))
 		{
 			loadedMesh.primitives.push_back(std::move(*loaded));
 		}
@@ -374,13 +382,14 @@ glm::dmat4 read_local_to_parent(const CesiumGltf::Node& node)
 {
 	const glm::dmat4 matrix = node.matrix.size() == 16
 		? glm::make_mat4(node.matrix.data())
-		: glm::dmat4{ 1.0 };
+		: glm::dmat4{1.0};
 
-	glm::dmat4 localToParent{ 1.0 };
+	glm::dmat4 localToParent{1.0};
 	if (node.translation.size() == 3)
 	{
-		localToParent = glm::translate(localToParent, glm::dvec3(
-			node.translation[0], node.translation[1], node.translation[2]));
+		localToParent = glm::translate(localToParent,
+			glm::dvec3(
+				node.translation[0], node.translation[1], node.translation[2]));
 	}
 	if (node.rotation.size() == 4)
 	{
@@ -391,15 +400,15 @@ glm::dmat4 read_local_to_parent(const CesiumGltf::Node& node)
 	}
 	if (node.scale.size() == 3)
 	{
-		localToParent = glm::scale(localToParent, glm::dvec3(
-			node.scale[0], node.scale[1], node.scale[2]));
+		localToParent = glm::scale(localToParent,
+			glm::dvec3(node.scale[0], node.scale[1], node.scale[2]));
 	}
 
 	return matrix * localToParent;
 }
 
-LoadedGltfNode load_node(const CesiumGltf::Model& model,
-	const std::int32_t nodeIndex)
+LoadedGltfNode load_node(
+	const CesiumGltf::Model& model, const std::int32_t nodeIndex)
 {
 	const CesiumGltf::Node& node = model.nodes[nodeIndex];
 
@@ -436,8 +445,9 @@ LoadedGltfModel load_model(const CesiumGltf::Model& model)
 	}
 
 	// Default scene index (falling back to the first if not set).
-	const std::int32_t sceneIndex = (model.scene >= 0 &&
-		model.scene < static_cast<std::int32_t>(model.scenes.size()))
+	const std::int32_t sceneIndex =
+		(model.scene >= 0 &&
+			model.scene < static_cast<std::int32_t>(model.scenes.size()))
 		? model.scene
 		: 0;
 
@@ -450,10 +460,10 @@ LoadedGltfModel load_model(const CesiumGltf::Model& model)
 		}
 	}
 
-	return LoadedGltfModel{ .rootNodes = std::move(loadedRootNodes) };
+	return LoadedGltfModel{.rootNodes = std::move(loadedRootNodes)};
 }
 
-std::optional<LoadedGltfModel> read_model( std::span<const std::byte> bytes)
+std::optional<LoadedGltfModel> read_model(std::span<const std::byte> bytes)
 {
 	const CesiumGltfReader::GltfReader reader;
 
@@ -472,7 +482,6 @@ std::optional<LoadedGltfModel> read_model( std::span<const std::byte> bytes)
 	}
 
 	return load_model(*result.model);
-
 }
 
 } // namespace gltf

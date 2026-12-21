@@ -6,46 +6,46 @@ namespace core
 {
 
 Time::Time()
-    : firstTick_(Clock::now()), lastTick_(firstTick_)
+	: firstTick_(Clock::now()), lastTick_(firstTick_)
 {
 }
 
 double Time::tick()
 {
-    const auto now = Clock::now();
+	const auto now = Clock::now();
 
-    const std::chrono::duration<double> delta = now - lastTick_;
-    lastTick_ = now;
+	const std::chrono::duration<double> delta = now - lastTick_;
+	lastTick_ = now;
 
-    const double dt = delta.count();
+	const double dt = delta.count();
 
-    // Store history.
-    frameTimesSec_.push_back(dt);
-    durationSec_ += dt;
+	// Store history.
+	frameTimesSec_.push_back(dt);
+	durationSec_ += dt;
 
-    // Keep the buffer from growing infinitely.
-    while (durationSec_ > HISTORY_SEC)
-    {
-        durationSec_ -= frameTimesSec_.front();
-        frameTimesSec_.pop_front();
-    }
+	// Keep the buffer from growing infinitely.
+	while (durationSec_ > HISTORY_SEC)
+	{
+		durationSec_ -= frameTimesSec_.front();
+		frameTimesSec_.pop_front();
+	}
 
-    return dt;
+	return dt;
 }
 
 double Time::deltaSec() const
 {
-    if (frameTimesSec_.empty())
-    {
-        return 0.0;
-    }
+	if (frameTimesSec_.empty())
+	{
+		return 0.0;
+	}
 
-    return frameTimesSec_.back();
+	return frameTimesSec_.back();
 }
 
 double Time::deltaMs() const
 {
-    return deltaSec() * 1000.0;
+	return deltaSec() * 1000.0;
 }
 
 double Time::elapsedSec() const
@@ -61,29 +61,29 @@ double Time::elapsedMs() const
 
 double Time::averageFps(double historySec) const
 {
-    double accumulatedTimeSec = 0.0;
-    int accumulatedFrameCount = 0;
+	double accumulatedTimeSec = 0.0;
+	int accumulatedFrameCount = 0;
 
 	OP_CHECK(historySec <= HISTORY_SEC &&
 		"Requested FPS history exceeds tracked history");
 
-    for (auto it = frameTimesSec_.rbegin(); it != frameTimesSec_.rend(); ++it)
-    {
-        accumulatedTimeSec += *it;
-        accumulatedFrameCount++;
+	for (auto it = frameTimesSec_.rbegin(); it != frameTimesSec_.rend(); ++it)
+	{
+		accumulatedTimeSec += *it;
+		accumulatedFrameCount++;
 
-        if (accumulatedTimeSec >= historySec)
-        {
-            break;
-        }
-    }
+		if (accumulatedTimeSec >= historySec)
+		{
+			break;
+		}
+	}
 
-    if (accumulatedTimeSec == 0.0)
-    {
-        return 0.0;
-    }
+	if (accumulatedTimeSec == 0.0)
+	{
+		return 0.0;
+	}
 
-    return accumulatedFrameCount / accumulatedTimeSec;
+	return accumulatedFrameCount / accumulatedTimeSec;
 }
 
 } // namespace core

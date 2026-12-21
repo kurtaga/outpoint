@@ -32,39 +32,42 @@ constexpr std::uint32_t workgroup_count(std::uint32_t count)
 
 const graphics::BindGroupLayoutDescriptor SCAN_LEVEL_LAYOUT = {
 	.label = "scan_level",
-	.entries = {
-		graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute),
-		graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute),
-	},
+	.entries =
+		{
+			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute),
+			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute),
+		},
 };
 
 void load_shader_sources(entt::registry& registry)
 {
-	shader_source::load(registry,
-		"engine://shaders/scan/exclusive_prefix_sum.wgsl");
+	shader_source::load(
+		registry, "engine://shaders/scan/exclusive_prefix_sum.wgsl");
 }
 
 graphics::ComputePipelineKeyDescriptor
 specialize_exclusive_prefix_sum_pipeline()
 {
 	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/scan/exclusive_prefix_sum.wgsl" };
+		.uri = "engine://shaders/scan/exclusive_prefix_sum.wgsl",
+	};
 
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "scan_exclusive_prefix_sum",
-		.layout = { SCAN_LEVEL_LAYOUT },
+		.layout = {SCAN_LEVEL_LAYOUT},
 		.shader = shader,
 		.entryPoint = "exclusivePrefixSum",
-		.constants = {
-			wgpu::ConstantEntry{
-				.key = "WORKGROUP_SIZE_X",
-				.value = WORKGROUP_SIZE_X
+		.constants =
+			{
+				wgpu::ConstantEntry{
+					.key = "WORKGROUP_SIZE_X",
+					.value = WORKGROUP_SIZE_X,
+				},
+				wgpu::ConstantEntry{
+					.key = "ITEMS_PER_INVOCATION",
+					.value = ITEMS_PER_INVOCATION,
+				},
 			},
-			wgpu::ConstantEntry{
-				.key = "ITEMS_PER_INVOCATION",
-				.value = ITEMS_PER_INVOCATION
-			},
-		}
 	};
 }
 
@@ -72,23 +75,25 @@ graphics::ComputePipelineKeyDescriptor
 specialize_add_workgroup_offsets_pipeline()
 {
 	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/scan/exclusive_prefix_sum.wgsl" };
+		.uri = "engine://shaders/scan/exclusive_prefix_sum.wgsl",
+	};
 
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "scan_add_workgroup_offsets",
-		.layout = { SCAN_LEVEL_LAYOUT },
+		.layout = {SCAN_LEVEL_LAYOUT},
 		.shader = shader,
 		.entryPoint = "addWorkgroupOffsets",
-		.constants = {
-			wgpu::ConstantEntry{
-				.key = "WORKGROUP_SIZE_X",
-				.value = WORKGROUP_SIZE_X
+		.constants =
+			{
+				wgpu::ConstantEntry{
+					.key = "WORKGROUP_SIZE_X",
+					.value = WORKGROUP_SIZE_X,
+				},
+				wgpu::ConstantEntry{
+					.key = "ITEMS_PER_INVOCATION",
+					.value = ITEMS_PER_INVOCATION,
+				},
 			},
-			wgpu::ConstantEntry{
-				.key = "ITEMS_PER_INVOCATION",
-				.value = ITEMS_PER_INVOCATION
-			},
-		}
 	};
 }
 
@@ -97,14 +102,13 @@ specialize_add_workgroup_offsets_pipeline()
 namespace scan
 {
 
-bool prepare(graphics::Device& device,
-	graphics::PipelineCache& pipelineCache, ScanResources& resources,
-	std::uint32_t capacity)
+bool prepare(graphics::Device& device, graphics::PipelineCache& pipelineCache,
+	ScanResources& resources, std::uint32_t capacity)
 {
 	bool reallocated = false;
 	reallocated |= resources.items.reserve(device, capacity);
-	reallocated |= resources.workgroupAggregates.reserve(device,
-		workgroup_count(resources.items.capacity()));
+	reallocated |= resources.workgroupAggregates.reserve(
+		device, workgroup_count(resources.items.capacity()));
 	reallocated |= resources.aggregate.reserve(device, 1);
 
 	if (!reallocated)
@@ -112,26 +116,27 @@ bool prepare(graphics::Device& device,
 		return false;
 	}
 
-	auto buildBindGroup = [&](graphics::BindGroup& bindGroup,
-		const graphics::Resource<wgpu::Buffer>& items,
-		const graphics::Resource<wgpu::Buffer>& workgroupAggregates)
+	auto buildBindGroup =
+		[&](graphics::BindGroup& bindGroup,
+			const graphics::Resource<wgpu::Buffer>& items,
+			const graphics::Resource<wgpu::Buffer>& workgroupAggregates)
 	{
-		bindGroup.build(device, pipelineCache, SCAN_LEVEL_LAYOUT, {
-			{ 0, items },
-			{ 1, workgroupAggregates },
-		});
+		bindGroup.build(device, pipelineCache, SCAN_LEVEL_LAYOUT,
+			{
+				{0, items},
+				{1, workgroupAggregates},
+			});
 	};
 
-	const graphics::Resource<wgpu::Buffer>& items =
-		resources.items.buffer();
+	const graphics::Resource<wgpu::Buffer>& items = resources.items.buffer();
 	const graphics::Resource<wgpu::Buffer>& workgroupAggregates =
 		resources.workgroupAggregates.buffer();
 	const graphics::Resource<wgpu::Buffer>& aggregate =
 		resources.aggregate.buffer();
 
 	buildBindGroup(resources.levelBindGroups[0], items, workgroupAggregates);
-	buildBindGroup(resources.levelBindGroups[1], workgroupAggregates,
-		aggregate);
+	buildBindGroup(
+		resources.levelBindGroups[1], workgroupAggregates, aggregate);
 
 	return true;
 }
@@ -149,8 +154,8 @@ void exclusive_prefix_sum(graphics::ComputePass& pass,
 	OP_CHECK(workgroupCount <= ITEMS_PER_WORKGROUP &&
 		"Too many first level workgroups for a single second level workgroup");
 
-	pass.encoder.SetPipeline(*pipelineCache.load(
-		specialize_exclusive_prefix_sum_pipeline()));
+	pass.encoder.SetPipeline(
+		*pipelineCache.load(specialize_exclusive_prefix_sum_pipeline()));
 	pass.encoder.SetBindGroup(0, resources.levelBindGroups[0]);
 
 	pass.encoder.DispatchWorkgroups(workgroupCount);
@@ -165,8 +170,8 @@ void exclusive_prefix_sum(graphics::ComputePass& pass,
 
 	pass.encoder.DispatchWorkgroups(1);
 
-	pass.encoder.SetPipeline(*pipelineCache.load(
-		specialize_add_workgroup_offsets_pipeline()));
+	pass.encoder.SetPipeline(
+		*pipelineCache.load(specialize_add_workgroup_offsets_pipeline()));
 	pass.encoder.SetBindGroup(0, resources.levelBindGroups[0]);
 
 	pass.encoder.DispatchWorkgroups(workgroupCount);

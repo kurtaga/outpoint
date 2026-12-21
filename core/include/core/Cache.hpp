@@ -18,7 +18,7 @@ struct Cached
 	std::size_t id = 0;
 	ResourceType resource; // this is stored inside the cache.
 
-	const ResourceType& operator*()  const { return resource; }
+	const ResourceType& operator*() const { return resource; }
 	const ResourceType* operator->() const { return &resource; }
 };
 
@@ -33,8 +33,7 @@ public:
 	using Resource = typename LoaderType::Result;
 
 	template<Hashable Key, typename... Args>
-	[[nodiscard]] const Cached<Resource>& load(const Key& key,
-		Args&&... args)
+	[[nodiscard]] const Cached<Resource>& load(const Key& key, Args&&... args)
 	{
 		const std::uint64_t hash = Hasher<Key>{}(key);
 
@@ -42,10 +41,11 @@ public:
 		if (it == map_.end())
 		{
 			it = map_.emplace(hash,
-				Cached<Resource>{
-					nextId_++,
-					loader_(key, std::forward<Args>(args)...)
-				}).first;
+						 Cached<Resource>{
+							 nextId_++,
+							 loader_(key, std::forward<Args>(args)...),
+						 })
+					 .first;
 		}
 		return it->second;
 	}

@@ -14,7 +14,8 @@ void TracyWgpuProfiler::configureDevice(DeviceDescriptor& descriptor)
 
 	// Do not convert GPU clock cycles to nanoseconds,
 	// let Tracy calibrate and convert it.
-	descriptor.enabledDawnToggles.push_back("disable_timestamp_query_conversion");
+	descriptor.enabledDawnToggles.push_back(
+		"disable_timestamp_query_conversion");
 	// Do not quantize timestamps.
 	// Quantization lowers their precision so attackers cannot read
 	// tiny timing differences and thus mitigates timing attacks.
@@ -31,10 +32,9 @@ TracyWgpuProfiler::TracyWgpuProfiler(WgpuInstance& wgpuInstance, Device& device)
 		return;
 	}
 
-	context_ = TracyWebGPUContext(
-		static_cast<wgpu::Instance&>(wgpuInstance).Get(),
-		device.wgpu().Get(),
-		device.queue().Get());
+	context_ =
+		TracyWebGPUContext(static_cast<wgpu::Instance&>(wgpuInstance).Get(),
+			device.wgpu().Get(), device.queue().Get());
 
 	static constexpr char name[] = "GPU";
 	TracyWebGPUContextName(context_, name, sizeof(name) - 1);
@@ -54,19 +54,19 @@ TracyWgpuProfiler::~TracyWgpuProfiler()
 tracy::WebGPUZoneScope TracyWgpuProfiler::beginRenderZone(
 	WGPUCommandEncoder encoder, wgpu::RenderPassDescriptor& descriptor)
 {
-	return tracy::WebGPUZoneScope{ context_, 0, "", 0, "", 0,
+	return tracy::WebGPUZoneScope{context_, 0, "", 0, "", 0,
 		descriptor.label.data, descriptor.label.length, encoder,
 		reinterpret_cast<WGPURenderPassDescriptor&>(descriptor),
-		/*active=*/context_ != nullptr };
+		/*active=*/context_ != nullptr};
 }
 
 tracy::WebGPUZoneScope TracyWgpuProfiler::beginComputeZone(
 	WGPUCommandEncoder encoder, wgpu::ComputePassDescriptor& descriptor)
 {
-	return tracy::WebGPUZoneScope{ context_, 0, "", 0, "", 0,
+	return tracy::WebGPUZoneScope{context_, 0, "", 0, "", 0,
 		descriptor.label.data, descriptor.label.length, encoder,
 		reinterpret_cast<WGPUComputePassDescriptor&>(descriptor),
-		/*active=*/context_ != nullptr };
+		/*active=*/context_ != nullptr};
 }
 #endif // OP_ENABLE_TRACY
 

@@ -14,7 +14,7 @@ enum class LogLevel : std::uint8_t
 	Info,
 	Warn,
 	Error,
-	Critical
+	Critical,
 };
 
 void log_init();
@@ -23,8 +23,8 @@ void log_shutdown();
 
 bool log_enabled(LogLevel level);
 
-void log_message(LogLevel level, const char* file, int line,
-	const char* func, std::string_view msg);
+void log_message(LogLevel level, const char* file, int line, const char* func,
+	std::string_view msg);
 
 } // namespace core
 
@@ -36,13 +36,14 @@ void log_message(LogLevel level, const char* file, int line,
 // OP_LOG_TRACE("x = {}, y = {}", x, y);
 // __VA_ARGS__ = "x = {}, y = {}", x, y
 
-#define OP_LOG(level, ...) \
-	do \
-	{ \
-		if (::core::log_enabled(level)) \
-		{ \
-			::core::log_message(level, __FILE__, __LINE__, __func__, std::format(__VA_ARGS__)); \
-		} \
+#define OP_LOG(level, ...)                                                     \
+	do                                                                         \
+	{                                                                          \
+		if (::core::log_enabled(level))                                        \
+		{                                                                      \
+			::core::log_message(level, __FILE__, __LINE__, __func__,           \
+				std::format(__VA_ARGS__));                                     \
+		}                                                                      \
 	} while (0)
 
 #ifdef NDEBUG

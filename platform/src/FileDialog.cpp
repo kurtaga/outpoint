@@ -11,12 +11,12 @@
 namespace platform
 {
 
-void FileDialog::open(std::span<const FileFilter> filters,
-	FileCallback callback)
+void FileDialog::open(
+	std::span<const FileFilter> filters, FileCallback callback)
 {
 #if defined(__EMSCRIPTEN__)
 	// TODO: <input type="file">, like Tracy's TracyFileselector.cpp.
-#else // !__EMSCRIPTEN__
+#else  // !__EMSCRIPTEN__
 	NFD::Guard guard;
 
 	// NFD's filter items point into our strings, which outlive the call.
@@ -24,18 +24,19 @@ void FileDialog::open(std::span<const FileFilter> filters,
 	items.reserve(filters.size());
 	for (const FileFilter& filter : filters)
 	{
-		items.push_back({ filter.name.c_str(), filter.extensions.c_str() });
+		items.push_back({filter.name.c_str(), filter.extensions.c_str()});
 	}
 
 	NFD::UniquePathU8 path;
-	const nfdresult_t result = NFD::OpenDialog(path, items.data(),
-		static_cast<nfdfiltersize_t>(items.size()));
+	const nfdresult_t result = NFD::OpenDialog(
+		path, items.data(), static_cast<nfdfiltersize_t>(items.size()));
 
 	if (result == NFD_OKAY)
 	{
 		callback(std::filesystem::path{
 			std::u8string_view{
-				reinterpret_cast<const char8_t*>(path.get()) }
+				reinterpret_cast<const char8_t*>(path.get()),
+			},
 		});
 	}
 	else if (result == NFD_ERROR)

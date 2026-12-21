@@ -4,13 +4,13 @@
 
 #include <entt/entt.hpp>
 
-#include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/RenderPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
+#include "engine/Engine.hpp"
 #include "engine/ExtractPlugin.hpp"
-#include "engine/RenderLayers.hpp"
 #include "engine/HierarchyPlugin.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/RenderLayers.hpp"
+#include "engine/RenderPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 
 namespace engine
@@ -19,7 +19,7 @@ namespace engine
 namespace // anonymous
 {
 
-using namespace  entt::literals;
+using namespace entt::literals;
 
 constexpr entt::id_type LOCAL_BOUNDS_CHANGED = "local_bounds_changed"_hs;
 
@@ -33,17 +33,17 @@ void compute_world_bounds(entt::registry& registry)
 		{
 			return;
 		}
-		
+
 		const auto& volume = localBounds->obb;
 		const math::Obb<double> localObb =
 			std::holds_alternative<math::Aabb<float>>(volume)
-				? math::Obb<double>::fromAabb(
-					std::get<math::Aabb<float>>(volume))
-				: std::get<math::Obb<double>>(volume);
+			? math::Obb<double>::fromAabb(std::get<math::Aabb<float>>(volume))
+			: std::get<math::Obb<double>>(volume);
 
 		registry.emplace_or_replace<WorldBounds>(entity,
 			WorldBounds{
-				.obb = localObb.transform(worldTransform->localToWorld) });
+				.obb = localObb.transform(worldTransform->localToWorld),
+			});
 	};
 
 	for (const entt::entity entity :
@@ -80,9 +80,9 @@ void check_visibility(entt::registry& registry)
 
 		auto& visible = registry.get_or_emplace<VisibleEntities>(groupEntity);
 
-		for (auto [entity, visibilityClass] :
-			registry.view<VisibilityClass>
-				(entt::exclude<HasCustomVisibilityCheck>).each())
+		for (auto [entity, visibilityClass] : registry
+				 .view<VisibilityClass>(entt::exclude<HasCustomVisibilityCheck>)
+				 .each())
 		{
 			if (groupLayers.anyOf(visibility::layers_of(registry, entity)))
 			{
@@ -108,9 +108,9 @@ void extract_visibility(entt::registry& renderRegistry)
 {
 	entt::registry& mainRegistry = renderRegistry.ctx().get<MainRegistry>();
 
-	for (auto [mainCamera, renderEntity, inGroup] :
-		mainRegistry.view<ActiveCamera, RenderEntity,
-			Relation<InVisibilityGroup>>().each())
+	for (auto [mainCamera, renderEntity, inGroup] : mainRegistry
+			 .view<ActiveCamera, RenderEntity, Relation<InVisibilityGroup>>()
+			 .each())
 	{
 		const auto* mainVisible =
 			mainRegistry.try_get<VisibleEntities>(inGroup.target);
@@ -132,10 +132,10 @@ void extract_visibility(entt::registry& renderRegistry)
 				}
 
 				if (const auto* visibleRenderEntity =
-					mainRegistry.try_get<RenderEntity>(mainEntity))
+						mainRegistry.try_get<RenderEntity>(mainEntity))
 				{
-					viewVisible.entities[classId]
-						.push_back(*visibleRenderEntity);
+					viewVisible.entities[classId].push_back(
+						*visibleRenderEntity);
 				}
 			}
 		}
@@ -156,7 +156,7 @@ RenderLayers layers_of(entt::registry& registry, entt::entity entity)
 
 bool is_hidden(entt::registry& registry, entt::entity entity)
 {
-	for (entt::entity current = entity; current != entt::null; )
+	for (entt::entity current = entity; current != entt::null;)
 	{
 		if (registry.all_of<IsHidden>(current))
 		{
@@ -179,7 +179,8 @@ void VisibilityPlugin::require(Engine& engine)
 
 void VisibilityPlugin::build(Engine& engine)
 {
-	engine.registry<Main>().storage<entt::reactive>(LOCAL_BOUNDS_CHANGED)
+	engine.registry<Main>()
+		.storage<entt::reactive>(LOCAL_BOUNDS_CHANGED)
 		.on_construct<LocalBounds>()
 		.on_update<LocalBounds>();
 

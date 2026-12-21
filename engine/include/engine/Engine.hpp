@@ -1,8 +1,8 @@
 #pragma once
 
-#include <functional>
-#include <deque>
 #include <algorithm>
+#include <deque>
+#include <functional>
 #include <string>
 #include <tracy/Tracy.hpp>
 
@@ -12,26 +12,26 @@
 
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
-#include "engine/World.hpp"
 #include "engine/Plugin.hpp"
 #include "engine/Type.hpp"
+#include "engine/World.hpp"
 
 // Use inside a plugin's require(Engine& engine).
 // NOTE: this macro assumes the parameter is named "engine".
-#define OP_REQUIRE_PLUGIN(Self, Required) \
-	do \
-	{ \
-		OP_CHECK(engine.hasPlugin<Required>() && \
-			#Self " requires " #Required); \
-		OP_LOG_DEBUG("{} requires {}", ::engine::type::label<Self>(), \
-			::engine::type::label<Required>()); \
+#define OP_REQUIRE_PLUGIN(Self, Required)                                      \
+	do                                                                         \
+	{                                                                          \
+		OP_CHECK(                                                              \
+			engine.hasPlugin<Required>() && #Self " requires " #Required);     \
+		OP_LOG_DEBUG("{} requires {}", ::engine::type::label<Self>(),          \
+			::engine::type::label<Required>());                                \
 	} while (0)
 // Inside the macro is OP_CHECK, which captures the expression
 // at compile time and never evaluates runtime values.
 // That is why type::label<Type>() cannot be used in there.
 
 // NOTE: this macro assumes the parameter is named "engine".
-#define OP_ADD_SYSTEM(World, ScheduleTag, fn) \
+#define OP_ADD_SYSTEM(World, ScheduleTag, fn)                                  \
 	engine.addSystem<World, ScheduleTag>(fn).label(#fn)
 
 namespace engine
@@ -41,23 +41,17 @@ namespace engine
 class Engine
 {
 public:
-	Engine()
-	{
-		core::log_init();
-	}
+	Engine() { core::log_init(); }
 
-	~Engine()
-	{
-		core::log_shutdown();
-	}
+	~Engine() { core::log_shutdown(); }
 
 	template<typename WorldTag>
 	Engine& addWorld()
 	{
 		const auto id = type::id<WorldTag>();
 
-		if (worlds_.try_emplace(id,
-			std::string(type::label<WorldTag>())).second)
+		if (worlds_.try_emplace(id, std::string(type::label<WorldTag>()))
+				.second)
 		{
 			worldOrder_.push_back(id);
 		}
@@ -88,16 +82,16 @@ public:
 	template<typename WorldTag, typename... ScheduleTags>
 	void setStartupSchedules()
 	{
-		(world<WorldTag>().schedules.try_emplace(
-			type::id<ScheduleTags>(),
-			std::string(type::label<ScheduleTags>())), ...);
+		(world<WorldTag>().schedules.try_emplace(type::id<ScheduleTags>(),
+			 std::string(type::label<ScheduleTags>())),
+			...);
 
-		world<WorldTag>().startupOrder = { type::id<ScheduleTags>()... };
+		world<WorldTag>().startupOrder = {type::id<ScheduleTags>()...};
 
-		OP_LOG_DEBUG("set startup schedules for world {}:",
-			type::label<WorldTag>());
+		OP_LOG_DEBUG(
+			"set startup schedules for world {}:", type::label<WorldTag>());
 		std::size_t index = 0;
-		for (auto label : { type::label<ScheduleTags>()... })
+		for (auto label : {type::label<ScheduleTags>()...})
 		{
 			OP_LOG_DEBUG("{} {}", index++, label);
 		}
@@ -106,15 +100,16 @@ public:
 	template<typename WorldTag, typename... ScheduleTags>
 	void setFrameSchedules()
 	{
-		(world<WorldTag>().schedules.try_emplace(
-			type::id<ScheduleTags>(),
-			std::string(type::label<ScheduleTags>())), ...);
+		(world<WorldTag>().schedules.try_emplace(type::id<ScheduleTags>(),
+			 std::string(type::label<ScheduleTags>())),
+			...);
 
-		world<WorldTag>().frameOrder = { type::id<ScheduleTags>()... };
+		world<WorldTag>().frameOrder = {type::id<ScheduleTags>()...};
 
-		OP_LOG_DEBUG("set frame schedules for world {}:", type::label<WorldTag>());
+		OP_LOG_DEBUG(
+			"set frame schedules for world {}:", type::label<WorldTag>());
 		std::size_t index = 0;
-		for (auto label : { type::label<ScheduleTags>()... })
+		for (auto label : {type::label<ScheduleTags>()...})
 		{
 			OP_LOG_DEBUG("{} {}", index++, label);
 		}
@@ -123,14 +118,14 @@ public:
 	template<typename WorldTag, typename ScheduleTag>
 	SystemBuilder addSystem(RunFn run)
 	{
-		const SystemBuilder builder =
-				world<WorldTag>().schedules.at(type::id<ScheduleTag>())
-					.addSystem(run);
+		const SystemBuilder builder = world<WorldTag>()
+										  .schedules.at(type::id<ScheduleTag>())
+										  .addSystem(run);
 
 		// TODO: would be nice if label of the system would
 		// somehow be displayed here as well.
 		OP_LOG_DEBUG("added system to schedule {} in world {}",
-				type::label<ScheduleTag>(), type::label<WorldTag>());
+			type::label<ScheduleTag>(), type::label<WorldTag>());
 
 		return builder;
 	}
@@ -161,7 +156,7 @@ public:
 				return plugin.id() == id;
 			});
 	}
-	
+
 	void run()
 	{
 		// Finish plugins.
@@ -183,9 +178,12 @@ public:
 		// TODO: understand better.
 		// Research if we need to swap last parameter to false.
 		emscripten_set_main_loop_arg(
-			[](void* self) { static_cast<Engine*>(self)->update(); },
+			[](void* self)
+			{
+				static_cast<Engine*>(self)->update();
+			},
 			this, 0, true);
-#else // !__EMSCRIPTEN__
+#else  // !__EMSCRIPTEN__
 		while (isRunning_)
 		{
 			update();

@@ -5,9 +5,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include "engine/Engine.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
 #include "engine/SurfacePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 
@@ -24,8 +24,8 @@ void sync_camera(entt::registry& mainRegistry, entt::entity entity)
 }
 
 // TODO: understand projection math better.
-glm::mat4 infinite_reverse_z_perspective(float verticalFov, float aspectRatio,
-	float nearPlane)
+glm::mat4 infinite_reverse_z_perspective(
+	float verticalFov, float aspectRatio, float nearPlane)
 {
 	const float verticalFocalLengthNdc = 1.0f / std::tan(verticalFov * 0.5f);
 
@@ -45,12 +45,14 @@ void extract_cameras(entt::registry& renderRegistry)
 	renderRegistry.clear<View>();
 
 	for (auto [mainEntity, camera, projection, worldTransform, renderEntity] :
-		mainRegistry.view<ActiveCamera, Camera, PerspectiveProjection,
-			WorldTransform, RenderEntity>().each())
+		mainRegistry
+			.view<ActiveCamera, Camera, PerspectiveProjection, WorldTransform,
+				RenderEntity>()
+			.each())
 	{
 
-		renderRegistry.emplace_or_replace<ExtractedCamera>(renderEntity,
-			ExtractedCamera{ .order = camera.order });
+		renderRegistry.emplace_or_replace<ExtractedCamera>(
+			renderEntity, ExtractedCamera{.order = camera.order});
 
 		const glm::dvec3 position = glm::dvec3(worldTransform.localToWorld[3]);
 		const glm::mat3 rotationMatrix = glm::mat3(worldTransform.localToWorld);
@@ -60,14 +62,15 @@ void extract_cameras(entt::registry& renderRegistry)
 			const glm::mat4 viewToClipMatrix =
 				projection.toMatrix(*camera.pixelViewport.aspectRatio());
 
-			renderRegistry.emplace_or_replace<View>(renderEntity, View{
-				.position = position,
-				.viewRotationToWorld = rotationMatrix,
-				.viewToClip = viewToClipMatrix,
-				.nearPlane = projection.nearPlane,
-				.pixelViewport = camera.pixelViewport,
-				.clearColor = camera.clearColor,
-			});
+			renderRegistry.emplace_or_replace<View>(renderEntity,
+				View{
+					.position = position,
+					.viewRotationToWorld = rotationMatrix,
+					.viewToClip = viewToClipMatrix,
+					.nearPlane = projection.nearPlane,
+					.pixelViewport = camera.pixelViewport,
+					.clearColor = camera.clearColor,
+				});
 		}
 	}
 }
@@ -88,8 +91,7 @@ void CameraPlugin::require(Engine& engine)
 
 void CameraPlugin::build(Engine& engine)
 {
-	engine.registry<Main>().on_construct<Camera>()
-		.connect<&sync_camera>();
+	engine.registry<Main>().on_construct<Camera>().connect<&sync_camera>();
 
 	OP_ADD_SYSTEM(Render, Extract, extract::relation<RendersTo>);
 	OP_ADD_SYSTEM(Render, Extract, extract_cameras);

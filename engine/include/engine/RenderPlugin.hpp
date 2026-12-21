@@ -69,7 +69,6 @@ void load(entt::registry& registry, const std::string& uri);
 
 } // namespace shader_source
 
-
 struct RenderPlugin
 {
 	void require(Engine& engine);

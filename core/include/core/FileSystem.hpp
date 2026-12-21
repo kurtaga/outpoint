@@ -16,17 +16,16 @@ namespace core
 class FileSystem
 {
 public:
-    static constexpr std::string_view SEPARATOR = "://";
+	static constexpr std::string_view SEPARATOR = "://";
 
-    void mount(std::string mountPoint,
-    	const std::filesystem::path& source);
+	void mount(std::string mountPoint, const std::filesystem::path& source);
 
-    void unmount(std::string_view mountPoint);
+	void unmount(std::string_view mountPoint);
 
 	[[nodiscard]] bool hasMountFor(std::string_view uri) const;
 
-    [[nodiscard]] std::optional<std::vector<std::byte>> readBytes(
-        std::string_view uri) const;
+	[[nodiscard]] std::optional<std::vector<std::byte>> readBytes(
+		std::string_view uri) const;
 
 private:
 	// A bare path (no separator) is used directly.
@@ -36,7 +35,7 @@ private:
 	[[nodiscard]] std::optional<std::filesystem::path> resolveUri(
 		std::string_view uri) const;
 
-    std::unordered_map<std::string, std::filesystem::path> mounts_;
+	std::unordered_map<std::string, std::filesystem::path> mounts_;
 };
 
 } // namespace core

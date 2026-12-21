@@ -13,7 +13,7 @@ struct Ellipsoid
 {
 	static const Ellipsoid WGS84;
 
-	glm::dvec3 semiAxes{ 1.0 };
+	glm::dvec3 semiAxes{1.0};
 
 	Ellipsoid() = default;
 

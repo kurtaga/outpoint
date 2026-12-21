@@ -6,11 +6,11 @@
 
 #include "engine/CameraPlugin.hpp"
 #include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
+#include "engine/MainPlugin.hpp"
 #include "engine/PickingPlugin.hpp"
 #include "engine/ReadbackPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 
@@ -37,10 +37,10 @@ struct DepthImage
 
 	[[nodiscard]] float operator[](std::uint32_t x, std::uint32_t y) const
 	{
-		OP_ASSERT(x < width && y < height &&
-			"Requested depth texel out of bounds");
+		OP_ASSERT(
+			x < width && y < height && "Requested depth texel out of bounds");
 
-		return texels[std::size_t{ y } * texelsPerRow + x];
+		return texels[std::size_t{y} * texelsPerRow + x];
 	}
 };
 
@@ -48,9 +48,10 @@ struct DepthImage
 void pick_depth(entt::registry& registry)
 {
 	for (auto&& [entity, pickPosition, pickRay, depthImage, camera, projection,
-		worldTransform] :
-		registry.view<PickPosition, PickRay, DepthImage, Camera,
-			PerspectiveProjection, WorldTransform>().each())
+			 worldTransform] : registry
+			 .view<PickPosition, PickRay, DepthImage, Camera,
+				 PerspectiveProjection, WorldTransform>()
+			 .each())
 	{
 		if (depthImage.width != camera.pixelViewport.width ||
 			depthImage.height != camera.pixelViewport.height)
@@ -110,15 +111,20 @@ void pick_depth(entt::registry& registry)
 		}
 
 		const glm::dmat4 clipToView = glm::inverse(glm::dmat4{
-			projection.toMatrix(*camera.pixelViewport.aspectRatio()) });
+			projection.toMatrix(*camera.pixelViewport.aspectRatio()),
+		});
 
 		const glm::dvec3 viewPosition = picking::ndc_to_view(
-			glm::dvec3{ picking::pixel_to_ndc(glm::uvec2{ hitX, hitY },
-				camera.pixelViewport), depth },
+			glm::dvec3{
+				picking::pixel_to_ndc(
+					glm::uvec2{hitX, hitY}, camera.pixelViewport),
+				depth,
+			},
 			clipToView);
 
 		const glm::dvec3 point{
-			worldTransform.localToWorld * glm::dvec4{ viewPosition, 1.0 } };
+			worldTransform.localToWorld * glm::dvec4{viewPosition, 1.0},
+		};
 
 		registry.get_or_emplace<PickHits>(entity).hits.push_back(PickHit{
 			.t = glm::length(point - pickRay.ray.origin),
@@ -145,11 +151,10 @@ void readback_depth(entt::registry& renderRegistry)
 }
 
 // Triggered in Extract stage.
-void on_readback_depth_complete(entt::registry& renderRegistry,
-	const ReadbackCompleteEvent& event)
+void on_readback_depth_complete(
+	entt::registry& renderRegistry, const ReadbackCompleteEvent& event)
 {
-	const auto* data =
-		entt::any_cast<ReadbackDepthData>(&event.data);
+	const auto* data = entt::any_cast<ReadbackDepthData>(&event.data);
 
 	if (!data)
 	{
@@ -182,23 +187,23 @@ void on_readback_depth_complete(entt::registry& renderRegistry,
 		image.texels.size() * sizeof(float));
 }
 
-
 } // anonymous namespace
 
-void DepthPickingPlugin::require(Engine &engine)
+void DepthPickingPlugin::require(Engine& engine)
 {
 	OP_REQUIRE_PLUGIN(DepthPickingPlugin, PickingPlugin);
 	OP_REQUIRE_PLUGIN(DepthPickingPlugin, ReadbackPlugin);
 }
 
-void DepthPickingPlugin::build(Engine &engine)
+void DepthPickingPlugin::build(Engine& engine)
 {
 	auto& renderRegistry = engine.registry<Render>();
 
 	OP_ADD_SYSTEM(Main, PreUpdate, pick_depth).in<PickingSet>();
 
 	// Triggered in Extract stage.
-	renderRegistry.ctx().get<entt::dispatcher>()
+	renderRegistry.ctx()
+		.get<entt::dispatcher>()
 		.sink<ReadbackCompleteEvent>()
 		.connect<&on_readback_depth_complete>(renderRegistry);
 

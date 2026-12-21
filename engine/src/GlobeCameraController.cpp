@@ -6,12 +6,12 @@
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtx/quaternion.hpp>
 
-#include "math/Ellipsoid.hpp"
-#include "math/Ray.hpp"
-#include "engine/TransformPlugin.hpp"
 #include "engine/CameraControllerPlugin.hpp"
 #include "engine/PickingPlugin.hpp"
+#include "engine/TransformPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
+#include "math/Ellipsoid.hpp"
+#include "math/Ray.hpp"
 
 namespace engine
 {
@@ -19,7 +19,7 @@ namespace engine
 namespace // anonymous
 {
 
-const math::Ellipsoid WGS84_ELLIPSOID{ 1.0, 1.0, 1.0 };
+const math::Ellipsoid WGS84_ELLIPSOID{1.0, 1.0, 1.0};
 
 glm::dvec3 ndc_to_view(const glm::dvec3& ndc, const glm::dmat4& clipToView)
 {
@@ -41,23 +41,27 @@ math::Ray pixel_to_view_ray(glm::vec2 pixel,
 	};
 
 	// NDC range is always [-1, 1] for x and y coordinates.
-	const glm::dvec2 ndc2d{ 2.0 * normalizedPixel.x - 1.0,
-		1.0 - 2.0 * normalizedPixel.y };
+	const glm::dvec2 ndc2d{
+		2.0 * normalizedPixel.x - 1.0,
+		1.0 - 2.0 * normalizedPixel.y,
+	};
 
 	// Two points on the ray.
 	// NOTE: accounting for reverse-Z.
 	// 0.5 is just some finite depth past the near plane, which is at 1.
 	// (avoid the far plane, depth 0, due to division in ndc_to_view).
 	const glm::dvec3 nearPoint =
-	 	ndc_to_view(glm::dvec3{ ndc2d, 1.0 }, clipToView);
+		ndc_to_view(glm::dvec3{ndc2d, 1.0}, clipToView);
 	// const glm::dvec3 midPoint =
 	// 	ndc_to_view(glm::dvec3 { ndc2d, 0.5 }, clipToView);
 	//
 	// return math::Ray{ nearPoint, glm::normalize(midPoint - nearPoint) };
 
 	// We can just do this?
-	return math::Ray{ .origin = nearPoint,
-		.direction = glm::normalize(nearPoint) };
+	return math::Ray{
+		.origin = nearPoint,
+		.direction = glm::normalize(nearPoint),
+	};
 }
 
 } // anonymous namespace
@@ -71,8 +75,8 @@ LocalTransform globe_look_at(const math::Ellipsoid& ellipsoid,
 	// East-North-Up basis at the target. The reference axis has to be away
 	// from up or the cross product degenerates, so swap it near the poles.
 	const glm::dvec3 reference = std::abs(up.z) < 0.9
-		? glm::dvec3{ 0.0, 0.0, 1.0 }
-		: glm::dvec3{ 1.0, 0.0, 0.0 };
+		? glm::dvec3{0.0, 0.0, 1.0}
+		: glm::dvec3{1.0, 0.0, 0.0};
 	const glm::dvec3 east = glm::normalize(glm::cross(reference, up));
 	const glm::dvec3 north = glm::cross(up, east);
 
@@ -93,26 +97,25 @@ LocalTransform globe_look_at(const math::Ellipsoid& ellipsoid,
 	const glm::dvec3 right = glm::normalize(glm::cross(forward, upHint));
 	const glm::dvec3 cameraUp = glm::cross(right, forward);
 
-	glm::dmat4 localToParent{ 1.0 };
+	glm::dmat4 localToParent{1.0};
 	localToParent[0] = glm::dvec4(right, 0.0);
 	localToParent[1] = glm::dvec4(cameraUp, 0.0);
 	localToParent[2] = glm::dvec4(-forward, 0.0);
 	localToParent[3] = glm::dvec4(position, 1.0);
 
-	return LocalTransform{ localToParent };
+	return LocalTransform{localToParent};
 }
 
 LocalTransform GlobeCameraController::update(
-	const LocalTransform& localTransform,
-	const CameraControllerInput& input)
+	const LocalTransform& localTransform, const CameraControllerInput& input)
 {
 	LocalTransform transform = localTransform;
 
 	// The nearest hit (they're sorted by distance): the depth drawn under the
 	// mouse, else the globe below it.
-	const PickHit* pickHit =  input.pickHits.empty() ? nullptr :
-		&input.pickHits.front();
-		// picking::first<PickDepthHitData>(input.pickHits);
+	const PickHit* pickHit =
+		input.pickHits.empty() ? nullptr : &input.pickHits.front();
+	// picking::first<PickDepthHitData>(input.pickHits);
 
 	// Zoom.
 	// TODO: could fall back to the view direction rather than needing a hit.
@@ -169,13 +172,14 @@ LocalTransform GlobeCameraController::update(
 	// Pan.
 	if (input.mouseButtonState.isJustPressed(controls.panButton))
 	{
-		pivot = pickHit ? std::optional{ pickHit->position } : std::nullopt;
-		panRemaining = glm::dquat{ 1.0, 0.0, 0.0, 0.0 };
-	} else if (input.mouseButtonState.isPressed(controls.panButton) &&
-		pivot && input.pickRay)
+		pivot = pickHit ? std::optional{pickHit->position} : std::nullopt;
+		panRemaining = glm::dquat{1.0, 0.0, 0.0, 0.0};
+	}
+	else if (input.mouseButtonState.isPressed(controls.panButton) && pivot &&
+		input.pickRay)
 	{
 		const double radius = glm::length(*pivot);
-		const math::Ellipsoid globeSphere{ radius, radius, radius };
+		const math::Ellipsoid globeSphere{radius, radius, radius};
 
 		const std::optional<double> t = globeSphere.intersect(*input.pickRay);
 		if (t.has_value())
@@ -185,8 +189,8 @@ LocalTransform GlobeCameraController::update(
 			// Replaced, not accumulated: the ray comes from the current
 			// (lagging) camera, so this already is the whole rotation still
 			// needed to bring the pivot under the cursor.
-			panRemaining = glm::rotation(
-				glm::normalize(dragged), glm::normalize(*pivot));
+			panRemaining =
+				glm::rotation(glm::normalize(dragged), glm::normalize(*pivot));
 		}
 	}
 
@@ -195,23 +199,24 @@ LocalTransform GlobeCameraController::update(
 		// Same exponential smoothing as the zoom, as a slerp from identity.
 		const double k = 1.0 - std::exp(-input.dtSec * controls.panSmoothing);
 		const glm::dquat step =
-			glm::slerp(glm::dquat{ 1.0, 0.0, 0.0, 0.0 }, panRemaining, k);
+			glm::slerp(glm::dquat{1.0, 0.0, 0.0, 0.0}, panRemaining, k);
 		panRemaining = glm::inverse(step) * panRemaining;
 
 		transform.localToParent = glm::dmat4(step) * transform.localToParent;
-	} else
+	}
+	else
 	{
-		panRemaining = glm::dquat{ 1.0, 0.0, 0.0, 0.0 };
+		panRemaining = glm::dquat{1.0, 0.0, 0.0, 0.0};
 	}
 
 	// Orbit.
 	if (input.mouseButtonState.isJustPressed(controls.orbitButton))
 	{
-		orbitPivot =
-			pickHit ? std::optional{ pickHit->position } : std::nullopt;
+		orbitPivot = pickHit ? std::optional{pickHit->position} : std::nullopt;
 		yawRemaining = 0.0;
 		pitchRemaining = 0.0;
-	} else if (input.mouseButtonState.isPressed(controls.orbitButton) &&
+	}
+	else if (input.mouseButtonState.isPressed(controls.orbitButton) &&
 		orbitPivot)
 	{
 		yawRemaining -= input.mouseMotion.deltaX * controls.orbitSensitivity;
@@ -221,8 +226,7 @@ LocalTransform GlobeCameraController::update(
 	if (orbitPivot && (yawRemaining != 0.0 || pitchRemaining != 0.0))
 	{
 		// Same exponential smoothing as the zoom.
-		const double k =
-			1.0 - std::exp(-input.dtSec * controls.orbitSmoothing);
+		const double k = 1.0 - std::exp(-input.dtSec * controls.orbitSmoothing);
 		const double yawStep = yawRemaining * k;
 		const double pitchStep = pitchRemaining * k;
 		yawRemaining -= yawStep;
@@ -238,13 +242,11 @@ LocalTransform GlobeCameraController::update(
 		const glm::dvec3 up = ellipsoid.normalAt(*orbitPivot);
 		const glm::dvec3 right = glm::dvec3(transform.localToParent[0]);
 
-		const glm::dmat4 yaw = glm::rotate(glm::dmat4{ 1.0 }, yawStep, up);
-		const glm::dmat4 pitch =
-			glm::rotate(glm::dmat4{ 1.0 }, pitchStep, right);
+		const glm::dmat4 yaw = glm::rotate(glm::dmat4{1.0}, yawStep, up);
+		const glm::dmat4 pitch = glm::rotate(glm::dmat4{1.0}, pitchStep, right);
 
-		transform.localToParent =
-			glm::translate(glm::dmat4{ 1.0 }, *orbitPivot) * (yaw * pitch) *
-			glm::translate(glm::dmat4{ 1.0 }, -*orbitPivot) *
+		transform.localToParent = glm::translate(glm::dmat4{1.0}, *orbitPivot) *
+			(yaw * pitch) * glm::translate(glm::dmat4{1.0}, -*orbitPivot) *
 			transform.localToParent;
 	}
 

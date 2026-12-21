@@ -18,7 +18,7 @@ struct SurfaceWindowHandle
 	void* window = nullptr;
 	// HINSTANCE on Windows, nullptr on macOS.
 	void* display = nullptr;
-#else // __EMSCRIPTEN__
+#else  // __EMSCRIPTEN__
 	const char* canvasSelector = nullptr;
 #endif // !__EMSCRIPTEN__
 };

@@ -3,12 +3,12 @@
 #include <span>
 #include <utility>
 
-#include "graphics/Device.hpp"
 #include "engine/Engine.hpp"
-#include "engine/RenderPlugin.hpp"
 #include "engine/ExtractPlugin.hpp"
 #include "engine/ObjectPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
+#include "graphics/Device.hpp"
 
 namespace engine
 {
@@ -31,17 +31,17 @@ void upload_spherical_harmonics(entt::registry& registry)
 		graphics::Resource<wgpu::Buffer> buffer =
 			device.createBuffer(wgpu::BufferDescriptor{
 				.label = "spherical_harmonics",
-				.usage = wgpu::BufferUsage::Storage |
-					wgpu::BufferUsage::CopyDst,
+				.usage =
+					wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
 				.size = sphericalHarmonics.packedCoefficients.size() *
 					sizeof(std::uint32_t),
 			});
 
-		device.writeBuffer(buffer, 0, std::as_bytes(
-			std::span{ sphericalHarmonics.packedCoefficients }));
+		device.writeBuffer(buffer, 0,
+			std::as_bytes(std::span{sphericalHarmonics.packedCoefficients}));
 
-		registry.emplace_or_replace<SphericalHarmonicsBuffer>(entity,
-			std::move(buffer), sphericalHarmonics.degree);
+		registry.emplace_or_replace<SphericalHarmonicsBuffer>(
+			entity, std::move(buffer), sphericalHarmonics.degree);
 	}
 
 	registry.clear<SphericalHarmonics>();
@@ -61,13 +61,12 @@ void upload_gaussians(entt::registry& registry)
 		graphics::Resource<wgpu::Buffer> buffer =
 			device.createBuffer(wgpu::BufferDescriptor{
 				.label = "gaussians",
-				.usage = wgpu::BufferUsage::Storage |
-					wgpu::BufferUsage::CopyDst,
+				.usage =
+					wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
 				.size = gaussians.data.size() * sizeof(GaussianGpu),
 			});
 
-		device.writeBuffer(buffer, 0,
-			std::as_bytes(std::span{ gaussians.data }));
+		device.writeBuffer(buffer, 0, std::as_bytes(std::span{gaussians.data}));
 
 		registry.emplace_or_replace<GaussiansBuffer>(entity, std::move(buffer),
 			static_cast<std::uint32_t>(gaussians.data.size()));
@@ -81,8 +80,8 @@ void upload_gaussians(entt::registry& registry)
 void GaussianCloud::on_construct(entt::registry& registry, entt::entity entity)
 {
 	registry.emplace<Object>(entity);
-	registry.emplace<VisibilityClass>(entity,
-		VisibilityClass{ entt::type_hash<GaussianCloud>::value() });
+	registry.emplace<VisibilityClass>(
+		entity, VisibilityClass{entt::type_hash<GaussianCloud>::value()});
 }
 
 void GaussianCloudPlugin::require(Engine& engine)

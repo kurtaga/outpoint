@@ -5,6 +5,8 @@
 #include <string_view>
 
 #include <webgpu/webgpu_cpp.h>
+
+// Must come after webgpu_cpp.h, see TracyWgpuProfiler.hpp.
 #include <tracy/TracyWebGPU.hpp>
 
 namespace graphics
@@ -44,12 +46,14 @@ class CommandEncoder
 {
 public:
 	CommandEncoder() = default;
-	
+
 	explicit CommandEncoder(wgpu::CommandEncoder commandEncoder,
 		TracyWgpuProfiler* profiler = nullptr);
 
 	explicit operator wgpu::CommandEncoder&() noexcept
-		{ return commandEncoder_; }
+	{
+		return commandEncoder_;
+	}
 
 	[[nodiscard]] RenderPass beginRenderPass(
 		const RenderPassDescriptor& descriptor);

@@ -22,7 +22,7 @@ public:
 	{
 		threadPool_.enqueue(core::ThreadPoolTask{
 			.label = "Load 3D Tile",
-			.fn = std::move(task)
+			.fn = std::move(task),
 		});
 	}
 

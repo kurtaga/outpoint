@@ -1,7 +1,7 @@
 #pragma once
 
-#include <glm/glm.hpp>
 #include <entt/entt.hpp>
+#include <glm/glm.hpp>
 
 namespace engine
 {
@@ -10,17 +10,17 @@ class Engine;
 
 // TODO: think about better organization for
 // world and other coordinate systems conventions.
-constexpr glm::dvec3 WORLD_UP{ 0.0, 0.0, 1.0 };
+constexpr glm::dvec3 WORLD_UP{0.0, 0.0, 1.0};
 
 struct LocalTransform
 {
 	// Multiplying by this matrix transforms into parent space or
 	// world space, if entity has no parent.
-	glm::dmat4 localToParent{ 1.0 };
+	glm::dmat4 localToParent{1.0};
 
 	[[nodiscard]] glm::dvec3 position() const
 	{
-		return glm::dvec3{ localToParent[3] };
+		return glm::dvec3{localToParent[3]};
 	}
 
 	void setPosition(const glm::dvec3& position)
@@ -30,13 +30,13 @@ struct LocalTransform
 
 	[[nodiscard]] glm::dmat3 rotation() const
 	{
-		return glm::dmat3{ localToParent };
+		return glm::dmat3{localToParent};
 	}
 };
 
 struct WorldTransform
 {
-	glm::dmat4 localToWorld{ 1.0 };
+	glm::dmat4 localToWorld{1.0};
 };
 
 using namespace entt::literals;

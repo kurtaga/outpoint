@@ -5,13 +5,13 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <webgpu/webgpu_cpp.h>
 
+#include "engine/Engine.hpp"
+#include "engine/RenderPlugin.hpp"
+#include "engine/Type.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/ValueBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/TextureCache.hpp"
-#include "engine/Engine.hpp"
-#include "engine/Type.hpp"
-#include "engine/RenderPlugin.hpp"
+#include "graphics/ValueBuffer.hpp"
 
 namespace engine
 {
@@ -27,15 +27,15 @@ void prepare_view_buffers(entt::registry& registry)
 	{
 		auto& valueBuffer =
 			registry.get_or_emplace<graphics::ValueBuffer<ViewGpu>>(
-				entity, graphics::ValueBufferDescriptor{ .label = "view" });
+				entity, graphics::ValueBufferDescriptor{.label = "view"});
 
 		const glm::mat3 inverseRotation =
 			glm::transpose(view.viewRotationToWorld);
 
-		glm::mat4 worldToViewLinearMatrix{ inverseRotation };
+		glm::mat4 worldToViewLinearMatrix{inverseRotation};
 
 		valueBuffer.set(ViewGpu{
-			.translation = HighLowVec3Gpu{ view.position },
+			.translation = HighLowVec3Gpu{view.position},
 			.worldToViewLinear = worldToViewLinearMatrix,
 			.viewToClip = view.viewToClip,
 			.forward = view.viewRotationToWorld[2] * -1.0f,
@@ -43,10 +43,11 @@ void prepare_view_buffers(entt::registry& registry)
 			.nearPlane = view.nearPlane,
 			.width = view.pixelViewport.width,
 			.height = view.pixelViewport.height,
-			.focalLengthPixels = {
-				view.viewToClip[0][0] * view.pixelViewport.width * 0.5f,
-				view.viewToClip[1][1] * view.pixelViewport.height * 0.5f,
-			},
+			.focalLengthPixels =
+				{
+					view.viewToClip[0][0] * view.pixelViewport.width * 0.5f,
+					view.viewToClip[1][1] * view.pixelViewport.height * 0.5f,
+				},
 		});
 
 		valueBuffer.flush(device);
@@ -80,7 +81,7 @@ void prepare_view_targets(entt::registry& registry)
 		colorTargets.cachedTextures[0] = textureCache.acquire(colorKey);
 		colorKey.label = "view_color_target_b";
 		colorTargets.cachedTextures[1] = textureCache.acquire(colorKey);
-		
+
 		auto& depthTarget = registry.get_or_emplace<ViewDepthTarget>(entity);
 
 		depthTarget.shouldClear = true;

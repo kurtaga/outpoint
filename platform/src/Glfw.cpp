@@ -7,7 +7,7 @@ namespace platform::glfw
 
 void poll_events()
 {
-    glfwPollEvents();
+	glfwPollEvents();
 }
 
 } // namespace platform::glfw

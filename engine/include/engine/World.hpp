@@ -15,7 +15,7 @@ struct World
 	std::string label = "unlabeled";
 
 	entt::registry registry;
-	
+
 	entt::dense_map<entt::id_type, Schedule> schedules;
 	std::vector<entt::id_type> startupOrder;
 	std::vector<entt::id_type> frameOrder;

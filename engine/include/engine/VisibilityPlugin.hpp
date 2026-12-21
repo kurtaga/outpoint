@@ -5,10 +5,10 @@
 
 #include <entt/entt.hpp>
 
+#include "engine/Relation.hpp"
+#include "engine/RenderLayers.hpp"
 #include "math/Aabb.hpp"
 #include "math/Obb.hpp"
-#include "engine/RenderLayers.hpp"
-#include "engine/Relation.hpp"
 
 namespace engine
 {
@@ -60,7 +60,6 @@ struct RelationTraits<InVisibilityGroup>
 	static constexpr bool multi_source = true;
 };
 
-
 // TODO: possibly rename to CustomCulled and system to cull.
 // Tag for the entity to be excluded from the cull system.
 // For example cesium-native already does its own internal culling.
@@ -85,7 +84,6 @@ struct VisibleEntities
 	{
 		return entities[visibilityClass];
 	}
-
 };
 
 struct ViewVisibleEntities
@@ -96,7 +94,6 @@ struct ViewVisibleEntities
 	{
 		return entities[visibilityClass];
 	}
-
 };
 
 namespace visibility

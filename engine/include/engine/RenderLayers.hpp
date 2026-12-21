@@ -1,8 +1,8 @@
 #pragma once
 
+#include <bitset>
 #include <cstddef>
 #include <initializer_list>
-#include <bitset>
 
 namespace engine
 {
@@ -11,7 +11,7 @@ static constexpr std::size_t MAX_RENDER_LAYERS = 32;
 
 struct RenderLayers
 {
-	std::bitset<MAX_RENDER_LAYERS> mask{ 1 }; // layer 0 by default
+	std::bitset<MAX_RENDER_LAYERS> mask{1}; // layer 0 by default
 
 	RenderLayers() = default;
 

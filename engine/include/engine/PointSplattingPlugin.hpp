@@ -5,10 +5,10 @@
 #include <entt/entt.hpp>
 #include <webgpu/webgpu_cpp.h>
 
-#include "graphics/BindGroup.hpp"
-#include "graphics/Descriptors.hpp"
 #include "engine/Engine.hpp"
 #include "engine/PointCloudPlugin.hpp"
+#include "graphics/BindGroup.hpp"
+#include "graphics/Descriptors.hpp"
 
 namespace engine
 {
@@ -22,12 +22,13 @@ struct PointSplattingParameters
 };
 
 inline const graphics::BindGroupLayoutDescriptor
-POINT_SPLATTING_CLOUD_COMMON_LAYOUT = {
-	.label = "point_splatting_cloud_common",
-	.entries = {
-		graphics::layout_entry::storage(0, wgpu::ShaderStage::Vertex,
-			/*isReadOnly=*/true),
-	},
+	POINT_SPLATTING_CLOUD_COMMON_LAYOUT = {
+		.label = "point_splatting_cloud_common",
+		.entries =
+			{
+				graphics::layout_entry::storage(0, wgpu::ShaderStage::Vertex,
+					/*isReadOnly=*/true),
+			},
 };
 
 // TODO: PointSplattingCloudBindGroups and draw_points are used

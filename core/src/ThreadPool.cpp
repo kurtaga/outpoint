@@ -32,7 +32,7 @@ ThreadPool::ThreadPool(std::size_t threadCount)
 					{
 						// Locking the queue, this worker is the next
 						// one to take the task.
-						std::unique_lock<std::mutex> lock{ queueMutex_ };
+						std::unique_lock<std::mutex> lock{queueMutex_};
 
 						// Waiting until there is a task to execute
 						// or the pool is stopped.
@@ -40,8 +40,7 @@ ThreadPool::ThreadPool(std::size_t threadCount)
 							[this]()
 							{
 								return !tasks_.empty() || shouldStop_;
-							}
-						);
+							});
 
 						// Exit the thread in case the pool is
 						// stopped and there are no tasks.
@@ -65,15 +64,14 @@ ThreadPool::ThreadPool(std::size_t threadCount)
 						task.fn();
 					}
 					// "..." in the catch clause is called ellipsis catch.
-					// Ellipsis overload has the lowest possible priority in overload resolution.
+					// Ellipsis overload has the lowest possible priority in
+					// overload resolution.
 					catch (...)
 					{
 						OP_LOG_ERROR("Unhandled exception in ThreadPool task");
 					}
 				}
-
-			}
-		);
+			});
 	}
 }
 

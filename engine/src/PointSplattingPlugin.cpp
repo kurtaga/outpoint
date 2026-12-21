@@ -2,18 +2,18 @@
 
 #include <cstdint>
 
+#include "engine/Engine.hpp"
+#include "engine/ExtractPlugin.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/ObjectPlugin.hpp"
+#include "engine/PointCloudPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
+#include "engine/ViewPlugin.hpp"
+#include "engine/VisibilityPlugin.hpp"
 #include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/ValueBuffer.hpp"
-#include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
-#include "engine/ViewPlugin.hpp"
-#include "engine/ObjectPlugin.hpp"
-#include "engine/VisibilityPlugin.hpp"
-#include "engine/PointCloudPlugin.hpp"
 
 namespace engine
 {
@@ -29,15 +29,16 @@ struct PointSplattingParametersGpu
 };
 static_assert(sizeof(PointSplattingParametersGpu) % 16 == 0);
 
-const graphics::BindGroupLayoutDescriptor
-POINT_SPLATTING_VIEW_STANDARD_LAYOUT = {
-	.label = "point_splatting_view_standard",
-	.entries = {
-		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Vertex,
-			sizeof(ViewGpu)),
-		graphics::layout_entry::uniform(1, wgpu::ShaderStage::Vertex,
-			sizeof(PointSplattingParametersGpu)),
-	},
+const graphics::BindGroupLayoutDescriptor POINT_SPLATTING_VIEW_STANDARD_LAYOUT =
+	{
+		.label = "point_splatting_view_standard",
+		.entries =
+			{
+				graphics::layout_entry::uniform(
+					0, wgpu::ShaderStage::Vertex, sizeof(ViewGpu)),
+				graphics::layout_entry::uniform(1, wgpu::ShaderStage::Vertex,
+					sizeof(PointSplattingParametersGpu)),
+			},
 };
 
 struct PointSplattingViewBindGroups
@@ -54,9 +55,9 @@ void prepare_parameters_buffers(entt::registry& registry)
 	{
 		auto& valueBuffer = registry.get_or_emplace<
 			graphics::ValueBuffer<PointSplattingParametersGpu>>(entity,
-				graphics::ValueBufferDescriptor{
-					.label = "point_splatting_parameters"
-				});
+			graphics::ValueBufferDescriptor{
+				.label = "point_splatting_parameters",
+			});
 
 		valueBuffer.set(PointSplattingParametersGpu{
 			.minSize = parameters.minSize,
@@ -71,16 +72,18 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, view, parameters] :
-		registry.view<graphics::ValueBuffer<ViewGpu>,
-			graphics::ValueBuffer<PointSplattingParametersGpu>>().each())
+	for (auto [entity, view, parameters] : registry
+			 .view<graphics::ValueBuffer<ViewGpu>,
+				 graphics::ValueBuffer<PointSplattingParametersGpu>>()
+			 .each())
 	{
 		auto& viewBindGroups =
 			registry.get_or_emplace<PointSplattingViewBindGroups>(entity);
 		viewBindGroups.standard.build(device, pipelineCache,
-			POINT_SPLATTING_VIEW_STANDARD_LAYOUT, {
-				{ 0, view.buffer() },
-				{ 1, parameters.buffer() },
+			POINT_SPLATTING_VIEW_STANDARD_LAYOUT,
+			{
+				{0, view.buffer()},
+				{1, parameters.buffer()},
 			});
 	}
 
@@ -89,8 +92,9 @@ void prepare_bind_groups(entt::registry& registry)
 		auto& cloudBindGroups =
 			registry.get_or_emplace<PointSplattingCloudBindGroups>(entity);
 		cloudBindGroups.common.build(device, pipelineCache,
-			POINT_SPLATTING_CLOUD_COMMON_LAYOUT, {
-				{ 0, points.buffer },
+			POINT_SPLATTING_CLOUD_COMMON_LAYOUT,
+			{
+				{0, points.buffer},
 			});
 	}
 }
@@ -98,31 +102,37 @@ void prepare_bind_groups(entt::registry& registry)
 graphics::RenderPipelineKeyDescriptor specialize_pipeline()
 {
 	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/point_splatting/standard.wgsl" };
+		.uri = "engine://shaders/point_splatting/standard.wgsl",
+	};
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_splatting",
-		.layout = {
-			POINT_SPLATTING_VIEW_STANDARD_LAYOUT,
-			OBJECT_SINGLE_LAYOUT,
-			POINT_SPLATTING_CLOUD_COMMON_LAYOUT,
-		},
-		.vertex = {
-			.shader = shader,
-			.entryPoint = "vertex",
-		},
-		.fragment = graphics::FragmentState{
-			.shader = shader,
-			.entryPoint = "fragment",
-			.colorTargets = {
-				{ ViewColorTargets::FORMAT }
+		.layout =
+			{
+				POINT_SPLATTING_VIEW_STANDARD_LAYOUT,
+				OBJECT_SINGLE_LAYOUT,
+				POINT_SPLATTING_CLOUD_COMMON_LAYOUT,
 			},
-		},
-		.depthStencilState = wgpu::DepthStencilState{
-			.format = ViewDepthTarget::FORMAT,
-			.depthWriteEnabled = true,
-			.depthCompare = ViewDepthTarget::COMPARE,
-		},
+		.vertex =
+			{
+				.shader = shader,
+				.entryPoint = "vertex",
+			},
+		.fragment =
+			graphics::FragmentState{
+				.shader = shader,
+				.entryPoint = "fragment",
+				.colorTargets =
+					{
+						{ViewColorTargets::FORMAT},
+					},
+			},
+		.depthStencilState =
+			wgpu::DepthStencilState{
+				.format = ViewDepthTarget::FORMAT,
+				.depthWriteEnabled = true,
+				.depthCompare = ViewDepthTarget::COMPARE,
+			},
 	};
 }
 
@@ -132,15 +142,17 @@ void draw(entt::registry& registry)
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
 	for (auto [entity, parameters, viewBindGroups, colorTargets, depthTarget,
-		visibleEntities] :
-		registry.view<PointSplattingParameters, PointSplattingViewBindGroups,
-			ViewColorTargets, ViewDepthTarget, ViewVisibleEntities>().each())
+			 visibleEntities] : registry
+			 .view<PointSplattingParameters, PointSplattingViewBindGroups,
+				 ViewColorTargets, ViewDepthTarget, ViewVisibleEntities>()
+			 .each())
 	{
 		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "point_splatting",
-			.colorAttachments = {
-				colorTargets.colorAttachment(),
-			},
+			.colorAttachments =
+				{
+					colorTargets.colorAttachment(),
+				},
 			.depthAttachment = depthTarget.depthAttachment(),
 		});
 

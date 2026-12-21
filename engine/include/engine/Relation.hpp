@@ -16,17 +16,16 @@ struct RelationTraits
 
 template<class RelationTag>
 inline constexpr bool multi_source_v = []() consteval
+{
+	if constexpr (requires { RelationTraits<RelationTag>::multi_source; })
 	{
-		if constexpr
-			(requires { RelationTraits<RelationTag>::multi_source; })
-		{
-			return RelationTraits<RelationTag>::multi_source;
-		}
-		else
-		{
-			return false;
-		}
-	}();
+		return RelationTraits<RelationTag>::multi_source;
+	}
+	else
+	{
+		return false;
+	}
+}();
 
 // Forward declarations.
 template<typename RelationTag>
@@ -42,8 +41,8 @@ namespace detail
 // Called when a Relation<Tag> is added on source entity.
 // Adds the InverseRelation<Tag> to target entity.
 template<typename RelationTag>
-void add_inverse(entt::registry& registry, entt::entity source,
-	entt::entity target)
+void add_inverse(
+	entt::registry& registry, entt::entity source, entt::entity target)
 {
 	if constexpr (multi_source_v<RelationTag>)
 	{
@@ -55,16 +54,16 @@ void add_inverse(entt::registry& registry, entt::entity source,
 	else
 	{
 		// Overwrite.
-		registry.emplace_or_replace<InverseRelation<RelationTag>>(target,
-			InverseRelation<RelationTag>{ .source = source });
+		registry.emplace_or_replace<InverseRelation<RelationTag>>(
+			target, InverseRelation<RelationTag>{.source = source});
 	}
 }
 
 // Called when a Relation<Tag> component is removed on source entity.
 // Removes the InverseRelation<Tag> from target entity.
 template<typename RelationTag>
-void remove_inverse(entt::registry& registry, entt::entity source,
-	entt::entity target)
+void remove_inverse(
+	entt::registry& registry, entt::entity source, entt::entity target)
 {
 	auto* inverse = registry.try_get<InverseRelation<RelationTag>>(target);
 
@@ -112,8 +111,7 @@ void remove_inverse(entt::registry& registry, entt::entity source,
 template<typename RelationTag>
 void remove_relations(entt::registry& registry, entt::entity target)
 {
-	auto& inverse =
-		registry.get<InverseRelation<RelationTag>>(target);
+	auto& inverse = registry.get<InverseRelation<RelationTag>>(target);
 
 	if constexpr (multi_source_v<RelationTag>)
 	{
@@ -151,25 +149,27 @@ struct Relation
 
 	constexpr operator entt::entity() const noexcept { return target; }
 
-	static void on_construct(entt::registry& registry,
-		entt::entity entity)
+	static void on_construct(entt::registry& registry, entt::entity entity)
 	{
 		auto& relation = registry.get<Relation<RelationTag>>(entity);
 
 		detail::add_inverse<RelationTag>(registry, entity, relation.target);
 
 		if constexpr (requires {
-			RelationTraits<RelationTag>::on_relate(registry, entity); })
+						  RelationTraits<RelationTag>::on_relate(
+							  registry, entity);
+					  })
 		{
 			RelationTraits<RelationTag>::on_relate(registry, entity);
 		}
 	}
 
-	static void on_destroy(entt::registry& registry,
-		entt::entity entity)
+	static void on_destroy(entt::registry& registry, entt::entity entity)
 	{
 		if constexpr (requires {
-			RelationTraits<RelationTag>::on_unrelate(registry, entity); })
+						  RelationTraits<RelationTag>::on_unrelate(
+							  registry, entity);
+					  })
 		{
 			RelationTraits<RelationTag>::on_unrelate(registry, entity);
 		}
@@ -190,11 +190,11 @@ struct InverseRelation<RelationTag, false>
 	static void on_destroy(entt::registry& registry, entt::entity entity)
 	{
 		if constexpr (requires {
-			RelationTraits<RelationTag>::on_inverse_unrelate(
-				registry, entity); })
+						  RelationTraits<RelationTag>::on_inverse_unrelate(
+							  registry, entity);
+					  })
 		{
-			RelationTraits<RelationTag>::on_inverse_unrelate(
-				registry, entity);
+			RelationTraits<RelationTag>::on_inverse_unrelate(registry, entity);
 		}
 
 		detail::remove_relations<RelationTag>(registry, entity);
@@ -209,11 +209,11 @@ struct InverseRelation<RelationTag, true>
 	static void on_destroy(entt::registry& registry, entt::entity entity)
 	{
 		if constexpr (requires {
-			RelationTraits<RelationTag>::on_inverse_unrelate(
-				registry, entity); })
+						  RelationTraits<RelationTag>::on_inverse_unrelate(
+							  registry, entity);
+					  })
 		{
-			RelationTraits<RelationTag>::on_inverse_unrelate(
-				registry, entity);
+			RelationTraits<RelationTag>::on_inverse_unrelate(registry, entity);
 		}
 
 		detail::remove_relations<RelationTag>(registry, entity);

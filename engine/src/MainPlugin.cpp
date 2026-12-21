@@ -14,8 +14,8 @@ void MainPlugin::build(Engine& engine)
 
 	engine.setFrameSchedules<Main, PreUpdate, Update, PostUpdate>();
 
-	auto& dispatcher = engine.registry<Main>().ctx()
-		.emplace<entt::dispatcher>();
+	auto& dispatcher =
+		engine.registry<Main>().ctx().emplace<entt::dispatcher>();
 
 	dispatcher.sink<EngineStopEvent>().connect<&Engine::stop>(engine);
 }

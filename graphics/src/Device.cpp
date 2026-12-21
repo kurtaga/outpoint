@@ -1,13 +1,13 @@
 #include "graphics/Device.hpp"
 
-#include <iostream>
 #include <cstring>
+#include <iostream>
 #include <utility>
 
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
-#include "graphics/WgpuInstance.hpp"
 #include "graphics/Surface.hpp"
+#include "graphics/WgpuInstance.hpp"
 
 namespace graphics
 {
@@ -20,28 +20,25 @@ Device::Device(WgpuInstance& instance, const DeviceDescriptor& descriptor)
 Resource<wgpu::Buffer> Device::createBuffer(
 	const wgpu::BufferDescriptor& descriptor) const
 {
-	OP_LOG_TRACE("creating buffer '{}'",
-		std::string_view(descriptor.label));
+	OP_LOG_TRACE("creating buffer '{}'", std::string_view(descriptor.label));
 
-	return Resource{ device_.CreateBuffer(&descriptor)};
+	return Resource{device_.CreateBuffer(&descriptor)};
 }
 
 Resource<wgpu::Texture> Device::createTexture(
 	const wgpu::TextureDescriptor& descriptor) const
 {
-	OP_LOG_TRACE("creating texture '{}'",
-		std::string_view(descriptor.label));
+	OP_LOG_TRACE("creating texture '{}'", std::string_view(descriptor.label));
 
-	return Resource{ device_.CreateTexture(&descriptor) };
+	return Resource{device_.CreateTexture(&descriptor)};
 }
 
 Resource<wgpu::Sampler> Device::createSampler(
 	const wgpu::SamplerDescriptor& descriptor) const
 {
-	OP_LOG_TRACE("creating sampler '{}'",
-		std::string_view(descriptor.label));
+	OP_LOG_TRACE("creating sampler '{}'", std::string_view(descriptor.label));
 
-	return Resource{ device_.CreateSampler(&descriptor) };
+	return Resource{device_.CreateSampler(&descriptor)};
 }
 
 wgpu::ShaderModule Device::createShaderModule(
@@ -51,8 +48,8 @@ wgpu::ShaderModule Device::createShaderModule(
 
 	const wgpu::ShaderSourceWGSL wgslSource{
 		wgpu::ShaderSourceWGSL::Init{
-			.code = std::string_view(sourceDescriptor.code)
-		}
+			.code = std::string_view(sourceDescriptor.code),
+		},
 	};
 
 	const wgpu::ShaderModuleDescriptor wgpuDescriptor{
@@ -150,24 +147,28 @@ wgpu::RenderPipeline Device::createRenderPipeline(
 	const wgpu::RenderPipelineDescriptor wgpuDescriptor{
 		.label = descriptor.label,
 		.layout = descriptor.layout,
-		.vertex = {
-			.module = descriptor.vertex.shader,
-			.entryPoint = descriptor.vertex.entryPoint,
-			.constantCount = descriptor.vertex.constants.size(),
-			.constants = descriptor.vertex.constants.data(),
-			.bufferCount = vertexBuffers.size(),
-			.buffers = vertexBuffers.data(),
-		},
-		.primitive = {
-			.topology = descriptor.topology,
-			.frontFace = descriptor.frontFace,
-			.cullMode = descriptor.cullMode,
-		},
+		.vertex =
+			{
+				.module = descriptor.vertex.shader,
+				.entryPoint = descriptor.vertex.entryPoint,
+				.constantCount = descriptor.vertex.constants.size(),
+				.constants = descriptor.vertex.constants.data(),
+				.bufferCount = vertexBuffers.size(),
+				.buffers = vertexBuffers.data(),
+			},
+		.primitive =
+			{
+				.topology = descriptor.topology,
+				.frontFace = descriptor.frontFace,
+				.cullMode = descriptor.cullMode,
+			},
 		.depthStencil = descriptor.depthStencilState
-			? &descriptor.depthStencilState.value() : nullptr,
-		.multisample = {
-			.count = descriptor.sampleCount,
-		},
+			? &descriptor.depthStencilState.value()
+			: nullptr,
+		.multisample =
+			{
+				.count = descriptor.sampleCount,
+			},
 		.fragment = descriptor.fragment ? &fragment : nullptr,
 	};
 
@@ -182,12 +183,13 @@ wgpu::ComputePipeline Device::createComputePipeline(
 	const wgpu::ComputePipelineDescriptor wgpuDescriptor{
 		.label = descriptor.label,
 		.layout = descriptor.layout,
-		.compute = {
-			.module = descriptor.shader,
-			.entryPoint = descriptor.entryPoint,
-			.constantCount = descriptor.constants.size(),
-			.constants = descriptor.constants.data(),
-		},
+		.compute =
+			{
+				.module = descriptor.shader,
+				.entryPoint = descriptor.entryPoint,
+				.constantCount = descriptor.constants.size(),
+				.constants = descriptor.constants.data(),
+			},
 	};
 
 	return device_.CreateComputePipeline(&wgpuDescriptor);
@@ -196,16 +198,19 @@ wgpu::ComputePipeline Device::createComputePipeline(
 wgpu::QuerySet Device::createQuerySet(
 	const wgpu::QuerySetDescriptor& descriptor) const
 {
-	OP_LOG_TRACE("creating query set '{}'",
-		std::string_view(descriptor.label));
+	OP_LOG_TRACE("creating query set '{}'", std::string_view(descriptor.label));
 
 	return device_.CreateQuerySet(&descriptor);
 }
 
 CommandEncoder Device::createCommandEncoder(
-	wgpu::CommandEncoderDescriptor descriptor, TracyWgpuProfiler* profiler) const
+	wgpu::CommandEncoderDescriptor descriptor,
+	TracyWgpuProfiler* profiler) const
 {
-	return CommandEncoder{ device_.CreateCommandEncoder(&descriptor), profiler };
+	return CommandEncoder{
+		device_.CreateCommandEncoder(&descriptor),
+		profiler,
+	};
 }
 
 void Device::writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
@@ -216,8 +221,8 @@ void Device::writeBuffer(wgpu::Buffer destination, std::uint64_t offsetBytes,
 	// 2. copies data to staging,
 	// 3. enqueues GPU copy from staging to destination.
 	// Convenient but not optimal for large/frequent uploads.
-	queue_.WriteBuffer(destination, offsetBytes, data.data(),
-		data.size_bytes());
+	queue_.WriteBuffer(
+		destination, offsetBytes, data.data(), data.size_bytes());
 
 	// NOTE: wgpu::CommandEncoder also exposes writeBuffer.
 	// I think encoder's method is meant when you need precise timing on
@@ -245,8 +250,8 @@ bool Device::hasFeature(wgpu::FeatureName feature) const
 	return device_.HasFeature(feature);
 }
 
-void Device::requestDevice(WgpuInstance& instance,
-	const DeviceDescriptor& descriptor)
+void Device::requestDevice(
+	WgpuInstance& instance, const DeviceDescriptor& descriptor)
 {
 	wgpu::Adapter adapter = instance.requestAdapter(); // pick a Gpu
 
@@ -263,7 +268,7 @@ void Device::requestDevice(WgpuInstance& instance,
 			"GPU does not support a required feature");
 		features.push_back(feature);
 	}
-	
+
 	for (const wgpu::FeatureName feature : descriptor.optionalFeatures)
 	{
 		if (adapter.HasFeature(feature))
@@ -272,11 +277,13 @@ void Device::requestDevice(WgpuInstance& instance,
 		}
 	}
 
-	wgpu::DeviceDescriptor wgpuDescriptor{ wgpu::DeviceDescriptor::Init{
-		.requiredFeatureCount = features.size(),
-		.requiredFeatures = features.data(),
-		.requiredLimits = &adapterLimits
-	} };
+	wgpu::DeviceDescriptor wgpuDescriptor{
+		wgpu::DeviceDescriptor::Init{
+			.requiredFeatureCount = features.size(),
+			.requiredFeatures = features.data(),
+			.requiredLimits = &adapterLimits,
+		},
+	};
 
 #ifndef __EMSCRIPTEN__
 	wgpu::DawnTogglesDescriptor dawnToggles{};
@@ -293,20 +300,17 @@ void Device::requestDevice(WgpuInstance& instance,
 		[](const wgpu::Device& device, wgpu::ErrorType type,
 			wgpu::StringView message)
 		{
-			OP_LOG_ERROR("WebGPU error [{}]: {}",
-				static_cast<int>(type),
+			OP_LOG_ERROR("WebGPU error [{}]: {}", static_cast<int>(type),
 				message.data ? message.data : "(no message)");
 
 			// We abort on error since continuing with a broken GPU state
 			// is dangerous.
 			std::abort();
-		}
-	);
+		});
 
 	// Device loss is distinct from an uncaptured error.
 	// Read more https://toji.dev/webgpu-best-practices/device-loss.html.
-	wgpuDescriptor.SetDeviceLostCallback(
-		wgpu::CallbackMode::AllowSpontaneous,
+	wgpuDescriptor.SetDeviceLostCallback(wgpu::CallbackMode::AllowSpontaneous,
 		[](const wgpu::Device& device, wgpu::DeviceLostReason reason,
 			wgpu::StringView message)
 		{
@@ -319,19 +323,17 @@ void Device::requestDevice(WgpuInstance& instance,
 			OP_LOG_ERROR("WebGPU device lost [{}]: {}",
 				static_cast<int>(reason),
 				message.data ? message.data : "(no message)");
-		}
-	);
-
-	wgpu::Future future = adapter.RequestDevice(
-		&wgpuDescriptor,
-		wgpu::CallbackMode::WaitAnyOnly,
-		[&](wgpu::RequestDeviceStatus status, wgpu::Device result,
-			wgpu::StringView message)
-		{
-			OP_CHECK(status == wgpu::RequestDeviceStatus::Success);
-
-			device_ = std::move(result);
 		});
+
+	wgpu::Future future =
+		adapter.RequestDevice(&wgpuDescriptor, wgpu::CallbackMode::WaitAnyOnly,
+			[&](wgpu::RequestDeviceStatus status, wgpu::Device result,
+				wgpu::StringView message)
+			{
+				OP_CHECK(status == wgpu::RequestDeviceStatus::Success);
+
+				device_ = std::move(result);
+			});
 
 	instance.await(future);
 
@@ -345,18 +347,18 @@ void Device::requestDevice(WgpuInstance& instance,
 			const char* text = message.data ? message.data : "(no message)";
 			switch (type)
 			{
-			case wgpu::LoggingType::Verbose:
-				OP_LOG_TRACE("Dawn: {}", text);
-				break;
-			case wgpu::LoggingType::Info:
-				OP_LOG_INFO("Dawn: {}", text);
-				break;
-			case wgpu::LoggingType::Warning:
-				OP_LOG_WARN("Dawn: {}", text);
-				break;
-			case wgpu::LoggingType::Error:
-				OP_LOG_ERROR("Dawn: {}", text);
-				break;
+				case wgpu::LoggingType::Verbose:
+					OP_LOG_TRACE("Dawn: {}", text);
+					break;
+				case wgpu::LoggingType::Info:
+					OP_LOG_INFO("Dawn: {}", text);
+					break;
+				case wgpu::LoggingType::Warning:
+					OP_LOG_WARN("Dawn: {}", text);
+					break;
+				case wgpu::LoggingType::Error:
+					OP_LOG_ERROR("Dawn: {}", text);
+					break;
 			}
 		});
 #endif // !__EMSCRIPTEN__

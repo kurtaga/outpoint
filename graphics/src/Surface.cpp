@@ -12,8 +12,8 @@ namespace // anonymous
 {
 
 // FIXME: we have to take into account SRgb gamma encodings everywhere.
-wgpu::TextureFormat query_preferred_format(const wgpu::Surface& surface,
-	const wgpu::Adapter& adapter)
+wgpu::TextureFormat query_preferred_format(
+	const wgpu::Surface& surface, const wgpu::Adapter& adapter)
 {
 	wgpu::SurfaceCapabilities capabilities;
 	surface.GetCapabilities(adapter, &capabilities);
@@ -40,9 +40,8 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 	}
 
 	const wgpu::TextureFormat format =
-		config.format != wgpu::TextureFormat::Undefined
-			? config.format
-			: preferredFormat_;
+		config.format != wgpu::TextureFormat::Undefined ? config.format
+														: preferredFormat_;
 
 	const wgpu::SurfaceConfiguration wgpuConfig{
 		.device = device.wgpu().Get(),
@@ -61,8 +60,8 @@ bool Surface::configure(Device& device, const SurfaceConfig& config)
 
 	config_ = config; // save the config
 
-	OP_LOG_INFO("configured surface: {}x{} format={}",
-		config.width, config.height, static_cast<int>(format));
+	OP_LOG_INFO("configured surface: {}x{} format={}", config.width,
+		config.height, static_cast<int>(format));
 
 	return true;
 }
@@ -82,16 +81,16 @@ wgpu::Texture Surface::currentTexture() const
 		case wgpu::SurfaceGetCurrentTextureStatus::Timeout:
 		case wgpu::SurfaceGetCurrentTextureStatus::Outdated:
 			// TODO: we should probably re-configure the surface here.
-			return wgpu::Texture{ nullptr };
+			return wgpu::Texture{nullptr};
 		case wgpu::SurfaceGetCurrentTextureStatus::Lost:
 		case wgpu::SurfaceGetCurrentTextureStatus::Error:
 			OP_CHECK(false && "Failed to get current texture");
-			return wgpu::Texture{ nullptr };
+			return wgpu::Texture{nullptr};
 	}
 
 	// TODO: handle this gracefully.
 	OP_CHECK(surfaceTexture.status ==
-		wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal ||
+			wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal ||
 		surfaceTexture.status ==
 			wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal);
 

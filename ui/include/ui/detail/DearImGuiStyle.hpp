@@ -24,7 +24,7 @@ inline void apply(const Palette& palette)
 	const ImVec4 input = detail::to_imvec4(palette.input);
 	const ImVec4 muted = detail::to_imvec4(palette.muted);
 	const ImVec4 text = detail::to_imvec4(palette.text);
-	constexpr ImVec4 transparent{ 0.0f, 0.0f, 0.0f, 0.0f };
+	constexpr ImVec4 transparent{0.0f, 0.0f, 0.0f, 0.0f};
 
 	ImGuiStyle& style = ImGui::GetStyle();
 	ImVec4* colors = style.Colors;
@@ -67,7 +67,7 @@ inline void apply(const Palette& palette)
 	colors[ImGuiCol_BorderShadow] = window;
 
 	// Inputs.
-	colors[ImGuiCol_FrameBg] = input;        // black drag/input fields
+	colors[ImGuiCol_FrameBg] = input; // black drag/input fields
 	colors[ImGuiCol_FrameBgHovered] = input;
 	colors[ImGuiCol_FrameBgActive] = input;
 	colors[ImGuiCol_CheckMark] = text;
@@ -85,7 +85,7 @@ inline void apply(const Palette& palette)
 	colors[ImGuiCol_ButtonActive] = window;
 
 	// Headers.
-	colors[ImGuiCol_Header] = input; // selected row
+	colors[ImGuiCol_Header] = input;              // selected row
 	colors[ImGuiCol_HeaderHovered] = transparent; // no row hover effect
 	colors[ImGuiCol_HeaderActive] = input;
 

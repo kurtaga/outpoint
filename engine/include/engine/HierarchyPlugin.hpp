@@ -2,8 +2,8 @@
 
 #include <entt/entt.hpp>
 
-#include "engine/detail/EnttEntity.hpp"
 #include "engine/Relation.hpp"
+#include "engine/detail/EnttEntity.hpp"
 
 namespace engine
 {
@@ -29,8 +29,8 @@ struct RelationTraits<ChildOf>
 	// One parent can have many children (sources).
 	static constexpr bool multi_source = true;
 
-	static void on_inverse_unrelate(entt::registry& registry,
-		entt::entity parent);
+	static void on_inverse_unrelate(
+		entt::registry& registry, entt::entity parent);
 };
 
 struct HierarchyPlugin

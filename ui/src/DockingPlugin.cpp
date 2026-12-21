@@ -18,15 +18,14 @@ void build_dockspace(entt::registry& registry)
 	for (auto [window, imguiContext, dockSpace] :
 		registry.view<ImGuiContext*, DockSpace>().each())
 	{
-		ImGuiDockNodeFlags flags =
-		 ImGuiDockNodeFlags_NoWindowMenuButton |
-		 	ImGuiDockNodeFlags_NoCloseButton;
+		ImGuiDockNodeFlags flags = ImGuiDockNodeFlags_NoWindowMenuButton |
+			ImGuiDockNodeFlags_NoCloseButton;
 
 		if (dockSpace.isLocked)
 		{
-			flags |= ImGuiDockNodeFlags_NoResize
-					| ImGuiDockNodeFlags_NoUndocking
-					| ImGuiDockNodeFlags_NoDockingSplit;
+			flags |= ImGuiDockNodeFlags_NoResize |
+				ImGuiDockNodeFlags_NoUndocking |
+				ImGuiDockNodeFlags_NoDockingSplit;
 		}
 
 		if (!dockSpace.isTabBarVisible)
@@ -45,16 +44,17 @@ void build_dockspace(entt::registry& registry)
 
 		ImGui::SetNextWindowPos(viewport->WorkPos);
 		ImGui::SetNextWindowSize(viewport->WorkSize);
-		ImGui::PushStyleColor(ImGuiCol_WindowBg,
-			ImGui::GetStyleColorVec4(ImGuiCol_Separator));
+		ImGui::PushStyleColor(
+			ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_Separator));
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 		ImGui::Begin("##DockHost", nullptr,
 			ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse |
-			ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-			ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoBringToFrontOnFocus |
-			ImGuiWindowFlags_NoNavFocus);
+				ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+				ImGuiWindowFlags_NoDocking |
+				ImGuiWindowFlags_NoBringToFrontOnFocus |
+				ImGuiWindowFlags_NoNavFocus);
 		ImGui::PopStyleVar(3);
 
 		// Top padding, matching docking separator (to the menu bar).
@@ -79,7 +79,8 @@ void DockingPlugin::require(engine::Engine& engine)
 void DockingPlugin::build(engine::Engine& engine)
 {
 	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, build_dockspace)
-		.in<BuildSet>().before<DockBuildSet>();
+		.in<BuildSet>()
+		.before<DockBuildSet>();
 }
 
 } // namespace ui

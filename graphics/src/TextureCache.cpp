@@ -34,7 +34,7 @@ CachedTexture TextureCache::acquire(TextureKey key)
 	std::vector<Entry>& entries = map_[key];
 
 	for (Entry& entry : entries)
-	{ 
+	{
 		if (!entry.isInUse)
 		{
 			entry.isInUse = true;
@@ -46,24 +46,24 @@ CachedTexture TextureCache::acquire(TextureKey key)
 	// the implicit conversion and drop the id before it is ever stored.
 	const Resource<wgpu::Texture> texture =
 		device_.createTexture(wgpu::TextureDescriptor{
-		.label = key.label,
-		.usage = key.usage,
-		.dimension = key.dimension,
-		.size = { key.width, key.height, key.depthOrArrayLayers },
-		.format = key.format,
-		.mipLevelCount = key.mipLevels,
-		.sampleCount = key.sampleCount,
+			.label = key.label,
+			.usage = key.usage,
+			.dimension = key.dimension,
+			.size = {key.width, key.height, key.depthOrArrayLayers},
+			.format = key.format,
+			.mipLevelCount = key.mipLevels,
+			.sampleCount = key.sampleCount,
 		});
 
 	const CachedTexture cachedTexture{
 		.texture = texture,
-		.view = Resource<wgpu::TextureView>{ texture->CreateView() },
+		.view = Resource<wgpu::TextureView>{texture->CreateView()},
 	};
 
 	entries.push_back(Entry{
 		.cachedTexture = cachedTexture,
 		.isInUse = true,
-		});
+	});
 
 	return cachedTexture;
 }
@@ -76,10 +76,11 @@ void TextureCache::sweep()
 		std::vector<Entry>& entries = it->second;
 
 		// Drop entries that weren't handed out this frame.
-		std::erase_if(entries, [](const Entry& entry)
-		{
+		std::erase_if(entries,
+			[](const Entry& entry)
+			{
 				return !entry.isInUse;
-		});
+			});
 
 		// Release survivors so next frame's acquires can reuse them.
 		for (Entry& entry : entries)

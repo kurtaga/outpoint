@@ -10,9 +10,9 @@
 #include <vector>
 
 #include "core/Assert.hpp"
-#include "graphics/detail/BufferGrowth.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/Resource.hpp"
+#include "graphics/detail/BufferGrowth.hpp"
 
 namespace graphics
 {
@@ -32,8 +32,8 @@ class VectorBuffer
 {
 public:
 	explicit VectorBuffer(const VectorBufferDescriptor& descriptor)
-		:  label_{ descriptor.label },
-		  usage_{ descriptor.usage | wgpu::BufferUsage::CopyDst }
+		: label_{descriptor.label},
+		  usage_{descriptor.usage | wgpu::BufferUsage::CopyDst}
 	{
 	}
 
@@ -71,7 +71,7 @@ public:
 		{
 			return false;
 		}
-		
+
 		capacity_ = std::max(capacity, grown_capacity(capacity_));
 		destroy();
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
@@ -104,19 +104,15 @@ public:
 			return false;
 		}
 
-		const bool reallocated =
-			reserve(device, size());
+		const bool reallocated = reserve(device, size());
 
-		device.writeBuffer(buffer_, 0,
-			std::as_bytes(std::span<const ValueType>{ staging_ }));
+		device.writeBuffer(
+			buffer_, 0, std::as_bytes(std::span<const ValueType>{staging_}));
 
 		return reallocated;
 	}
 
-	void clear()
-	{
-		staging_.clear();
-	}
+	void clear() { staging_.clear(); }
 
 	[[nodiscard]] std::uint32_t size() const
 	{

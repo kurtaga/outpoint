@@ -1,8 +1,8 @@
 #pragma once
 
-#include <optional>
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
+#include <optional>
 
 #include "math/Ellipsoid.hpp"
 #include "platform/InputCodes.hpp"
@@ -52,7 +52,7 @@ struct GlobeCameraController
 
 	std::optional<glm::dvec3> pivot = std::nullopt;
 	// Pan rotation (about the globe centre) still to be applied.
-	glm::dquat panRemaining{ 1.0, 0.0, 0.0, 0.0 };
+	glm::dquat panRemaining{1.0, 0.0, 0.0, 0.0};
 
 	std::optional<glm::dvec3> zoomPivot = std::nullopt;
 	// Zoom still to be applied, as log(distance) change. Scroll adds to it,

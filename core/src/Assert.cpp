@@ -6,12 +6,11 @@
 namespace core
 {
 
-void assert_fail(const char* expr, const char* file,
-	int line, const char* func)
+void assert_fail(const char* expr, const char* file, int line, const char* func)
 {
 	std::fprintf(stderr,
-		"Assertion failed: %s\n  File: %s\n  Line: %d\n  Function: %s\n",
-		expr, file, line, func);
+		"Assertion failed: %s\n  File: %s\n  Line: %d\n  Function: %s\n", expr,
+		file, line, func);
 
 // Below are so called compiler intrinsics.
 // They are special identifiers the compiler emits machine code for.
@@ -27,7 +26,6 @@ void assert_fail(const char* expr, const char* file,
 #else
 	std::abort();
 #endif // _MSC_VER
-
 }
 
 } // namespace core

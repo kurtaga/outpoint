@@ -3,16 +3,16 @@
 #include <entt/entt.hpp>
 #include <webgpu/webgpu_cpp.h>
 
-#include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/SurfacePlugin.hpp"
 #include "core/Assets.hpp"
-#include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
-#include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "engine/WindowPlugin.hpp"
+#include "engine/Engine.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/InputPlugin.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/RenderPlugin.hpp"
+#include "engine/SurfacePlugin.hpp"
+#include "engine/ViewPlugin.hpp"
+#include "engine/WindowPlugin.hpp"
 #include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
@@ -30,12 +30,13 @@ struct BlitSampler
 
 const graphics::BindGroupLayoutDescriptor COMPOSITE_VIEW_BLIT_LAYOUT = {
 	.label = "composite_view_blit",
-	.entries = {
-		graphics::layout_entry::texture(0, wgpu::ShaderStage::Fragment,
-			wgpu::TextureSampleType::Float),
-		graphics::layout_entry::sampler(1, wgpu::ShaderStage::Fragment,
-			wgpu::SamplerBindingType::Filtering),
-	},
+	.entries =
+		{
+			graphics::layout_entry::texture(
+				0, wgpu::ShaderStage::Fragment, wgpu::TextureSampleType::Float),
+			graphics::layout_entry::sampler(1, wgpu::ShaderStage::Fragment,
+				wgpu::SamplerBindingType::Filtering),
+		},
 };
 
 struct CompositeViewBindGroups
@@ -60,18 +61,16 @@ void resolve_pixel_viewport(entt::registry& registry)
 		const std::uint32_t windowHeight = window->platform.height();
 
 		camera.pixelViewport = math::Rectangle<std::uint32_t>{
-			.x = static_cast<std::uint32_t>(
-				static_cast<float>(windowWidth) *
+			.x = static_cast<std::uint32_t>(static_cast<float>(windowWidth) *
 				composite.normalizedViewport.x),
-			.y = static_cast<std::uint32_t>(
-				static_cast<float>(windowHeight) *
+			.y = static_cast<std::uint32_t>(static_cast<float>(windowHeight) *
 				composite.normalizedViewport.y),
-			.width = static_cast<std::uint32_t>(
-				static_cast<float>(windowWidth) *
-				composite.normalizedViewport.width),
-			.height = static_cast<std::uint32_t>(
-				static_cast<float>(windowHeight) *
-				composite.normalizedViewport.height),
+			.width =
+				static_cast<std::uint32_t>(static_cast<float>(windowWidth) *
+					composite.normalizedViewport.width),
+			.height =
+				static_cast<std::uint32_t>(static_cast<float>(windowHeight) *
+					composite.normalizedViewport.height),
 		};
 	}
 }
@@ -106,15 +105,15 @@ void prepare_blit_bind_groups(entt::registry& registry)
 	const graphics::Resource<wgpu::Sampler>& sampler =
 		registry.ctx().get<BlitSampler>().sampler;
 
-	for (auto [entity, colorTarget] :
-		registry.view<ViewColorTargets>().each())
+	for (auto [entity, colorTarget] : registry.view<ViewColorTargets>().each())
 	{
 		auto& viewBindGroups =
 			registry.get_or_emplace<CompositeViewBindGroups>(entity);
 		viewBindGroups.blit.build(device, pipelineCache,
-			COMPOSITE_VIEW_BLIT_LAYOUT, {
-				{ 0, colorTarget.current().view },
-				{ 1, sampler },
+			COMPOSITE_VIEW_BLIT_LAYOUT,
+			{
+				{0, colorTarget.current().view},
+				{1, sampler},
 			});
 	}
 }
@@ -123,22 +122,26 @@ graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
 	entt::registry& registry, wgpu::TextureFormat colorFormat)
 {
 	const graphics::ShaderModuleKey shader{
-		.uri = "engine://shaders/post_process/blit.wgsl" };
+		.uri = "engine://shaders/post_process/blit.wgsl",
+	};
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "blit",
-		.layout = { COMPOSITE_VIEW_BLIT_LAYOUT },
-		.vertex = {
-			.shader = shader,
-			.entryPoint = "vertex",
-		},
-		.fragment = graphics::FragmentState{
-			.shader = shader,
-			.entryPoint = "fragment",
-			.colorTargets = {
-				graphics::ColorTargetState{ .format = colorFormat },
+		.layout = {COMPOSITE_VIEW_BLIT_LAYOUT},
+		.vertex =
+			{
+				.shader = shader,
+				.entryPoint = "vertex",
 			},
-		},
+		.fragment =
+			graphics::FragmentState{
+				.shader = shader,
+				.entryPoint = "fragment",
+				.colorTargets =
+					{
+						graphics::ColorTargetState{.format = colorFormat},
+					},
+			},
 	};
 }
 
@@ -155,23 +158,30 @@ void draw_blit(entt::registry& registry)
 
 		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "clear_surface",
-			.colorAttachments = {
-				wgpu::RenderPassColorAttachment{
-					.view = surfaceTarget.view,
-					.loadOp = wgpu::LoadOp::Clear,
-					.storeOp = wgpu::StoreOp::Store,
-					.clearValue = { clearColor.r, clearColor.g,
-						clearColor.b, clearColor.a },
+			.colorAttachments =
+				{
+					wgpu::RenderPassColorAttachment{
+						.view = surfaceTarget.view,
+						.loadOp = wgpu::LoadOp::Clear,
+						.storeOp = wgpu::StoreOp::Store,
+						.clearValue =
+							{
+								clearColor.r,
+								clearColor.g,
+								clearColor.b,
+								clearColor.a,
+							},
+					},
 				},
-			},
 		});
 
 		pass.encoder.End();
 	}
 
-	for (auto [entity, view, viewBindGroups, composite, rendersTo] :
-		registry.view<View, CompositeViewBindGroups, Composite,
-			Relation<RendersTo>>().each())
+	for (auto [entity, view, viewBindGroups, composite, rendersTo] : registry
+			 .view<View, CompositeViewBindGroups, Composite,
+				 Relation<RendersTo>>()
+			 .each())
 	{
 		const auto* surfaceTarget = registry.try_get<SurfaceTarget>(rendersTo);
 		if (!surfaceTarget)
@@ -181,18 +191,19 @@ void draw_blit(entt::registry& registry)
 
 		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "blit",
-			.colorAttachments = {
-				wgpu::RenderPassColorAttachment{
-					.view = surfaceTarget->view,
-					.loadOp = wgpu::LoadOp::Load,
-					.storeOp = wgpu::StoreOp::Store,
+			.colorAttachments =
+				{
+					wgpu::RenderPassColorAttachment{
+						.view = surfaceTarget->view,
+						.loadOp = wgpu::LoadOp::Load,
+						.storeOp = wgpu::StoreOp::Store,
+					},
 				},
-			},
 		});
 
-		const wgpu::RenderPipeline pipeline = *pipelineCache.load(
-			specialize_blit_pipeline(registry,
-				surfaceTarget->texture.GetFormat()));
+		const wgpu::RenderPipeline pipeline =
+			*pipelineCache.load(specialize_blit_pipeline(
+				registry, surfaceTarget->texture.GetFormat()));
 
 		pass.encoder.SetViewport(view.pixelViewport.x, view.pixelViewport.y,
 			view.pixelViewport.width, view.pixelViewport.height, 0.0f, 1.0f);
@@ -218,8 +229,8 @@ void CompositePlugin::require(Engine& engine)
 
 void CompositePlugin::build(Engine& engine)
 {
-	shader_source::load(engine.registry<Main>(),
-		"engine://shaders/post_process/blit.wgsl");
+	shader_source::load(
+		engine.registry<Main>(), "engine://shaders/post_process/blit.wgsl");
 
 	entt::registry& registry = engine.registry<Render>();
 	auto& device = registry.ctx().get<graphics::Device>();

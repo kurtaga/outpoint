@@ -32,8 +32,8 @@ struct FlyCameraController
 
 	// TODO: smooth (lerp) movement.
 
-	LocalTransform update(const LocalTransform& current,
-		const CameraControllerInput& input);
+	LocalTransform update(
+		const LocalTransform& current, const CameraControllerInput& input);
 };
 
 } // namespace engine

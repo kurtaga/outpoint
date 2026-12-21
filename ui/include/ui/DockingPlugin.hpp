@@ -39,13 +39,13 @@ namespace widget
 template<Widget WidgetType>
 void build_docked(engine::Engine& engine)
 {
-	engine.addSystem<engine::Main, engine::PreUpdate>(
-		&build_widgets<WidgetType>)
+	engine
+		.addSystem<engine::Main, engine::PreUpdate>(&build_widgets<WidgetType>)
 		.label(std::string(engine::type::label<WidgetType>()))
 		.template in<BuildSet>()
 		.template in<DockBuildSet>();
 }
 
-} // namespace window
+} // namespace widget
 
 } // namespace ui

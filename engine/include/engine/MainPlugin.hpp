@@ -34,4 +34,4 @@ struct MainPlugin
 	void build(Engine& engine);
 };
 
-}
+} // namespace engine

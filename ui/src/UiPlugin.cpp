@@ -7,21 +7,21 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_wgpu.h>
 
-#include "core/FileSystem.hpp"
-#include "core/BytesLoader.hpp"
 #include "core/Assets.hpp"
-#include "graphics/Device.hpp"
+#include "core/BytesLoader.hpp"
+#include "core/FileSystem.hpp"
+#include "engine/CompositePlugin.hpp"
 #include "engine/Engine.hpp"
-#include "engine/WindowPlugin.hpp"
-#include "engine/SurfacePlugin.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/FileSystemPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
-#include "engine/CompositePlugin.hpp"
+#include "engine/SurfacePlugin.hpp"
 #include "engine/TransformPlugin.hpp"
-#include "ui/detail/IconsLucide.hpp"
+#include "engine/WindowPlugin.hpp"
+#include "graphics/Device.hpp"
 #include "ui/detail/DearImGuiStyle.hpp"
+#include "ui/detail/IconsLucide.hpp"
 
 namespace ui
 {
@@ -29,8 +29,8 @@ namespace ui
 namespace // anonymous
 {
 
-Fonts load_fonts(core::Assets<core::BytesLoader>& assets,
-	const UiSettings& settings)
+Fonts load_fonts(
+	core::Assets<core::BytesLoader>& assets, const UiSettings& settings)
 {
 	ImFontAtlas* atlas = ImGui::GetIO().Fonts;
 
@@ -46,7 +46,7 @@ Fonts load_fonts(core::Assets<core::BytesLoader>& assets,
 		const core::Asset<std::vector<std::byte>> bytes =
 			assets.loadPersistent(descriptor.uri);
 
-		static const ImWchar ICON_RANGE[] = { ICON_MIN_LC, ICON_MAX_LC, 0 };
+		static const ImWchar ICON_RANGE[] = {ICON_MIN_LC, ICON_MAX_LC, 0};
 
 		ImFontConfig cfg;
 		cfg.FontDataOwnedByAtlas = false;
@@ -67,10 +67,10 @@ Fonts load_fonts(core::Assets<core::BytesLoader>& assets,
 		iconCfg.MergeMode = true;
 		iconCfg.FontDataOwnedByAtlas = false;
 		// See https://github.com/ocornut/imgui/issues/4127.
-		iconCfg.GlyphOffset = { 0.0f, descriptor.size * (0.5f * 1.0f - 0.3f) };
+		iconCfg.GlyphOffset = {0.0f, descriptor.size * (0.5f * 1.0f - 0.3f)};
 		atlas->AddFontFromMemoryTTF(iconBytes->data(),
-			static_cast<int>(iconBytes->size()), descriptor.size,
-			&iconCfg, ICON_RANGE);
+			static_cast<int>(iconBytes->size()), descriptor.size, &iconCfg,
+			ICON_RANGE);
 		fonts.imFonts.emplace(descriptor.id, font);
 	}
 
@@ -82,8 +82,9 @@ void create_imgui_contexts(entt::registry& registry)
 {
 	auto& assets = registry.ctx().get<core::Assets<core::BytesLoader>>();
 
-	for (auto [entity, window, settings] : registry.view<engine::Window,
-		UiSettings>(entt::exclude<ImGuiContext*>).each())
+	for (auto [entity, window, settings] :
+		registry.view<engine::Window, UiSettings>(entt::exclude<ImGuiContext*>)
+			.each())
 	{
 		IMGUI_CHECKVERSION();
 		ImGuiContext* context = ImGui::CreateContext();
@@ -162,8 +163,7 @@ void begin_ui_build(entt::registry& registry)
 		// Surface was configured with. So use engine::Window's size, divided by
 		// the DPI scale, since ImGui multiplies it back.
 		ImGuiIO& io = ImGui::GetIO();
-		io.DisplaySize = ImVec2(
-			static_cast<float>(window.platform.width()) /
+		io.DisplaySize = ImVec2(static_cast<float>(window.platform.width()) /
 				io.DisplayFramebufferScale.x,
 			static_cast<float>(window.platform.height()) /
 				io.DisplayFramebufferScale.y);
@@ -204,17 +204,21 @@ void draw_ui(entt::registry& renderRegistry)
 			continue; // UI not built (e.g. first frame)
 		}
 
-		graphics::RenderPass pass = renderRegistry.ctx()
-			.get<graphics::CommandEncoder>().beginRenderPass({
-				.label = "ui",
-				.colorAttachments = {
-					wgpu::RenderPassColorAttachment{
-						.view = surfaceTarget.view,
-						// Load, not clear.
-						.loadOp = wgpu::LoadOp::Load,
-						.storeOp = wgpu::StoreOp::Store,
-					},
-				}});
+		graphics::RenderPass pass =
+			renderRegistry.ctx()
+				.get<graphics::CommandEncoder>()
+				.beginRenderPass({
+					.label = "ui",
+					.colorAttachments =
+						{
+							wgpu::RenderPassColorAttachment{
+								.view = surfaceTarget.view,
+								// Load, not clear.
+								.loadOp = wgpu::LoadOp::Load,
+								.storeOp = wgpu::StoreOp::Store,
+							},
+						},
+				});
 
 		ImGui_ImplWGPU_RenderDrawData(drawData, pass.encoder.Get());
 
@@ -232,8 +236,8 @@ void UiPlugin::require(engine::Engine& engine)
 
 void UiPlugin::build(engine::Engine& engine)
 {
-	engine.registry<engine::Main>().ctx().get<core::FileSystem>()
-		.mount("ui", OP_UI_ASSETS_DIRECTORY);
+	engine.registry<engine::Main>().ctx().get<core::FileSystem>().mount(
+		"ui", OP_UI_ASSETS_DIRECTORY);
 
 	OP_ADD_SYSTEM(engine::Main, engine::PreUpdate, create_imgui_contexts);
 
@@ -243,13 +247,14 @@ void UiPlugin::build(engine::Engine& engine)
 		.after<BuildSet>();
 
 	// TODO: should probably extract only draw data (pipelined rendering).
-	OP_ADD_SYSTEM(engine::Render, engine::Extract,
-		engine::extract::copy<ImGuiContext*>);
+	OP_ADD_SYSTEM(
+		engine::Render, engine::Extract, engine::extract::copy<ImGuiContext*>);
 
 	OP_ADD_SYSTEM(engine::Render, engine::Prepare, init_imgui_wgpu_backend);
 
 	OP_ADD_SYSTEM(engine::Render, engine::Draw, draw_ui)
-		.in<DrawSet>().after<engine::CompositeSet>();
+		.in<DrawSet>()
+		.after<engine::CompositeSet>();
 }
 
 } // namespace ui

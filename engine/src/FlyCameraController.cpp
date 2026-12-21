@@ -10,8 +10,8 @@ namespace engine
 // FIXME: WORLD_UP and the movement directions are world-space axes,
 // yet they are applied to a position read from localToParent. That only
 // holds while the camera is parentless (then localToParent == localToWorld).
-LocalTransform FlyCameraController::update(const LocalTransform& current,
-	const CameraControllerInput& input)
+LocalTransform FlyCameraController::update(
+	const LocalTransform& current, const CameraControllerInput& input)
 {
 	if (input.mouseButtonState.isPressed(controls.lookButton))
 	{
@@ -31,13 +31,13 @@ LocalTransform FlyCameraController::update(const LocalTransform& current,
 	// basis neither orthogonal nor unit-length once pitch is also non-zero -
 	// and ViewPlugin inverts this basis by transposing it, so it must be
 	// orthonormal.
-	const glm::dvec3 right{ std::cos(yawRad), std::sin(yawRad), 0.0 };
-	const glm::dvec3 forwardFlat{ -std::sin(yawRad), std::cos(yawRad), 0.0 };
+	const glm::dvec3 right{std::cos(yawRad), std::sin(yawRad), 0.0};
+	const glm::dvec3 forwardFlat{-std::sin(yawRad), std::cos(yawRad), 0.0};
 	const glm::dvec3 forward =
 		forwardFlat * std::cos(pitchRad) + WORLD_UP * std::sin(pitchRad);
 	const glm::dvec3 up = glm::cross(right, forward);
 
-	glm::dvec3 direction{ 0.0 };
+	glm::dvec3 direction{0.0};
 	if (input.keyState.isPressed(controls.moveForwardKey))
 	{
 		direction += forwardFlat;
@@ -69,15 +69,18 @@ LocalTransform FlyCameraController::update(const LocalTransform& current,
 	// so only move when a direction is not a zero vector.
 	if (glm::dot(direction, direction) > 0.0)
 	{
-		position += glm::normalize(direction) * (input.dtSec * controls.moveSpeed);
+		position +=
+			glm::normalize(direction) * (input.dtSec * controls.moveSpeed);
 	}
 
-	return LocalTransform{ glm::dmat4{
-		glm::dvec4{ right, 0.0 },
-		glm::dvec4{ up, 0.0 },
-		glm::dvec4{ -forward, 0.0 },
-		glm::dvec4{ position, 1.0 }
-	} };
+	return LocalTransform{
+		glm::dmat4{
+			glm::dvec4{right, 0.0},
+			glm::dvec4{up, 0.0},
+			glm::dvec4{-forward, 0.0},
+			glm::dvec4{position, 1.0},
+		},
+	};
 }
 
 } // namespace engine

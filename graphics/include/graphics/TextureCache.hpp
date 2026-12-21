@@ -94,8 +94,8 @@ private:
 	// on some targets, like WASM) in std::unordered_map.
 	// But it doesn't matter, since TextureKey has operator== defined
 	// that resolves hash collisions anyway.
-	std::unordered_map<TextureKey, std::vector<Entry>,
-		core::Hasher<TextureKey>> map_;
+	std::unordered_map<TextureKey, std::vector<Entry>, core::Hasher<TextureKey>>
+		map_;
 };
 
 } // namespace graphics

@@ -4,6 +4,7 @@
 // which TracyWebGPU.hpp needs to select its Dawn back-end,
 // so this include order matters.
 #include <webgpu/webgpu_cpp.h>
+
 #include <tracy/TracyWebGPU.hpp>
 
 namespace graphics

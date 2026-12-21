@@ -7,9 +7,9 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
+#include "engine/Type.hpp"
 #include "math/Ray.hpp"
 #include "math/Rectangle.hpp"
-#include "engine/Type.hpp"
 
 namespace engine
 {
@@ -43,7 +43,7 @@ struct PickHit
 	entt::entity entity = entt::null;
 
 	double t = 0.0; // PickHits get sorted by this value (depth along the ray)
-	glm::dvec3 position{ 0.0 };
+	glm::dvec3 position{0.0};
 
 	std::any data; // can be used as a tag for what kind of hit as well
 };
@@ -53,12 +53,11 @@ struct PickHits
 	std::vector<PickHit> hits;
 };
 
-
 namespace picking
 {
 
-[[nodiscard]] inline glm::dvec2 viewport_to_ndc(const glm::dvec2& position,
-	const math::Rectangle<std::uint32_t>& viewport)
+[[nodiscard]] inline glm::dvec2 viewport_to_ndc(
+	const glm::dvec2& position, const math::Rectangle<std::uint32_t>& viewport)
 {
 	return glm::dvec2{
 		2.0 * position.x / viewport.width - 1.0,
@@ -66,19 +65,18 @@ namespace picking
 	};
 }
 
-[[nodiscard]] inline glm::dvec2 pixel_to_ndc(const glm::uvec2& pixel,
-	const math::Rectangle<std::uint32_t>& viewport)
+[[nodiscard]] inline glm::dvec2 pixel_to_ndc(
+	const glm::uvec2& pixel, const math::Rectangle<std::uint32_t>& viewport)
 {
-	return viewport_to_ndc(glm::dvec2{ pixel.x + 0.5, pixel.y + 0.5 },
-		viewport);
+	return viewport_to_ndc(glm::dvec2{pixel.x + 0.5, pixel.y + 0.5}, viewport);
 }
 
-[[nodiscard]] inline glm::dvec3 ndc_to_view(const glm::dvec3& ndc,
-	const glm::dmat4& clipToView)
+[[nodiscard]] inline glm::dvec3 ndc_to_view(
+	const glm::dvec3& ndc, const glm::dmat4& clipToView)
 {
-	const glm::dvec4 position = clipToView * glm::dvec4{ ndc, 1.0 };
+	const glm::dvec4 position = clipToView * glm::dvec4{ndc, 1.0};
 
-	return glm::dvec3{ position } / position.w; // homogeneous divide!
+	return glm::dvec3{position} / position.w; // homogeneous divide!
 }
 
 [[nodiscard]] inline math::Ray viewport_to_view_ray(const glm::dvec2& position,
@@ -86,9 +84,9 @@ namespace picking
 	const glm::dmat4& clipToView)
 {
 	const glm::dvec3 nearPoint = ndc_to_view(
-		glm::dvec3{ viewport_to_ndc(position, viewport), 1.0 }, clipToView);
+		glm::dvec3{viewport_to_ndc(position, viewport), 1.0}, clipToView);
 
-	return math::Ray{ nearPoint, glm::normalize(nearPoint) };
+	return math::Ray{nearPoint, glm::normalize(nearPoint)};
 }
 
 template<typename PickHitDataType>

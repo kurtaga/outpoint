@@ -11,8 +11,8 @@ namespace core
 namespace // anonymous
 {
 
-std::optional<std::pair<std::string_view, std::string_view>>
-splitMount(std::string_view uri)
+std::optional<std::pair<std::string_view, std::string_view>> splitMount(
+	std::string_view uri)
 {
 	const std::size_t pos = uri.find(FileSystem::SEPARATOR);
 	if (pos == std::string_view::npos)
@@ -22,7 +22,7 @@ splitMount(std::string_view uri)
 
 	return std::pair{
 		uri.substr(0, pos),
-		uri.substr(pos + FileSystem::SEPARATOR.size())
+		uri.substr(pos + FileSystem::SEPARATOR.size()),
 	};
 }
 
@@ -30,15 +30,15 @@ splitMount(std::string_view uri)
 
 // TODO: rework logs and error handling across the file.
 
-void FileSystem::mount(std::string mountPoint,
-	const std::filesystem::path& source)
+void FileSystem::mount(
+	std::string mountPoint, const std::filesystem::path& source)
 {
-    mounts_.insert_or_assign(std::move(mountPoint), source.lexically_normal());
+	mounts_.insert_or_assign(std::move(mountPoint), source.lexically_normal());
 }
 
 void FileSystem::unmount(std::string_view mountPoint)
 {
-    mounts_.erase(std::string(mountPoint));
+	mounts_.erase(std::string(mountPoint));
 }
 
 bool FileSystem::hasMountFor(std::string_view uri) const
@@ -49,38 +49,38 @@ bool FileSystem::hasMountFor(std::string_view uri) const
 }
 
 std::optional<std::vector<std::byte>> FileSystem::readBytes(
-    std::string_view uri) const
+	std::string_view uri) const
 {
-    const std::optional<std::filesystem::path> path = resolveUri(uri);
-    if (!path)
-    {
-        OP_LOG_WARN("Failed to resolve path: {}", uri);
-        return std::nullopt;
-    }
+	const std::optional<std::filesystem::path> path = resolveUri(uri);
+	if (!path)
+	{
+		OP_LOG_WARN("Failed to resolve path: {}", uri);
+		return std::nullopt;
+	}
 
-    std::ifstream file(*path, std::ios::binary | std::ios::ate);
-    if (!file)
-    {
-        OP_LOG_WARN("Failed to open file: {}", path->string());
-        return std::nullopt;
-    }
+	std::ifstream file(*path, std::ios::binary | std::ios::ate);
+	if (!file)
+	{
+		OP_LOG_WARN("Failed to open file: {}", path->string());
+		return std::nullopt;
+	}
 
-    const std::streamsize size = file.tellg();
-    if (size < 0)
-    {
-        OP_LOG_WARN("Failed to read file size: {}", path->string());
-        return std::nullopt;
-    }
+	const std::streamsize size = file.tellg();
+	if (size < 0)
+	{
+		OP_LOG_WARN("Failed to read file size: {}", path->string());
+		return std::nullopt;
+	}
 
-    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
-    file.seekg(0);
-    if (size > 0 && !file.read(reinterpret_cast<char*>(bytes.data()), size))
-    {
-        OP_LOG_WARN("Failed to read file: {}", path->string());
-        return std::nullopt;
-    }
+	std::vector<std::byte> bytes(static_cast<std::size_t>(size));
+	file.seekg(0);
+	if (size > 0 && !file.read(reinterpret_cast<char*>(bytes.data()), size))
+	{
+		OP_LOG_WARN("Failed to read file: {}", path->string());
+		return std::nullopt;
+	}
 
-    return bytes;
+	return bytes;
 }
 
 std::optional<std::filesystem::path> FileSystem::resolveUri(
@@ -101,8 +101,7 @@ std::optional<std::filesystem::path> FileSystem::resolveUri(
 	}
 
 	const std::filesystem::path& source = it->second;
-	std::filesystem::path resolvedPath =
-		(source / relative).lexically_normal();
+	std::filesystem::path resolvedPath = (source / relative).lexically_normal();
 
 	// Reject paths that escape the mounted source (e.g. "app://../../secret").
 	const std::filesystem::path relativeToSource =

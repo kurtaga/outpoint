@@ -1,10 +1,10 @@
 #include "graphics/PipelineCache.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
-#include <algorithm>
 
 #include "core/Hash.hpp"
 #include "graphics/Device.hpp"
@@ -41,7 +41,8 @@ wgpu::PipelineLayout PipelineLayoutLoader::operator()(
 	}
 
 	return device.createPipelineLayout(PipelineLayoutDescriptor{
-		.bindGroupLayouts = std::move(bindGroupLayouts) });
+		.bindGroupLayouts = std::move(bindGroupLayouts),
+	});
 }
 
 wgpu::RenderPipeline RenderPipelineLoader::operator()(
@@ -50,12 +51,13 @@ wgpu::RenderPipeline RenderPipelineLoader::operator()(
 	RenderPipelineDescriptor descriptor{
 		.label = key.label,
 		.layout = *key.layout,
-		.vertex = {
-			.shader = *key.vertex.shader,
-			.entryPoint = key.vertex.entryPoint,
-			.buffers = key.vertex.buffers,
-			.constants = key.vertex.constants,
-		},
+		.vertex =
+			{
+				.shader = *key.vertex.shader,
+				.entryPoint = key.vertex.entryPoint,
+				.buffers = key.vertex.buffers,
+				.constants = key.vertex.constants,
+			},
 		.topology = key.topology,
 		.cullMode = key.cullMode,
 		.frontFace = key.frontFace,
@@ -93,11 +95,10 @@ PipelineCache::PipelineCache(Device& device)
 {
 }
 
-void PipelineCache::setShaderSource(std::string uri,
-	ShaderSource shaderSource)
+void PipelineCache::setShaderSource(std::string uri, ShaderSource shaderSource)
 {
-	shaderSources_.byUri.insert_or_assign(std::move(uri),
-		std::move(shaderSource));
+	shaderSources_.byUri.insert_or_assign(
+		std::move(uri), std::move(shaderSource));
 }
 
 const core::Cached<wgpu::BindGroupLayout>& PipelineCache::load(
@@ -112,8 +113,7 @@ core::Cached<wgpu::PipelineLayout> PipelineCache::load(
 	return pipelineLayoutCache_.load(key, device_);
 }
 
-core::Cached<wgpu::ShaderModule> PipelineCache::load(
-	const ShaderModuleKey& key)
+core::Cached<wgpu::ShaderModule> PipelineCache::load(const ShaderModuleKey& key)
 {
 	return shaderModuleCache_.load(key, device_, shaderSources_);
 }
@@ -123,7 +123,8 @@ core::Cached<wgpu::RenderPipeline> PipelineCache::load(
 {
 	PipelineLayoutKey layoutKey;
 	layoutKey.cachedLayouts.reserve(keyDescriptor.layout.size());
-	for (const BindGroupLayoutDescriptor& bindGroupLayout : keyDescriptor.layout)
+	for (const BindGroupLayoutDescriptor& bindGroupLayout :
+		keyDescriptor.layout)
 	{
 		layoutKey.cachedLayouts.push_back(load(bindGroupLayout));
 	}
@@ -191,8 +192,8 @@ core::Cached<wgpu::ComputePipeline> PipelineCache::load(
 namespace // anonymous
 {
 
-void hash_constants(core::HashBuilder& hash,
-	const std::vector<wgpu::ConstantEntry>& constants)
+void hash_constants(
+	core::HashBuilder& hash, const std::vector<wgpu::ConstantEntry>& constants)
 {
 	for (const wgpu::ConstantEntry& constant : constants)
 	{
@@ -200,8 +201,8 @@ void hash_constants(core::HashBuilder& hash,
 		if (constant.key.data != nullptr)
 		{
 			name = constant.key.length == WGPU_STRLEN
-				? std::string_view{ constant.key.data }
-				: std::string_view{ constant.key.data, constant.key.length };
+				? std::string_view{constant.key.data}
+				: std::string_view{constant.key.data, constant.key.length};
 		}
 
 		hash.combine(name);
@@ -219,11 +220,13 @@ std::uint64_t Hasher<graphics::ShaderModuleKey>::operator()(
 {
 	HashBuilder builder;
 
-	builder.combine(std::string_view{ key.uri });
+	builder.combine(std::string_view{key.uri});
 
 	// We need to sort, so that the define set hashes order-independently.
-	std::vector<std::string_view> defines{ key.defines.begin(),
-		key.defines.end() };
+	std::vector<std::string_view> defines{
+		key.defines.begin(),
+		key.defines.end(),
+	};
 	// TODO: this allocates a vector and sorts on every hash,
 	// i.e. every cache lookup and could be a bit too costly.
 	std::ranges::sort(defines);
@@ -236,7 +239,7 @@ std::uint64_t Hasher<graphics::ShaderModuleKey>::operator()(
 	for (const std::string& define : key.defines)
 	{
 		HashBuilder defineHash;
-		defineHash.combine(std::string_view{ define });
+		defineHash.combine(std::string_view{define});
 		definesHash ^= defineHash.finalize();
 	}
 	builder.combine(definesHash);
@@ -312,7 +315,8 @@ std::uint64_t Hasher<graphics::RenderPipelineKey>::operator()(
 		builder.combine(key.fragment->shader.id);
 		builder.combine(key.fragment->entryPoint);
 
-		for (const graphics::ColorTargetState& target : key.fragment->colorTargets)
+		for (const graphics::ColorTargetState& target :
+			key.fragment->colorTargets)
 		{
 			builder.combine(target.format);
 			builder.combine(target.writeMask);

@@ -38,8 +38,8 @@ struct OrbitCameraController
 	float yawDeg = -90.0;
 	float pitchDeg = 0.0;
 
-	LocalTransform update(const LocalTransform& current,
-		const CameraControllerInput& input);
+	LocalTransform update(
+		const LocalTransform& current, const CameraControllerInput& input);
 };
 
 } // namespace engine

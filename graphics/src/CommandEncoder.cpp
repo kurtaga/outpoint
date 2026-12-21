@@ -7,8 +7,8 @@
 namespace graphics
 {
 
-CommandEncoder::CommandEncoder(wgpu::CommandEncoder commandEncoder,
-	TracyWgpuProfiler* profiler)
+CommandEncoder::CommandEncoder(
+	wgpu::CommandEncoder commandEncoder, TracyWgpuProfiler* profiler)
 	: commandEncoder_(std::move(commandEncoder)), profiler_(profiler)
 {
 }
@@ -20,17 +20,16 @@ RenderPass CommandEncoder::beginRenderPass(
 		.label = descriptor.label,
 		.colorAttachmentCount = descriptor.colorAttachments.size(),
 		.colorAttachments = descriptor.colorAttachments.begin(),
-		.depthStencilAttachment = descriptor.depthAttachment
-			? &*descriptor.depthAttachment
-			: nullptr,
+		.depthStencilAttachment =
+			descriptor.depthAttachment ? &*descriptor.depthAttachment : nullptr,
 	};
 
 	return RenderPass{
 #if defined OP_ENABLE_TRACY
-		.zone = profiler_->beginRenderZone(commandEncoder_.Get(),
-			wgpuDescriptor),
+		.zone =
+			profiler_->beginRenderZone(commandEncoder_.Get(), wgpuDescriptor),
 #endif // OP_ENABLE_TRACY
-		.encoder = commandEncoder_.BeginRenderPass(&wgpuDescriptor)
+		.encoder = commandEncoder_.BeginRenderPass(&wgpuDescriptor),
 	};
 }
 
@@ -43,10 +42,10 @@ ComputePass CommandEncoder::beginComputePass(
 
 	return ComputePass{
 #if defined OP_ENABLE_TRACY
-		.zone = profiler_->beginComputeZone(commandEncoder_.Get(),
-			wgpuDescriptor),
+		.zone =
+			profiler_->beginComputeZone(commandEncoder_.Get(), wgpuDescriptor),
 #endif // OP_ENABLE_TRACY
-		.encoder = commandEncoder_.BeginComputePass(&wgpuDescriptor)
+		.encoder = commandEncoder_.BeginComputePass(&wgpuDescriptor),
 	};
 }
 
@@ -63,12 +62,12 @@ void CommandEncoder::copyBuffer(wgpu::Buffer source,
 	std::uint64_t destinationOffsetBytes, std::uint64_t sizeBytes)
 {
 	// Out-of-bounds will raise a Wgpu validation error.
-	commandEncoder_.CopyBufferToBuffer(source, sourceOffsetBytes,
-		destination, destinationOffsetBytes, sizeBytes);
+	commandEncoder_.CopyBufferToBuffer(source, sourceOffsetBytes, destination,
+		destinationOffsetBytes, sizeBytes);
 }
 
-void CommandEncoder::clearBuffer(wgpu::Buffer buffer,
-	std::uint64_t offsetBytes, std::uint64_t sizeBytes)
+void CommandEncoder::clearBuffer(
+	wgpu::Buffer buffer, std::uint64_t offsetBytes, std::uint64_t sizeBytes)
 {
 	// Offset and size must be multiples of 4,
 	// and the buffer needs CopyDst usage.
@@ -80,8 +79,8 @@ void CommandEncoder::resolveQuerySet(const wgpu::QuerySet& querySet,
 	std::uint32_t firstQuery, std::uint32_t queryCount,
 	const wgpu::Buffer& destination, std::uint64_t destinationOffsetBytes)
 {
-	commandEncoder_.ResolveQuerySet(querySet, firstQuery, queryCount,
-		destination, destinationOffsetBytes);
+	commandEncoder_.ResolveQuerySet(
+		querySet, firstQuery, queryCount, destination, destinationOffsetBytes);
 }
 
 wgpu::CommandBuffer CommandEncoder::finish(

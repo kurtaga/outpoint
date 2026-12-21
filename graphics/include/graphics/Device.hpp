@@ -6,10 +6,10 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "graphics/WgpuInstance.hpp"
-#include "graphics/Descriptors.hpp"
 #include "graphics/CommandEncoder.hpp"
+#include "graphics/Descriptors.hpp"
 #include "graphics/Resource.hpp"
+#include "graphics/WgpuInstance.hpp"
 
 namespace graphics
 {
@@ -30,8 +30,8 @@ struct DeviceDescriptor
 class Device
 {
 public:
-	explicit Device(WgpuInstance& instance,
-		const DeviceDescriptor& descriptor = {});
+	explicit Device(
+		WgpuInstance& instance, const DeviceDescriptor& descriptor = {});
 
 	~Device() = default;
 
@@ -40,12 +40,12 @@ public:
 	Device& operator=(const Device& other) = delete;
 
 	// Moveable.
-	Device(Device&& other)  noexcept = default;
-	Device& operator=(Device&& other)  noexcept = default;
+	Device(Device&& other) noexcept = default;
+	Device& operator=(Device&& other) noexcept = default;
 
 	[[nodiscard]] Resource<wgpu::Buffer> createBuffer(
 		const wgpu::BufferDescriptor& descriptor) const;
-	
+
 	[[nodiscard]] Resource<wgpu::Texture> createTexture(
 		const wgpu::TextureDescriptor& descriptor) const;
 
@@ -75,8 +75,8 @@ public:
 
 	// Create encoder to record GPU commands.
 	// Call encoder.finish() to get CommandBuffer, then Device::submit.
-	// profiler (borrowed, may be null) is stamped into the encoder so its passes
-	// can place GPU zones on Tracy's timeline.
+	// profiler (borrowed, may be null) is stamped into the encoder so its
+	// passes can place GPU zones on Tracy's timeline.
 	[[nodiscard]] CommandEncoder createCommandEncoder(
 		wgpu::CommandEncoderDescriptor descriptor,
 		TracyWgpuProfiler* profiler = nullptr) const;
@@ -98,8 +98,8 @@ public:
 	[[nodiscard]] const wgpu::Adapter& adapter() const { return adapter_; }
 
 private:
-	void requestDevice(WgpuInstance& instance,
-		const DeviceDescriptor& descriptor);
+	void requestDevice(
+		WgpuInstance& instance, const DeviceDescriptor& descriptor);
 
 	wgpu::Adapter adapter_;
 	wgpu::Device device_;

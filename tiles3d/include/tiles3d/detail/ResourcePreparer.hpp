@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <vector>
 
-#include <glm/glm.hpp>
 #include <Cesium3DTilesSelection/IPrepareRendererResources.h>
+#include <glm/glm.hpp>
 
 #include "gltf/Gltf.hpp"
 
@@ -25,7 +25,7 @@ struct SpawnedTile
 };
 
 class ResourcePreparer final
-	: public Cesium3DTilesSelection::IPrepareRendererResources
+    : public Cesium3DTilesSelection::IPrepareRendererResources
 {
 public:
 	ResourcePreparer(entt::registry& registry, entt::entity tilesetEntity)
@@ -33,17 +33,18 @@ public:
 	{
 	}
 
-	CesiumAsync::Future<Cesium3DTilesSelection::TileLoadResultAndRenderResources>
-		prepareInLoadThread(const CesiumAsync::AsyncSystem& asyncSystem,
-			Cesium3DTilesSelection::TileLoadResult&& tileLoadResult,
-			const glm::dmat4& tileTransform,
-			const std::any& rendererOptions) override;
+	CesiumAsync::Future<
+		Cesium3DTilesSelection::TileLoadResultAndRenderResources>
+	prepareInLoadThread(const CesiumAsync::AsyncSystem& asyncSystem,
+		Cesium3DTilesSelection::TileLoadResult&& tileLoadResult,
+		const glm::dmat4& tileTransform,
+		const std::any& rendererOptions) override;
 
-	void* prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
-		void* pLoadThreadResult) override;
+	void* prepareInMainThread(
+		Cesium3DTilesSelection::Tile& tile, void* pLoadThreadResult) override;
 
-	void free(Cesium3DTilesSelection::Tile& tile,
-		void* pLoadThreadResult, void* pMainThreadResult) noexcept override;
+	void free(Cesium3DTilesSelection::Tile& tile, void* pLoadThreadResult,
+		void* pMainThreadResult) noexcept override;
 
 	// Not supported yet below.
 

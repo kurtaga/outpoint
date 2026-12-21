@@ -50,8 +50,8 @@ void ExtractPlugin::require(Engine& engine)
 void ExtractPlugin::build(Engine& engine)
 {
 	// Inject the main registry into the render world's context once.
-	engine.registry<Render>().ctx()
-		.emplace<MainRegistry>(&engine.registry<Main>());
+	engine.registry<Render>().ctx().emplace<MainRegistry>(
+		&engine.registry<Main>());
 
 	OP_ADD_SYSTEM(Render, Extract, sync_entities);
 }

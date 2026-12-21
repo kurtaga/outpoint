@@ -7,7 +7,7 @@
 namespace math
 {
 
-const Ellipsoid Ellipsoid::WGS84{ 6378137.0, 6378137.0, 6356752.314245 };
+const Ellipsoid Ellipsoid::WGS84{6378137.0, 6378137.0, 6356752.314245};
 
 Ellipsoid::Ellipsoid(double x, double y, double z)
 	: semiAxes(x, y, z)

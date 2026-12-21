@@ -6,8 +6,8 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "graphics/BindGroup.hpp"
-#include "graphics/PipelineCache.hpp"
 #include "graphics/CommandEncoder.hpp"
+#include "graphics/PipelineCache.hpp"
 #include "graphics/UninitBuffer.hpp"
 
 namespace engine
@@ -18,15 +18,17 @@ class Engine;
 struct ScanResources
 {
 	graphics::UninitBuffer<std::uint32_t> items{
-		graphics::UninitBufferDescriptor{ .label = "scan_items" } };
+		graphics::UninitBufferDescriptor{.label = "scan_items"},
+	};
 	graphics::UninitBuffer<std::uint32_t> workgroupAggregates{
 		graphics::UninitBufferDescriptor{
 			.label = "scan_workgroup_aggregates",
-		}
+		},
 	};
 	// Aggregate of all items (the final sum of everything).
 	graphics::UninitBuffer<std::uint32_t> aggregate{
-		graphics::UninitBufferDescriptor{ .label = "scan_aggregate" } };
+		graphics::UninitBufferDescriptor{.label = "scan_aggregate"},
+	};
 
 	std::array<graphics::BindGroup, 2> levelBindGroups;
 };
@@ -34,9 +36,8 @@ struct ScanResources
 namespace scan
 {
 
-bool prepare(graphics::Device& device,
-	graphics::PipelineCache& pipelineCache, ScanResources& resources,
-	std::uint32_t capacity);
+bool prepare(graphics::Device& device, graphics::PipelineCache& pipelineCache,
+	ScanResources& resources, std::uint32_t capacity);
 
 void exclusive_prefix_sum(graphics::ComputePass& pass,
 	graphics::PipelineCache& pipelineCache, const ScanResources& resources);

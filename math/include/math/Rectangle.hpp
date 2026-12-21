@@ -38,13 +38,13 @@ struct Rectangle
 	// a double point against a uint32_t rectangle is done
 	// in the point's double domain.
 	template<Arithmetic PointArithmeticType>
-	[[nodiscard]] constexpr bool contains(PointArithmeticType px,
-		PointArithmeticType py) const noexcept
+	[[nodiscard]] constexpr bool contains(
+		PointArithmeticType px, PointArithmeticType py) const noexcept
 	{
-		return px >= static_cast<PointArithmeticType>(x)
-			&& px < static_cast<PointArithmeticType>(maxX())
-			&& py >= static_cast<PointArithmeticType>(y)
-			&& py < static_cast<PointArithmeticType>(maxY());
+		return px >= static_cast<PointArithmeticType>(x) &&
+			px < static_cast<PointArithmeticType>(maxX()) &&
+			py >= static_cast<PointArithmeticType>(y) &&
+			py < static_cast<PointArithmeticType>(maxY());
 	}
 
 	[[nodiscard]] constexpr bool isEmpty() const noexcept

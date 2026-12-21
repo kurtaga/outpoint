@@ -3,10 +3,10 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include "math/Rectangle.hpp"
-#include "math/Color.hpp"
 #include "engine/Relation.hpp"
 #include "engine/ViewPlugin.hpp"
+#include "math/Color.hpp"
+#include "math/Rectangle.hpp"
 
 namespace engine
 {

@@ -20,7 +20,7 @@ struct GaussianSplattingPlugin
 {
 	void require(Engine& engine);
 
-	void build(Engine &engine);
+	void build(Engine& engine);
 };
 
 } // namespace engine

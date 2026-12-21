@@ -3,9 +3,9 @@
 #include "core/Assert.hpp"
 #include "core/Time.hpp"
 #include "engine/Engine.hpp"
+#include "engine/ExtractPlugin.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
-#include "engine/ExtractPlugin.hpp"
 
 namespace engine
 {

@@ -15,11 +15,9 @@ SystemBuilder Schedule::addSystem(RunFn run)
 {
 	isDirty_ = true;
 
-	System& system = systems_.emplace_back(System{
-		.run = run
-	});
+	System& system = systems_.emplace_back(System{.run = run});
 
-	return SystemBuilder{ system };
+	return SystemBuilder{system};
 }
 
 void Schedule::run(entt::registry& registry)
@@ -86,8 +84,8 @@ void Schedule::sort()
 		if (it == membersOf.end())
 		{
 			OP_LOG_WARN("system '{}' orders {} a set with no members in "
-				"schedule '{}'", systems_[i].label,
-				isAfter ? "after" : "before", label_);
+						"schedule '{}'",
+				systems_[i].label, isAfter ? "after" : "before", label_);
 
 			return;
 		}
@@ -147,8 +145,8 @@ void Schedule::sort()
 
 	if (sorted_.size() != systems_.size())
 	{
-		OP_LOG_ERROR("dependency cycle in schedule '{}'; unscheduled systems:",
-			label_);
+		OP_LOG_ERROR(
+			"dependency cycle in schedule '{}'; unscheduled systems:", label_);
 		for (std::size_t i = 0; i < systems_.size(); i++)
 		{
 			if (indegree[i] > 0)
@@ -166,7 +164,6 @@ void Schedule::sort()
 	{
 		OP_LOG_DEBUG("{} {}", i, systems_[sorted_[i]].label);
 	}
-
 }
 
 } // namespace engine

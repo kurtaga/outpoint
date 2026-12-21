@@ -1,12 +1,12 @@
 #pragma once
 
-#include <string_view>
-#include <unordered_set>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #include <webgpu/webgpu_cpp.h>
@@ -35,8 +35,8 @@ struct ShaderModuleLoader
 {
 	using Result = wgpu::ShaderModule;
 
-	[[nodiscard]] Result operator()(const ShaderModuleKey& key,
-		Device& device, const ShaderSources& shaderSources) const;
+	[[nodiscard]] Result operator()(const ShaderModuleKey& key, Device& device,
+		const ShaderSources& shaderSources) const;
 };
 
 struct BindGroupLayoutLoader
@@ -60,13 +60,13 @@ struct PipelineLayoutLoader
 		const PipelineLayoutKey& key, Device& device) const;
 };
 
-using RenderPipelineKeyDescriptor = BasicRenderPipelineDescriptor<
-	std::vector<BindGroupLayoutDescriptor>,
-	ShaderModuleKey>;
+using RenderPipelineKeyDescriptor =
+	BasicRenderPipelineDescriptor<std::vector<BindGroupLayoutDescriptor>,
+		ShaderModuleKey>;
 
-using RenderPipelineKey = BasicRenderPipelineDescriptor<
-	core::Cached<wgpu::PipelineLayout>,
-	core::Cached<wgpu::ShaderModule>>;
+using RenderPipelineKey =
+	BasicRenderPipelineDescriptor<core::Cached<wgpu::PipelineLayout>,
+		core::Cached<wgpu::ShaderModule>>;
 
 struct RenderPipelineLoader
 {
@@ -76,13 +76,13 @@ struct RenderPipelineLoader
 		const RenderPipelineKey& key, Device& device) const;
 };
 
-using ComputePipelineKeyDescriptor = BasicComputePipelineDescriptor<
-	std::vector<BindGroupLayoutDescriptor>,
-	ShaderModuleKey>;
+using ComputePipelineKeyDescriptor =
+	BasicComputePipelineDescriptor<std::vector<BindGroupLayoutDescriptor>,
+		ShaderModuleKey>;
 
-using ComputePipelineKey = BasicComputePipelineDescriptor<
-	core::Cached<wgpu::PipelineLayout>,
-	core::Cached<wgpu::ShaderModule>>;
+using ComputePipelineKey =
+	BasicComputePipelineDescriptor<core::Cached<wgpu::PipelineLayout>,
+		core::Cached<wgpu::ShaderModule>>;
 
 struct ComputePipelineLoader
 {

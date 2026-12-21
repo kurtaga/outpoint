@@ -9,14 +9,14 @@
 #include <entt/entt.hpp>
 #include <glm/glm.hpp>
 
-#include "core/Time.hpp"
-#include "engine/Engine.hpp"
-#include "engine/MainPlugin.hpp"
-#include "engine/InputPlugin.hpp"
-#include "engine/WindowPlugin.hpp"
-#include "engine/TransformPlugin.hpp"
-#include "engine/CameraPlugin.hpp"
 #include "PickingPlugin.hpp"
+#include "core/Time.hpp"
+#include "engine/CameraPlugin.hpp"
+#include "engine/Engine.hpp"
+#include "engine/InputPlugin.hpp"
+#include "engine/MainPlugin.hpp"
+#include "engine/TransformPlugin.hpp"
+#include "engine/WindowPlugin.hpp"
 
 namespace engine
 {
@@ -39,7 +39,7 @@ struct CameraControllerInput
 
 	math::Rectangle<std::uint32_t> pixelViewport;
 
-	glm::mat4 viewToClip{ 1.0f };
+	glm::mat4 viewToClip{1.0f};
 	float nearPlane = 0.1;
 	float verticalFov = 0.0f; // radians
 };
@@ -48,8 +48,9 @@ template<typename Type>
 concept CameraController = requires(Type& controller,
 	const LocalTransform& current, const CameraControllerInput& input)
 {
-	{ controller.update(current, input) } ->
-		std::convertible_to<LocalTransform>;
+	{
+		controller.update(current, input)
+	} -> std::convertible_to<LocalTransform>;
 };
 
 template<CameraController ControllerType>
@@ -67,11 +68,11 @@ void update_camera_controllers(entt::registry& registry)
 	// stored by entt (ETO optimization).
 	// Iterating by entity works whether ControllerType is empty or not.
 	// Then use "if constexpr (std::is_empty_v<ControllerType>)".
-	for (auto&& [entity, controller, camera, projection,
-		transform, rendersTo] :
-		registry.view<ControllerType, ActiveCamera, Camera,
-			PerspectiveProjection, LocalTransform,
-			Relation<RendersTo>>().each())
+	for (auto&& [entity, controller, camera, projection, transform, rendersTo] :
+		registry
+			.view<ControllerType, ActiveCamera, Camera, PerspectiveProjection,
+				LocalTransform, Relation<RendersTo>>()
+			.each())
 	{
 		if (camera.pixelViewport.isEmpty())
 		{
@@ -84,10 +85,10 @@ void update_camera_controllers(entt::registry& registry)
 		const bool isFocused = registry.all_of<IsInputFocused>(entity);
 		const auto* inputCaptured =
 			registry.try_get<IsInputCaptured>(rendersTo);
-		const bool isMouseCaptured = !isFocused ||
-			(inputCaptured && inputCaptured->isMouseCaptured);
-		const bool isKeyboardCaptured = !isFocused ||
-			(inputCaptured && inputCaptured->isKeyboardCaptured);
+		const bool isMouseCaptured =
+			!isFocused || (inputCaptured && inputCaptured->isMouseCaptured);
+		const bool isKeyboardCaptured =
+			!isFocused || (inputCaptured && inputCaptured->isKeyboardCaptured);
 		// Viewport is not empty, thus viewport height is not 0,
 		// thus aspect ratio is valid.
 		const float aspectRatio = *camera.pixelViewport.aspectRatio();
@@ -105,17 +106,17 @@ void update_camera_controllers(entt::registry& registry)
 			isMouseCaptured ? DEFAULT_MOUSE_BUTTON_STATE : mouseButtonState,
 			isMouseCaptured ? DEFAULT_MOUSE_MOTION : mouseMotion,
 			isMouseCaptured ? DEFAULT_MOUSE_SCROLL : mouseScroll,
-			pickHits ? std::span<const PickHit>{ pickHits->hits }
-				: std::span<const PickHit>{},
-			pickRay ? std::optional{ pickRay->ray } : std::nullopt,
+			pickHits ? std::span<const PickHit>{pickHits->hits}
+					 : std::span<const PickHit>{},
+			pickRay ? std::optional{pickRay->ray} : std::nullopt,
 			camera.pixelViewport,
 			viewToClip,
 			projection.nearPlane,
 			projection.verticalFov,
 		};
 
-		registry.replace<LocalTransform>(entity,
-			controller.update(transform, input));
+		registry.replace<LocalTransform>(
+			entity, controller.update(transform, input));
 	}
 }
 

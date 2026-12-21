@@ -24,8 +24,8 @@ public:
 	Resource() = default;
 
 	explicit Resource(ResourceType resource)
-		: id_{ nextId_.fetch_add(1, std::memory_order_relaxed) },
-		resource_{ resource }
+		: id_{nextId_.fetch_add(1, std::memory_order_relaxed)},
+		  resource_{resource}
 	{
 	}
 
@@ -41,7 +41,7 @@ public:
 	[[nodiscard]] ResourceId id() const noexcept { return id_; }
 
 private:
-	static inline std::atomic<std::uint64_t> nextId_{ 1 };
+	static inline std::atomic<std::uint64_t> nextId_{1};
 
 	ResourceId id_; // default constructed resource has id equal to 0
 	ResourceType resource_;

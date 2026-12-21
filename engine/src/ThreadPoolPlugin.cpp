@@ -14,8 +14,7 @@ void ThreadPoolPlugin::require(Engine& engine)
 
 void ThreadPoolPlugin::build(Engine& engine)
 {
-	engine.registry<Main>().ctx()
-		.emplace<core::ThreadPool>(threadCount);
+	engine.registry<Main>().ctx().emplace<core::ThreadPool>(threadCount);
 }
 
 } // namespace engine

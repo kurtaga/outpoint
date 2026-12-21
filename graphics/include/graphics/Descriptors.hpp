@@ -29,51 +29,53 @@ struct BindGroupLayoutDescriptor
 namespace layout_entry
 {
 
-[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry storage(std::uint32_t binding,
-	wgpu::ShaderStage visibility, bool isReadOnly = false,
-	std::uint64_t minBindingSize = 0, bool hasDynamicOffset = false)
-{
-	return wgpu::BindGroupLayoutEntry{
-		.binding = binding,
-		.visibility = visibility,
-		.buffer = wgpu::BufferBindingLayout{
-			.type = isReadOnly
-				? wgpu::BufferBindingType::ReadOnlyStorage
-				: wgpu::BufferBindingType::Storage,
-			.hasDynamicOffset = hasDynamicOffset,
-			.minBindingSize = minBindingSize,
-		},
-	};
-}
-
-[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry uniform(std::uint32_t binding,
-	wgpu::ShaderStage visibility, std::uint64_t minBindingSize = 0,
+[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry storage(
+	std::uint32_t binding, wgpu::ShaderStage visibility,
+	bool isReadOnly = false, std::uint64_t minBindingSize = 0,
 	bool hasDynamicOffset = false)
 {
 	return wgpu::BindGroupLayoutEntry{
 		.binding = binding,
 		.visibility = visibility,
-		.buffer = wgpu::BufferBindingLayout{
-			.type = wgpu::BufferBindingType::Uniform,
-			.hasDynamicOffset = hasDynamicOffset,
-			.minBindingSize = minBindingSize,
-		},
+		.buffer =
+			wgpu::BufferBindingLayout{
+				.type = isReadOnly ? wgpu::BufferBindingType::ReadOnlyStorage
+								   : wgpu::BufferBindingType::Storage,
+				.hasDynamicOffset = hasDynamicOffset,
+				.minBindingSize = minBindingSize,
+			},
+	};
+}
+
+[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry uniform(
+	std::uint32_t binding, wgpu::ShaderStage visibility,
+	std::uint64_t minBindingSize = 0, bool hasDynamicOffset = false)
+{
+	return wgpu::BindGroupLayoutEntry{
+		.binding = binding,
+		.visibility = visibility,
+		.buffer =
+			wgpu::BufferBindingLayout{
+				.type = wgpu::BufferBindingType::Uniform,
+				.hasDynamicOffset = hasDynamicOffset,
+				.minBindingSize = minBindingSize,
+			},
 	};
 }
 
 [[nodiscard]] constexpr wgpu::BindGroupLayoutEntry texture(
 	std::uint32_t binding, wgpu::ShaderStage visibility,
 	wgpu::TextureSampleType sampleType = wgpu::TextureSampleType::Float,
-	wgpu::TextureViewDimension viewDimension =
-		wgpu::TextureViewDimension::e2D)
+	wgpu::TextureViewDimension viewDimension = wgpu::TextureViewDimension::e2D)
 {
 	return wgpu::BindGroupLayoutEntry{
 		.binding = binding,
 		.visibility = visibility,
-		.texture = wgpu::TextureBindingLayout{
-			.sampleType = sampleType,
-			.viewDimension = viewDimension,
-		},
+		.texture =
+			wgpu::TextureBindingLayout{
+				.sampleType = sampleType,
+				.viewDimension = viewDimension,
+			},
 	};
 }
 
@@ -84,9 +86,10 @@ namespace layout_entry
 	return wgpu::BindGroupLayoutEntry{
 		.binding = binding,
 		.visibility = visibility,
-		.sampler = wgpu::SamplerBindingLayout{
-			.type = type,
-		},
+		.sampler =
+			wgpu::SamplerBindingLayout{
+				.type = type,
+			},
 	};
 }
 

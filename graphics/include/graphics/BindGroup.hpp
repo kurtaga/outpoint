@@ -7,10 +7,10 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "graphics/Resource.hpp"
 #include "graphics/Descriptors.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
+#include "graphics/Resource.hpp"
 
 namespace graphics
 {
@@ -24,31 +24,34 @@ struct BindGroupEntry
 	BindGroupEntry(std::uint32_t binding, const Resource<wgpu::Buffer>& buffer,
 		std::uint64_t offset = 0, std::uint64_t size = wgpu::kWholeSize)
 		: entry{
-			.binding = binding,
-			.buffer = buffer,
-			.offset = offset,
-			.size = size,
-		}, id{ buffer.id() }
+			  .binding = binding,
+			  .buffer = buffer,
+			  .offset = offset,
+			  .size = size,
+		  },
+		  id{buffer.id()}
 	{
 	}
 
 	// Sampler ctor.
-	BindGroupEntry(std::uint32_t binding,
-		const Resource<wgpu::Sampler>& sampler)
+	BindGroupEntry(
+		std::uint32_t binding, const Resource<wgpu::Sampler>& sampler)
 		: entry{
-			.binding = binding,
-			.sampler = sampler,
-		}, id{ sampler.id() }
+			  .binding = binding,
+			  .sampler = sampler,
+		  },
+		  id{sampler.id()}
 	{
 	}
 
 	// Texture view ctor.
-	BindGroupEntry(std::uint32_t binding,
-		const Resource<wgpu::TextureView>& textureView)
+	BindGroupEntry(
+		std::uint32_t binding, const Resource<wgpu::TextureView>& textureView)
 		: entry{
-			.binding = binding,
-			.textureView = textureView,
-		}, id{ textureView.id() }
+			  .binding = binding,
+			  .textureView = textureView,
+		  },
+		  id{textureView.id()}
 	{
 	}
 
@@ -56,7 +59,7 @@ struct BindGroupEntry
 	{
 		return entry.binding == other.entry.binding && id == other.id &&
 			entry.offset == other.entry.offset &&
-				entry.size == other.entry.size;
+			entry.size == other.entry.size;
 	}
 };
 

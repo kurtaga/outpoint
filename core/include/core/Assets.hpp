@@ -18,7 +18,7 @@ struct Asset
 
 	explicit operator bool() const noexcept { return resource != nullptr; }
 
-	ResourceType& operator*()  const { return *resource; }
+	ResourceType& operator*() const { return *resource; }
 	ResourceType* operator->() const { return resource.get(); }
 };
 
@@ -46,7 +46,7 @@ public:
 	{
 		// TODO: deep dive strings if this is idiomatic principle
 		// (string_view as parameter, then allocate actual string).
-		const std::string key{ uri };
+		const std::string key{uri};
 
 		if (auto it = weakAssets_.find(key); it != weakAssets_.end())
 		{
@@ -56,16 +56,22 @@ public:
 			// Succeeds if someone still holds the asset alive.
 			if (asset)
 			{
-				return Asset<Resource>{ .id = id(key), .resource = asset };
+				return Asset<Resource>{
+					.id = id(key),
+					.resource = asset,
+				};
 			}
 		}
 
 		std::shared_ptr<Resource> asset = std::make_shared<Resource>(
 			loader_(uri, std::forward<Args>(args)...));
 
-		weakAssets_.insert_or_assign(key, std::weak_ptr<Resource>{ asset });
+		weakAssets_.insert_or_assign(key, std::weak_ptr<Resource>{asset});
 
-		return Asset<Resource>{ .id = id(key), .resource = asset };
+		return Asset<Resource>{
+			.id = id(key),
+			.resource = asset,
+		};
 	}
 
 	template<typename... Args>
@@ -73,7 +79,7 @@ public:
 	{
 		Asset<Resource> asset = load(uri, std::forward<Args>(args)...);
 
-		const std::string key{ uri };
+		const std::string key{uri};
 
 		persistentAssets_.insert_or_assign(key, asset.resource);
 
@@ -83,7 +89,7 @@ public:
 	template<typename... Args>
 	Asset<Resource> reload(std::string_view uri, Args&&... args)
 	{
-		const std::string key{ uri };
+		const std::string key{uri};
 
 		Resource fresh = loader_(uri, std::forward<Args>(args)...);
 
@@ -95,8 +101,10 @@ public:
 			{
 				*existing = std::move(fresh); // in-place
 
-				return Asset<Resource>{ .id = id(key),
-					.resource = existing };
+				return Asset<Resource>{
+					.id = id(key),
+					.resource = existing,
+				};
 			}
 		}
 
@@ -105,14 +113,17 @@ public:
 
 		weakAssets_.insert_or_assign(key, resource);
 
-		return Asset<Resource>{ .id = id(key), .resource = resource };
+		return Asset<Resource>{
+			.id = id(key),
+			.resource = resource,
+		};
 	}
 
 	// Access the map of persistently loaded assets.
 	// Weak assets make no sense to iterate, as they might already be dead.
-	[[nodiscard]] const
-		std::unordered_map<std::string, std::shared_ptr<Resource>>&
-		persistent() const
+	[[nodiscard]] const std::unordered_map<std::string,
+		std::shared_ptr<Resource>>&
+	persistent() const
 	{
 		return persistentAssets_;
 	}
@@ -137,8 +148,8 @@ private:
 	std::unordered_map<std::string, std::weak_ptr<Resource>> weakAssets_;
 	// TODO: how to format below nicely to multiple lines.
 	// Figure this out when you have code style refactoring.
-	std::unordered_map<std::string,
-		std::shared_ptr<Resource>> persistentAssets_;
+	std::unordered_map<std::string, std::shared_ptr<Resource>>
+		persistentAssets_;
 };
 
 } // namespace core

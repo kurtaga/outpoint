@@ -30,7 +30,6 @@ struct ShaderSources
 
 		return it != byUri.end() ? &it->second : nullptr;
 	}
-
 };
 
 // TODO: should probably be moved to a separate ShaderSourceLoader.hpp file.

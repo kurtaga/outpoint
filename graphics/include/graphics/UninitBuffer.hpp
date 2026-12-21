@@ -9,9 +9,9 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "graphics/detail/BufferGrowth.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/Resource.hpp"
+#include "graphics/detail/BufferGrowth.hpp"
 
 namespace graphics
 {
@@ -29,7 +29,7 @@ class UninitBuffer
 {
 public:
 	explicit UninitBuffer(const UninitBufferDescriptor& descriptor)
-		: label_{ descriptor.label }, usage_{ descriptor.usage }
+		: label_{descriptor.label}, usage_{descriptor.usage}
 	{
 	}
 
@@ -72,11 +72,10 @@ public:
 			: limits.maxBufferSize;
 
 		const std::uint64_t grown = std::min<std::uint64_t>(
-			grown_capacity(capacity_),
-			maxBytes / sizeof(ValueType));
+			grown_capacity(capacity_), maxBytes / sizeof(ValueType));
 
-		capacity_ = static_cast<std::uint32_t>(
-			std::max<std::uint64_t>(count, grown));
+		capacity_ =
+			static_cast<std::uint32_t>(std::max<std::uint64_t>(count, grown));
 		destroy();
 		buffer_ = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),

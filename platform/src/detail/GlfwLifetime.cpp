@@ -14,26 +14,26 @@ static int refCount = 0;
 
 void glfw_acquire()
 {
-    std::lock_guard lock(mutex);
+	std::lock_guard lock(mutex);
 
-    if (refCount == 0)
-    {
-        OP_CHECK(glfwInit() && "Failed to initialize GLFW");
-    }
+	if (refCount == 0)
+	{
+		OP_CHECK(glfwInit() && "Failed to initialize GLFW");
+	}
 
-    refCount++;
+	refCount++;
 }
 
 void glfw_release()
 {
-    std::lock_guard lock(mutex);
+	std::lock_guard lock(mutex);
 
-    refCount--;
+	refCount--;
 
-    if (refCount == 0)
-    {
-        glfwTerminate();
-    }
+	if (refCount == 0)
+	{
+		glfwTerminate();
+	}
 }
 
 } // namespace platform::detail

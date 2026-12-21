@@ -24,8 +24,8 @@ WgpuInstance::WgpuInstance()
 	instance_ = wgpu::CreateInstance(&instanceDesc);
 	OP_CHECK(instance_);
 
-	OP_LOG_INFO("Created Wgpu instance ({})",
-		static_cast<void*>(instance_.Get()));
+	OP_LOG_INFO(
+		"Created Wgpu instance ({})", static_cast<void*>(instance_.Get()));
 }
 
 Surface WgpuInstance::createSurface(SurfaceWindowHandle handle)
@@ -41,8 +41,8 @@ Surface WgpuInstance::createSurface(SurfaceWindowHandle handle)
 	const wgpu::SurfaceSourceXlibWindow surfaceSource{
 		wgpu::SurfaceSourceXlibWindow::Init{
 			.display = handle.display,
-			.window = reinterpret_cast<std::uint64_t>(handle.window)
-		}
+			.window = reinterpret_cast<std::uint64_t>(handle.window),
+		},
 	};
 
 	desc.nextInChain = &surfaceSource;
@@ -71,16 +71,15 @@ wgpu::Adapter WgpuInstance::requestAdapter()
 	options.powerPreference = wgpu::PowerPreference::HighPerformance;
 
 	wgpu::Adapter adapter;
-	wgpu::Future future = instance_.RequestAdapter(
-		&options,
-		wgpu::CallbackMode::WaitAnyOnly,
-		[&](wgpu::RequestAdapterStatus status, wgpu::Adapter result,
-			wgpu::StringView message)
-		{
-			OP_CHECK(status == wgpu::RequestAdapterStatus::Success);
+	wgpu::Future future =
+		instance_.RequestAdapter(&options, wgpu::CallbackMode::WaitAnyOnly,
+			[&](wgpu::RequestAdapterStatus status, wgpu::Adapter result,
+				wgpu::StringView message)
+			{
+				OP_CHECK(status == wgpu::RequestAdapterStatus::Success);
 
-			adapter = std::move(result);
-		});
+				adapter = std::move(result);
+			});
 
 	await(future);
 
@@ -102,8 +101,7 @@ void WgpuInstance::await(wgpu::Future future) const
 	// but cesium-native requires them to be enabled.
 	wgpu::WaitStatus status = instance_.WaitAny(future, UINT64_MAX);
 
-	OP_CHECK(status == wgpu::WaitStatus::Success &&
-		"Future await failed");
+	OP_CHECK(status == wgpu::WaitStatus::Success && "Future await failed");
 }
 
 void WgpuInstance::processEvents() const

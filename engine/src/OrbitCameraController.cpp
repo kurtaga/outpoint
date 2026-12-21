@@ -6,14 +6,13 @@
 namespace engine
 {
 
-LocalTransform OrbitCameraController::update(const LocalTransform& current,
-		const CameraControllerInput& input)
+LocalTransform OrbitCameraController::update(
+	const LocalTransform& current, const CameraControllerInput& input)
 {
 	// Handle dolly.
 	// As we scroll mouse wheel forward (deltaY > 0)
 	// we want to get closer to the pivot, thus reducing the distance.
-	distance *= std::pow(controls.dollyFactor,
-		input.mouseScroll.deltaY);
+	distance *= std::pow(controls.dollyFactor, input.mouseScroll.deltaY);
 	distance = std::clamp(distance, controls.minDistance, controls.maxDistance);
 
 	// NOTE: mouse motion is one of the few inputs that should not
@@ -38,10 +37,10 @@ LocalTransform OrbitCameraController::update(const LocalTransform& current,
 	const glm::dvec3 pivotToEyeDir = glm::vec3{
 		std::cos(pitchRad) * std::cos(yawRad),
 		std::cos(pitchRad) * std::sin(yawRad),
-		std::sin(pitchRad)
+		std::sin(pitchRad),
 	};
 	const glm::dvec3 forwardDir = -pivotToEyeDir;
-	const glm::dvec3 rightDir{ -std::sin(yawRad), std::cos(yawRad), 0.0 };
+	const glm::dvec3 rightDir{-std::sin(yawRad), std::cos(yawRad), 0.0};
 	const glm::dvec3 upDir =
 		glm::cross(rightDir, forwardDir); // already normalized
 
@@ -53,18 +52,20 @@ LocalTransform OrbitCameraController::update(const LocalTransform& current,
 		const double worldDistancePerPixel =
 			visibleWorldHeightAtDistance / input.pixelViewport.height;
 
-		pivot += (-input.mouseMotion.deltaX * rightDir
-				+ input.mouseMotion.deltaY * upDir) * worldDistancePerPixel;
+		pivot += (-input.mouseMotion.deltaX * rightDir +
+					 input.mouseMotion.deltaY * upDir) *
+			worldDistancePerPixel;
 	}
 
 	// Return the updated (new) transform.
 	return LocalTransform{
-		.localToParent = glm::dmat4 {
-			glm::dvec4{ rightDir, 0 },
-			glm::dvec4{ upDir, 0 },
-			glm::dvec4{ -forwardDir, 0 }, // camera looks at -z
-			glm::dvec4{ pivot + distance * pivotToEyeDir, 1.0 }
-		}
+		.localToParent =
+			glm::dmat4{
+				glm::dvec4{rightDir, 0},
+				glm::dvec4{upDir, 0},
+				glm::dvec4{-forwardDir, 0}, // camera looks at -z
+				glm::dvec4{pivot + distance * pivotToEyeDir, 1.0},
+			},
 	};
 }
 

@@ -9,12 +9,12 @@
 #include <type_traits>
 #include <utility>
 
-#include <webgpu/webgpu_cpp.h>
 #include <offsetAllocator.hpp>
+#include <webgpu/webgpu_cpp.h>
 
 #include "core/Assert.hpp"
-#include "graphics/detail/BufferGrowth.hpp"
 #include "graphics/Device.hpp"
+#include "graphics/detail/BufferGrowth.hpp"
 
 namespace graphics
 {
@@ -32,7 +32,10 @@ struct BufferAllocation
 	OffsetAllocator::Allocation offsetAllocation;
 	std::uint32_t count = 0;
 
-	[[nodiscard]] std::uint32_t offset() const { return offsetAllocation.offset; }
+	[[nodiscard]] std::uint32_t offset() const
+	{
+		return offsetAllocation.offset;
+	}
 };
 
 template<typename ValueType>
@@ -41,11 +44,11 @@ class AllocatorBuffer
 {
 public:
 	explicit AllocatorBuffer(const AllocatorBufferDescriptor& descriptor)
-		: allocator_{ descriptor.maxSize },
-		  maxSize_{ descriptor.maxSize },
-		  usage_{ descriptor.usage | wgpu::BufferUsage::CopyDst |
-			wgpu::BufferUsage::CopySrc },
-		  label_{ descriptor.label }
+		: allocator_{descriptor.maxSize},
+		  maxSize_{descriptor.maxSize},
+		  usage_{descriptor.usage | wgpu::BufferUsage::CopyDst |
+			  wgpu::BufferUsage::CopySrc},
+		  label_{descriptor.label}
 	{
 		OP_CHECK(maxSize_ > 0);
 	}
@@ -54,8 +57,8 @@ public:
 
 	[[nodiscard]] std::uint32_t capacity() const { return capacity_; }
 
-	[[nodiscard]] std::optional<BufferAllocation> allocate(Device& device,
-		std::uint32_t count)
+	[[nodiscard]] std::optional<BufferAllocation> allocate(
+		Device& device, std::uint32_t count)
 	{
 		OP_CHECK(count > 0);
 
@@ -70,7 +73,7 @@ public:
 
 		return BufferAllocation{
 			.offsetAllocation = offsetAllocation,
-			.count = count
+			.count = count,
 		};
 	}
 
@@ -97,10 +100,8 @@ private:
 			return;
 		}
 
-		const std::uint32_t newCapacity = std::min(
-			std::max(grown_capacity(capacity_), capacity),
-			maxSize_
-			);
+		const std::uint32_t newCapacity =
+			std::min(std::max(grown_capacity(capacity_), capacity), maxSize_);
 
 		wgpu::Buffer newBuffer = device.createBuffer(wgpu::BufferDescriptor{
 			.label = label_.c_str(),
@@ -110,16 +111,15 @@ private:
 
 		if (buffer_)
 		{
-			CommandEncoder encoder = device.createCommandEncoder({
-				.label = "slab_buffer_ensure_capacity"
-			});
+			CommandEncoder encoder = device.createCommandEncoder(
+				{.label = "slab_buffer_ensure_capacity"});
 
 			encoder.copyBuffer(buffer_, 0, newBuffer, 0,
 				static_cast<std::uint64_t>(capacity_) * sizeof(ValueType));
 
 			const wgpu::CommandBuffer commands = encoder.finish({});
 
-			device.submit(std::span{ &commands, 1 });
+			device.submit(std::span{&commands, 1});
 		}
 
 		capacity_ = newCapacity;
@@ -128,7 +128,7 @@ private:
 
 	OffsetAllocator::Allocator allocator_;
 
-	std::uint32_t maxSize_ = 0; // max addressable elements
+	std::uint32_t maxSize_ = 0;  // max addressable elements
 	std::uint32_t capacity_ = 0; // physical buffer capacity
 
 	wgpu::BufferUsage usage_;

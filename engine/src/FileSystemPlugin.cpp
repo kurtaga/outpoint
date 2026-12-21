@@ -30,7 +30,7 @@ void FileSystemPlugin::build(Engine& engine)
 
 	// Generic asset loader.
 	engine.registry<Main>().ctx().emplace<core::Assets<core::BytesLoader>>(
-		core::BytesLoader{ &fileSystem });
+		core::BytesLoader{&fileSystem});
 }
 
 } // namespace engine

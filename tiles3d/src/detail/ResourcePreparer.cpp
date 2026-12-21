@@ -5,22 +5,22 @@
 #include <variant>
 #include <vector>
 
-#include <entt/entt.hpp>
-#include <glm/gtc/matrix_inverse.hpp>
 #include <Cesium3DTiles/BoundingVolume.h>
 #include <Cesium3DTilesSelection/Tile.h>
 #include <Cesium3DTilesSelection/TileLoadResult.h>
-#include <CesiumGeometry/OrientedBoundingBox.h>
 #include <CesiumAsync/AsyncSystem.h>
+#include <CesiumGeometry/OrientedBoundingBox.h>
 #include <CesiumGltf/Model.h>
 #include <CesiumGltfContent/GltfUtilities.h>
+#include <entt/entt.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
 #include <tracy/Tracy.hpp>
 
 #include "core/Assert.hpp"
 #include "core/Log.hpp"
+#include "engine/GaussianCloudPlugin.hpp"
 #include "engine/HierarchyPlugin.hpp"
 #include "engine/PointCloudPlugin.hpp"
-#include "engine/GaussianCloudPlugin.hpp"
 #include "engine/Relation.hpp"
 #include "engine/TransformPlugin.hpp"
 #include "engine/VisibilityPlugin.hpp"
@@ -43,7 +43,7 @@ ResourcePreparer::prepareInLoadThread(
 	void* pRenderResources = nullptr;
 
 	if (const CesiumGltf::Model* model =
-		std::get_if<CesiumGltf::Model>(&tileLoadResult.contentKind))
+			std::get_if<CesiumGltf::Model>(&tileLoadResult.contentKind))
 	{
 		pRenderResources = new LoadedTile{
 			.model = gltf::load_model(*model),
@@ -67,8 +67,8 @@ ResourcePreparer::prepareInLoadThread(
 		});
 }
 
-void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
-	void* pLoadThreadResult)
+void* ResourcePreparer::prepareInMainThread(
+	Cesium3DTilesSelection::Tile& tile, void* pLoadThreadResult)
 {
 	ZoneScopedN("Spawn tile");
 
@@ -84,17 +84,18 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	// is already gone, which shows as a hole.
 	const auto* tilesetWorldTransform =
 		registry_.try_get<engine::WorldTransform>(tilesetEntity_);
-	const glm::dmat4 tileToWorld = (tilesetWorldTransform
-		? tilesetWorldTransform->localToWorld
-		: glm::dmat4{ 1.0 }) * loadThreadResult->transform;
+	const glm::dmat4 tileToWorld =
+		(tilesetWorldTransform ? tilesetWorldTransform->localToWorld
+							   : glm::dmat4{1.0}) *
+		loadThreadResult->transform;
 
 	const entt::entity tileEntity = registry_.create();
-	registry_.emplace<engine::LocalTransform>(tileEntity,
-		engine::LocalTransform{ loadThreadResult->transform });
-	registry_.emplace<engine::WorldTransform>(tileEntity,
-		engine::WorldTransform{ tileToWorld });
-	registry_.emplace<engine::Relation<engine::ChildOf>>(tileEntity,
-		tilesetEntity_);
+	registry_.emplace<engine::LocalTransform>(
+		tileEntity, engine::LocalTransform{loadThreadResult->transform});
+	registry_.emplace<engine::WorldTransform>(
+		tileEntity, engine::WorldTransform{tileToWorld});
+	registry_.emplace<engine::Relation<engine::ChildOf>>(
+		tileEntity, tilesetEntity_);
 	registry_.emplace<Tile>(tileEntity,
 		Tile{
 			.geometricError = tile.getGeometricError(),
@@ -113,7 +114,9 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 				.halfAxesBasis = tileObb.getHalfAxes(),
 				// glm::affineInverse is optimized inverse for affine
 				// matrices.
-			}.transform(glm::affineInverse(loadThreadResult->transform)) });
+			}
+				.transform(glm::affineInverse(loadThreadResult->transform)),
+		});
 
 	std::vector<entt::entity> primitiveEntities;
 
@@ -122,7 +125,7 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 	nodeStack.reserve(loadThreadResult->model.rootNodes.size());
 	for (gltf::LoadedGltfNode& rootNode : loadThreadResult->model.rootNodes)
 	{
-		nodeStack.emplace_back(&rootNode, glm::dmat4{ 1.0 });
+		nodeStack.emplace_back(&rootNode, glm::dmat4{1.0});
 	}
 
 	while (!nodeStack.empty())
@@ -141,14 +144,14 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 				// Make this entity opt out of the engine's culling.
 				registry_.emplace<engine::HasCustomVisibilityCheck>(
 					primitiveEntity);
-				registry_.emplace<engine::LocalTransform>(primitiveEntity,
-					engine::LocalTransform{ nodeTransform });
+				registry_.emplace<engine::LocalTransform>(
+					primitiveEntity, engine::LocalTransform{nodeTransform});
 				registry_.emplace<engine::WorldTransform>(primitiveEntity,
-					engine::WorldTransform{ tileToWorld * nodeTransform });
+					engine::WorldTransform{tileToWorld * nodeTransform});
 				registry_.emplace<engine::Relation<engine::ChildOf>>(
 					primitiveEntity, tileEntity);
-				registry_.emplace<engine::LocalBounds>(primitiveEntity,
-						engine::LocalBounds{ primitive.aabb });
+				registry_.emplace<engine::LocalBounds>(
+					primitiveEntity, engine::LocalBounds{primitive.aabb});
 
 				std::visit(
 					[&]<typename T>(T&& content)
@@ -158,14 +161,14 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 						{
 							registry_.emplace<engine::PointCloud>(
 								primitiveEntity,
-								static_cast<uint32_t>(
-									content.data.size()));
+								static_cast<uint32_t>(content.data.size()));
 							registry_.emplace<engine::Points>(
 								primitiveEntity, std::forward<T>(content));
 						}
-						else if constexpr (std::is_same_v<Content, std::pair<
-							engine::Gaussians,
-							std::optional<engine::SphericalHarmonics>>>)
+						else if constexpr (
+							std::is_same_v<Content,
+								std::pair<engine::Gaussians,
+									std::optional<engine::SphericalHarmonics>>>)
 						{
 							auto& [gaussians, sphericalHarmonics] = content;
 
@@ -185,8 +188,8 @@ void* ResourcePreparer::prepareInMainThread(Cesium3DTilesSelection::Tile& tile,
 
 						else
 						{
-							OP_ASSERT(false &&
-								"Unhandled LoadedGltfContent type");
+							OP_ASSERT(
+								false && "Unhandled LoadedGltfContent type");
 						}
 					},
 					std::move(primitive.content));
