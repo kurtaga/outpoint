@@ -1,18 +1,17 @@
 #include "engine/GaussianSplattingPlugin.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
 #include <unordered_set>
-#include <utility>
 #include <vector>
 
 #include <tracy/Tracy.hpp>
 
 #include "core/Assets.hpp"
+#include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/IndirectArgs.hpp"
 #include "graphics/PipelineCache.hpp"
@@ -34,6 +33,7 @@ namespace engine
 namespace // anonymous
 {
 
+// Tunable.
 constexpr std::uint32_t PROJECT_WORKGROUP_SIZE_X = 256u;
 constexpr float SPLAT_MAX_SIGMA_PIXELS = 1024.0f;
 constexpr float SPLAT_DILATION = 0.3f;
@@ -46,50 +46,6 @@ struct GaussianSplattingParametersGpu
 	float _pad0[3] = { 0.0f, 0.0f, 0.0f };
 };
 static_assert(sizeof(GaussianSplattingParametersGpu) % 16 == 0);
-
-struct GaussianSplattingViewBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<GaussianSplattingViewBindGroup>(),
-		.entries = {
-			ViewBindGroupEntry::LAYOUT,
-			graphics::layout_entry::uniform(1, wgpu::ShaderStage::Compute,
-				sizeof(GaussianSplattingParametersGpu)),
-		},
-	};
-
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
-};
-
-struct GaussianCloudBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<GaussianCloudBindGroup>(),
-		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
-				/*isReadOnly=*/true),
-		},
-	};
-
-	static inline const graphics::BindGroupLayoutDescriptor
-	SPHERICAL_HARMONICS_LAYOUT = {
-		.label = type::label<GaussianCloudBindGroup>(),
-		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
-				/*isReadOnly=*/true),
-			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute,
-				/*isReadOnly=*/true),
-		},
-	};
-
-	graphics::ResourceId gaussiansId;
-	graphics::ResourceId sphericalHarmonicsId;
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
-};
 
 // TODO: explain exactly why tightly packed is so important here.
 // Tightly packed.
@@ -107,60 +63,71 @@ struct SplatCountGpu
 	std::uint32_t count = 0;
 };
 
-struct GaussianSplattingProjectBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<GaussianSplattingProjectBindGroup>(),
-		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute),
-			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute),
-			graphics::layout_entry::storage(2, wgpu::ShaderStage::Compute),
-		},
-	};
-
-	graphics::ResourceId splatsId;
-	graphics::ResourceId splatCountId;
-	graphics::ResourceId keysId;
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
+const graphics::BindGroupLayoutDescriptor
+GAUSSIAN_SPLATTING_VIEW_PROJECT_LAYOUT = {
+	.label = "gaussian_splatting_view_project",
+	.entries = {
+		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Compute,
+			sizeof(ViewGpu)),
+		graphics::layout_entry::uniform(1, wgpu::ShaderStage::Compute,
+			sizeof(GaussianSplattingParametersGpu)),
+		graphics::layout_entry::storage(2, wgpu::ShaderStage::Compute),
+		graphics::layout_entry::storage(3, wgpu::ShaderStage::Compute),
+		graphics::layout_entry::storage(4, wgpu::ShaderStage::Compute),
+	},
 };
 
-struct GaussianSplattingWriteIndirectArgsBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<GaussianSplattingWriteIndirectArgsBindGroup>(),
-		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
-				/*isReadOnly=*/true),
-			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute),
-		},
-	};
-
-	graphics::ResourceId splatCountId;
-	graphics::ResourceId drawArgsId;
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
+const graphics::BindGroupLayoutDescriptor
+GAUSSIAN_SPLATTING_VIEW_WRITE_INDIRECT_ARGS_LAYOUT = {
+	.label = "gaussian_splatting_view_write_indirect_args",
+	.entries = {
+		graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
+			/*isReadOnly=*/true),
+		graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute),
+	},
 };
 
-struct GaussianSplattingRenderBindGroup
+const graphics::BindGroupLayoutDescriptor
+GAUSSIAN_SPLATTING_VIEW_RASTERIZE_LAYOUT = {
+	.label = "gaussian_splatting_view_rasterize",
+	.entries = {
+		graphics::layout_entry::storage(0, wgpu::ShaderStage::Vertex,
+			/*isReadOnly=*/true),
+		graphics::layout_entry::storage(1, wgpu::ShaderStage::Vertex,
+			/*isReadOnly=*/true),
+	},
+};
+
+struct GaussianSplattingViewBindGroups
 {
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<GaussianSplattingRenderBindGroup>(),
-		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Vertex,
-				/*isReadOnly=*/true),
-			graphics::layout_entry::storage(1, wgpu::ShaderStage::Vertex,
-				/*isReadOnly=*/true),
-		},
-	};
+	graphics::BindGroup project;
+	graphics::BindGroup writeIndirectArgs;
+	graphics::BindGroup rasterize;
+};
 
-	graphics::ResourceId splatsId;
-	graphics::ResourceId valuesId;
-	wgpu::BindGroup bindGroup;
+const graphics::BindGroupLayoutDescriptor
+GAUSSIAN_SPLATTING_CLOUD_PROJECT_LAYOUT = {
+	.label = "gaussian_splatting_cloud_project",
+	.entries = {
+		graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
+			/*isReadOnly=*/true),
+	},
+};
 
-	operator wgpu::BindGroup() const { return bindGroup; }
+const graphics::BindGroupLayoutDescriptor
+GAUSSIAN_SPLATTING_CLOUD_PROJECT_SPHERICAL_HARMONICS_LAYOUT = {
+	.label = "gaussian_splatting_cloud_project_spherical_harmonics",
+	.entries = {
+		graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute,
+			/*isReadOnly=*/true),
+		graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute,
+			/*isReadOnly=*/true),
+	},
+};
+
+struct GaussianSplattingCloudBindGroups
+{
+	graphics::BindGroup project;
 };
 
 void prepare_parameters_buffers(entt::registry& registry)
@@ -195,6 +162,7 @@ std::uint32_t count_visible_gaussians(entt::registry& registry,
 			count += gaussians->count;
 		}
 	}
+
 	return count;
 }
 
@@ -206,19 +174,13 @@ void prepare_project_buffers(entt::registry& registry)
 		registry.view<View, GaussianSplattingParameters, ViewVisibleEntities>()
 			.each())
 	{
-		// The most splats this view can write this frame: projection runs only
-		// over its visible splats (those with uploaded gaussians, as in
-		// draw), and culling only removes.
+		// The most splats this view can write this frame.
 		const std::uint32_t visibleGaussianCount =
 			count_visible_gaussians(registry, visibleEntities);
 
-		const bool hasBuffers =
-			registry.all_of<graphics::UninitBuffer<SplatGpu>>(entity);
-		// Keep going once buffers exist: the splat count must still reset to
-		// zero when nothing is visible.
-		if (visibleGaussianCount == 0 && !hasBuffers)
+		if (visibleGaussianCount == 0)
 		{
-			continue; // no splats seen yet
+			continue;
 		}
 
 		auto& splats = registry.get_or_emplace<
@@ -227,18 +189,18 @@ void prepare_project_buffers(entt::registry& registry)
 					.label = "gaussian_splatting_splats" });
 		splats.reserve(device, visibleGaussianCount);
 
-		// The CPU write runs before this frame's commands, so project.wgsl
-		// starts counting from zero every frame.
+		// Draw clears the splat count each frame,
+		// then project.wgsl counts the splats.
 		auto& splatCount = registry.get_or_emplace<
-			graphics::ValueBuffer<SplatCountGpu>>(entity,
-				graphics::ValueBufferDescriptor{
+			graphics::UninitBuffer<SplatCountGpu>>(entity,
+				graphics::UninitBufferDescriptor{
 					.label = "gaussian_splatting_splat_count",
 					.usage = wgpu::BufferUsage::Storage |
-						wgpu::BufferUsage::CopySrc });
-		splatCount.set(SplatCountGpu{});
-		splatCount.flush(device);
+						wgpu::BufferUsage::CopySrc |
+						wgpu::BufferUsage::CopyDst });
+		splatCount.reserve(device, 1);
 
-		// Written only on the GPU, by write_indirect_args.wgsl.
+		// Written only by write_indirect_args.wgsl.
 		auto& drawArgs = registry.get_or_emplace<
 			graphics::UninitBuffer<graphics::DrawIndirectArgsGpu>>(entity,
 				graphics::UninitBufferDescriptor{
@@ -257,154 +219,66 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 	
-	for (auto [entity, viewEntry, parametersBuffer, splats, splatCount,
-		drawArgs, sort] :
-		registry.view<ViewBindGroupEntry,
+	for (auto [entity, view, parameters, splats, splatCount, drawArgs, sort] :
+		registry.view<graphics::ValueBuffer<ViewGpu>,
 			graphics::ValueBuffer<GaussianSplattingParametersGpu>,
 			graphics::UninitBuffer<SplatGpu>,
-			graphics::ValueBuffer<SplatCountGpu>,
+			graphics::UninitBuffer<SplatCountGpu>,
 			graphics::UninitBuffer<graphics::DrawIndirectArgsGpu>,
 			RadixSortResources>().each())
 	{
-		const auto splatsBuffer = static_cast<wgpu::Buffer>(splats);
-		const auto splatCountBuffer = static_cast<wgpu::Buffer>(splatCount);
-		const auto keysBuffer = static_cast<wgpu::Buffer>(sort.keys);
-		const auto valuesBuffer = static_cast<wgpu::Buffer>(sort.values);
-		const auto drawArgsBuffer = static_cast<wgpu::Buffer>(drawArgs);
+		auto& viewBindGroups =
+			registry.get_or_emplace<GaussianSplattingViewBindGroups>(entity);
 
-		if (!registry.all_of<GaussianSplattingViewBindGroup>(entity))
-		{
-			registry.emplace<GaussianSplattingViewBindGroup>(entity,
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = type::label<GaussianSplattingViewBindGroup>(),
-					.layout = *pipelineCache.load(
-						GaussianSplattingViewBindGroup::LAYOUT),
-					.entries = std::array{
-						static_cast<wgpu::BindGroupEntry>(viewEntry),
-						wgpu::BindGroupEntry{
-							.binding = 1,
-							.buffer = static_cast<wgpu::Buffer>(parametersBuffer),
-							.offset = 0,
-							.size = sizeof(GaussianSplattingParametersGpu),
-						},
-					},
-				}));
-		}
+		viewBindGroups.project.build(device, pipelineCache,
+			GAUSSIAN_SPLATTING_VIEW_PROJECT_LAYOUT, {
+				{ 0, view.buffer() },
+				{ 1, parameters.buffer() },
+				{ 2, splats.buffer() },
+				{ 3, splatCount.buffer() },
+				{ 4, sort.keys.buffer() },
+			});
 
-		const auto* projectBindGroup =
-			registry.try_get<GaussianSplattingProjectBindGroup>(entity);
-		if (!projectBindGroup ||
-			projectBindGroup->splatsId != splats.id() ||
-			projectBindGroup->splatCountId != splatCount.id() ||
-			projectBindGroup->keysId != sort.keys.id())
-		{
-			registry.emplace_or_replace<GaussianSplattingProjectBindGroup>(
-				entity, splats.id(), splatCount.id(), sort.keys.id(),
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = type::label<GaussianSplattingProjectBindGroup>(),
-					.layout = *pipelineCache.load(
-						GaussianSplattingProjectBindGroup::LAYOUT),
-					.entries = std::array{
-						graphics::entry::buffer(0, splatsBuffer),
-						graphics::entry::buffer(1, splatCountBuffer),
-						graphics::entry::buffer(2, keysBuffer),
-					},
-				}));
-		}
+		viewBindGroups.writeIndirectArgs.build(device, pipelineCache,
+			GAUSSIAN_SPLATTING_VIEW_WRITE_INDIRECT_ARGS_LAYOUT, {
+				{ 0, splatCount.buffer() },
+				{ 1, drawArgs.buffer() },
+			});
 
-		const auto* writeIndirectArgsBindGroup = registry.try_get<
-			GaussianSplattingWriteIndirectArgsBindGroup>(entity);
-		if (!writeIndirectArgsBindGroup ||
-			writeIndirectArgsBindGroup->splatCountId != splatCount.id() ||
-			writeIndirectArgsBindGroup->drawArgsId != drawArgs.id())
-		{
-			registry.emplace_or_replace<
-				GaussianSplattingWriteIndirectArgsBindGroup>(
-				entity, splatCount.id(), drawArgs.id(),
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = type::label<
-						GaussianSplattingWriteIndirectArgsBindGroup>(),
-					.layout = *pipelineCache.load(
-						GaussianSplattingWriteIndirectArgsBindGroup::LAYOUT),
-					.entries = std::array{
-						graphics::entry::buffer(0, splatCountBuffer),
-						graphics::entry::buffer(1, drawArgsBuffer),
-					},
-				}));
-		}
-
-		const auto* renderBindGroup =
-			registry.try_get<GaussianSplattingRenderBindGroup>(entity);
-		if (!renderBindGroup ||
-			renderBindGroup->splatsId != splats.id() ||
-			renderBindGroup->valuesId != sort.values.id())
-		{
-			registry.emplace_or_replace<GaussianSplattingRenderBindGroup>(
-				entity, splats.id(), sort.values.id(),
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = type::label<GaussianSplattingRenderBindGroup>(),
-					.layout = *pipelineCache.load(
-						GaussianSplattingRenderBindGroup::LAYOUT),
-					.entries = std::array{
-						graphics::entry::buffer(0, splatsBuffer),
-						graphics::entry::buffer(1, valuesBuffer),
-					},
-				}));
-		}
+		viewBindGroups.rasterize.build(device, pipelineCache,
+			GAUSSIAN_SPLATTING_VIEW_RASTERIZE_LAYOUT, {
+				{ 0, splats.buffer() },
+				{ 1, sort.values.buffer() },
+			});
 	}
 
 	for (auto [entity, gaussians] : registry.view<GaussiansBuffer>().each())
 	{
-		const auto* sphericalHarmonics =
-			registry.try_get<SphericalHarmonicsBuffer>(entity);
-		// An empty id means the cloud has no spherical harmonics.
-		const graphics::ResourceId sphericalHarmonicsId = sphericalHarmonics
-			? sphericalHarmonics->buffer.id()
-			: graphics::ResourceId{};
+		auto& cloudBindGroups =
+			registry.get_or_emplace<GaussianSplattingCloudBindGroups>(entity);
 
-		const auto* cloudBindGroup =
-			registry.try_get<GaussianCloudBindGroup>(entity);
-		if (cloudBindGroup &&
-			cloudBindGroup->gaussiansId == gaussians.buffer.id() &&
-			cloudBindGroup->sphericalHarmonicsId == sphericalHarmonicsId)
+		if (const auto* sphericalHarmonics =
+			registry.try_get<SphericalHarmonicsBuffer>(entity))
 		{
-			continue;
-		}
-
-		wgpu::BindGroup bindGroup;
-		if (sphericalHarmonics)
-		{
-			bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<GaussianCloudBindGroup>(),
-				.layout = *pipelineCache.load(
-					GaussianCloudBindGroup::SPHERICAL_HARMONICS_LAYOUT),
-				.entries = std::array{
-					graphics::entry::buffer(0, gaussians.buffer),
-					graphics::entry::buffer(1, sphericalHarmonics->buffer),
-				},
-			});
+			cloudBindGroups.project.build(device, pipelineCache,
+				GAUSSIAN_SPLATTING_CLOUD_PROJECT_SPHERICAL_HARMONICS_LAYOUT, {
+					{ 0, gaussians.buffer },
+					{ 1, sphericalHarmonics->buffer },
+				});
 		}
 		else
 		{
-			bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<GaussianCloudBindGroup>(),
-				.layout = *pipelineCache.load(GaussianCloudBindGroup::LAYOUT),
-				.entries = std::array{
-					graphics::entry::buffer(0, gaussians.buffer),
-				},
-			});
+			cloudBindGroups.project.build(device, pipelineCache,
+				GAUSSIAN_SPLATTING_CLOUD_PROJECT_LAYOUT, {
+					{ 0, gaussians.buffer },
+				});
 		}
-
-		registry.emplace_or_replace<GaussianCloudBindGroup>(entity,
-			gaussians.buffer.id(), sphericalHarmonicsId, std::move(bindGroup));
 	}
 }
 
 // nullptr means the Gaussian cloud genuinely has no spherical harmonics.
-// This distinction is important as GaussianCloudBindGroup has 2 layouts,
+// This distinction is important as the cloud bind group has 2 layouts,
 // one for when spherical harmonics genuinely are/aren't present.
-// With them, the buffer's (stored) degree sets each splat's stride, while
-// the evaluated degree is clamped by maxSphericalHarmonicsDegree.
 graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 	const SphericalHarmonicsBuffer* sphericalHarmonics,
 	const GaussianSplattingParameters& parameters)
@@ -414,12 +288,11 @@ graphics::ComputePipelineKeyDescriptor specialize_project_pipeline(
 	graphics::ComputePipelineKeyDescriptor descriptor{
 		.label = "gaussian_splatting_project",
 		.layout = {
-			GaussianSplattingViewBindGroup::LAYOUT,
-			ObjectBindGroup::LAYOUT,
+			GAUSSIAN_SPLATTING_VIEW_PROJECT_LAYOUT,
+			OBJECT_SINGLE_LAYOUT,
 			hasSphericalHarmonics
-				? GaussianCloudBindGroup::SPHERICAL_HARMONICS_LAYOUT
-				: GaussianCloudBindGroup::LAYOUT,
-			GaussianSplattingProjectBindGroup::LAYOUT,
+				? GAUSSIAN_SPLATTING_CLOUD_PROJECT_SPHERICAL_HARMONICS_LAYOUT
+				: GAUSSIAN_SPLATTING_CLOUD_PROJECT_LAYOUT,
 		},
 		.shader = graphics::ShaderModuleKey{
 			.uri = "engine://shaders/gaussian_splatting/project.wgsl",
@@ -468,7 +341,7 @@ graphics::ComputePipelineKeyDescriptor specialize_write_indirect_args_pipeline()
 {
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "gaussian_splatting_write_indirect_args",
-		.layout = { GaussianSplattingWriteIndirectArgsBindGroup::LAYOUT },
+		.layout = { GAUSSIAN_SPLATTING_VIEW_WRITE_INDIRECT_ARGS_LAYOUT },
 		.shader = graphics::ShaderModuleKey{
 			.uri =
 				"engine://shaders/gaussian_splatting/write_indirect_args.wgsl",
@@ -477,15 +350,15 @@ graphics::ComputePipelineKeyDescriptor specialize_write_indirect_args_pipeline()
 	};
 }
 
-graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
+graphics::RenderPipelineKeyDescriptor specialize_rasterize_pipeline(
 	const GaussianSplattingParameters& parameters)
 {
 	const graphics::ShaderModuleKey shaderModule{
-		.uri = "engine://shaders/gaussian_splatting/render.wgsl" };
+		.uri = "engine://shaders/gaussian_splatting/rasterize.wgsl" };
 
 	return graphics::RenderPipelineKeyDescriptor{
-		.label = "gaussian_splatting_render",
-		.layout = { GaussianSplattingRenderBindGroup::LAYOUT },
+		.label = "gaussian_splatting_rasterize",
+		.layout = { GAUSSIAN_SPLATTING_VIEW_RASTERIZE_LAYOUT },
 		.vertex = {
 			.shader = shaderModule,
 			.entryPoint = "vertex",
@@ -517,10 +390,6 @@ graphics::RenderPipelineKeyDescriptor specialize_render_pipeline(
 				},
 			},
 		},
-		// Drawn exactly far to near (the sort key is the full float depth) and
-		// every quad sits at its centre's depth, so writing depth changes
-		// nothing on screen: it ends up as the front-most splat's, for depth
-		// picking. Or equal, so splats at the same depth all draw.
 		.depthStencilState = wgpu::DepthStencilState{
 			.format = ViewDepthTarget::FORMAT,
 			.depthWriteEnabled = true,
@@ -533,42 +402,41 @@ void draw(entt::registry& registry)
 {
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
+	const auto& objectBindGroups = registry.ctx().get<ObjectBindGroups>();
 
-	for (auto [entity, parameters, viewBindGroup, projectBindGroup,
-		writeIndirectArgsBindGroup, renderBindGroup, splatCount, drawArgs, sort,
+	for (auto [entity, parameters, viewBindGroups, splatCount, drawArgs, sort,
 		visibleEntities, colorTargets, depthTarget] :
 		registry.view<GaussianSplattingParameters,
-			GaussianSplattingViewBindGroup, GaussianSplattingProjectBindGroup,
-			GaussianSplattingWriteIndirectArgsBindGroup,
-			GaussianSplattingRenderBindGroup,
-			graphics::ValueBuffer<SplatCountGpu>,
+			GaussianSplattingViewBindGroups,
+			graphics::UninitBuffer<SplatCountGpu>,
 			graphics::UninitBuffer<graphics::DrawIndirectArgsGpu>,
 			RadixSortResources, ViewVisibleEntities, ViewColorTargets,
 			ViewDepthTarget>().each())
 	{
+		encoder.clearBuffer(splatCount.buffer(), 0, sizeof(SplatCountGpu));
+
 		graphics::ComputePass projectPass =
 			encoder.beginComputePass({
 				.label = "gaussian_splatting_project",
 			});
 
-		projectPass.encoder.SetBindGroup(0, viewBindGroup);
+		projectPass.encoder.SetBindGroup(0, viewBindGroups.project);
 
 		for (const entt::entity visibleEntity :
 			visibleEntities[entt::type_hash<GaussianCloud>::value()])
 		{
 			const auto* gaussians =
 				registry.try_get<GaussiansBuffer>(visibleEntity);
-			const auto* cloudBindGroup =
-				registry.try_get<GaussianCloudBindGroup>(visibleEntity);
 			const auto* objectIndex =
 				registry.try_get<ObjectIndex>(visibleEntity);
-			if (!gaussians || !cloudBindGroup || !objectIndex)
+			const auto* cloudBindGroups =
+				registry.try_get<GaussianSplattingCloudBindGroups>(
+					visibleEntity);
+			if (!gaussians || !objectIndex || !cloudBindGroups)
 			{
 				continue;
 			}
 
-			// nullptr when the asset has no SH buffer (plain variant),
-			// mirroring the bind group so the pipeline layout matches.
 			const auto* sphericalHarmonics =
 				registry.try_get<SphericalHarmonicsBuffer>(visibleEntity);
 
@@ -576,11 +444,9 @@ void draw(entt::registry& registry)
 				specialize_project_pipeline(sphericalHarmonics, parameters)));
 
 			const std::uint32_t objectOffset = objectIndex->offset();
-
-			projectPass.encoder.SetBindGroup(1,
-				registry.ctx().get<ObjectBindGroup>(), 1, &objectOffset);
-			projectPass.encoder.SetBindGroup(2, *cloudBindGroup);
-			projectPass.encoder.SetBindGroup(3, projectBindGroup);
+			projectPass.encoder.SetBindGroup(1, objectBindGroups.single, 1,
+				&objectOffset);
+			projectPass.encoder.SetBindGroup(2, cloudBindGroups->project);
 
 			const std::uint32_t workgroups =
 				(gaussians->count + PROJECT_WORKGROUP_SIZE_X - 1) /
@@ -588,40 +454,38 @@ void draw(entt::registry& registry)
 			projectPass.encoder.DispatchWorkgroups(workgroups, 1, 1);
 		}
 
-		// Runs after every cloud's projection in this pass, so the splat
-		// count is final when it is turned into draw args.
+		// Write to indirect draw args to call
+		// rasterize's draw call indirectly.
 		projectPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_write_indirect_args_pipeline()));
-		projectPass.encoder.SetBindGroup(0, writeIndirectArgsBindGroup);
+		projectPass.encoder.SetBindGroup(0, viewBindGroups.writeIndirectArgs);
 		projectPass.encoder.DispatchWorkgroups(1, 1, 1);
 
 		projectPass.encoder.End();
 
-		// TODO: 16-bit depth keys in project.wgsl
-		// would turn this into 4 passes.
-		radix::copy_key_count(encoder, sort,
-			static_cast<wgpu::Buffer>(splatCount),
+		// TODO: think about indirectly dispatching sort as well.
+		// TODO: 16-bit keys in project.wgsl would turn this into 4 passes.
+		radix::copy_key_count(encoder, sort, splatCount.buffer(),
 			offsetof(SplatCountGpu, count));
+
 		radix::sort(encoder, pipelineCache, sort);
 
-		graphics::RenderPass renderPass =
+		graphics::RenderPass rasterizePass =
 			encoder.beginRenderPass({
-				.label = "gaussian_splatting_render",
+				.label = "gaussian_splatting_rasterize",
 				.colorAttachments = {
 					colorTargets.colorAttachment(),
 				},
 				.depthAttachment = depthTarget.depthAttachment(),
 			});
 
-		renderPass.encoder.SetPipeline(*pipelineCache.load(
-			specialize_render_pipeline(parameters)));
-		renderPass.encoder.SetBindGroup(0, renderBindGroup);
+		rasterizePass.encoder.SetPipeline(*pipelineCache.load(
+			specialize_rasterize_pipeline(parameters)));
+		rasterizePass.encoder.SetBindGroup(0, viewBindGroups.rasterize);
 
-		// Not instanced, because GPUs run millions of tiny instances poorly.
-		// The draw args hold 6 vertices per surviving splat and one instance.
-		renderPass.encoder.DrawIndirect(static_cast<wgpu::Buffer>(drawArgs), 0);
+		rasterizePass.encoder.DrawIndirect(drawArgs.buffer(), 0);
 
-		renderPass.encoder.End();
+		rasterizePass.encoder.End();
 	}
 }
 
@@ -641,7 +505,7 @@ void GaussianSplattingPlugin::build(Engine& engine)
 	shader_source::load(mainRegistry,
 		"engine://shaders/gaussian_splatting/write_indirect_args.wgsl");
 	shader_source::load(mainRegistry,
-		"engine://shaders/gaussian_splatting/render.wgsl");
+		"engine://shaders/gaussian_splatting/rasterize.wgsl");
 
 	OP_ADD_SYSTEM(Render, Extract, extract::clear<GaussianSplattingParameters>);
 	OP_ADD_SYSTEM(Render, Extract,

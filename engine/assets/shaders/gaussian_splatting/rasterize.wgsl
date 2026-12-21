@@ -62,6 +62,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4f {
         discard;
     }
 
+    // TODO: think about doing front-to-back (probably faster
+    // due to early exit)?
     // Premultiplied output, the pass blends back-to-front with
     // src = One and dst = OneMinusSrcAlpha.
     return vec4f(in.color.rgb * alpha, alpha);

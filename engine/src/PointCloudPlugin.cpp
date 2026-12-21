@@ -27,11 +27,13 @@ void upload_points(entt::registry& registry)
 			continue;
 		}
 
-		wgpu::Buffer buffer = device.createBuffer(wgpu::BufferDescriptor{
-			.label = "points",
-			.usage = wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst,
-			.size = points.data.size() * sizeof(PointGpu),
-		});
+		graphics::Resource<wgpu::Buffer> buffer =
+			device.createBuffer(wgpu::BufferDescriptor{
+				.label = "points",
+				.usage = wgpu::BufferUsage::Storage |
+					wgpu::BufferUsage::CopyDst,
+				.size = points.data.size() * sizeof(PointGpu),
+			});
 
 		device.writeBuffer(buffer, 0,
 			std::as_bytes(std::span{ points.data }));

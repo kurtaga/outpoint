@@ -50,7 +50,7 @@ public:
 		OP_CHECK(maxSize_ > 0);
 	}
 
-	explicit operator wgpu::Buffer() const { return buffer_; }
+	[[nodiscard]] const wgpu::Buffer& buffer() const { return buffer_; }
 
 	[[nodiscard]] std::uint32_t capacity() const { return capacity_; }
 

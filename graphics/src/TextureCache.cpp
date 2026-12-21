@@ -57,7 +57,7 @@ CachedTexture TextureCache::acquire(TextureKey key)
 
 	const CachedTexture cachedTexture{
 		.texture = texture,
-		.view = texture->CreateView()
+		.view = Resource<wgpu::TextureView>{ texture->CreateView() },
 	};
 
 	entries.push_back(Entry{

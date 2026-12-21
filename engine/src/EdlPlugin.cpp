@@ -1,8 +1,5 @@
 #include "engine/EdlPlugin.hpp"
 
-#include <array>
-#include <optional>
-
 #include <entt/entt.hpp>
 #include <webgpu/webgpu_cpp.h>
 
@@ -12,7 +9,7 @@
 #include "engine/ExtractPlugin.hpp"
 #include "engine/ViewPlugin.hpp"
 #include "engine/CameraPlugin.hpp"
-#include "engine/ViewPlugin.hpp"
+#include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/ValueBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
@@ -31,27 +28,21 @@ struct EdlParametersGpu
 };
 static_assert(sizeof(EdlParametersGpu) % 16 == 0);
 
-struct EdlViewBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = "edl",
-		.entries = {
-			ViewBindGroupEntry::LAYOUT,
-			wgpu::BindGroupLayoutEntry{
-				.binding = 1,
-				.visibility = wgpu::ShaderStage::Fragment,
-				.buffer = wgpu::BufferBindingLayout{
-					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(EdlParametersGpu),
-				},
-			},
-			graphics::layout_entry::texture(2, wgpu::ShaderStage::Fragment,
-				wgpu::TextureSampleType::Depth),
-		},
-	};
+const graphics::BindGroupLayoutDescriptor EDL_VIEW_EDL_LAYOUT = {
+	.label = "edl_view_edl",
+	.entries = {
+		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Fragment,
+			sizeof(ViewGpu)),
+		graphics::layout_entry::uniform(1, wgpu::ShaderStage::Fragment,
+			sizeof(EdlParametersGpu)),
+		graphics::layout_entry::texture(2, wgpu::ShaderStage::Fragment,
+			wgpu::TextureSampleType::Depth),
+	},
+};
 
-	graphics::ResourceId cachedTextureId;
-	wgpu::BindGroup bindGroup;
+struct EdlViewBindGroups
+{
+	graphics::BindGroup edl;
 };
 
 void prepare_buffers(entt::registry& registry)
@@ -80,37 +71,18 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, parametersBuffer, viewEntry, depth] :
-		registry.view<graphics::ValueBuffer<EdlParametersGpu>,
-			ViewBindGroupEntry, ViewDepthTarget>().each())
+	for (auto [entity, view, parameters, depth] :
+		registry.view<graphics::ValueBuffer<ViewGpu>,
+			graphics::ValueBuffer<EdlParametersGpu>,
+			ViewDepthTarget>().each())
 	{
-		auto* existing = registry.try_get<EdlViewBindGroup>(entity);
-		if (existing &&
-			existing->cachedTextureId == depth.cachedTexture.id())
-		{
-			// Depth texture exists and is unchanged, thus reuse bind group.
-			continue;
-		}
-
-		registry.emplace_or_replace<EdlViewBindGroup>(entity,
-			depth.cachedTexture.id(),
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<EdlViewBindGroup>(),
-				.layout = *pipelineCache.load(EdlViewBindGroup::LAYOUT),
-				.entries = std::array{
-					static_cast<wgpu::BindGroupEntry>(viewEntry),
-					wgpu::BindGroupEntry{
-						.binding = 1,
-						.buffer = static_cast<wgpu::Buffer>(parametersBuffer),
-						.offset = 0,
-						.size = sizeof(EdlParametersGpu),
-					},
-					wgpu::BindGroupEntry{
-						.binding = 2,
-						.textureView = depth.cachedTexture.view,
-					},
-				},
-			}));
+		auto& viewBindGroups =
+			registry.get_or_emplace<EdlViewBindGroups>(entity);
+		viewBindGroups.edl.build(device, pipelineCache, EDL_VIEW_EDL_LAYOUT, {
+			{ 0, view.buffer() },
+			{ 1, parameters.buffer() },
+			{ 2, depth.cachedTexture.view },
+		});
 	}
 }
 
@@ -122,7 +94,7 @@ graphics::RenderPipelineKeyDescriptor specialize_edl_pipeline(
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "edl",
-		.layout = { EdlViewBindGroup::LAYOUT },
+		.layout = { EDL_VIEW_EDL_LAYOUT },
 		.vertex = {
 			.shader = shader,
 			.entryPoint = "vertex",
@@ -156,9 +128,9 @@ void draw(entt::registry& registry)
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, parameters, colorTargets, edlViewBindGroup] :
+	for (auto [entity, parameters, colorTargets, viewBindGroups] :
 		registry.view<EdlParameters, ViewColorTargets,
-			EdlViewBindGroup>().each())
+			EdlViewBindGroups>().each())
 	{
 		graphics::RenderPass pass = encoder.beginRenderPass({
 			.label = "edl",
@@ -177,7 +149,7 @@ void draw(entt::registry& registry)
 
 		pass.encoder.SetPipeline(pipeline);
 
-		pass.encoder.SetBindGroup(0, edlViewBindGroup.bindGroup);
+		pass.encoder.SetBindGroup(0, viewBindGroups.edl);
 
 		pass.encoder.Draw(3);
 

@@ -49,7 +49,7 @@ public:
 	[[nodiscard]] Resource<wgpu::Texture> createTexture(
 		const wgpu::TextureDescriptor& descriptor) const;
 
-	[[nodiscard]] wgpu::Sampler createSampler(
+	[[nodiscard]] Resource<wgpu::Sampler> createSampler(
 		const wgpu::SamplerDescriptor& descriptor) const;
 
 	[[nodiscard]] wgpu::ShaderModule createShaderModule(

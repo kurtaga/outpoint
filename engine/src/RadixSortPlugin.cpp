@@ -18,7 +18,7 @@ constexpr std::uint32_t WORKGROUP_SIZE_X = 256u;
 constexpr std::uint32_t KEYS_PER_INVOCATION = 8u;
 
 // Derived (calculated).
-constexpr std::uint32_t BUCKETS_PER_HISTOGRAM = 1u << BITS_PER_PASS; // power of 2
+constexpr std::uint32_t BUCKETS_PER_HISTOGRAM = 1u << BITS_PER_PASS;
 constexpr std::uint32_t KEYS_PER_WORKGROUP =
 	WORKGROUP_SIZE_X * KEYS_PER_INVOCATION;
 
@@ -38,6 +38,20 @@ constexpr std::uint32_t histograms_length(std::uint32_t keyCount)
 	return key_workgroup_count(keyCount) * BUCKETS_PER_HISTOGRAM;
 }
 
+const graphics::BindGroupLayoutDescriptor RADIX_SORT_PING_PONG_LAYOUT = {
+	.label = "radix_sort_ping_pong",
+	.entries = {
+		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Compute),
+		graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute,
+			/*isReadOnly=*/true),
+		graphics::layout_entry::storage(2, wgpu::ShaderStage::Compute,
+			/*isReadOnly=*/true),
+		graphics::layout_entry::storage(3, wgpu::ShaderStage::Compute),
+		graphics::layout_entry::storage(4, wgpu::ShaderStage::Compute),
+		graphics::layout_entry::storage(5, wgpu::ShaderStage::Compute),
+	},
+};
+
 void load_shader_sources(entt::registry& registry)
 {
 	shader_source::load(registry,
@@ -54,7 +68,7 @@ graphics::ComputePipelineKeyDescriptor specialize_build_histograms_pipeline(
 
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "radix_sort_build_histograms",
-		.layout = { RadixSortBindGroup::LAYOUT },
+		.layout = { RADIX_SORT_PING_PONG_LAYOUT },
 		.shader = shader,
 		.entryPoint = "buildHistograms",
 		.constants = {
@@ -86,7 +100,7 @@ graphics::ComputePipelineKeyDescriptor specialize_scatter_pairs_pipeline(
 
 	return graphics::ComputePipelineKeyDescriptor{
 		.label = "radix_sort_scatter_pairs",
-		.layout = { RadixSortBindGroup::LAYOUT },
+		.layout = { RADIX_SORT_PING_PONG_LAYOUT },
 		.shader = shader,
 		.entryPoint = "scatterPairs",
 		.constants = {
@@ -141,39 +155,35 @@ bool prepare(graphics::Device& device,
 	resources.parameters.flush(device); // creates the buffer
 
 	// Ping-pong bind groups for passes.
-	auto createBindGroup = [&](const wgpu::Buffer& srcKeys,
-		const wgpu::Buffer& srcValues, const wgpu::Buffer& dstKeys,
-		const wgpu::Buffer& dstValues)
+	auto buildBindGroup = [&](graphics::BindGroup& bindGroup,
+		const graphics::Resource<wgpu::Buffer>& srcKeys,
+		const graphics::Resource<wgpu::Buffer>& srcValues,
+		const graphics::Resource<wgpu::Buffer>& dstKeys,
+		const graphics::Resource<wgpu::Buffer>& dstValues)
 	{
-		return device.createBindGroup(graphics::BindGroupDescriptor{
-			.label = type::label<RadixSortBindGroup>(),
-			.layout = *pipelineCache.load(RadixSortBindGroup::LAYOUT),
-			.entries = std::array{
-				graphics::entry::buffer(0,
-					static_cast<wgpu::Buffer>(resources.parameters)),
-				graphics::entry::buffer(1, srcKeys),
-				graphics::entry::buffer(2, srcValues),
-				graphics::entry::buffer(3, dstKeys),
-				graphics::entry::buffer(4, dstValues),
-				graphics::entry::buffer(5,
-					static_cast<wgpu::Buffer>(resources.histograms.items)),
-			},
+		bindGroup.build(device, pipelineCache, RADIX_SORT_PING_PONG_LAYOUT, {
+			{ 0, resources.parameters.buffer() },
+			{ 1, srcKeys },
+			{ 2, srcValues },
+			{ 3, dstKeys },
+			{ 4, dstValues },
+			{ 5, resources.histograms.items.buffer() },
 		});
 	};
 
-	const auto keys = static_cast<wgpu::Buffer>(resources.keys);
-	const auto values = static_cast<wgpu::Buffer>(resources.values);
-	const auto scratchKeys = static_cast<wgpu::Buffer>(resources.scratchKeys);
-	const auto scratchValues =
-		static_cast<wgpu::Buffer>(resources.scratchValues);
+	const graphics::Resource<wgpu::Buffer>& keys =
+		resources.keys.buffer();
+	const graphics::Resource<wgpu::Buffer>& values =
+		resources.values.buffer();
+	const graphics::Resource<wgpu::Buffer>& scratchKeys =
+		resources.scratchKeys.buffer();
+	const graphics::Resource<wgpu::Buffer>& scratchValues =
+		resources.scratchValues.buffer();
 
-
-	resources.bindGroup = RadixSortBindGroup{
-		.pingPong = {
-			createBindGroup(keys, values, scratchKeys, scratchValues),
-			createBindGroup(scratchKeys, scratchValues, keys, values),
-		}
-	};
+	buildBindGroup(resources.pingPongBindGroups[0], keys, values,
+		scratchKeys, scratchValues);
+	buildBindGroup(resources.pingPongBindGroups[1], scratchKeys,
+		scratchValues, keys, values);
 
 	return true;
 }
@@ -192,8 +202,7 @@ void copy_key_count(graphics::CommandEncoder& encoder,
 	const RadixSortResources& resources,
 	const wgpu::Buffer& source, std::uint64_t sourceOffset)
 {
-	encoder.copyBuffer(source, sourceOffset,
-		static_cast<wgpu::Buffer>(resources.parameters),
+	encoder.copyBuffer(source, sourceOffset, resources.parameters.buffer(),
 		offsetof(RadixSortParametersGpu, keyCount), sizeof(std::uint32_t));
 }
 
@@ -220,7 +229,7 @@ void sort(graphics::CommandEncoder& encoder,
 		pass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_build_histograms_pipeline(passIndex)));
 		pass.encoder.SetBindGroup(0,
-			resources.bindGroup.pingPong[passIndex % 2]);
+			resources.pingPongBindGroups[passIndex % 2]);
 
 		pass.encoder.DispatchWorkgroups(keyWorkgroupCount);
 
@@ -231,7 +240,7 @@ void sort(graphics::CommandEncoder& encoder,
 		pass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_scatter_pairs_pipeline(passIndex)));
 		pass.encoder.SetBindGroup(0,
-			resources.bindGroup.pingPong[passIndex % 2]);
+			resources.pingPongBindGroups[passIndex % 2]);
 
 		pass.encoder.DispatchWorkgroups(keyWorkgroupCount);
 	}

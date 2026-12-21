@@ -4,9 +4,9 @@
 
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> parameters: SurfaceSplattingParameters;
+@group(0) @binding(2) var depthTexture: texture_depth_2d;
 @group(1) @binding(0) var<storage, read> object: Object;
 @group(2) @binding(0) var<storage, read> points: array<Point>;
-@group(3) @binding(0) var depthTexture: texture_depth_2d;
 
 struct VertexOutput {
     @builtin(position) @invariant position: vec4f,

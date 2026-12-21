@@ -26,15 +26,15 @@ override SPLAT_DILATION: f32;
 
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var<uniform> parameters: GaussianSplattingParameters;
+@group(0) @binding(2) var<storage, read_write> splats: array<Splat>;
+@group(0) @binding(3) var<storage, read_write> splatCount: atomic<u32>;
+@group(0) @binding(4) var<storage, read_write> viewDepthKeys: array<u32>;
 @group(1) @binding(0) var<storage> object: Object;
 @group(2) @binding(0) var<storage, read> gaussians: array<Gaussian>;
 #if defined HAS_SPHERICAL_HARMONICS
 @group(2) @binding(1) var<storage, read>
 packedSphericalHarmonicsCoefficients: array<vec2u>;
 #endif
-@group(3) @binding(0) var<storage, read_write> splats: array<Splat>;
-@group(3) @binding(1) var<storage, read_write> splatCount: atomic<u32>;
-@group(3) @binding(2) var<storage, read_write> viewDepthKeys: array<u32>;
 
 fn rotation_matrix(quaternion: vec4f) -> mat3x3f {
     let x: f32 = quaternion.x;

@@ -173,7 +173,7 @@ void resolve_viewer_textures(entt::registry& renderRegistry)
 				if (colorTargets != nullptr)
 				{
 					cmd.TexRef = ImTextureRef(reinterpret_cast<void*>(
-						colorTargets->current().view.Get()));
+						colorTargets->current().view->Get()));
 				}
 				else
 				{

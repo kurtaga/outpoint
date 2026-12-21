@@ -7,6 +7,8 @@
 #include <glm/glm.hpp>
 #include <webgpu/webgpu_cpp.h>
 
+#include "graphics/Resource.hpp"
+
 namespace engine
 {
 
@@ -29,7 +31,7 @@ struct Points
 
 struct PointsBuffer
 {
-	wgpu::Buffer buffer;
+	graphics::Resource<wgpu::Buffer> buffer;
 	std::uint32_t count = 0;
 };
 

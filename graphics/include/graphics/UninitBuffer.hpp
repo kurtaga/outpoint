@@ -53,9 +53,10 @@ public:
 		return *this;
 	}
 
-	explicit operator wgpu::Buffer() const { return buffer_; }
-
-	[[nodiscard]] ResourceId id() const { return buffer_.id(); }
+	[[nodiscard]] const Resource<wgpu::Buffer>& buffer() const
+	{
+		return buffer_;
+	}
 
 	bool reserve(Device& device, std::uint32_t count)
 	{

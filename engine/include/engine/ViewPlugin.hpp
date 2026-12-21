@@ -8,7 +8,6 @@
 #include "math/Color.hpp"
 #include "math/Rectangle.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/Descriptors.hpp"
 #include "graphics/TextureCache.hpp"
 #include "engine/Type.hpp"
 #include "engine/HighLowVec3Gpu.hpp"
@@ -62,32 +61,6 @@ struct alignas(16) ViewGpu
 };
 static_assert(sizeof(ViewGpu) % 16 == 0);
 
-struct ViewBindGroupEntry
-{
-	static constexpr wgpu::BindGroupLayoutEntry LAYOUT =
-		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Vertex |
-			wgpu::ShaderStage::Fragment | wgpu::ShaderStage::Compute,
-			sizeof(ViewGpu));
-
-	wgpu::BindGroupEntry bindGroupEntry;
-
-	operator wgpu::BindGroupEntry() const { return bindGroupEntry; }
-};
-
-// TODO: possibly leave this as default view bind group.
-// struct ViewBindGroup {
-//		static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-// 			.label = "view",
-// 			.entries = {
-// 				ViewBindGroupEntry::LAYOUT
-// 			},
-//		}
-// };
-//
-// 	wgpu::BindGroup bindGroup;
-// 	operator wgpu::BindGroup() const { return bindGroup; }
-// };
-
 struct ViewDepthTarget
 {
 	static constexpr wgpu::TextureFormat FORMAT =
@@ -117,8 +90,8 @@ struct ViewDepthTarget
 
 struct PingPong
 {
-	wgpu::TextureView& source;
-	wgpu::TextureView& destination;
+	const graphics::Resource<wgpu::TextureView>& source;
+	const graphics::Resource<wgpu::TextureView>& destination;
 };
 
 struct ViewColorTargets
@@ -156,7 +129,8 @@ struct ViewColorTargets
 
 	PingPong pingPong()
 	{
-		wgpu::TextureView& source = cachedTextures[currentIndex].view;
+		const graphics::Resource<wgpu::TextureView>& source =
+			cachedTextures[currentIndex].view;
 
 		currentIndex ^= 1;
 

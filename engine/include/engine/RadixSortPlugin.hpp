@@ -6,7 +6,7 @@
 #include <webgpu/webgpu_cpp.h>
 
 #include "engine/ScanPlugin.hpp"
-#include "engine/Type.hpp"
+#include "graphics/BindGroup.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/CommandEncoder.hpp"
 #include "graphics/UninitBuffer.hpp"
@@ -22,26 +22,6 @@ struct RadixSortParametersGpu
 	// Configurable key count prevents always sorting the whole keys buffer
 	// (key count is lower than buffer's capacity).
 	std::uint32_t keyCount = 0;
-};
-
-struct RadixSortBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<RadixSortBindGroup>(),
-		.entries = {
-			graphics::layout_entry::uniform(0, wgpu::ShaderStage::Compute),
-			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute,
-				 /*isReadOnly=*/true),
-			graphics::layout_entry::storage(2, wgpu::ShaderStage::Compute,
-				 /*isReadOnly=*/true),
-			graphics::layout_entry::storage(3, wgpu::ShaderStage::Compute),
-			graphics::layout_entry::storage(4, wgpu::ShaderStage::Compute),
-			graphics::layout_entry::storage(5, wgpu::ShaderStage::Compute),
-		},
-	};
-
-	// 2 bind groups, for ping-ponging between passes.
-	std::array<wgpu::BindGroup, 2> pingPong;
 };
 
 struct RadixSortResources
@@ -84,7 +64,8 @@ struct RadixSortResources
 	graphics::ValueBuffer<RadixSortParametersGpu> parameters{
 		graphics::ValueBufferDescriptor{ .label = "radix_sort_parameters" } };
 
-	RadixSortBindGroup bindGroup;
+	// 2 bind groups, for ping-ponging between passes.
+	std::array<graphics::BindGroup, 2> pingPongBindGroups;
 };
 
 namespace radix

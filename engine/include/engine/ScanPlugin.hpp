@@ -5,7 +5,7 @@
 
 #include <webgpu/webgpu_cpp.h>
 
-#include "engine/Type.hpp"
+#include "graphics/BindGroup.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/CommandEncoder.hpp"
 #include "graphics/UninitBuffer.hpp"
@@ -14,19 +14,6 @@ namespace engine
 {
 
 class Engine;
-
-struct ScanBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<ScanBindGroup>(),
-		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Compute),
-			graphics::layout_entry::storage(1, wgpu::ShaderStage::Compute),
-		},
-	};
-
-	std::array<wgpu::BindGroup, 2> levels;
-};
 
 struct ScanResources
 {
@@ -41,7 +28,7 @@ struct ScanResources
 	graphics::UninitBuffer<std::uint32_t> aggregate{
 		graphics::UninitBufferDescriptor{ .label = "scan_aggregate" } };
 
-	ScanBindGroup bindGroup;
+	std::array<graphics::BindGroup, 2> levelBindGroups;
 };
 
 namespace scan

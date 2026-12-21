@@ -1,8 +1,8 @@
 #include "engine/SurfaceSplattingPlugin.hpp"
 
-#include <array>
 #include <cstdint>
 
+#include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/ValueBuffer.hpp"
@@ -31,29 +31,6 @@ struct SurfaceSplattingParametersGpu
 };
 static_assert(sizeof(SurfaceSplattingParametersGpu) % 16 == 0);
 
-struct SurfaceSplattingViewBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<SurfaceSplattingViewBindGroup>(),
-		.entries = {
-			ViewBindGroupEntry::LAYOUT,
-			wgpu::BindGroupLayoutEntry{
-				.binding = 1,
-				.visibility =
-					wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
-				.buffer = wgpu::BufferBindingLayout{
-					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(SurfaceSplattingParametersGpu),
-				},
-			},
-		},
-	};
-
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
-};
-
 struct AttributeTarget
 {
 	static constexpr wgpu::TextureFormat FORMAT =
@@ -62,48 +39,48 @@ struct AttributeTarget
 	graphics::CachedTexture cachedTexture;
 };
 
-struct AttributeBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<AttributeBindGroup>(),
-		.entries = {
-			wgpu::BindGroupLayoutEntry{
-				.binding = 0,
-				.visibility = wgpu::ShaderStage::Fragment,
-				.texture = wgpu::TextureBindingLayout{
-					.sampleType = wgpu::TextureSampleType::Depth,
-					.viewDimension = wgpu::TextureViewDimension::e2D,
-				},
-			},
-		},
-	};
-
-	graphics::ResourceId cachedTextureId;
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
+const graphics::BindGroupLayoutDescriptor
+SURFACE_SPLATTING_VIEW_DEPTH_LAYOUT = {
+	.label = "surface_splatting_view_depth",
+	.entries = {
+		graphics::layout_entry::uniform(0,
+			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
+			sizeof(ViewGpu)),
+		graphics::layout_entry::uniform(1,
+			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
+			sizeof(SurfaceSplattingParametersGpu)),
+	},
 };
 
-struct NormalizationBindGroup
+const graphics::BindGroupLayoutDescriptor
+SURFACE_SPLATTING_VIEW_ATTRIBUTE_LAYOUT = {
+	.label = "surface_splatting_view_attribute",
+	.entries = {
+		graphics::layout_entry::uniform(0,
+			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
+			sizeof(ViewGpu)),
+		graphics::layout_entry::uniform(1,
+			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment,
+			sizeof(SurfaceSplattingParametersGpu)),
+		graphics::layout_entry::texture(2, wgpu::ShaderStage::Fragment,
+			wgpu::TextureSampleType::Depth),
+	},
+};
+
+const graphics::BindGroupLayoutDescriptor
+SURFACE_SPLATTING_VIEW_NORMALIZATION_LAYOUT = {
+	.label = "surface_splatting_view_normalization",
+	.entries = {
+		graphics::layout_entry::texture(0, wgpu::ShaderStage::Fragment,
+			wgpu::TextureSampleType::Float),
+	},
+};
+
+struct SurfaceSplattingViewBindGroups
 {
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<NormalizationBindGroup>(),
-		.entries = {
-			wgpu::BindGroupLayoutEntry{
-				.binding = 0,
-				.visibility = wgpu::ShaderStage::Fragment,
-				.texture = wgpu::TextureBindingLayout{
-					.sampleType = wgpu::TextureSampleType::Float,
-					.viewDimension = wgpu::TextureViewDimension::e2D,
-				},
-			},
-		},
-	};
-
-	graphics::ResourceId cachedTextureId;
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
+	graphics::BindGroup depth;
+	graphics::BindGroup attribute;
+	graphics::BindGroup normalization;
 };
 
 void prepare_buffers_and_textures(entt::registry& registry)
@@ -147,74 +124,28 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, viewEntry, parametersBuffer] :
-		registry.view<ViewBindGroupEntry,
-			graphics::ValueBuffer<SurfaceSplattingParametersGpu>>().each())
+	for (auto [entity, view, parameters, depth, attribute] :
+		registry.view<graphics::ValueBuffer<ViewGpu>,
+			graphics::ValueBuffer<SurfaceSplattingParametersGpu>,
+			ViewDepthTarget, AttributeTarget>().each())
 	{
-		if (registry.all_of<SurfaceSplattingViewBindGroup>(entity))
-		{
-			continue;
-		}
-
-		registry.emplace<SurfaceSplattingViewBindGroup>(entity,
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<SurfaceSplattingViewBindGroup>(),
-				.layout = *pipelineCache.load(
-					SurfaceSplattingViewBindGroup::LAYOUT),
-				.entries = std::array{
-					static_cast<wgpu::BindGroupEntry>(viewEntry),
-					wgpu::BindGroupEntry{
-						.binding = 1,
-						.buffer = static_cast<wgpu::Buffer>(parametersBuffer),
-						.offset = 0,
-						.size = sizeof(SurfaceSplattingParametersGpu),
-					},
-				},
-			}));
-	}
-
-	for (auto [entity, depth, attribute] :
-		registry.view<ViewDepthTarget, AttributeTarget>().each())
-	{
-		const auto* attributeBindGroup =
-			registry.try_get<AttributeBindGroup>(entity);
-		if (!attributeBindGroup ||
-			attributeBindGroup->cachedTextureId !=
-				depth.cachedTexture.id())
-		{
-			registry.emplace_or_replace<AttributeBindGroup>(entity,
-				depth.cachedTexture.id(),
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = "surface_splatting_attribute",
-					.layout = *pipelineCache.load(AttributeBindGroup::LAYOUT),
-					.entries = std::array{
-						wgpu::BindGroupEntry{
-							.binding = 0,
-							.textureView = depth.cachedTexture.view,
-						},
-					},
-				}));
-		}
-
-		const auto* normalizationBindGroup =
-			registry.try_get<NormalizationBindGroup>(entity);
-		if (!normalizationBindGroup ||
-			normalizationBindGroup->cachedTextureId !=
-				attribute.cachedTexture.id())
-		{
-			registry.emplace_or_replace<NormalizationBindGroup>(entity,
-				attribute.cachedTexture.id(),
-				device.createBindGroup(graphics::BindGroupDescriptor{
-					.label = "surface_splatting_normalization",
-					.layout = *pipelineCache.load(NormalizationBindGroup::LAYOUT),
-					.entries = std::array{
-						wgpu::BindGroupEntry{
-							.binding = 0,
-							.textureView = attribute.cachedTexture.view,
-						},
-					},
-				}));
-		}
+		auto& viewBindGroups =
+			registry.get_or_emplace<SurfaceSplattingViewBindGroups>(entity);
+		viewBindGroups.depth.build(device, pipelineCache,
+			SURFACE_SPLATTING_VIEW_DEPTH_LAYOUT, {
+				{ 0, view.buffer() },
+				{ 1, parameters.buffer() },
+			});
+		viewBindGroups.attribute.build(device, pipelineCache,
+			SURFACE_SPLATTING_VIEW_ATTRIBUTE_LAYOUT, {
+				{ 0, view.buffer() },
+				{ 1, parameters.buffer() },
+				{ 2, depth.cachedTexture.view },
+			});
+		viewBindGroups.normalization.build(device, pipelineCache,
+			SURFACE_SPLATTING_VIEW_NORMALIZATION_LAYOUT, {
+				{ 0, attribute.cachedTexture.view },
+			});
 	}
 }
 
@@ -226,9 +157,9 @@ graphics::RenderPipelineKeyDescriptor specialize_depth_pipeline()
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "surface_splatting_depth",
 		.layout = {
-			SurfaceSplattingViewBindGroup::LAYOUT,
-			ObjectBindGroup::LAYOUT,
-			PointsBindGroup::LAYOUT,
+			SURFACE_SPLATTING_VIEW_DEPTH_LAYOUT,
+			OBJECT_SINGLE_LAYOUT,
+			POINT_SPLATTING_CLOUD_COMMON_LAYOUT,
 		},
 		.vertex = {
 			.shader = shader,
@@ -254,10 +185,9 @@ graphics::RenderPipelineKeyDescriptor specialize_attribute_pipeline()
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "surface_splatting_attribute",
 		.layout = {
-			SurfaceSplattingViewBindGroup::LAYOUT,
-			ObjectBindGroup::LAYOUT,
-			PointsBindGroup::LAYOUT,
-			AttributeBindGroup::LAYOUT,
+			SURFACE_SPLATTING_VIEW_ATTRIBUTE_LAYOUT,
+			OBJECT_SINGLE_LAYOUT,
+			POINT_SPLATTING_CLOUD_COMMON_LAYOUT,
 		},
 		.vertex = {
 			.shader = shader,
@@ -294,7 +224,7 @@ graphics::RenderPipelineKeyDescriptor specialize_normalization_pipeline()
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "surface_splatting_normalization",
-		.layout = { NormalizationBindGroup::LAYOUT },
+		.layout = { SURFACE_SPLATTING_VIEW_NORMALIZATION_LAYOUT },
 		.vertex = {
 			.shader = shader,
 			.entryPoint = "vertex",
@@ -314,13 +244,11 @@ void draw(entt::registry& registry)
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, parameters, viewBindGroup, colorTargets, depthTarget,
-		attribute, attributeBindGroup, normalizationBindGroup,
-		visibleEntities] :
-		registry.view<SurfaceSplattingParameters, SurfaceSplattingViewBindGroup,
-			ViewColorTargets, ViewDepthTarget, AttributeTarget,
-			AttributeBindGroup, NormalizationBindGroup,
-			ViewVisibleEntities>().each())
+	for (auto [entity, parameters, viewBindGroups, colorTargets, depthTarget,
+		attribute, visibleEntities] :
+		registry.view<SurfaceSplattingParameters,
+			SurfaceSplattingViewBindGroups, ViewColorTargets, ViewDepthTarget,
+			AttributeTarget, ViewVisibleEntities>().each())
 	{
 		// Depth pass.
 		graphics::RenderPass depthPass = encoder.beginRenderPass({
@@ -330,7 +258,7 @@ void draw(entt::registry& registry)
 
 		depthPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_depth_pipeline()));
-		depthPass.encoder.SetBindGroup(0, viewBindGroup);
+		depthPass.encoder.SetBindGroup(0, viewBindGroups.depth);
 
 		draw_points(registry, depthPass.encoder, visibleEntities);
 
@@ -352,8 +280,7 @@ void draw(entt::registry& registry)
 
 		attributePass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_attribute_pipeline()));
-		attributePass.encoder.SetBindGroup(0, viewBindGroup);
-		attributePass.encoder.SetBindGroup(3, attributeBindGroup);
+		attributePass.encoder.SetBindGroup(0, viewBindGroups.attribute);
 
 		draw_points(registry, attributePass.encoder, visibleEntities);
 
@@ -370,7 +297,7 @@ void draw(entt::registry& registry)
 
 		normalizationPass.encoder.SetPipeline(*pipelineCache.load(
 			specialize_normalization_pipeline()));
-		normalizationPass.encoder.SetBindGroup(0, normalizationBindGroup);
+		normalizationPass.encoder.SetBindGroup(0, viewBindGroups.normalization);
 
 		normalizationPass.encoder.Draw(3);
 

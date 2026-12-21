@@ -1,11 +1,10 @@
 #include "engine/ObjectPlugin.hpp"
 
-#include <array>
 #include <vector>
 
 #include "graphics/Device.hpp"
-#include "graphics/VectorBuffer.hpp"
 #include "graphics/PipelineCache.hpp"
+#include "graphics/VectorBuffer.hpp"
 #include "engine/Engine.hpp"
 #include "engine/MainPlugin.hpp"
 #include "engine/RenderPlugin.hpp"
@@ -109,49 +108,14 @@ void prepare_object_bind_groups(entt::registry& registry)
 		return;
 	}
 
-	const wgpu::Buffer buffer = static_cast<wgpu::Buffer>(arrayBuffer);
-
-	auto* existing = registry.ctx().find<ObjectBindGroup>();
-	if (existing &&
-		existing->currentBuffer.Get() == buffer.Get())
-	{
-		return; // buffer unchanged, reuse bind groups
-	}
-
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	registry.ctx().insert_or_assign<ObjectBindGroup>(ObjectBindGroup{
-		.currentBuffer = buffer,
-		.bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
-			.label = type::label<ObjectBindGroup>(),
-			.layout = *pipelineCache.load(ObjectBindGroup::LAYOUT),
-			.entries = std::array{
-				wgpu::BindGroupEntry{
-					.binding = 0,
-					.buffer = buffer,
-					.offset = 0,
-					.size = sizeof(ObjectGpu)
-				}
-			},
-		})});
-
-	// registry.ctx().insert_or_assign<ObjectsBindGroup>(
-	// 	ObjectsBindGroup{
-	// 		.bindGroup = device.createBindGroup(graphics::BindGroupDescriptor{
-	// 			.label = type::label<ObjectsBindGroup>(),
-	// 			.layout = *pipelineCache.load(ObjectsBindGroup::LAYOUT),
-	// 			.entries = std::array{
-	// 				wgpu::BindGroupEntry{
-	// 					.binding = 0,
-	// 					.buffer = buffer,
-	// 					.offset = 0,
-	// 					.size = buffer.GetSize()
-	// 				}
-	// 			},
-	// 		})
-	// 	});
-
+	auto& objectBindGroups = registry.ctx().get<ObjectBindGroups>();
+	objectBindGroups.single.build(device, pipelineCache,
+		OBJECT_SINGLE_LAYOUT, {
+			{ 0, arrayBuffer.buffer(), 0, sizeof(ObjectGpu) },
+		});
 }
 
 } // anonymous namespace
@@ -172,6 +136,7 @@ void ObjectPlugin::build(Engine& engine)
 	registry.ctx().emplace<graphics::VectorBuffer<ObjectGpu>>(
 		graphics::VectorBufferDescriptor{ .label = "object" });
 	registry.ctx().emplace<ObjectFreeIndices>();
+	registry.ctx().emplace<ObjectBindGroups>();
 
 	registry.on_destroy<ObjectIndex>().connect<&on_object_index_destroy>();
 

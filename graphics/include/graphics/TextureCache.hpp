@@ -17,9 +17,7 @@ namespace graphics
 struct CachedTexture
 {
 	Resource<wgpu::Texture> texture;
-	wgpu::TextureView view; // default view
-	
-	[[nodiscard]] ResourceId id() const { return texture.id(); }
+	Resource<wgpu::TextureView> view; // default view
 };
 
 struct TextureKey
@@ -27,9 +25,9 @@ struct TextureKey
 	// NOTE: label is in the key on purpose, so that distinct labels
 	// mean distinct textures. Hashing the label helps discriminate
 	// otherwise-identical textures (e.g. a ping-pong pair).
-	// This is important so that the same CachedTexture.id represents the same
-	// wgpu::TextureView, which for example allows bind groups to check
-	// whether id changed to recreate.
+	// This is important so that the same label keeps handing out the same
+	// CachedTexture.view, which for example allows bind groups to check
+	// whether its id changed to recreate.
 	std::string_view label;
 	wgpu::TextureUsage usage = wgpu::TextureUsage::None;
 	wgpu::TextureDimension dimension = wgpu::TextureDimension::e2D;

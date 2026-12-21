@@ -5,8 +5,8 @@
 namespace graphics
 {
 
-template<std::unsigned_integral Count>
-[[nodiscard]] constexpr Count grown_capacity(Count capacity)
+template<std::unsigned_integral CountType>
+[[nodiscard]] constexpr CountType grown_capacity(CountType capacity)
 {
 	return capacity + capacity / 2;
 }

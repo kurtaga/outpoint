@@ -67,6 +67,9 @@ public:
 		wgpu::Buffer destination, std::uint64_t destinationOffsetBytes,
 		std::uint64_t sizeBytes);
 
+	void clearBuffer(wgpu::Buffer buffer, std::uint64_t offsetBytes = 0,
+		std::uint64_t sizeBytes = wgpu::kWholeSize);
+
 	void resolveQuerySet(const wgpu::QuerySet& querySet,
 		std::uint32_t firstQuery, std::uint32_t queryCount,
 		const wgpu::Buffer& destination,

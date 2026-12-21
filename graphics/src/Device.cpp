@@ -35,13 +35,13 @@ Resource<wgpu::Texture> Device::createTexture(
 	return Resource{ device_.CreateTexture(&descriptor) };
 }
 
-wgpu::Sampler Device::createSampler(
+Resource<wgpu::Sampler> Device::createSampler(
 	const wgpu::SamplerDescriptor& descriptor) const
 {
 	OP_LOG_TRACE("creating sampler '{}'",
 		std::string_view(descriptor.label));
 
-	return device_.CreateSampler(&descriptor);
+	return Resource{ device_.CreateSampler(&descriptor) };
 }
 
 wgpu::ShaderModule Device::createShaderModule(

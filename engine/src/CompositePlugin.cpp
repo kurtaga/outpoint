@@ -1,8 +1,5 @@
 #include "engine/CompositePlugin.hpp"
 
-#include <array>
-#include <optional>
-
 #include <entt/entt.hpp>
 #include <webgpu/webgpu_cpp.h>
 
@@ -16,7 +13,7 @@
 #include "engine/CameraPlugin.hpp"
 #include "engine/WindowPlugin.hpp"
 #include "engine/InputPlugin.hpp"
-#include "engine/Type.hpp"
+#include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
 
@@ -28,34 +25,22 @@ namespace // anonymous
 
 struct BlitSampler
 {
-	wgpu::Sampler sampler;
+	graphics::Resource<wgpu::Sampler> sampler;
 };
 
-struct BlitBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<BlitBindGroup>(),
-		.entries = {
-			wgpu::BindGroupLayoutEntry{
-				.binding = 0,
-				.visibility = wgpu::ShaderStage::Fragment,
-				.texture = wgpu::TextureBindingLayout{
-					.sampleType = wgpu::TextureSampleType::Float,
-					.viewDimension = wgpu::TextureViewDimension::e2D,
-				},
-			},
-			wgpu::BindGroupLayoutEntry{
-				.binding = 1,
-				.visibility = wgpu::ShaderStage::Fragment,
-				.sampler = wgpu::SamplerBindingLayout{
-					.type = wgpu::SamplerBindingType::Filtering,
-				},
-			},
-		},
-	};
+const graphics::BindGroupLayoutDescriptor COMPOSITE_VIEW_BLIT_LAYOUT = {
+	.label = "composite_view_blit",
+	.entries = {
+		graphics::layout_entry::texture(0, wgpu::ShaderStage::Fragment,
+			wgpu::TextureSampleType::Float),
+		graphics::layout_entry::sampler(1, wgpu::ShaderStage::Fragment,
+			wgpu::SamplerBindingType::Filtering),
+	},
+};
 
-	graphics::ResourceId cachedTextureId;
-	wgpu::BindGroup bindGroup;
+struct CompositeViewBindGroups
+{
+	graphics::BindGroup blit;
 };
 
 void resolve_pixel_viewport(entt::registry& registry)
@@ -118,34 +103,19 @@ void prepare_blit_bind_groups(entt::registry& registry)
 {
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
-	const wgpu::Sampler& sampler = registry.ctx().get<BlitSampler>().sampler;
+	const graphics::Resource<wgpu::Sampler>& sampler =
+		registry.ctx().get<BlitSampler>().sampler;
 
 	for (auto [entity, colorTarget] :
 		registry.view<ViewColorTargets>().each())
 	{
-		if (auto* existing = registry.try_get<BlitBindGroup>(entity);
-			existing &&
-			existing->cachedTextureId == colorTarget.current().id())
-		{
-			continue; // source unchanged, reuse bind group
-		}
-
-		registry.emplace_or_replace<BlitBindGroup>(entity,
-			colorTarget.current().id(),
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<BlitBindGroup>(),
-				.layout = *pipelineCache.load(BlitBindGroup::LAYOUT),
-				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.textureView = colorTarget.current().view,
-					},
-					wgpu::BindGroupEntry{
-						.binding = 1,
-						.sampler = sampler,
-					},
-				},
-			}));
+		auto& viewBindGroups =
+			registry.get_or_emplace<CompositeViewBindGroups>(entity);
+		viewBindGroups.blit.build(device, pipelineCache,
+			COMPOSITE_VIEW_BLIT_LAYOUT, {
+				{ 0, colorTarget.current().view },
+				{ 1, sampler },
+			});
 	}
 }
 
@@ -157,7 +127,7 @@ graphics::RenderPipelineKeyDescriptor specialize_blit_pipeline(
 
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "blit",
-		.layout = { BlitBindGroup::LAYOUT },
+		.layout = { COMPOSITE_VIEW_BLIT_LAYOUT },
 		.vertex = {
 			.shader = shader,
 			.entryPoint = "vertex",
@@ -199,8 +169,8 @@ void draw_blit(entt::registry& registry)
 		pass.encoder.End();
 	}
 
-	for (auto [entity, view, blitBindGroup, composite, rendersTo] :
-		registry.view<View, BlitBindGroup, Composite,
+	for (auto [entity, view, viewBindGroups, composite, rendersTo] :
+		registry.view<View, CompositeViewBindGroups, Composite,
 			Relation<RendersTo>>().each())
 	{
 		const auto* surfaceTarget = registry.try_get<SurfaceTarget>(rendersTo);
@@ -229,7 +199,7 @@ void draw_blit(entt::registry& registry)
 
 		pass.encoder.SetPipeline(pipeline);
 
-		pass.encoder.SetBindGroup(0, blitBindGroup.bindGroup);
+		pass.encoder.SetBindGroup(0, viewBindGroups.blit);
 
 		pass.encoder.Draw(3);
 

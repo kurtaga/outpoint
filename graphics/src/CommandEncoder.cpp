@@ -67,6 +67,15 @@ void CommandEncoder::copyBuffer(wgpu::Buffer source,
 		destination, destinationOffsetBytes, sizeBytes);
 }
 
+void CommandEncoder::clearBuffer(wgpu::Buffer buffer,
+	std::uint64_t offsetBytes, std::uint64_t sizeBytes)
+{
+	// Offset and size must be multiples of 4,
+	// and the buffer needs CopyDst usage.
+	// https://www.w3.org/TR/webgpu/#dom-gpucommandencoder-clearbuffer
+	commandEncoder_.ClearBuffer(buffer, offsetBytes, sizeBytes);
+}
+
 void CommandEncoder::resolveQuerySet(const wgpu::QuerySet& querySet,
 	std::uint32_t firstQuery, std::uint32_t queryCount,
 	const wgpu::Buffer& destination, std::uint64_t destinationOffsetBytes)

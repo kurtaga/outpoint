@@ -1,8 +1,8 @@
 #include "engine/PointSplattingPlugin.hpp"
 
-#include <array>
 #include <cstdint>
 
+#include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
 #include "graphics/PipelineCache.hpp"
 #include "graphics/ValueBuffer.hpp"
@@ -29,26 +29,20 @@ struct PointSplattingParametersGpu
 };
 static_assert(sizeof(PointSplattingParametersGpu) % 16 == 0);
 
-struct PointSplattingViewBindGroup
+const graphics::BindGroupLayoutDescriptor
+POINT_SPLATTING_VIEW_STANDARD_LAYOUT = {
+	.label = "point_splatting_view_standard",
+	.entries = {
+		graphics::layout_entry::uniform(0, wgpu::ShaderStage::Vertex,
+			sizeof(ViewGpu)),
+		graphics::layout_entry::uniform(1, wgpu::ShaderStage::Vertex,
+			sizeof(PointSplattingParametersGpu)),
+	},
+};
+
+struct PointSplattingViewBindGroups
 {
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<PointSplattingViewBindGroup>(),
-		.entries = {
-			ViewBindGroupEntry::LAYOUT,
-			wgpu::BindGroupLayoutEntry{
-				.binding = 1,
-				.visibility = wgpu::ShaderStage::Vertex,
-				.buffer = wgpu::BufferBindingLayout{
-					.type = wgpu::BufferBindingType::Uniform,
-					.minBindingSize = sizeof(PointSplattingParametersGpu),
-				},
-			},
-		},
-	};
-
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
+	graphics::BindGroup standard;
 };
 
 void prepare_parameters_buffers(entt::registry& registry)
@@ -77,54 +71,27 @@ void prepare_bind_groups(entt::registry& registry)
 	auto& device = registry.ctx().get<graphics::Device>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, viewEntry, parametersBuffer] :
-		registry.view<ViewBindGroupEntry,
+	for (auto [entity, view, parameters] :
+		registry.view<graphics::ValueBuffer<ViewGpu>,
 			graphics::ValueBuffer<PointSplattingParametersGpu>>().each())
 	{
-		if (registry.all_of<PointSplattingViewBindGroup>(entity))
-		{
-			continue;
-		}
-
-		registry.emplace<PointSplattingViewBindGroup>(entity,
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<PointSplattingViewBindGroup>(),
-				.layout = *pipelineCache.load(
-					PointSplattingViewBindGroup::LAYOUT),
-				.entries = std::array{
-					static_cast<wgpu::BindGroupEntry>(viewEntry),
-					wgpu::BindGroupEntry{
-						.binding = 1,
-						.buffer = static_cast<wgpu::Buffer>(parametersBuffer),
-						.offset = 0,
-						.size = sizeof(PointSplattingParametersGpu),
-					},
-				},
-			}));
+		auto& viewBindGroups =
+			registry.get_or_emplace<PointSplattingViewBindGroups>(entity);
+		viewBindGroups.standard.build(device, pipelineCache,
+			POINT_SPLATTING_VIEW_STANDARD_LAYOUT, {
+				{ 0, view.buffer() },
+				{ 1, parameters.buffer() },
+			});
 	}
 
 	for (auto [entity, points] : registry.view<PointsBuffer>().each())
 	{
-		const auto* pointsBindGroup = registry.try_get<PointsBindGroup>(entity);
-		if (pointsBindGroup && pointsBindGroup->buffer.Get() ==
-			points.buffer.Get())
-		{
-			continue;
-		}
-
-		registry.emplace_or_replace<PointsBindGroup>(entity, points.buffer,
-			device.createBindGroup(graphics::BindGroupDescriptor{
-				.label = type::label<PointsBindGroup>(),
-				.layout = *pipelineCache.load(PointsBindGroup::LAYOUT),
-				.entries = std::array{
-					wgpu::BindGroupEntry{
-						.binding = 0,
-						.buffer = points.buffer,
-						.offset = 0,
-						.size = points.count * sizeof(PointGpu),
-					},
-				},
-			}));
+		auto& cloudBindGroups =
+			registry.get_or_emplace<PointSplattingCloudBindGroups>(entity);
+		cloudBindGroups.common.build(device, pipelineCache,
+			POINT_SPLATTING_CLOUD_COMMON_LAYOUT, {
+				{ 0, points.buffer },
+			});
 	}
 }
 
@@ -136,9 +103,9 @@ graphics::RenderPipelineKeyDescriptor specialize_pipeline()
 	return graphics::RenderPipelineKeyDescriptor{
 		.label = "point_splatting",
 		.layout = {
-			PointSplattingViewBindGroup::LAYOUT,
-			ObjectBindGroup::LAYOUT,
-			PointsBindGroup::LAYOUT,
+			POINT_SPLATTING_VIEW_STANDARD_LAYOUT,
+			OBJECT_SINGLE_LAYOUT,
+			POINT_SPLATTING_CLOUD_COMMON_LAYOUT,
 		},
 		.vertex = {
 			.shader = shader,
@@ -164,9 +131,9 @@ void draw(entt::registry& registry)
 	auto& encoder = registry.ctx().get<graphics::CommandEncoder>();
 	auto& pipelineCache = registry.ctx().get<graphics::PipelineCache>();
 
-	for (auto [entity, parameters, viewBindGroup, colorTargets, depthTarget,
+	for (auto [entity, parameters, viewBindGroups, colorTargets, depthTarget,
 		visibleEntities] :
-		registry.view<PointSplattingParameters, PointSplattingViewBindGroup,
+		registry.view<PointSplattingParameters, PointSplattingViewBindGroups,
 			ViewColorTargets, ViewDepthTarget, ViewVisibleEntities>().each())
 	{
 		graphics::RenderPass pass = encoder.beginRenderPass({
@@ -179,7 +146,7 @@ void draw(entt::registry& registry)
 
 		// TODO: could be stored, not specialized each frame.
 		pass.encoder.SetPipeline(*pipelineCache.load(specialize_pipeline()));
-		pass.encoder.SetBindGroup(0, viewBindGroup);
+		pass.encoder.SetBindGroup(0, viewBindGroups.standard);
 
 		draw_points(registry, pass.encoder, visibleEntities);
 
@@ -193,23 +160,28 @@ void draw_points(entt::registry& registry,
 	const wgpu::RenderPassEncoder& passEncoder,
 	ViewVisibleEntities& visibleEntities)
 {
+	const auto& objectBindGroups = registry.ctx().get<ObjectBindGroups>();
+
 	for (const entt::entity visibleEntity :
 		visibleEntities[entt::type_hash<PointCloud>::value()])
 	{
 		const auto* points = registry.try_get<PointsBuffer>(visibleEntity);
-		const auto* pointsBindGroup =
-			registry.try_get<PointsBindGroup>(visibleEntity);
 		const auto* objectIndex = registry.try_get<ObjectIndex>(visibleEntity);
-		if (!points || !pointsBindGroup || !objectIndex)
+		const auto* cloudBindGroups =
+			registry.try_get<PointSplattingCloudBindGroups>(visibleEntity);
+		if (!points || !objectIndex || !cloudBindGroups)
 		{
 			continue;
 		}
 
 		const std::uint32_t objectOffset = objectIndex->offset();
-		passEncoder.SetBindGroup(1, registry.ctx().get<ObjectBindGroup>(),
-			1, &objectOffset);
-		passEncoder.SetBindGroup(2, *pointsBindGroup);
+		passEncoder.SetBindGroup(1, objectBindGroups.single, 1, &objectOffset);
+		passEncoder.SetBindGroup(2, cloudBindGroups->common);
 
+		// Not instanced, because modern GPUs run millions of tiny
+		// geometry (such as a single quad) instances poorly.
+		// https://docs.unity.com/en-us/engine/6000.6/manual/analysis/graphics-performance-profiling/reduce-draw-calls/gpuinstancing/gpu-instancing-troubleshoot
+		// TODO: research instancing many quads at once (for example 128).
 		// TODO: index buffer, to reduce from the count from 6x to 4x.
 		passEncoder.Draw(6 * points->count);
 	}

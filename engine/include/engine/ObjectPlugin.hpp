@@ -5,9 +5,8 @@
 
 #include <glm/glm.hpp>
 
+#include "graphics/BindGroup.hpp"
 #include "graphics/Device.hpp"
-#include "graphics/Descriptors.hpp"
-#include "engine/Type.hpp"
 #include "engine/HighLowVec3Gpu.hpp"
 
 namespace engine
@@ -51,61 +50,21 @@ struct ObjectIndex
 	}
 };
 
-struct ObjectBindGroup
-{
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<ObjectBindGroup>(),
-		.entries = {
-			wgpu::BindGroupLayoutEntry{
-				.binding = 0,
-				.visibility = wgpu::ShaderStage::Vertex |
-					wgpu::ShaderStage::Compute,
-				.buffer = wgpu::BufferBindingLayout{
-					.type = wgpu::BufferBindingType::ReadOnlyStorage,
-					.hasDynamicOffset = true,
-					.minBindingSize = sizeof(ObjectGpu),
-				}
-			}
-		}
-	};
-
-	wgpu::Buffer currentBuffer;
-
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
+inline const graphics::BindGroupLayoutDescriptor OBJECT_SINGLE_LAYOUT = {
+	.label = "object_single",
+	.entries = {
+		graphics::layout_entry::storage(0,
+			wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Compute,
+			/*isReadOnly=*/true, sizeof(ObjectGpu),
+			/*hasDynamicOffset=*/true),
+	},
 };
 
-// ObjectBindGroup above binds a single object via a dynamic offset.
-// ObjectsBindGroup below bind the entire object buffer as a storage array,
-// indexable by object index.
-// That enables GPU-driven rendering - instanced draws where
-// instance i reads objects[i], compute passes that cull or build draw lists
-// over all objects at once, and multi-draw indirect.
-// Bring it back if/when needed.
-// struct ObjectsBindGroup
-// {
-// 	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-// 		.label = type::label<ObjectsBindGroup>(),
-// 		.entries = {
-// 			wgpu::BindGroupLayoutEntry{
-// 				.binding = 0,
-// 				.visibility = wgpu::ShaderStage::Vertex |
-// 					wgpu::ShaderStage::Compute,
-// 				.buffer = wgpu::BufferBindingLayout{
-// 					.type = wgpu::BufferBindingType::ReadOnlyStorage,
-// 					.minBindingSize = sizeof(ObjectGpu),
-// 				}
-// 			}
-// 		}
-// 	};
-//
-//
-// 	wgpu::BindGroup bindGroup;
-//
-// 	operator wgpu::BindGroup() const { return bindGroup; }
-// };
-
+struct ObjectBindGroups
+{
+	// Each draw call selects its single object with a dynamic offset.
+	graphics::BindGroup single;
+};
 
 struct ObjectPlugin
 {

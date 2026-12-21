@@ -20,23 +20,6 @@ struct BindGroupDescriptor
 	std::span<const wgpu::BindGroupEntry> entries;
 };
 
-namespace entry
-{
-
-[[nodiscard]] inline wgpu::BindGroupEntry buffer(std::uint32_t binding,
-	const wgpu::Buffer& buffer, std::uint64_t size = wgpu::kWholeSize,
-	std::uint64_t offset = 0)
-{
-	return wgpu::BindGroupEntry{
-		.binding = binding,
-		.buffer = buffer,
-		.offset = offset,
-		.size = size,
-	};
-}
-
-} // namespace entry
-
 struct BindGroupLayoutDescriptor
 {
 	std::string_view label;
@@ -47,7 +30,8 @@ namespace layout_entry
 {
 
 [[nodiscard]] constexpr wgpu::BindGroupLayoutEntry storage(std::uint32_t binding,
-	wgpu::ShaderStage visibility, bool isReadOnly = false)
+	wgpu::ShaderStage visibility, bool isReadOnly = false,
+	std::uint64_t minBindingSize = 0, bool hasDynamicOffset = false)
 {
 	return wgpu::BindGroupLayoutEntry{
 		.binding = binding,
@@ -56,6 +40,8 @@ namespace layout_entry
 			.type = isReadOnly
 				? wgpu::BufferBindingType::ReadOnlyStorage
 				: wgpu::BufferBindingType::Storage,
+			.hasDynamicOffset = hasDynamicOffset,
+			.minBindingSize = minBindingSize,
 		},
 	};
 }
@@ -87,6 +73,19 @@ namespace layout_entry
 		.texture = wgpu::TextureBindingLayout{
 			.sampleType = sampleType,
 			.viewDimension = viewDimension,
+		},
+	};
+}
+
+[[nodiscard]] constexpr wgpu::BindGroupLayoutEntry sampler(
+	std::uint32_t binding, wgpu::ShaderStage visibility,
+	wgpu::SamplerBindingType type = wgpu::SamplerBindingType::Filtering)
+{
+	return wgpu::BindGroupLayoutEntry{
+		.binding = binding,
+		.visibility = visibility,
+		.sampler = wgpu::SamplerBindingLayout{
+			.type = type,
 		},
 	};
 }

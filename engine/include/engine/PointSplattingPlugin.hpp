@@ -5,9 +5,9 @@
 #include <entt/entt.hpp>
 #include <webgpu/webgpu_cpp.h>
 
+#include "graphics/BindGroup.hpp"
 #include "graphics/Descriptors.hpp"
 #include "engine/Engine.hpp"
-#include "engine/Type.hpp"
 #include "engine/PointCloudPlugin.hpp"
 
 namespace engine
@@ -21,22 +21,20 @@ struct PointSplattingParameters
 	float distanceSizeGrowthFactor = 0.0015f;
 };
 
-// TODO: PointsBindGroup and draw_points are used
+inline const graphics::BindGroupLayoutDescriptor
+POINT_SPLATTING_CLOUD_COMMON_LAYOUT = {
+	.label = "point_splatting_cloud_common",
+	.entries = {
+		graphics::layout_entry::storage(0, wgpu::ShaderStage::Vertex,
+			/*isReadOnly=*/true),
+	},
+};
+
+// TODO: PointSplattingCloudBindGroups and draw_points are used
 // also by SurfaceSplattingPlugin. Think about refactoring this.
-struct PointsBindGroup
+struct PointSplattingCloudBindGroups
 {
-	static inline const graphics::BindGroupLayoutDescriptor LAYOUT = {
-		.label = type::label<PointsBindGroup>(),
-		.entries = {
-			graphics::layout_entry::storage(0, wgpu::ShaderStage::Vertex,
-				/*isReadOnly=*/true),
-		},
-	};
-
-	wgpu::Buffer buffer;
-	wgpu::BindGroup bindGroup;
-
-	operator wgpu::BindGroup() const { return bindGroup; }
+	graphics::BindGroup common;
 };
 
 void draw_points(entt::registry& registry,
