@@ -19,7 +19,11 @@ if(NOT EMSCRIPTEN)
 endif()
 
 if(EMSCRIPTEN)
-    target_compile_definitions(ui PRIVATE "OP_UI_ASSETS_DIRECTORY=\"/assets/ui\"")
+    target_compile_definitions(ui PRIVATE
+        "OP_UI_ASSETS_DIRECTORY=\"/assets/ui\"")
+    # Executables that link ui get its assets preloaded.
+    target_link_options(ui INTERFACE
+        "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets/ui")
 else()
     target_compile_definitions(ui PRIVATE
         "OP_UI_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")

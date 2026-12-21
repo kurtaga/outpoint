@@ -43,7 +43,11 @@ target_link_libraries(engine PUBLIC core math graphics platform EnTT::EnTT)
 
 # Escaped quotes so the macro is a C++ string literal.
 if(EMSCRIPTEN)
-    target_compile_definitions(engine PRIVATE "OP_ENGINE_ASSETS_DIRECTORY=\"/assets/engine\"")
+    target_compile_definitions(engine PRIVATE
+        "OP_ENGINE_ASSETS_DIRECTORY=\"/assets/engine\"")
+    # Executables that link engine get its assets preloaded.
+    target_link_options(engine INTERFACE
+        "--preload-file=${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets/engine")
 else()
     target_compile_definitions(engine PRIVATE
         "OP_ENGINE_ASSETS_DIRECTORY=\"${CMAKE_CURRENT_SOURCE_DIR}/assets\"")
