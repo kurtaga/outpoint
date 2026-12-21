@@ -12,7 +12,7 @@ struct SurfaceSplattingParameters
 	float distanceSizeGrowthFactor = 0.002f;
 
 	// Fraction of linear depth within which points blend as one surface.
-	// 1% value is from Schütz's 2019 paper:
+	// 1% value is from Schuetz's 2019 paper:
 	// https://ar5iv.labs.arxiv.org/html/1908.02681.
 	float depthThreshold = 0.01f;
 	// TODO: research and better set this falloff default.

@@ -26,7 +26,7 @@ concept Hashable = requires(const Type& value)
 	{ Hasher<Type>{}(value) } -> std::convertible_to<std::uint64_t>;
 };
 
-// "FNV" stands for Fowler–Noll–Vo hash function.
+// "FNV" stands for Fowler-Noll-Vo hash function.
 constexpr std::uint64_t FNV1A_64_OFFSET_BASIS = 0xcbf29ce484222325ULL;
 constexpr std::uint64_t FNV1A_64_PRIME = 0x00000100000001b3ULL;
 

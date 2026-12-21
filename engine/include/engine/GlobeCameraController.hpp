@@ -36,7 +36,7 @@ struct GlobeCameraControllerControls
 // Camera pose looking at `target` from `range` metres away, oriented in the
 // local East-North-Up frame there: `headingRad` is clockwise from north,
 // `elevationRad` is above the local horizon (pi/2 looks straight down).
-// Pure — write the result with registry.replace<LocalTransform> to move a
+// Pure. Write the result with registry.replace<LocalTransform> to move a
 // camera from code.
 [[nodiscard]] LocalTransform globe_look_at(const math::Ellipsoid& ellipsoid,
 	const glm::dvec3& target, double range, double headingRad,
